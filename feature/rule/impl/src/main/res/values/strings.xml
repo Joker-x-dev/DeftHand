@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="a11y_service_description">Reads page nodes and performs taps and gestures by rules; page content is never collected or uploaded</string>
+<string name="a11y_service_summary">Handles page popups and ads automatically by rules</string>
+</resources>

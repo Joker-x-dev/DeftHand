@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_memory_title">记忆</string>
+    <string name="ai_memory_clear_all">清空全部记忆</string>
+    <string name="ai_memory_clear_all_summary">所有作用域的记忆内容都会被删除，且无法撤销。</string>
+    <string name="ai_memory_clear_all_action">全部清空</string>
+    <string name="ai_memory_delete_scope">删除记忆</string>
+    <string name="ai_memory_delete_scope_summary">删除「%1$s」的全部记忆内容？此操作无法撤销。</string>
+    <string name="ai_memory_delete_action">删除</string>
+    <string name="ai_memory_cancel">取消</string>
+    <string name="ai_memory_acknowledge">知道了</string>
+    <string name="ai_memory_retry">重试</string>
+    <string name="ai_memory_scope_global">全局记忆</string>
+    <string name="ai_memory_scope_session">会话 %1$s</string>
+    <string name="ai_memory_scope_namespace">命名空间 %1$s</string>
+    <string name="ai_memory_group_global">全局</string>
+    <string name="ai_memory_group_session">会话</string>
+    <string name="ai_memory_group_namespace">命名空间</string>
+    <plurals name="ai_memory_entry_lines">
+        <item quantity="other">%1$d 行</item>
+    </plurals>
+    <string name="ai_memory_usage">%1$s / %2$s</string>
+    <string name="ai_memory_mode_preview">预览</string>
+    <string name="ai_memory_mode_edit">编辑</string>
+    <string name="ai_memory_empty_title">还没有记忆</string>
+    <string name="ai_memory_empty_summary">点击即可记录需要跨会话保留的偏好与事实。</string>
+    <string name="ai_memory_editor_placeholder">偏好、长期事实、约定……</string>
+    <string name="ai_memory_save">保存</string>
+    <string name="ai_memory_saving">保存中…</string>
+    <string name="ai_memory_discard">放弃</string>
+    <string name="ai_memory_dirty">有未保存的修改</string>
+    <string name="ai_memory_over_limit">超出容量上限</string>
+    <string name="ai_memory_saved">记忆已保存</string>
+    <string name="ai_memory_cleared">记忆已清空</string>
+    <string name="ai_memory_deleted">已删除该记忆</string>
+    <string name="ai_memory_conflict">记忆已被修改，已重新加载，请重试。</string>
+    <string name="ai_memory_load_failed">记忆读取失败，请重试。</string>
+    <string name="ai_memory_over_capacity">记忆超过单作用域容量上限。</string>
+    <string name="ai_memory_over_lines">记忆超过单作用域行数上限。</string>
+    <string name="ai_memory_line_too_long">单行长度超过单次写入上限，请换行后再保存。</string>
+</resources>

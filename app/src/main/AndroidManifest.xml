@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 模糊库仅在 API 33+ 调用，API 26-32 使用无模糊回退。 -->
+    <uses-sdk tools:overrideLibrary="io.github.suqi8.coui.kmp.blur" />
+
+    <!--
+      组件声明分散在各模块清单中，由清单合并汇总：
+      服务见 :core:service 与各 feature 实现模块，权限见 :core:network、:core:data、
+      :core:automation、:core:service，第三方回调见 :core:sdk。
+    -->
+    <application
+        android:name=".Application"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AndroidProjectCompose"
+        android:usesCleartextTraffic="true">
+
+        <!-- 应用入口 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.AndroidProjectCompose">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 友盟集成测试 URL Scheme -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="um.6af6738b6545637cd65ce39b" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

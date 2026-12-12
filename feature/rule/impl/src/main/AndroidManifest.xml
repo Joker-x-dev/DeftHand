@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- 无障碍执行服务：读取页面节点并执行点击与手势 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.RuleAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 规则服务快捷开关磁贴：通知栏一键启停规则服务 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.RuleTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_logo"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 快照按钮：在其他应用上层一键保存页面快照 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.SnapshotButtonWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Capture a page snapshot from a floating button above other apps" />
+        </service>
+
+        <!-- 界面服务：在其他应用上层显示当前界面信息 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.ActivityOverlayWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show the current activity info above other apps" />
+        </service>
+
+        <!-- 事件服务：在其他应用上层显示实时无障碍事件 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.EventOverlayWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show live accessibility events above other apps" />
+        </service>
+
+        <!-- 悬浮窗追踪：在其他应用上层绘制规则命中的点击与滑动位置 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.TrackOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Draw tap and swipe positions triggered by rules above other apps" />
+        </service>
+
+        <!-- 规则服务常驻通知：保持规则服务在后台存活 -->
+        <service
+            android:name="com.joker.defthand.feature.rule.impl.service.RuleStatusService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Display the running state of the rule service" />
+        </service>
+
+    </application>
+
+</manifest>

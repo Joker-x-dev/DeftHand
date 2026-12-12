@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About</string>
+    <string name="about_app_name">App Name</string>
+    <string name="about_version_name">Version Name</string>
+    <string name="about_version_code">Version Code</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_project_links">Project Links</string>
+    <string name="about_copyright">© 2026 Joker.X &amp; %1$s Contributors</string>
+    <string name="about_background_effect">Background Effect</string>
+    <string name="about_effect_variant">Effect Variant</string>
+    <string name="about_dynamic_background">Dynamic Background</string>
+    <string name="about_fullscreen_background">Full Screen Background</string>
+    <string name="about_development_framework">Quick Development Framework</string>
+    <string name="about_related_links">Related Links</string>
+    <string name="legal_title_user_agreement">Terms of Service</string>
+    <string name="legal_title_privacy_policy">Privacy Policy</string>
+    <string name="legal_load_failed">Failed to load. Check your network and retry.</string>
+    <string name="legal_retry">Retry</string>
+    <string name="image_viewer_unavailable">Image unavailable</string>
+    <string name="image_viewer_load_failed">Failed to load image</string>
+    <string name="image_viewer_counter">%1$d/%2$d</string>
+</resources>

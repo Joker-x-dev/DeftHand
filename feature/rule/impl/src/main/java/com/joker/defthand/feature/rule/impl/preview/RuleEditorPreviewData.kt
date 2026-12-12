@@ -1,0 +1,336 @@
+package com.joker.defthand.feature.rule.impl.preview
+
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
+import com.joker.defthand.feature.rule.api.model.CategoryDraft
+import com.joker.defthand.feature.rule.api.model.SubscriptionDraft
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppRow
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorCategoryRow
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupRow
+import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
+import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.feature.rule.api.model.PositionDraft
+import com.joker.defthand.feature.rule.api.model.RuleDraft
+import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
+import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleRow
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorUiState
+
+/**
+ * 规则编辑模式主页预览数据。
+ *
+ * 覆盖「已有订阅」「新建订阅」「空订阅」三种形态，供页面预览在不加载真实订阅的前提下检查布局。
+ *
+ * @author Joker.X
+ */
+class RuleEditorPreviewStateProvider : PreviewParameterProvider<RuleEditorUiState> {
+    override val values: Sequence<RuleEditorUiState> = sequenceOf(
+        loadedState(),
+        newSubscriptionState(),
+        emptyState(),
+    )
+}
+
+/**
+ * 构造已有订阅的预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun loadedState(): RuleEditorUiState = RuleEditorUiState(
+    loaded = true,
+    isNew = false,
+    isRemote = true,
+    draft = SubscriptionDraft(
+        id = 9,
+        name = "Mrlc的战神—天下无敌",
+        version = "152",
+        author = "Mrlc",
+        supportUri = "https://tool.gljlw.com/qq/?qq=1757089",
+        checkUpdateUrl = "./gkd.version.json5",
+        updateUrl = "./gkd.version.json5",
+        categories = listOf(
+            CategoryDraft(key = "0", name = "开屏广告"),
+            CategoryDraft(key = "1", name = "青少年模式"),
+            CategoryDraft(key = "6", name = "局部广告", desc = "浮窗类"),
+        ),
+    ),
+    categories = listOf(
+        RuleEditorCategoryRow(key = 0, name = "开屏广告", desc = null, groupCount = 12, appCount = 9),
+        RuleEditorCategoryRow(key = 1, name = "青少年模式", desc = null, groupCount = 3, appCount = 2),
+        RuleEditorCategoryRow(key = 6, name = "局部广告", desc = "浮窗类", groupCount = 21, appCount = 14),
+    ),
+    installedApps = listOf(
+        InstalledAppRow(appId = "tv.danmaku.bili", name = "哔哩哔哩"),
+        InstalledAppRow(appId = "com.baidu.input", name = "百度输入法"),
+        InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
+    ),
+    globalGroups = listOf(
+        RuleEditorGroupRow(
+            scope = RuleGroupScope.Global,
+            appId = null,
+            groupKey = 0,
+            name = "开屏广告-全局关闭应用的开屏广告",
+            desc = "关闭应用的开屏广告",
+            ruleCount = 1,
+            valid = true,
+        ),
+        RuleEditorGroupRow(
+            scope = RuleGroupScope.Global,
+            appId = null,
+            groupKey = 1,
+            name = "更新提示-全局关闭应用的更新弹窗",
+            desc = null,
+            ruleCount = 2,
+            valid = false,
+        ),
+    ),
+    apps = listOf(
+        RuleEditorAppRow(
+            appId = "tv.danmaku.bili",
+            appName = "哔哩哔哩",
+            groups = listOf(
+                RuleEditorGroupRow(
+                    scope = RuleGroupScope.App,
+                    appId = "tv.danmaku.bili",
+                    groupKey = 10,
+                    name = "分段广告-首页推荐视频卡片广告",
+                    desc = "点击右上角关闭",
+                    ruleCount = 2,
+                    valid = true,
+                ),
+            ),
+        ),
+        RuleEditorAppRow(
+            appId = "com.baidu.input",
+            appName = null,
+            groups = listOf(
+                RuleEditorGroupRow(
+                    scope = RuleGroupScope.App,
+                    appId = "com.baidu.input",
+                    groupKey = 2,
+                    name = "局部广告-底部会员悬浮卡片",
+                    desc = null,
+                    ruleCount = 2,
+                    valid = true,
+                ),
+            ),
+        ),
+    ),
+)
+
+/**
+ * 构造新建订阅的预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun newSubscriptionState(): RuleEditorUiState = RuleEditorUiState(
+    loaded = true,
+    isNew = true,
+    draft = SubscriptionDraft(version = "1"),
+)
+
+/**
+ * 构造空订阅的预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun emptyState(): RuleEditorUiState = RuleEditorUiState(
+    loaded = true,
+    draft = SubscriptionDraft(id = -1, name = "空订阅", version = "1"),
+)
+
+/**
+ * 规则组编辑页预览数据。
+ *
+ * 覆盖全局规则组与应用规则组两种字段形态，用于检查作用域字段过滤与高级参数折叠前的布局。
+ *
+ * @author Joker.X
+ */
+class RuleEditorGroupPreviewStateProvider : PreviewParameterProvider<RuleEditorGroupUiState> {
+    override val values: Sequence<RuleEditorGroupUiState> = sequenceOf(
+        appGroupState(),
+        globalGroupState(),
+    )
+}
+
+/**
+ * 构造应用规则组预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun appGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
+    loaded = true,
+    isNew = false,
+    scope = RuleGroupScope.App,
+    appId = "tv.danmaku.bili",
+    appName = "哔哩哔哩",
+    originalKey = 10,
+    draft = GroupDraft(
+        scope = RuleGroupScope.App,
+        appId = "tv.danmaku.bili",
+        key = "10",
+        name = "分段广告-首页推荐视频卡片广告",
+        desc = "点击右上角关闭",
+        fastQuery = true,
+        actionMaximum = "1",
+        matchTime = "10000",
+        activityIds = listOf("tv.danmaku.bili.MainActivityV2"),
+        versionCode = IntMatcherDraft(minimum = "7000000"),
+        snapshotUrls = listOf("https://i.gkd.li/i/14083540"),
+    ),
+    rules = listOf(
+        RuleEditorRuleRow(
+            index = 0,
+            ruleKey = 0,
+            name = null,
+            action = "clickNode",
+            selectorPreview = "@[vid=\"more\"] <<n [vid=\"tool_container\"]",
+            valid = true,
+        ),
+        RuleEditorRuleRow(
+            index = 1,
+            ruleKey = 50,
+            name = "点击[不感兴趣]",
+            action = "clickNode",
+            selectorPreview = "@[clickable=true] > [text=\"相似内容过多\"]",
+            valid = false,
+        ),
+    ),
+)
+
+/**
+ * 构造全局规则组预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun globalGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
+    loaded = true,
+    isNew = true,
+    scope = RuleGroupScope.Global,
+    draft = GroupDraft(
+        scope = RuleGroupScope.Global,
+        key = "2",
+        name = "",
+        disableIfAppGroupMatch = "开屏广告",
+        matchAnyApp = true,
+        apps = listOf(
+            GlobalAppDraft(id = "li.songe.gkd"),
+            GlobalAppDraft(id = "com.tencent.wetype"),
+            GlobalAppDraft(id = "com.tmri.app.main"),
+        ),
+    ),
+    appExceptionCount = 3,
+    installedApps = listOf(
+        InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
+        InstalledAppRow(appId = "com.tencent.wetype", name = "微信输入法"),
+        InstalledAppRow(appId = "com.tmri.app.main", name = "交管12123"),
+    ),
+)
+
+/**
+ * 规则编辑页预览数据。
+ *
+ * 覆盖应用规则与全局规则两种字段形态，用于检查作用域字段过滤、继承说明与折叠前的布局。
+ *
+ * @author Joker.X
+ */
+class RuleEditorRulePreviewStateProvider : PreviewParameterProvider<RuleEditorRuleUiState> {
+    override val values: Sequence<RuleEditorRuleUiState> = sequenceOf(
+        appRuleState(),
+        globalRuleState(),
+    )
+}
+
+/**
+ * 构造应用规则预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun appRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
+    loaded = true,
+    isNew = false,
+    scope = RuleGroupScope.App,
+    appId = "tv.danmaku.bili",
+    groupKey = 10,
+    groupName = "分段广告-首页推荐视频卡片广告",
+    originalIndex = 1,
+    originalKey = 50,
+    draft = RuleDraft(
+        scope = RuleGroupScope.App,
+        key = "50",
+        name = "点击[不感兴趣]",
+        action = "clickNode",
+        matches = listOf("@[clickable=true] > [text=\"相似内容过多\" || text=\"不感兴趣\"]"),
+        anyMatches = listOf("[text=\"不感兴趣\"]"),
+        preKeys = listOf("0"),
+        actionCd = "3000",
+        position = PositionDraft(left = "width * 0.9000", top = "height * 0.1000"),
+        snapshotUrls = listOf("https://i.gkd.li/i/13625309"),
+    ),
+    group = GroupDraft(scope = RuleGroupScope.App, key = "10", name = "分段广告-首页推荐视频卡片广告", matchTime = "10000"),
+    availablePreKeys = listOf(0),
+)
+
+/**
+ * 构造全局规则预览状态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun globalRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
+    loaded = true,
+    isNew = true,
+    scope = RuleGroupScope.Global,
+    groupKey = 1,
+    groupName = "更新提示-全局关闭应用的更新弹窗",
+    draft = RuleDraft(
+        scope = RuleGroupScope.Global,
+        key = "0",
+        matches = listOf("[text*=\"更新\"][visibleToUser=true]"),
+    ),
+    group = GroupDraft(scope = RuleGroupScope.Global, key = "1", name = "更新提示-全局关闭应用的更新弹窗"),
+)
+
+/**
+ * 应用编辑页预览状态。
+ *
+ * @author Joker.X
+ */
+class RuleEditorAppPreviewStateProvider : PreviewParameterProvider<RuleEditorAppUiState> {
+    override val values: Sequence<RuleEditorAppUiState> = sequenceOf(
+        RuleEditorAppUiState(
+            loaded = true,
+            appId = "tv.danmaku.bili",
+            appName = "哔哩哔哩",
+            groups = listOf(
+                RuleEditorGroupRow(
+                    scope = RuleGroupScope.App,
+                    appId = "tv.danmaku.bili",
+                    groupKey = 10,
+                    name = "分段广告-首页推荐视频卡片广告",
+                    desc = "点击右上角关闭",
+                    ruleCount = 2,
+                    valid = true,
+                ),
+                RuleEditorGroupRow(
+                    scope = RuleGroupScope.App,
+                    appId = "tv.danmaku.bili",
+                    groupKey = 11,
+                    name = "开屏广告-启动页跳过",
+                    desc = null,
+                    ruleCount = 1,
+                    valid = false,
+                ),
+            ),
+        ),
+    )
+}

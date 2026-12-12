@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.AndroidProjectCompose" parent="android:Theme.Material.Light.NoActionBar">
+        <!--启动页背景颜色-->
+        <item name="android:windowSplashScreenBackground">@color/white</item>
+        <!--启动页动图：38 帧 × 20ms = 760ms，只循环一次-->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_screen_logo</item>
+        <!--动图时长，与 GIF 总时长一致-->
+        <item name="android:windowSplashScreenAnimationDuration">760</item>
+    </style>
+</resources>

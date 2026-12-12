@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rule_overlay_close">关闭悬浮窗</string>
+    <string name="rule_overlay_minimize">最小化</string>
+    <string name="service_notification_stop">停止</string>
+</resources>

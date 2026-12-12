@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_skip">Skip</string>
+    <string name="guide_start_experience">Get started</string>
+    <string name="guide_continue">Continue</string>
+    <string name="guide_page_1_title">Say it once, DeftHand taps the rest</string>
+    <string name="guide_page_1_desc">Just describe the task — DeftHand reads your screen, plans the steps and taps through them. The model runs on your phone: works offline, and nothing on screen gets uploaded.</string>
+    <string name="guide_page_2_title">Rules that react to your screen</string>
+    <string name="guide_page_2_desc">Set a condition and an action — pop-ups and repeat prompts get handled the moment they appear. Or just use a rule someone else already wrote.</string>
+    <string name="guide_page_3_title">Record once, replay anytime</string>
+    <string name="guide_page_3_desc">Capture taps and swipes in any app and save them as a replayable routine. Adjust the speed, and see every step it took.</string>
+    <string name="guide_page_4_title">Ready to use, one tap away</string>
+    <string name="guide_page_4_desc">Pick from macros and rules others already tuned, add them in one tap, and share your own when they work well.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rule_overlay_close">Close overlay</string>
+    <string name="rule_overlay_minimize">Minimize</string>
+    <string name="service_notification_stop">Stop</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_web_tools_title">Web search and reading</string>
+    <string name="ai_web_tools_entry">Web search and reading</string>
+    <string name="ai_web_tools_section_advanced">Advanced</string>
+    <string name="ai_web_tools_advanced_collapse">Collapse advanced settings</string>
+    <string name="ai_web_tools_advanced_expand">Expand advanced settings</string>
+    <string name="ai_web_tools_timeout">Request timeout</string>
+    <string name="ai_web_tools_timeout_summary">Applies to fetch_url and web_search requests</string>
+    <string name="ai_web_tools_timeout_value">%1$d s</string>
+    <string name="ai_web_tools_max_chars">Content limit per call</string>
+    <string name="ai_web_tools_max_chars_summary">Upper bound of text returned to the model in one call, shared by page reading and search results</string>
+    <string name="ai_web_tools_max_chars_value">%1$d characters</string>
+    <string name="ai_web_tools_section_browser">Browser page</string>
+    <string name="ai_web_tools_open_on_use">Open browser page when the tool navigates</string>
+    <string name="ai_web_tools_open_on_use_summary">When enabled, agent navigation jumps to the browser page and interrupts what you are doing; off by default</string>
+    <string name="ai_web_tools_open_browser">Open browser page</string>
+    <string name="ai_web_tools_open_browser_summary">The page shared with browser_use in the current conversation</string>
+    <string name="ai_web_tools_save">Save</string>
+    <string name="ai_web_tools_saving">Saving…</string>
+    <string name="ai_web_tools_saved">Saved</string>
+    <string name="ai_web_tools_unsaved">Unsaved changes</string>
+    <string name="ai_web_tools_save_failed">Save failed: %1$s</string>
+    <string name="ai_browser_title">Agent browser</string>
+    <string name="ai_browser_address">Address</string>
+    <string name="ai_browser_address_placeholder">Search or enter address</string>
+    <string name="ai_browser_go">Go</string>
+    <string name="ai_browser_back">Back</string>
+    <string name="ai_browser_forward">Forward</string>
+    <string name="ai_browser_reload">Reload</string>
+    <string name="ai_browser_stop">Stop</string>
+    <string name="ai_browser_loading">Loading %1$d%%</string>
+    <string name="ai_browser_empty">This conversation has no page yet. Pages the agent visits in this conversation appear here.</string>
+    <string name="ai_browser_error">Page error: %1$s</string>
+    <string name="ai_browser_open_external">Open in another app</string>
+    <string name="ai_browser_close_page">Close page</string>
+    <string name="ai_browser_clear_data">Clear browsing data</string>
+    <string name="ai_browser_clear_data_summary">Clears cookies, cache and local storage shared by every conversation; pages currently open are closed.</string>
+    <string name="ai_browser_clear_data_done">Browsing data cleared</string>
+    <string name="ai_browser_clear_data_failed">Failed to clear browsing data, try again later</string>
+    <string name="ai_browser_no_external_app">No app can open this webpage</string>
+    <string name="ai_browser_user_action_failed">Browser action failed, try again</string>
+    <string name="ai_browser_action_more">More actions</string>
+    <string name="ai_browser_preview_placeholder">Page preview</string>
+    <string name="ai_browser_exit">Exit browser</string>
+</resources>

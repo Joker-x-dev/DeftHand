@@ -1,0 +1,364 @@
+[versions]
+# 构建工具版本
+# Android Gradle Plugin: https://developer.android.com/studio/releases/gradle-plugin
+agp = "9.5.3"
+# Kotlin 编译器: https://kotlinlang.org/docs/releases.html
+kotlin = "2.4.21"
+
+# Android 编译与运行版本：各模块与构建逻辑统一从此处读取
+compileSdk = "37.2"
+minSdk = "26"
+targetSdk = "37.2"
+# Java 源码/字节码兼容级别与 Kotlin JVM 目标
+javaVersion = "17"
+
+# Android 核心库版本
+# AndroidX Core KTX: https://developer.android.com/jetpack/androidx/releases/core
+coreKtx = "1.19.1"
+# AndroidX Activity Compose: https://developer.android.com/jetpack/androidx/releases/activity
+activityCompose = "1.13.0"
+# AndroidX Lifecycle Runtime KTX: https://developer.android.com/jetpack/androidx/releases/lifecycle
+lifecycleRuntimeKtx = "2.11.1"
+
+# 测试框架版本
+# JUnit 4 测试框架: https://junit.org/junit4/
+junit = "4.13.2"
+# AndroidX JUnit 扩展: https://developer.android.com/jetpack/androidx/releases/test#test-ext-junit
+junitVersion = "1.3.0"
+# AndroidX Espresso 测试框架: https://developer.android.com/training/testing/espresso
+espressoCore = "3.7.0"
+
+# Jetpack Compose 相关版本
+# Compose BOM: https://developer.android.com/jetpack/compose/bom
+# 说明: BOM 统一管理所有 Compose 库版本，确保兼容性
+composeBom = "2026.12.00"
+# Compose Material3 Adaptive: https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive
+androidxComposeMaterial3Adaptive = "1.3.0"
+
+# 导航相关版本
+# AndroidX Navigation3: https://developer.android.com/jetpack/androidx/releases/navigation3
+navigation3 = "1.2.2"
+
+# AndroidX NavigationEvent: https://developer.android.com/jetpack/androidx/releases/navigationevent
+navigationevent = "1.2.0"
+
+# AndroidX Collection
+collection = "1.7.0"
+# AndroidX Lifecycle: https://developer.android.com/jetpack/androidx/releases/lifecycle
+lifecycleViewModelNavigation3 = "2.11.1"
+
+# 序列化相关版本
+# Kotlinx Serialization JSON: https://github.com/Kotlin/kotlinx.serialization
+kotlinxSerializationJson = "1.13.0"
+
+# Kotlin Coroutines: https://github.com/Kotlin/kotlinx.coroutines
+kotlinxCoroutines = "1.11.0"
+# JSON5 解析库: https://github.com/lisonge/kotlin-json5
+# 用途: 读取导入的订阅文件（.json5 允许键名不加引号、可用单引号和注释），解析成 RawSubscription
+# 位置: core/model/entity/RawSubscription.kt
+json5 = "0.8.0"
+
+# 网络请求相关版本
+# OkHttp HTTP 客户端: https://square.github.io/okhttp/
+okhttp = "5.5.1"
+# Retrofit HTTP 客户端: https://square.github.io/retrofit/
+retrofit = "3.0.0"
+# Retrofit Kotlinx Serialization 转换器: https://github.com/JakeWharton/retrofit2-kotlinx-serialization-converter
+retrofit2KotlinxSerializationConverter = "1.0.0"
+# OkHttp 日志拦截器: https://github.com/square/okhttp/tree/master/okhttp-logging-interceptor
+loggingInterceptor = "5.5.1"
+# jsoup HTML 解析库: https://jsoup.org/
+# 用途: 网页正文抓取时解析 HTML、提取标题与链接，并剥离脚本与导航等噪声节点
+jsoup = "1.24.1"
+# Chucker 网络调试工具: https://github.com/ChuckerTeam/chucker
+# 说明: 通过 OkHttp 拦截器机制在应用通知栏显示网络请求功能
+chucker = "4.4.0"
+
+# 日志框架版本
+# Timber 日志库: https://github.com/JakeWharton/timber
+timber = "5.0.1"
+
+# Markdown GFM 解析器: https://github.com/JetBrains/markdown
+# 用途: AI 对话正文按 CommonMark/GFM 语法解析成块级文档，流式输出据此冻结已完成块
+intellijMarkdown = "0.7.18"
+ratex = "0.1.16"
+
+# 依赖注入相关版本
+# Hilt 依赖注入框架: https://developer.android.com/training/dependency-injection/hilt-android
+# GitHub: https://github.com/google/dagger
+# 说明: 基于 Dagger 的 Android 依赖注入库
+hilt = "2.61"
+# Hilt Lifecycle ViewModel Compose: https://developer.android.com/jetpack/androidx/releases/hilt
+hiltLifecycleViewModelCompose = "1.4.0"
+# KSP (Kotlin Symbol Processing): https://github.com/google/ksp
+# 说明: Kotlin 注解处理器，用于代码生成
+ksp = "2.3.15"
+
+# 启动页相关版本
+# AndroidX Core Splashscreen: https://developer.android.com/jetpack/androidx/releases/core
+# 说明: 提供启动画面 API，兼容 Android 12+ 的启动画面
+androidxCoreSplashscreen = "1.2.0"
+
+# 图片加载相关版本
+# Coil Compose 图片加载库: https://coil-kt.github.io/coil/compose/
+coilCompose = "2.7.0"
+
+# 调试工具相关版本
+# LeakCanary 内存泄漏检测工具: https://github.com/square/leakcanary
+# 说明: 仅在 debug 构建中使用，用于检测内存泄漏
+leakcanaryAndroid = "3.0-alpha-9"
+# Logcat 日志查看器: https://github.com/getActivity/Logcat
+# 说明: 仅在 debug 构建中使用，提供悬浮窗查看应用日志
+logcat = "13.2"
+# CustomActivityOnCrash 崩溃页面: https://github.com/Ereza/CustomActivityOnCrash
+# 说明: 仅在 debug 构建中使用，展示未捕获异常的错误堆栈页面
+customActivityOnCrash = "2.4.0"
+
+# 数据库相关版本
+# Room 数据库框架: https://developer.android.com/training/data-storage/room
+# 说明: SQLite 的抽象层，提供流畅的数据库访问
+room = "2.8.5"
+
+# 权限
+# XXPermissions 权限框架: https://github.com/getActivity/XXPermissions
+xxpermissions = "28.3"
+
+# 数据存储
+# 腾讯 MMKV 高性能存储: https://github.com/Tencent/MMKV
+mmkv = "2.4.3"
+
+# 端侧 OCR
+# Google ML Kit 文字识别（中文模型，内置拉丁字母）: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
+mlkitTextRecognition = "16.0.1"
+
+# 端侧 LLM
+# Google LiteRT-LM Android 运行时（加载 .litertlm 模型）: https://github.com/google-ai-edge/LiteRT-LM
+litertlm = "0.20.1"
+
+# Shizuku: https://github.com/RikkaApps/Shizuku-API
+# 用途: 让普通 App 借用 ADB 权限拉起特权进程（priv-kit 的启动方式之一）
+# 位置: core/rule/privilege/shizuku/
+shizuku = "13.1.5"
+
+# 骨架屏
+# https://github.com/valentinilk/compose-shimmer
+composeShimmer = "1.5.0"
+
+# Lottie 动画
+# https://github.com/airbnb/lottie
+lottie = "6.7.1"
+
+# 图片浏览与缩放: https://github.com/jvziyaoyao/scale
+# 用途: 公共图片查看页的双指缩放、拖动平移、双击放大与多图切换手势
+# 位置: feature/common/impl 图片查看页
+scale = "1.1.1-beta.3"
+
+# COUI Compose UI: https://github.com/suqi8/coui
+# 用途: ColorOS 17 风格的 Compose 组件库，本项目的主题、卡片、列表、开关等 UI 全部基于它
+# 位置: core/designsystem/
+coui = "2.1.0"
+
+# AndroidX Annotation: https://developer.android.com/jetpack/androidx/releases/annotation
+# 用途: @IntDef/@NonNull 等编译期注解，:hidden-api 模块用它标注隐藏 API 的方法签名
+# 位置: hidden-api/
+annotation = "1.11.0"
+
+# 规则引擎执行通道相关版本
+# priv-kit 特权运行时: https://github.com/priv-kit/priv-kit
+# 用途: 用 Shizuku / ADB / Root 拉起一个高权限进程，规则改走系统级输入注入，
+#       不占用无障碍开关、也不会被应用检测为使用无障碍
+# 位置: core/rule/privilege/
+privKit = "0.25.1"
+# remap 隐藏 API 访问插件: https://github.com/lisonge/remap
+# 用途: 编译期把对 Android 隐藏 API（系统私有类/方法）的调用改写成反射，
+#       配合 :hidden-api stub 模块声明签名；见 app/build.gradle.kts 的 remapApi
+remap = "0.1.7"
+# LSPosed 隐藏 API 豁免: https://github.com/LSPosed/AndroidHiddenApiBypass
+# 用途: Android 9+ 默认拦截 App 调用隐藏 API，启动时解除该黑名单，
+#       让 remap 改写的隐藏方法调用在真机生效
+# 位置: Application.attachBaseContext
+hiddenApiBypass = "6.2"
+# exp4j 数学表达式求值: https://www.objecthunter.net/exp4j/
+# 用途: 计算订阅选择器里 ${...} 形式的算术表达式（如尺寸、坐标换算）
+exp4j = "0.4.8"
+# Kotlin 原子类型: https://github.com/Kotlin/kotlinx-atomicfu
+# 用途: 无障碍事件在多个线程回调，用它保存共享计数/标记，避免加锁
+# 位置: core/rule/engine/
+atomicfu = "0.33.0"
+
+# 友盟统计 SDK: https://developer.umeng.com/docs/119267/detail/118584
+umeng-common = "10.0.2"
+umeng-asms = "1.8.7.2"
+# 友盟应用性能监控 U-APM: https://developer.umeng.com/docs/193624/detail/194590
+umeng-apm = "2.1.0"
+
+[libraries]
+# AndroidX 基础组件
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+
+# Jetpack Compose UI
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", version.ref = "androidxComposeMaterial3Adaptive" }
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+
+# 测试框架
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+
+# 导航
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
+androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
+androidx-collection = { module = "androidx.collection:collection", version.ref = "collection" }
+androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewModelNavigation3" }
+
+# build-logic 约定插件所需的构建插件构件
+android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
+kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+ksp-gradlePlugin = { group = "com.google.devtools.ksp", name = "com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
+room-gradlePlugin = { group = "androidx.room", name = "room-gradle-plugin", version.ref = "room" }
+hilt-gradlePlugin = { group = "com.google.dagger", name = "hilt-android-gradle-plugin", version.ref = "hilt" }
+compose-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
+
+# 序列化
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+json5 = { module = "li.songe:json5", version.ref = "json5" }
+
+# 网络请求
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+# jsoup HTML 解析
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
+logging-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "loggingInterceptor" }
+retrofit2-kotlinx-serialization-converter = { module = "com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter", version.ref = "retrofit2KotlinxSerializationConverter" }
+
+# 日志
+timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
+
+# 依赖注入
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
+hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "hiltLifecycleViewModelCompose" }
+
+# 图片加载
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose" }
+
+# 图片浏览与缩放（Compose Multiplatform 图片查看组件）
+scale-image-viewer = { module = "com.jvziyaoyao.scale:image-viewer", version.ref = "scale" }
+
+# 启动页
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidxCoreSplashscreen" }
+
+# 调试工具
+leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanaryAndroid" }
+chucker = { module = "com.github.chuckerteam.chucker:library", version.ref = "chucker" }
+chucker-no-op = { module = "com.github.chuckerteam.chucker:library-no-op", version.ref = "chucker" }
+logcat = { group = "com.github.getActivity", name = "Logcat", version.ref = "logcat" }
+custom-activity-on-crash = { group = "cat.ereza", name = "customactivityoncrash", version.ref = "customActivityOnCrash" }
+
+# 数据库
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+androidx-room-paging = { group = "androidx.room", name = "room-paging", version.ref = "room" }
+
+# 数据存储相关库
+mmkv = { group = "com.tencent", name = "mmkv", version.ref = "mmkv" }
+
+# 端侧 OCR：中文文字识别（含拉丁字母），离线运行
+mlkit-text-recognition-chinese = { module = "com.google.mlkit:text-recognition-chinese", version.ref = "mlkitTextRecognition" }
+
+# 端侧 LLM 运行时：LiteRT-LM，加载 .litertlm 模型
+litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+
+# Shizuku 客户端 API 与系统服务提供者: https://github.com/RikkaApps/Shizuku-API
+rikka-shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+rikka-shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
+
+# 权限相关库
+xxpermissions = { module = "com.github.getActivity:XXPermissions", version.ref = "xxpermissions" }
+
+# 骨架屏
+compose-shimmer = { module = "com.valentinilk.shimmer:compose-shimmer", version.ref = "composeShimmer" }
+lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
+
+# 规则引擎执行通道
+# priv-kit 特权运行时（Shizuku/ADB/Root 拉起特权进程）
+priv-kit-core = { module = "io.github.priv-kit:priv-core", version.ref = "privKit" }
+
+# remap 隐藏 API 访问的注解与注解处理器
+remap-annotation = { module = "li.songe.remap:remap-annotation", version.ref = "remap" }
+remap-processor = { module = "li.songe.remap:remap-processor", version.ref = "remap" }
+
+# AndroidX Annotation
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
+
+# 隐藏 API 豁免
+lsposed-hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenApiBypass" }
+
+# 数学表达式求值
+exp4j = { module = "net.objecthunter:exp4j", version.ref = "exp4j" }
+
+# 原子引用
+kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
+
+# JetBrains Markdown GFM 解析器，只用于 AI 对话正文的语法解析
+intellij-markdown = { module = "org.jetbrains:markdown", version.ref = "intellijMarkdown" }
+ratex-android = { group = "io.github.erweixin", name = "ratex-android", version.ref = "ratex" }
+
+# Miuix 主题、基础组件与模糊效果
+coui-ui = { module = "io.github.suqi8.coui.kmp:coui-ui-android", version.ref = "coui" }
+coui-squircle = { module = "io.github.suqi8.coui.kmp:coui-squircle-android", version.ref = "coui" }
+coui-preference = { module = "io.github.suqi8.coui.kmp:coui-preference-android", version.ref = "coui" }
+coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref = "coui" }
+
+
+# 友盟统计 + 应用性能监控
+umeng-common = { module = "com.umeng.umsdk:common", version.ref = "umeng-common" }
+umeng-asms = { module = "com.umeng.umsdk:asms", version.ref = "umeng-asms" }
+umeng-apm = { module = "com.umeng.umsdk:apm", version.ref = "umeng-apm" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+
+# 项目约定插件（由 build-logic 提供，无需版本）
+defthand-android-application = { id = "defthand.android.application" }
+defthand-android-library = { id = "defthand.android.library" }
+defthand-android-library-compose = { id = "defthand.android.library.compose" }
+defthand-android-library-room = { id = "defthand.android.library.room" }
+defthand-hilt = { id = "defthand.hilt" }
+defthand-kotlin-serialization = { id = "defthand.kotlin.serialization" }
+defthand-feature-api = { id = "defthand.feature.api" }
+defthand-feature-impl = { id = "defthand.feature.impl" }
+defthand-stack-core = { id = "defthand.stack.core" }
+defthand-stack-feature = { id = "defthand.stack.feature" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
+# 序列化相关插件
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+# 隐藏 API 访问插件
+remap = { id = "li.songe.remap", version.ref = "remap" }
+
+# 依赖注入相关插件
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+
+# Room 编译插件
+room = { id = "androidx.room", version.ref = "room" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

@@ -1,0 +1,164 @@
+package com.joker.defthand.database
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * 数据库迁移集合。
+ *
+ * 数据库构建时开启了破坏性迁移兜底，但**只提升版本号而不提供迁移会清空整库**：
+ * 订阅索引表 `rule_subs_item` 一旦被清空，订阅列表会变空（订阅正文文件仍在磁盘上但不被索引）。
+ * 因此任何版本提升都必须同时提供对应迁移。
+ *
+ * @author Joker.X
+ */
+
+/**
+ * 2 → 3：快照表增加全保真节点 JSON 列。
+ *
+ * 旧快照没有该列，读取时为 null，页面据此提示「该快照为旧格式，无法试匹配」；
+ * 订阅索引与规则配置表不受影响。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE rule_snapshot ADD COLUMN node_json TEXT")
+    }
+}
+
+/**
+ * 3 → 4：触发记录表增加执行结果与执行耗时列。
+ *
+ * 历史记录只保存成功的动作，因此旧行按成功补齐；耗时没有历史值，按 0 补齐。
+ * 成功率统计以升级后的真实执行结果为准。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE rule_action_log ADD COLUMN success INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE rule_action_log ADD COLUMN cost_ms INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * 6 → 7：步骤表增加会话列。
+ *
+ * 历史步骤没有会话归属，按空值补齐；空值只在按会话回看时被跳过，不影响执行记录本身。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ai_steps ADD COLUMN conversationId TEXT")
+    }
+}
+
+/**
+ * 5 → 6：消息表增加步骤耗时拆分与 Token 用量列。
+ *
+ * 历史消息没有拆分与用量数据，按 0 补齐；总耗时列与执行过程回看不受影响。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ai_messages ADD COLUMN modelMs INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_messages ADD COLUMN actionMs INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_messages ADD COLUMN inputTokens INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_messages ADD COLUMN outputTokens INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_messages ADD COLUMN cachedTokens INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * 4 → 5：新增 AI 会话表与消息表。
+ *
+ * 只建空表，不迁移历史步骤数据：旧 `ai_steps` 每次运行本来只保留最近一次，
+ * 没有回放价值；订阅索引与规则配置表不受影响。
+ *
+ * 表结构必须与 Room 实体逐列一致（含可空性），否则启动时校验失败。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `ai_conversations` (
+                `id` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                `pinnedAt` INTEGER,
+                `status` INTEGER NOT NULL,
+                `preview` TEXT NOT NULL,
+                `messageCount` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `ai_messages` (
+                `id` TEXT NOT NULL,
+                `conversationId` TEXT NOT NULL,
+                `seq` INTEGER NOT NULL,
+                `role` INTEGER NOT NULL,
+                `kind` INTEGER NOT NULL,
+                `content` TEXT NOT NULL,
+                `reasoning` TEXT,
+                `status` INTEGER NOT NULL,
+                `stepIndex` INTEGER,
+                `action` TEXT,
+                `result` TEXT,
+                `success` INTEGER,
+                `imagePath` TEXT,
+                `tokenCount` INTEGER NOT NULL,
+                `durationMs` INTEGER NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_ai_messages_conversationId` " +
+                "ON `ai_messages` (`conversationId`)"
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_ai_messages_conversationId_seq` " +
+                "ON `ai_messages` (`conversationId`, `seq`)"
+        )
+    }
+}
+
+/**
+ * 7 → 8：不提供迁移。
+ *
+ * 版本 8 按新版消息模型重建 AI 会话表与消息表（字段、外键与索引全部变化），
+ * 开发阶段按破坏性迁移处理：不写历史迁移脚本，由 `fallbackToDestructiveMigration`
+ * 在升级时重建数据库。旧会话与消息数据不保留。
+ */
+
+/**
+ * 8 → 9：端侧模型补思考能力与思考开关列。
+ *
+ * 思考能力与 Agent 能力由后端能力声明决定，旧行按不支持补齐；
+ * 思考开关默认关闭、预算 2048，与全局「默认开启深度思考」的默认值一致。
+ * 其余 AI 数据（会话、消息、模型清单）保持不变。
+ *
+ * @author Joker.X
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ai_local_model ADD COLUMN supportThinking INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_local_model ADD COLUMN supportAgent INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_local_model_config ADD COLUMN thinkingEnabled INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE ai_local_model_config ADD COLUMN thinkingBudget INTEGER NOT NULL DEFAULT 2048")
+    }
+}
+
+/** 全部迁移，供数据库构建时注册。 */
+val AppDatabaseMigrations =
+    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9)

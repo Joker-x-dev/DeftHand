@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="workspace_sidebar_record_market">录制市场</string>
+<string name="workspace_sidebar_my_publish">我的发布</string>
+<string name="workspace_sidebar_favorite">我的收藏</string>
+<string name="ai_conversation_new">新建</string>
+<string name="workspace_sidebar_triggers">触发记录</string>
+<string name="workspace_sidebar_rule_market">规则市场</string>
+<string name="workspace_sidebar_apps">应用列表</string>
+<string name="ai_conversation_empty">还没有对话</string>
+<string name="ai_conversation_rename">重命名</string>
+<string name="ai_conversation_unpin">取消置顶</string>
+<string name="ai_conversation_pin">置顶</string>
+<string name="ai_conversation_delete">删除</string>
+<string name="ai_conversation_rename_title">重命名对话</string>
+<string name="ai_conversation_rename_field">标题</string>
+<string name="ai_conversation_delete_title">删除对话</string>
+<string name="ai_conversation_delete_summary">删除后该对话的消息与截图会一并清除，且无法恢复。</string>
+<string name="ai_conversation_cancel">取消</string>
+<string name="workspace_sidebar_models">模型管理</string>
+<string name="workspace_sidebar_schedule">定时任务</string>
+<string name="workspace_sidebar_memory">记忆</string>
+<string name="workspace_sidebar_skills">技能</string>
+<string name="workspace_sidebar_browser">浏览器</string>
+<string name="workspace_sidebar_planned">规划中</string>
+<string name="workspace_sidebar_planned_hint">该入口仍在规划中，暂未开放</string>
+<string name="workspace_sidebar_settings">设置</string>
+<string name="workspace_sidebar_search">搜索</string>
+<string name="me_not_logged_in">未登录</string>
+<string name="workspace_sidebar_permission">权限中心</string>
+<string name="workspace_open_menu">打开菜单</string>
+<string name="workspace_mode_ai">AI模式</string>
+<string name="workspace_mode_ai_desc">AI 规划并执行</string>
+<string name="workspace_mode_rule">规则模式</string>
+<string name="workspace_mode_rule_desc">订阅与条件-动作规则</string>
+<string name="workspace_mode_record">录制模式</string>
+<string name="workspace_mode_record_desc">录一遍操作存成宏</string>
+</resources>

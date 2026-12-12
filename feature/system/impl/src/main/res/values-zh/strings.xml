@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 权限中心补充权限项状态文案 -->
+    <string name="impl_permission_status_available">已授权</string>
+    <string name="impl_permission_status_missing">未授权</string>
+    <string name="impl_permission_status_warning">需处理</string>
+    <string name="impl_permission_status_disabled">已停用</string>
+    <!-- 权限中心补充权限项名称与用途说明 -->
+    <string name="impl_permission_health_calendar_title">日历访问</string>
+    <string name="impl_permission_health_calendar_summary">读取已有日程并创建、修改事件与提醒，供日历工具调用。</string>
+    <string name="impl_permission_health_dnd_title">勿扰访问</string>
+    <string name="impl_permission_health_dnd_summary">在普通权限下切换静音、振动与响铃模式。</string>
+    <string name="impl_permission_health_location_title">位置权限</string>
+    <string name="impl_permission_health_location_summary">读取设备最后一次定位结果，供 get_current_location 工具调用。</string>
+    <string name="impl_permission_health_usage_title">使用情况访问</string>
+    <string name="impl_permission_health_usage_summary">读取最近打开的应用与前台使用时长，用于应用使用统计。</string>
+    <string name="impl_permission_health_notification_listener_title">通知使用权</string>
+    <string name="impl_permission_health_notification_listener_summary">读取通知历史用于检索；与通知权限是两项不同的授权。</string>
+    <string name="impl_permission_health_notification_listener_label">妙手通知读取</string>
+    <string name="impl_permission_health_background_title">后台运行</string>
+    <string name="impl_permission_health_background_summary">允许应用在后台持续运行，Agent 任务不会因省电策略被中断。</string>
+    <string name="impl_permission_health_local_network_title">本地网络</string>
+    <string name="impl_permission_health_local_network_summary">发现并连接同一局域网内的设备与服务。</string>
+    <string name="impl_permission_health_settings_unavailable">无法打开系统设置页面，请手动前往系统设置授权。</string>
+</resources>

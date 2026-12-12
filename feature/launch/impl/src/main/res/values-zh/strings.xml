@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_skip">跳过</string>
+    <string name="guide_start_experience">开始体验</string>
+    <string name="guide_continue">继续</string>
+    <string name="guide_page_1_title">说一句，妙手替你点完</string>
+    <string name="guide_page_1_desc">想做什么说一句，看屏幕、拆步骤、替你点完。模型就在手机里跑，断网也能用，屏幕内容不上传。</string>
+    <string name="guide_page_2_title">界面一变，规则就接手</string>
+    <string name="guide_page_2_desc">弹窗、重复提醒，冒出来就自动处理。条件动作自己搭，也能直接套用别人写好的规则。</string>
+    <string name="guide_page_3_title">录一遍，以后不用再点</string>
+    <string name="guide_page_3_desc">任意 App 里录下点击和滑动，存好就能反复回放。快慢可调，每一步点在哪都看得见。</string>
+    <string name="guide_page_4_title">别人调好的，拿来就用</string>
+    <string name="guide_page_4_desc">市场里有别人调好的录制和规则，看中就直接加上。自己调顺手的，也能分享出去。</string>
+</resources>

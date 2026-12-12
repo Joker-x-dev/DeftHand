@@ -1,0 +1,319 @@
+package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
+
+import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettings
+import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSource
+import com.joker.defthand.feature.ai.api.model.AiBrowserSessionKeys
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
+import com.joker.defthand.feature.ai.api.model.agent.ToolCall
+import com.joker.defthand.feature.ai.api.model.agent.ToolExecutor
+import com.joker.defthand.feature.ai.api.model.agent.ToolResult
+import com.joker.defthand.feature.ai.api.repository.AiWebToolSettingsRepository
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunStream
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistry
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolRequirementRegistry
+import com.joker.defthand.feature.ai.impl.runtime.skill.SkillGitHubDiscovery
+import com.joker.defthand.feature.ai.impl.runtime.skill.SkillGitHubTransport
+import com.joker.defthand.feature.ai.impl.runtime.skill.SkillHttpResponse
+import com.joker.defthand.feature.ai.impl.runtime.skill.SkillPackageInstaller
+import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentProfileRepository
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentActivityRegistry
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentConcurrencyGate
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentExecutor
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileCatalog
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileToolHandler
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunToolHandler
+import com.joker.defthand.feature.ai.impl.runtime.web.AgentWebRuntime
+import java.io.File
+import java.nio.file.Files
+import javax.inject.Provider
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import org.junit.Test
+import com.joker.defthand.feature.ai.impl.runtime.skill.SkillArchiveDownloader
+
+/**
+ * 工具执行层装配测试。
+ *
+ * 核对已接入执行器的工具名集合、需求注册表登记与模型工具目录三者一致：
+ * 执行器新增或改名时必须同步登记与目录声明，避免模型看到工具却执行不了。
+ *
+ * @author Joker.X
+ */
+class AgentToolExecutorAssemblyTest {
+
+    /** 已接入执行层的工具名集合。 */
+    private val expected = setOf(
+        "observe_screen",
+        "ask_explorer",
+        "release_gui",
+        "tap",
+        "tap_area",
+        "tap_element",
+        "click_sequence",
+        "long_press",
+        "long_press_element",
+        "swipe",
+        "scroll",
+        "scroll_element",
+        "type_text",
+        "set_clipboard",
+        "get_clipboard",
+        "press_key",
+        "wait",
+        "wait_for_text",
+        "wait_for_package",
+        "open_system_panel",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "stat_file",
+        "list_directory",
+        "glob_files",
+        "grep_files",
+        "read_image",
+        "memory_get",
+        "memory_write",
+        "get_setting",
+        "set_setting",
+        "get_device_state",
+        "set_device_state",
+        "app_state_control",
+        "get_current_context",
+        "get_display_state",
+        "set_brightness",
+        "set_screen_timeout",
+        "set_do_not_disturb",
+        "set_volume",
+        "set_sound_mode",
+        "get_sound_state",
+        "get_logcat",
+        "device_status",
+        "network_info",
+        "inspect_app",
+        "top_memory_apps",
+        "top_storage_apps",
+        "media_control",
+        "get_flashlight",
+        "set_flashlight",
+        "search_apps",
+        "launch_app",
+        "open_uri",
+        "set_alarm",
+        "set_timer",
+        "list_alarms",
+        "list_active_timers",
+        "skills_list",
+        "skills_read",
+        "skills_read_resource",
+        "skills_list_curated",
+        "subagent_run",
+        "subagent_profile",
+        "web_search",
+        "fetch_url",
+        "browser_use",
+        // 补齐的 14 个工具
+        "present_to_user",
+        "get_hotspot",
+        "set_hotspot",
+        "wifi_credentials",
+        "read_sms_code",
+        "get_device_environment",
+        "get_current_location",
+        "app_usage_summary",
+        "recent_app_activity",
+        "get_health_summary",
+        "recent_notifications",
+        "search_notification_history",
+        "skills_inspect_github",
+        "skills_install_from_github",
+    )
+
+    /** 网页工具设置数据源假实现，装配测试不读写真实存储。 */
+    private object FakeWebToolSettingsStore : AiWebToolSettingsStoreDataSource {
+
+        override suspend fun readSettings(): AiWebToolSettings? = null
+
+        override suspend fun writeSettings(settings: AiWebToolSettings): Result<Unit> = Result.success(Unit)
+    }
+
+    /**
+     * 构造测试用聚合器。
+     *
+     * @param registry 工具需求注册表
+     * @param sandbox 文件访问沙箱
+     * @return 工具执行聚合器
+     * @author Joker.X
+     */
+    private fun dispatcher(
+        registry: DefaultAgentToolRequirementRegistry,
+        sandbox: AgentFileSandbox,
+    ): AgentToolDispatcher {
+        val webSettings = AiWebToolSettingsRepository(FakeWebToolSettingsStore)
+        val webRuntime = AgentWebRuntime()
+        return AgentToolExecutorModule.provideAgentToolDispatcher(
+        registry = registry,
+        gateway = FakeAgentToolActionGateway(),
+        verifier = AgentToolTargetVerifier { _, _ -> AgentToolTargetVerdict.Proceed },
+        observations = AgentToolObservationStore(),
+        screenObservation = FakeAgentScreenObservationSource(),
+        privilegeRunner = FakeAgentPrivilegeCommandRunner(),
+        deviceFacts = FakeAgentDeviceFacts(),
+        fileSandbox = sandbox,
+        imageAttachment = FakeAgentImageAttachmentSource(),
+        memory = AgentMemoryRepository(FakeAgentMemoryStore()),
+        appController = FakeAgentAppController(),
+        clock = FakeAgentClockController(),
+        skills = FakeAgentSkillSource(),
+        // 子代理工具只核对装配结果，执行器在此不参与运行。
+        subagentRun = subagentRunHandler(registry),
+        subagentProfile = subagentProfileHandler(),
+        // 网页工具只核对装配结果，浏览器会话在装配测试中不会被创建。
+        webSearch = WebSearchToolHandler(webRuntime, webSettings),
+        fetchUrl = FetchUrlToolHandler(webRuntime, webSettings),
+        browserUse = BrowserUseToolHandler(
+            sessionProvider = { error("装配测试不创建浏览器会话") },
+            sessionKeyProvider = { AiBrowserSessionKeys.MANUAL },
+            settingsRepository = webSettings,
+        ),
+        // 外部工具由 MCP 服务器在运行期登记，装配测试使用空注册表。
+        dynamicTools = AgentDynamicToolRegistry(registry),
+        // 通知与技能安装只核对装配结果，网络与文件系统在装配测试中不会被访问。
+        notificationRepository = PrivilegeAgentNotificationRepository(FakeAgentPrivilegeCommandRunner()),
+        skillDiscovery = SkillGitHubDiscovery(FakeSkillGitHubTransport()),
+        skillDownloader = FakeSkillGitHubTransport(),
+        skillInstaller = SkillPackageInstaller(
+            root = Files.createTempDirectory("skills-temp").toFile(),
+            builtinSkillIds = { emptySet() },
+        ),
+        skillWorkspace = FakeSkillInstallWorkspace(),
+        displayHandover = FakeAgentDisplayHandover(),
+    )
+    }
+
+    /**
+     * 构造装配测试用的子代理派发工具。
+     *
+     * @param registry 工具需求注册表
+     * @return 派发工具执行器
+     * @author Joker.X
+     */
+    private fun subagentRunHandler(
+        registry: DefaultAgentToolRequirementRegistry,
+    ): SubagentRunToolHandler {
+        val profiles = FakeSubagentProfileRepository()
+        val executor = SubagentExecutor(
+            runStream = AgentRunStream { emptyFlow() },
+            toolCatalog = DefaultAgentToolCatalog(registry, DefaultAgentToolCatalog.defaultSections()),
+            profileCatalog = SubagentProfileCatalog(profiles),
+            runContextHolder = SubagentRunContextHolder(),
+            activities = SubagentActivityRegistry(),
+            concurrencyGate = SubagentConcurrencyGate(),
+            baseToolExecutor = Provider { ToolExecutor { ToolResult(content = "{}") } },
+        )
+        return SubagentRunToolHandler(executor)
+    }
+
+    /**
+     * 构造装配测试用的子代理档案管理工具。
+     *
+     * @return 档案管理工具执行器
+     * @author Joker.X
+     */
+    private fun subagentProfileHandler(): SubagentProfileToolHandler {
+        val profiles = FakeSubagentProfileRepository()
+        return SubagentProfileToolHandler(profiles, SubagentProfileCatalog(profiles))
+    }
+
+    /**
+     * 创建测试用文件沙箱。
+     *
+     * @return 以临时目录为根目录的文件沙箱
+     * @author Joker.X
+     */
+    private fun newSandbox(): AgentFileSandbox {
+        val root = Files.createTempDirectory("agent-executor-assembly").toFile()
+        root.deleteOnExit()
+        return agentFileSandboxOf(root)
+    }
+
+    /** 已接入工具集合与预期一致。 */
+    @Test
+    fun `已接入工具集合固定`() {
+        val dispatcher = dispatcher(DefaultAgentToolRequirementRegistry(), newSandbox())
+        assertEquals(expected, dispatcher.supportedToolNames)
+    }
+
+    /** 每个已接入工具都已在需求注册表登记。 */
+    @Test
+    fun `已接入工具全部完成登记`() {
+        val registry = DefaultAgentToolRequirementRegistry()
+        expected.forEach { name -> assertNotNull(registry.find(name), name) }
+    }
+
+    /** 已接入工具全部进入模型工具目录。 */
+    @Test
+    fun `已接入工具全部进入工具目录`() {
+        val registry = DefaultAgentToolRequirementRegistry()
+        val catalog = DefaultAgentToolCatalog(registry, DefaultAgentToolCatalog.defaultSections())
+        val options = AgentToolCatalogOptions(
+            terminalTools = true,
+            deviceSensitiveReadTools = true,
+            deviceSensitiveActionTools = true,
+            skillGitHubDiscovery = true,
+            skillGitHubInstall = true,
+            memoryTools = true,
+        )
+        val published = catalog
+            .descriptors(
+                capabilities = AgentToolCapabilities(rootAvailable = true),
+                options = options,
+            )
+            .filter { descriptor -> descriptor.enabled }
+            .mapTo(mutableSetOf()) { descriptor -> descriptor.name }
+        assertTrue(published.containsAll(expected), published.toString())
+    }
+
+    /** 没有小窗会话时 present_to_user 返回虚拟屏不可用，而不是假装成功。 */
+    @Test
+    fun `present_to_user 无会话时返回虚拟屏不可用`() = runBlocking {
+        val dispatcher = dispatcher(DefaultAgentToolRequirementRegistry(), newSandbox())
+        val result = dispatcher.dispatch(
+            ToolCall(id = "call-1", name = "present_to_user", argumentsJson = "{}"),
+        )
+        val payload = result.payload()
+        assertEquals(
+            AgentToolErrorCodes.VIRTUAL_DISPLAY_UNAVAILABLE,
+            payload["code"]?.jsonPrimitive?.content,
+        )
+    }
+}
+
+/** 测试用技能安装工作区，使用 JVM 临时目录。 */
+private class FakeSkillInstallWorkspace : AgentSkillInstallWorkspace {
+    override fun tempDirectory(): File = Files.createTempDirectory("skill-github").toFile()
+}
+
+/** 测试用虚拟屏会话移交假实现，装配测试不建立真实小窗。 */
+private class FakeAgentDisplayHandover : AgentDisplayHandover {
+    override fun isSessionActive(): Boolean = false
+
+    override suspend fun targetPackage(): String? = null
+
+    override suspend fun releaseSession() = Unit
+}
+
+/** 测试用 GitHub 传输假实现，不访问网络。 */
+private class FakeSkillGitHubTransport : SkillGitHubTransport, com.joker.defthand.feature.ai.impl.runtime.skill.SkillArchiveDownloader {
+    override fun get(url: String): Result<SkillHttpResponse> =
+        Result.success(SkillHttpResponse(code = 200, body = "{}"))
+
+    override fun download(owner: String, repository: String, ref: String, destination: File): Result<Unit> =
+        Result.failure(IllegalStateException("装配测试不下载技能包"))
+}

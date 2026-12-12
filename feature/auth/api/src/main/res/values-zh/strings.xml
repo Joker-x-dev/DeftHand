@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="login_success">登录成功</string>
+<string name="reset_password_success">密码已重置</string>
+<string name="login_failed">登录失败</string>
+<string name="login_cancelled">已取消登录</string>
+<string name="third_party_login_only_qq">当前仅支持 QQ 登录</string>
+<string name="register_success">注册成功</string>
+<string name="welcome_login">欢迎登录</string>
+<string name="password_hint">密码</string>
+<string name="login_agreement_prefix">登录即代表您已阅读并同意</string>
+<string name="auth_login">登录</string>
+<string name="go_register">去注册</string>
+<string name="forgot_password">忘记密码</string>
+<string name="sms_not_available">收不到验证码？</string>
+<string name="use_third_party_login">使用其他方式登录</string>
+<string name="sms_login">邮箱验证码登录</string>
+<string name="account_login">账号密码登录</string>
+<string name="other_login_methods">其他登录方式</string>
+<string name="alipay">支付宝</string>
+<string name="reset_password">找回密码</string>
+<string name="set_new_password">设置新密码</string>
+<string name="confirm_new_password">确认新密码</string>
+<string name="reset_password_tip">密码需为 6-20 位字符</string>
+<string name="reset_password_action">重置密码</string>
+<string name="welcome_register">欢迎注册</string>
+<string name="set_password">设置密码</string>
+<string name="confirm_password">确认密码</string>
+<string name="register_agreement_prefix">注册即代表您已阅读并同意</string>
+<string name="register">注册</string>
+<string name="have_account">已有账号？</string>
+<string name="go_login">去登录</string>
+<string name="security_verification">安全验证</string>
+<string name="complete_verification">确认</string>
+<string name="image_captcha_hint">请输入验证码</string>
+<string name="image_captcha_description">图形验证码</string>
+<string name="refresh_captcha">点击刷新</string>
+<string name="user_agreement">用户协议</string>
+<string name="and">和</string>
+<string name="privacy_policy">隐私政策</string>
+<string name="verification_code_countdown_format">%1$d秒</string>
+<string name="get_verification_code">获取验证码</string>
+</resources>

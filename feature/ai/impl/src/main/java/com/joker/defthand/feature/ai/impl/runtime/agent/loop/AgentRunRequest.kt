@@ -1,0 +1,81 @@
+package com.joker.defthand.feature.ai.impl.runtime.agent.loop
+
+import com.joker.defthand.feature.ai.api.model.agent.AgentContextSnapshot
+import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
+import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
+import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
+import com.joker.defthand.feature.ai.api.model.agent.ModelImage
+import com.joker.defthand.feature.ai.api.model.agent.ModelResponse
+import com.joker.defthand.feature.ai.api.model.agent.ToolExecutor
+import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptExtensions
+
+/**
+ * 单次 Agent 运行的输入。
+ *
+ * 把模型配置、设备能力、工具执行器与运行控制收敛为一次调用的完整参数：循环不读取偏好存储、
+ * 不创建设备能力快照，也不感知工具实现，全部由调用方组装后传入。
+ *
+ * [snapshot] 与 [history] 用于恢复既有会话，二者择一：提供快照时按快照恢复消息与轮次计数，
+ * 提供历史时逐条追加。两者同时提供会造成消息重复。
+ *
+ * [toolExecutor] 由调用方按当前可执行能力注入；[capabilities] 是工具目录发布的唯一依据，
+ * 与执行器能力不一致时，目录可能发布无法执行的工具。
+ *
+ * @param config 本次运行的模型配置
+ * @param prompt 用户当前请求
+ * @param capabilities 本次运行的设备能力快照
+ * @param toolExecutor 工具执行入口
+ * @param runControl 运行控制入口
+ * @param images 当前请求附带的图片
+ * @param history 此前的会话消息
+ * @param snapshot 恢复用的上下文快照
+ * @param catalogOptions 工具目录开关与单工具禁用集合
+ * @param extensions 系统提示扩展段落集合
+ * @param approvalPolicy 工具审批策略
+ * @param steering 补充指令读取入口
+ * @param capabilitiesProvider 设备能力刷新入口，返回值与当前快照不同时按新能力重建系统提示与工具目录
+ * @param operationId 运行操作标识，为空时由循环生成
+ * @param sessionId Provider 会话标识，为空时取 [operationId]
+ * @param maxRounds 允许的模型请求轮次上限，小于等于 0 表示不限制
+ * @param parallelToolCalls 是否允许同一轮内并行执行互不依赖的工具调用
+ * @param onCompleted 运行正常结束时交付最终结果
+ * @param taskVerifyEnabled 是否在自动化运行结束前执行完成校验
+ * @author Joker.X
+ */
+internal data class AgentRunRequest(
+    val config: ModelConfig,
+    val prompt: String,
+    val capabilities: AgentToolCapabilities,
+    val toolExecutor: ToolExecutor,
+    val runControl: AgentRunControl,
+    val images: List<ModelImage> = emptyList(),
+    val history: List<ConversationMessage> = emptyList(),
+    val snapshot: AgentContextSnapshot? = null,
+    val catalogOptions: AgentToolCatalogOptions = AgentToolCatalogOptions(),
+    val extensions: AgentPromptExtensions = AgentPromptExtensions.EMPTY,
+    val approvalPolicy: AgentToolApprovalPolicy = AgentToolApprovalPolicy.NO_APPROVAL,
+    val steering: AgentSteeringSource? = null,
+    val capabilitiesProvider: (() -> AgentToolCapabilities)? = null,
+    val operationId: String = "",
+    val sessionId: String = operationId,
+    val maxRounds: Int = DEFAULT_MAX_ROUNDS,
+    val parallelToolCalls: Boolean = false,
+    /** 是否为纯压缩运行：跳过模型请求，直接执行压缩并结束。 */
+    val compactOnly: Boolean = false,
+
+    /** 是否在每次工具执行后保存一张操作截图；关闭时不采集、不写盘。 */
+    val recordScreenshots: Boolean = true,
+    val onCompleted: (ModelResponse.Text) -> Unit = {},
+
+    /** 是否在自动化运行结束前执行完成校验；纯聊天不触发。 */
+    val taskVerifyEnabled: Boolean = false,
+) {
+
+    companion object {
+
+        /** 默认模型请求轮次上限，超出后终止运行并保留已完成的工具结果。 */
+        const val DEFAULT_MAX_ROUNDS = 64
+    }
+}

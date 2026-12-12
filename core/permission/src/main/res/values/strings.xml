@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="permission_dialog_title">Missing permissions</string>
+    <string name="permission_capability_required">Required</string>
+    <string name="permission_capability_optional">Optional</string>
+    <string name="permission_capability_ready">Ready</string>
+    <string name="permission_capability_missing">Not enabled</string>
+    <string name="permission_action_grant_continue">Enable and continue</string>
+    <string name="permission_action_manage">Permission center</string>
+    <string name="permission_runtime_name_app_list">App list permission</string>
+    <string name="permission_runtime_name_notification">Notification permission</string>
+    <string name="permission_runtime_no_activity">No Activity is available to request permissions.</string>
+    <string name="permission_runtime_denied">%1$s was not granted.</string>
+    <string name="permission_runtime_denied_forever">%1$s is permanently denied. Grant it in system settings.</string>
+</resources>

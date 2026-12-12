@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="privilege_wireless_requires_android11">无线调试需要 Android 11 及以上</string>
+<string name="privilege_wireless_searching">正在查找配对服务…</string>
+<string name="privilege_wireless_pairing_service_not_found">未找到配对服务，请先在系统「无线调试」里点击「使用配对码配对设备」后重试</string>
+<string name="privilege_wireless_pair_title">无线调试配对</string>
+<string name="privilege_wireless_pair_summary">在系统「无线调试」里点「使用配对码配对设备」，把显示的 6 位配对码填到这里。</string>
+<string name="privilege_wireless_pair_code_label">配对码</string>
+<string name="privilege_wireless_pair_failed">配对失败：%1$s</string>
+<string name="privilege_wireless_connect_service_not_found">未找到无线调试连接服务，请确认无线调试已开启</string>
+<string name="privilege_adb_copied">命令已复制</string>
+<string name="nav_settings">设置</string>
+<string-array name="settings_theme_items">
+        <item>跟随系统</item>
+        <item>浅色</item>
+        <item>深色</item>
+        <item>动态跟随系统</item>
+        <item>动态浅色</item>
+        <item>动态深色</item>
+    </string-array>
+    <string-array name="settings_key_color_items">
+        <item>默认</item>
+        <item>紫色</item>
+        <item>蓝色</item>
+        <item>橙色</item>
+    </string-array>
+    <string-array name="settings_palette_style_items">
+        <item>TonalSpot（色调点缀）</item>
+        <item>Neutral（中性）</item>
+        <item>Vibrant（鲜艳）</item>
+    </string-array>
+    <string-array name="settings_color_spec_items">
+        <item>Spec2021（2021 规范）</item>
+        <item>Spec2025（2025 规范）</item>
+    </string-array>
+<!-- ===================== 规则模块 ===================== -->
+    <!-- 通用水话与动作 -->
+    <!-- 服务状态与执行通道 -->
+    <!-- 规则首页 -->
+    <!-- 工作模式 -->
+    <!-- 订阅列表 -->
+    <!-- 订阅详情 -->
+    <!-- 规则组列表 -->
+    <!-- 规则组详情 -->
+    <!-- 规则编辑 -->
+    <!-- 编辑动作名称 -->
+    <!-- 匹配运算符 -->
+    <!-- 按应用管理 -->
+    <!-- 触发记录 -->
+    <!-- 规则设置 -->
+    <string name="system_privilege_root_probing">正在检测 Root 权限...</string>
+<string name="settings_theme">主题</string>
+<string name="settings_color">取色</string>
+<string name="settings_material">材质</string>
+<string name="settings_debug">调试</string>
+<string name="settings_theme_mode">主题模式</string>
+<string name="settings_theme_mode_summary">选择系统、浅色、深色或动态颜色模式</string>
+<string name="settings_key_color">主色</string>
+<string name="settings_key_color_summary">选择动态主题的主色</string>
+<string name="settings_palette_style">调色板样式</string>
+<string name="settings_palette_style_summary">选择动态颜色的调色板样式</string>
+<string name="settings_color_spec">颜色规范</string>
+<string name="settings_color_spec_summary">选择动态颜色的颜色规范</string>
+<string name="settings_fps">显示帧率监控</string>
+<string name="settings_fps_summary">显示实时帧率和低帧率数据</string>
+<string name="settings_squircle">平滑圆角</string>
+<string name="settings_squircle_summary">用超椭圆圆角代替圆弧圆角</string>
+<string name="settings_blur">材质与模糊</string>
+<string name="settings_blur_summary">COUI 17 的模糊栏、面板、菜单与按钮</string>
+<string name="settings_haptic">滚动边缘触感</string>
+<string name="settings_haptic_summary">列表滚到尽头时振动</string>
+<string name="settings_background">后台</string>
+<string name="settings_background_resident">后台常驻</string>
+<string name="settings_background_resident_summary">被系统或最近任务结束后自动恢复服务；关闭后结束运行即彻底停止</string>
+<string name="settings_about_summary">应用信息、开发者与项目资源</string>
+    <string name="settings_composer_states">输入区形态</string>
+    <string name="settings_composer_states_summary">调试：查看 AI 输入区的各种形态</string>
+<string name="update_check">检查更新</string>
+<string name="update_check_summary">手动检查是否有新版本</string>
+<string name="system_permission_title">权限中心</string>
+<string name="permission_center_section_exec">执行能力</string>
+<string name="permission_center_a11y_on">已开启</string>
+<string name="permission_center_a11y_off">未开启</string>
+<string name="permission_center_privilege_on">已连接</string>
+<string name="permission_center_privilege_off">未连接</string>
+<string name="permission_center_app_list_on">已授予</string>
+<string name="permission_center_app_list_off">未授予</string>
+<string name="permission_center_section_assist">辅助能力</string>
+<string name="permission_center_overlay_on">已授予</string>
+<string name="permission_center_overlay_off">未授予</string>
+<string name="permission_center_notify_on">已开启</string>
+<string name="permission_center_notify_off">未开启</string>
+<string name="permission_center_a11y_guide_title">开启无障碍权限</string>
+<string name="permission_center_a11y_guide_summary">在系统设置里打开妙手，妙手才能读取屏幕并替你点击。</string>
+<string name="permission_center_a11y_guide_step1">点击下方「去系统设置」</string>
+<string name="permission_center_a11y_guide_step2">在「已下载的应用」里找到「妙手」，打开开关</string>
+<string name="permission_center_a11y_guide_step3">返回妙手，状态会变成已开启</string>
+<string name="permission_center_a11y_action_go">去系统设置</string>
+<string name="privilege_wireless_step_enable_title">打开无线调试</string>
+<string name="privilege_wireless_step_enable_summary">在系统「开发者选项」里打开「无线调试」</string>
+<string name="privilege_wireless_action_settings">去设置</string>
+<string name="privilege_wireless_step_pair_title">获取配对码</string>
+<string name="privilege_wireless_step_pair_summary">点「使用配对码配对设备」，记下 6 位配对码</string>
+<string name="privilege_wireless_step_connect_title">配对并连接</string>
+<string name="privilege_wireless_step_connect_summary">回到妙手，输入配对码完成配对与连接</string>
+<string name="privilege_wireless_action_pair">去配对</string>
+<string name="privilege_wireless_paired">无线调试已配对</string>
+<string name="privilege_wireless_unpaired">无线调试未配对</string>
+<string name="privilege_tab_wireless">无线调试</string>
+<string name="privilege_tab_adb">电脑 ADB</string>
+<string name="privilege_tab_root">Root</string>
+<string name="privilege_page_title">开启高级权限</string>
+<string name="privilege_root_warning_title">请谨慎开启</string>
+<string name="privilege_root_warning_summary">高级权限可以修改系统设置。妙手不会自行获取权限，只有你点「用 Root 开启」后才会请求 Root。</string>
+<string name="privilege_root_status">当前状态：%1$s</string>
+<string name="privilege_root_desc">若设备已 Root，点下方按钮即可用 Root 拉起特权服务。</string>
+<string name="privilege_action_start_root">用 Root 开启</string>
+<string name="privilege_root_detected">已检测到 Root</string>
+<string name="privilege_root_not_detected">未检测到 Root</string>
+<string name="privilege_adb_step_connect_title">连接电脑</string>
+<string name="privilege_adb_step_connect_summary">用数据线连接电脑，并在手机上开启「USB 调试」</string>
+<string name="privilege_adb_step_run_title">执行命令</string>
+<string name="privilege_adb_step_run_summary">在电脑上执行下面的命令启动特权服务</string>
+<string name="privilege_adb_command">启动命令</string>
+<string name="privilege_adb_action_copy">复制命令</string>
+</resources>

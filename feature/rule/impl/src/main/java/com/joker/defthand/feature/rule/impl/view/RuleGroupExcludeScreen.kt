@@ -1,0 +1,240 @@
+package com.joker.defthand.feature.rule.impl.view
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
+import com.joker.defthand.feature.rule.api.R
+import com.joker.defthand.core.designsystem.annotation.ScreenPreview
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
+import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
+import com.joker.defthand.core.ui.component.scaffold.AppScaffold
+import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
+import com.joker.defthand.core.ui.component.search.AppSearchBar
+import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.core.ui.component.state.TriStateSwitch
+import com.joker.defthand.feature.rule.impl.component.SubsPanelEmpty
+import com.joker.defthand.feature.rule.impl.component.SubsPanelHint
+import com.joker.defthand.feature.rule.api.model.RuleExcludeAppRow
+import com.joker.defthand.feature.rule.api.model.RuleExcludePageRow
+import com.joker.defthand.feature.rule.impl.state.RuleGroupExcludeUiState
+import com.joker.defthand.feature.rule.impl.preview.RuleGroupExcludeUiStatePreviewParameterProvider
+import com.joker.defthand.feature.rule.impl.viewmodel.RuleGroupExcludeViewModel
+import com.joker.defthand.feature.rule.api.R as RuleRes
+
+/**
+ * 规则组排除配置页面路由入口
+ *
+ * @param navKey 导航参数
+ * @param viewModel 页面 ViewModel
+ * @author Joker.X
+ */
+@Composable
+fun RuleGroupExcludeRoute(
+    navKey: RuleRoutes.RuleGroupExclude,
+    viewModel: RuleGroupExcludeViewModel = hiltViewModel<
+        RuleGroupExcludeViewModel,
+        RuleGroupExcludeViewModel.Factory,
+        >(
+        creationCallback = { factory -> factory.create(navKey) },
+    ),
+) {
+    // 规则组排除配置与全局规则组的应用搜索关键词。
+    val uiState by viewModel.uiState.collectAsState()
+    val query by viewModel.query.collectAsState()
+
+    RuleGroupExcludeScreen(
+        uiState = uiState,
+        query = query,
+        onQueryChange = viewModel::onQueryChange,
+        onToggleApp = viewModel::onToggleApp,
+        onTogglePage = viewModel::onTogglePage,
+    )
+}
+
+/**
+ * 规则组排除配置页面骨架
+ *
+ * 应用维度使用三态开关控制默认、强制启用与排除；应用规则组额外提供页面级排除。
+ *
+ * @param uiState 页面状态
+ * @param query 搜索关键词
+ * @param onQueryChange 搜索关键词变更回调
+ * @param onToggleApp 应用排除状态切换回调
+ * @param onTogglePage 页面排除状态切换回调
+ * @author Joker.X
+ */
+@Composable
+fun RuleGroupExcludeScreen(
+    uiState: RuleGroupExcludeUiState = RuleGroupExcludeUiState(),
+    query: String = "",
+    onQueryChange: (String) -> Unit = {},
+    onToggleApp: (String) -> Unit = {},
+    onTogglePage: (String) -> Unit = {},
+) {
+    AppScaffold(
+        titleText = stringResource(RuleRes.string.rule_group_exclude_title),
+        subtitle = uiState.title,
+        onBackClick = { navigateBack() },
+        // 全局规则组的候选应用可能很多，搜索栏放在顶部栏底部内容，滚动时吸顶且不会被缺省状态替换
+        topBarBottomContent = {
+            if (uiState.isGlobal) {
+                AppSearchBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    searchHintResId = RuleRes.string.rule_search_app_hint,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SpaceHorizontalMedium)
+                        .padding(bottom = SpaceVerticalSmall),
+                )
+            }
+        },
+        contentShouldConsumePadding = true,
+    ) { paddingValues ->
+        RuleGroupExcludeContent(
+            contentPadding = paddingValues,
+            uiState = uiState,
+            onToggleApp = onToggleApp,
+            onTogglePage = onTogglePage,
+        )
+    }
+}
+
+/**
+ * 规则组排除配置页面内容
+ *
+ * @param contentPadding 页面安全区边距
+ * @param uiState 页面状态
+ * @param onToggleApp 应用排除状态切换回调
+ * @param onTogglePage 页面排除状态切换回调
+ * @author Joker.X
+ */
+@Composable
+private fun RuleGroupExcludeContent(
+    contentPadding: PaddingValues,
+    uiState: RuleGroupExcludeUiState,
+    onToggleApp: (String) -> Unit,
+    onTogglePage: (String) -> Unit,
+) {
+    MiuixPageLazyColumn(contentPadding = contentPadding) {
+        item(key = "exclude-apps-header") {
+            SectionHeading(titleResId = RuleRes.string.rule_group_exclude_section_apps)
+            SubsPanelHint(
+                text = stringResource(
+                    if (uiState.isGlobal) {
+                        RuleRes.string.rule_group_exclude_global_hint
+                    } else {
+                        RuleRes.string.rule_group_exclude_apps_hint
+                    }
+                )
+            )
+        }
+        // 每个应用作为独立列表项，保留 LazyColumn 回收效果
+        items(uiState.apps, key = { it.appId }) { row ->
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                RuleExcludeAppItem(row = row, onToggle = { onToggleApp(row.appId) })
+            }
+        }
+        if (!uiState.isGlobal) {
+            item(key = "exclude-pages-header") {
+                SectionHeading(titleResId = RuleRes.string.rule_group_exclude_section_pages)
+                if (uiState.pages.isNotEmpty()) {
+                    SubsPanelHint(text = stringResource(RuleRes.string.rule_group_exclude_pages_hint))
+                } else {
+                    SubsPanelEmpty(messageResId = RuleRes.string.rule_group_exclude_pages_empty)
+                }
+            }
+            items(uiState.pages, key = { it.activityId }) { row ->
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    RuleExcludePageItem(
+                        row = row,
+                        onToggle = { onTogglePage(row.activityId) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 应用排除条目
+ *
+ * @param row 应用数据
+ * @param onToggle 三态切换回调
+ * @author Joker.X
+ */
+@Composable
+private fun RuleExcludeAppItem(row: RuleExcludeAppRow, onToggle: () -> Unit) {
+    AppBasicComponent(
+        title = row.appName,
+        summary = row.appId,
+        endActions = {
+            TriStateSwitch(state = row.state, onStateChange = { onToggle() })
+        },
+    )
+}
+
+/**
+ * 页面排除条目
+ *
+ * @param row 页面数据
+ * @param onToggle 排除开关回调
+ * @author Joker.X
+ */
+@Composable
+private fun RuleExcludePageItem(row: RuleExcludePageRow, onToggle: () -> Unit) {
+    // 行内只有开关一种操作，左侧不承载点击，整行点按只切换排除状态。
+    AppSwitchPreference(
+        title = row.activityId.substringAfterLast('.'),
+        summary = row.activityId,
+        checked = row.checked,
+        onCheckedChange = { onToggle() },
+    )
+}
+
+/**
+ * 规则组排除配置页面浅色预览
+ *
+ * @author Joker.X
+ */
+@ScreenPreview
+@Composable
+private fun RuleGroupExcludePreview(
+    // 页面状态注入已配置与默认两组输入，避免预览渲染成空白页。
+    @PreviewParameter(RuleGroupExcludeUiStatePreviewParameterProvider::class) uiState: RuleGroupExcludeUiState,
+) {
+    AppTheme {
+        RuleGroupExcludeScreen(uiState = uiState)
+    }
+}
+
+/**
+ * 规则组排除配置页面深色预览
+ *
+ * @author Joker.X
+ */
+@ScreenPreviewDark
+@Composable
+private fun RuleGroupExcludePreviewDark(
+    // 页面状态注入已配置与默认两组输入，避免预览渲染成空白页。
+    @PreviewParameter(RuleGroupExcludeUiStatePreviewParameterProvider::class) uiState: RuleGroupExcludeUiState,
+) {
+    AppTheme(darkTheme = true) {
+        RuleGroupExcludeScreen(uiState = uiState)
+    }
+}

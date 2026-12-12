@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_data_subtitle">No content available</string>
+    <string name="empty_error">Load Failed</string>
+    <string name="empty_error_subtitle">Something went wrong</string>
+    <string name="empty_network">Network Error</string>
+    <string name="empty_network_subtitle">Please check your connection</string>
+    <string name="click_retry">Retry</string>
+    <string name="empty_preview_long_title">This empty-state title is long enough to wrap onto a second line</string>
+    <string name="empty_preview_long_subtitle">This empty-state subtitle is long enough to wrap onto three lines, so the whole text block grows beyond the maximum height and becomes scrollable.</string>
+    <string name="loading">Loading…</string>
+    <string name="load_more_no_more">No More Data</string>
+    <string name="refresh_pull_down">Pull to Refresh</string>
+    <string name="refresh_release">Release to Refresh</string>
+    <string name="refresh_refreshing">Refreshing…</string>
+    <string name="refresh_complete">Refresh Complete</string>
+    <string name="me_quick_share_app">Share app</string>
+    <string name="me_share_text">%1$s — automates taps, rules and on-device AI tasks on Android.\n%2$s</string>
+    <string name="me_share_copied">Share text copied to clipboard</string>
+    <string name="me_share_copy_failed">Unable to share or copy the share text</string>
+    <string name="share_app_title">Share app</string>
+    <string name="share_target_weibo">Weibo</string>
+    <string name="share_target_dingtalk">DingTalk</string>
+    <string name="share_target_xiaohongshu">Xiaohongshu</string>
+    <string name="share_target_twitter">Twitter</string>
+    <string name="share_target_facebook">Facebook</string>
+    <string name="share_target_sms">Messages</string>
+    <string name="share_target_copy">Copy</string>
+    <string name="share_target_more">More</string>
+    <string name="share_target_not_installed">%1$s is not installed. Share text copied</string>
+    <string name="default_avatar">Default avatar</string>
+    <string name="engine_state_enabled">Enabled</string>
+    <string name="engine_state_connected">Connected</string>
+    <string name="engine_state_disconnected">Disconnected</string>
+    <string name="engine_state_unauthorized">Not authorized</string>
+    <string name="engine_state_granted">Granted</string>
+    <string name="tri_state_default">Default</string>
+    <string name="tri_state_enabled">On</string>
+    <string name="tri_state_disabled">Off</string>
+    <string name="system_privilege_shizuku">Shizuku</string>
+    <string name="system_permission_a11y">Accessibility service</string>
+    <string name="system_permission_a11y_summary">Basic capability · read nodes and perform clicks</string>
+    <string name="system_permission_shizuku_summary">Enhanced capability · run through system APIs</string>
+    <string name="record_service_title">Recording service</string>
+    <string name="record_service_summary">Turns on the floating ball so you can record and replay macros over other apps.</string>
+</resources>

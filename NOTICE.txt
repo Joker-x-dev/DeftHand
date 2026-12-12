@@ -1,0 +1,37 @@
+DeftHand (妙手)
+Copyright (C) 2026 Joker.X
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 only.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+License texts:
+  GPL-3.0    LICENSE
+  Apache-2.0 licenses/Apache-2.0.txt
+
+Third-party components:
+  gkd                     GPL-3.0-only  Copyright (C) 2021-2026 lisonge and gkd-kit contributors
+                          https://github.com/gkd-kit/gkd
+  Eta                     GPL-3.0-only  Copyright (C) 2026 Mangi-11
+                          https://github.com/Mangi-11/Eta
+  Mika                    Apache-2.0    Copyright (C) 2026 wangzan101
+                          https://github.com/wangzan101/Mika
+  Google AI Edge Gallery  Apache-2.0    Copyright 2025 Google LLC
+                          https://github.com/google-ai-edge/gallery
+  AndroidX Navigation 3   Apache-2.0    Copyright 2025 The Android Open Source Project
+                          https://cs.android.com/androidx/platform/frameworks/support
+  COUI                    Apache-2.0    https://github.com/suqi8/coui
+  KaTeX fonts             OFL-1.1       https://github.com/KaTeX/KaTeX
+  ratex                   MIT           https://github.com/lisonge/ratex
+
+Modification notice (GPLv3 section 5(a)):
+  This repository contains code derived from gkd and Eta.
+  Modified: 2026-12.

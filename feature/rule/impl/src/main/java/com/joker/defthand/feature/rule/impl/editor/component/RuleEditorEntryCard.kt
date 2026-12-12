@@ -1,0 +1,112 @@
+package com.joker.defthand.feature.rule.impl.editor.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
+import com.joker.defthand.feature.rule.api.R
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.component.AppRow
+import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall as SpaceHorizontalSmallValue
+import com.joker.defthand.core.ui.component.button.CardActionButton
+import com.joker.defthand.core.resource.R as CoreRes
+
+/**
+ * 编辑模式列表条目卡片。
+ *
+ * 编辑模式里各层级的条目（应用 / 规则组 / 规则类别）信息结构一致：前置图标 + 标题 + 摘要 + 右侧动作。
+ * 左侧整行可点进入对应层级，右侧动作由竖分隔线隔开、各自独立响应。统一由本组件渲染，
+ * 避免同类条目在不同页面出现「有的有图标、有的没有」的不一致。
+ *
+ * 每个条目独立成卡并作为列表的独立条目参与懒加载：早期把同一应用下的规则组或整份应用清单
+ * 塞进同一张卡片，会让列表一次性组合全部条目，应用数量多时直接卡住页面。
+ *
+ * @param title 条目标题
+ * @param summary 条目摘要
+ * @param onClick 整行点击回调；为空时行不可点击
+ * @param leadingIcon 前置图标；为空时不展示图标
+ * @param bottomAction 标题下方的附加内容，用于展示状态标记
+ * @param actions 右侧动作区，为空时不画分隔线、只保留左侧点击
+ * @author Joker.X
+ */
+@Composable
+fun RuleEditorEntryCard(
+    title: String,
+    summary: String,
+    onClick: (() -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    bottomAction: (@Composable () -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        // 左侧整行可点，右侧动作属于独立操作，两者之间由竖分隔线隔开；没有动作时不画分隔线。
+        if (actions != null) {
+            AppActionWithDividerPreference(
+                title = title,
+                summary = summary,
+                onClick = onClick,
+                startAction = leadingIcon,
+                trailing = {
+                    // Miuix 的动作区本身没有间距，这里统一补上条目动作之间的间隔
+                    AppRow(
+                        fillMaxWidth = false,
+                        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
+                    ) {
+                        actions()
+                    }
+                },
+                bottomAction = bottomAction,
+            )
+        } else {
+            AppBasicComponent(
+                title = title,
+                summary = summary,
+                startAction = leadingIcon,
+                bottomAction = bottomAction,
+                onClick = onClick,
+            )
+        }
+    }
+}
+
+/**
+ * 列表条目卡片浅色 + 深色预览
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun RuleEditorEntryCardPreview() {
+    AppTheme {
+        AppColumn(
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            padding = SpaceHorizontalMedium,
+        ) {
+            RuleEditorEntryCard(
+                title = "分段广告-首页推荐视频卡片广告",
+                summary = "2 条规则 · 点击右上角关闭",
+                onClick = {},
+                actions = {
+                    CardActionButton(
+                        icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                        contentDescription = null,
+                        onClick = {},
+                    )
+                },
+            )
+            RuleEditorEntryCard(
+                title = "com.dubox.drive",
+                summary = "3 个规则组",
+            )
+        }
+    }
+}

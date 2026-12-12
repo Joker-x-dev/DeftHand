@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_skills_title">技能</string>
+    <string name="ai_skills_section_installed">已安装技能</string>
+    <string name="ai_skills_section_builtin">内置技能</string>
+    <string name="ai_skills_install_entry">安装技能</string>
+    <string name="ai_skills_install">从 GitHub 安装</string>
+    <string name="ai_skills_import_zip">从本地导入</string>
+    <string name="ai_skills_import_replace_title">覆盖安装技能</string>
+    <string name="ai_skills_import_replace_prompt">已存在同名技能「%1$s」，是否覆盖安装？</string>
+    <string name="ai_skills_installed_empty">还没有安装技能</string>
+    <string name="ai_skills_empty">没有可用技能</string>
+    <string name="ai_skills_tag_builtin">内置</string>
+    <string name="ai_skills_tag_installed">已安装</string>
+    <string name="ai_skills_resource_count">资源 %1$d 个</string>
+    <string name="ai_skills_detail_examples">用户常说</string>
+    <string name="ai_skills_detail_body">执行说明</string>
+    <string name="ai_skills_detail_close">关闭</string>
+    <string name="ai_skills_uninstall">卸载</string>
+    <string name="ai_skills_uninstall_title">卸载技能</string>
+    <string name="ai_skills_uninstall_message">卸载「%1$s」？已安装的文件会被删除且无法恢复。</string>
+    <string name="ai_skills_install_title">从 GitHub 安装</string>
+    <string name="ai_skills_install_hint">填写 owner/repo 或 GitHub 链接</string>
+    <string name="ai_skills_install_check">检查</string>
+    <string name="ai_skills_install_cancel">取消</string>
+    <string name="ai_skills_install_action">安装</string>
+    <string name="ai_skills_install_inspecting">正在读取仓库…</string>
+    <string name="ai_skills_install_installing">正在下载并安装…</string>
+    <string name="ai_skills_install_replace_prompt">已存在同名技能「%1$s」，是否覆盖安装？</string>
+    <string name="ai_skills_install_replace">覆盖</string>
+    <string name="ai_skills_install_keep">保留</string>
+    <string name="ai_skills_notice_installed">技能已安装</string>
+    <string name="ai_skills_notice_uninstalled">技能已卸载</string>
+    <string name="ai_skills_notice_failed">操作失败：%1$s</string>
+    <string name="ai_settings_skills">技能</string>
+    <string name="ai_settings_skills_summary">管理内置与已安装技能，可启停或卸载</string>
+</resources>

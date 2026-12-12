@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- 录制悬浮球与面板窗口：悬浮球与宏管理面板 -->
+        <service
+            android:name="com.joker.defthand.feature.record.impl.service.RecordOverlayWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show the recording floating ball and macro panel above other apps" />
+        </service>
+
+        <!-- 宏悬浮按键窗口：每个已启用宏一个按键，纵向堆叠 -->
+        <service
+            android:name="com.joker.defthand.feature.record.impl.service.RecordMacroButtonWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show floating trigger buttons for enabled recording macros above other apps" />
+        </service>
+
+        <!-- 操作轨迹：在录制与回放时绘制编号轨迹标记 -->
+        <service
+            android:name="com.joker.defthand.feature.record.impl.service.RecordTrackOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Draw numbered marks of recorded operations above other apps" />
+        </service>
+
+        <!-- 录制条：录制中展示时长与保存操作，点保存后原地切换为保存面板 -->
+        <service
+            android:name="com.joker.defthand.feature.record.impl.service.RecordCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show the recording bar and save panel above other apps while recording" />
+        </service>
+
+    </application>
+
+</manifest>

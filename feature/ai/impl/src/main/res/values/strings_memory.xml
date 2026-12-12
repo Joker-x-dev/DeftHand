@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_memory_title">Memory</string>
+    <string name="ai_memory_clear_all">Clear all memory</string>
+    <string name="ai_memory_clear_all_summary">Every scope loses its memory content. This cannot be undone.</string>
+    <string name="ai_memory_clear_all_action">Clear all</string>
+    <string name="ai_memory_delete_scope">Delete memory</string>
+    <string name="ai_memory_delete_scope_summary">Delete all memory of “%1$s”? This cannot be undone.</string>
+    <string name="ai_memory_delete_action">Delete</string>
+    <string name="ai_memory_cancel">Cancel</string>
+    <string name="ai_memory_acknowledge">OK</string>
+    <string name="ai_memory_retry">Retry</string>
+    <string name="ai_memory_scope_global">Global memory</string>
+    <string name="ai_memory_scope_session">Session %1$s</string>
+    <string name="ai_memory_scope_namespace">Namespace %1$s</string>
+    <string name="ai_memory_group_global">Global</string>
+    <string name="ai_memory_group_session">Sessions</string>
+    <string name="ai_memory_group_namespace">Namespaces</string>
+    <plurals name="ai_memory_entry_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <string name="ai_memory_usage">%1$s / %2$s</string>
+    <string name="ai_memory_mode_preview">Preview</string>
+    <string name="ai_memory_mode_edit">Edit</string>
+    <string name="ai_memory_empty_title">No memory yet</string>
+    <string name="ai_memory_empty_summary">Tap to record preferences and facts that should survive across sessions.</string>
+    <string name="ai_memory_editor_placeholder">Preferences, long-term facts, conventions…</string>
+    <string name="ai_memory_save">Save</string>
+    <string name="ai_memory_saving">Saving…</string>
+    <string name="ai_memory_discard">Discard</string>
+    <string name="ai_memory_dirty">Unsaved changes</string>
+    <string name="ai_memory_over_limit">Exceeds the size limit</string>
+    <string name="ai_memory_saved">Memory saved</string>
+    <string name="ai_memory_cleared">Memory cleared</string>
+    <string name="ai_memory_deleted">Memory deleted</string>
+    <string name="ai_memory_conflict">Memory changed elsewhere and was reloaded. Try again.</string>
+    <string name="ai_memory_load_failed">Couldn\'t read memory. Try again.</string>
+    <string name="ai_memory_over_capacity">Memory exceeds the per-scope size limit.</string>
+    <string name="ai_memory_over_lines">Memory exceeds the per-scope line limit.</string>
+    <string name="ai_memory_line_too_long">A single line exceeds the write limit. Add line breaks and try again.</string>
+</resources>

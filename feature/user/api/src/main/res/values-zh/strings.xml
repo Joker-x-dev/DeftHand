@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="bind_email_success">邮箱绑定成功</string>
+<string name="profile_logout_confirm">确定要退出登录吗？</string>
+<string name="delete_account">注销账户</string>
+<string name="profile_delete_confirm_message">注销后不可恢复：账号资料与已发布方案将被删除，本机的登录状态与记录缓存也会被清除。</string>
+<string name="profile_delete_confirm_action">确认注销</string>
+<string name="profile_delete_success">账户已注销</string>
+<string name="please_bind_email_first">请先绑定邮箱</string>
+<string name="profile_edit_nickname">修改昵称</string>
+<string name="enter_nickname">请输入昵称</string>
+<string name="nickname_cannot_be_empty">昵称不能为空</string>
+<string name="nickname_update_success">昵称已更新</string>
+<string name="bind_qq_failed">QQ 绑定失败</string>
+<string name="bind_qq_cancelled">已取消 QQ 绑定</string>
+<string name="bind_qq_success">QQ 绑定成功</string>
+<string name="update_password_success">密码已更新</string>
+<string name="update_password_title">修改密码</string>
+<string name="old_password_hint">当前密码</string>
+<string name="new_password_hint">新密码</string>
+<string name="confirm_new_password_hint">确认新密码</string>
+<string name="submit">提交</string>
+<string name="bind_email_title">绑定邮箱</string>
+<string name="profile_title">个人中心</string>
+<string name="profile_avatar">头像</string>
+<string name="profile_nickname">昵称</string>
+<string name="not_set">未设置</string>
+<string name="account_info">账号信息</string>
+<string name="profile_email">邮箱</string>
+<string name="profile_email_unbound">未绑定</string>
+<string name="account_label">账号</string>
+<string name="social_account">社交账号</string>
+<string name="profile_social_unavailable">暂未开放</string>
+<string name="profile_bound">已绑定</string>
+<string name="go_bind">去绑定</string>
+<string name="security">安全</string>
+<string name="profile_update_password">修改密码</string>
+<string name="user_logout">退出登录</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用更新下载目录：仅向系统安装器暴露下载好的安装包。 -->
+<paths>
+    <external-files-path
+        name="update_apk"
+        path="Download/" />
+</paths>

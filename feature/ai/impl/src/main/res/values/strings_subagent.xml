@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_subagent_title">Subagents</string>
+    <string name="ai_subagent_add">New profile</string>
+    <string name="ai_subagent_section_builtin">Built-in profiles</string>
+    <string name="ai_subagent_section_custom">Custom profiles</string>
+    <string name="ai_subagent_empty_title">No custom profiles yet</string>
+    <string name="ai_subagent_empty_summary">Create a profile to prepare its own role instructions and tool scope for a kind of subtask</string>
+    <string name="ai_subagent_edit_title">Edit profile</string>
+    <string name="ai_subagent_new_title">New profile</string>
+    <string name="ai_subagent_view_title">Profile details</string>
+    <string name="ai_subagent_builtin_tag">Built-in</string>
+    <string name="ai_subagent_custom_tag">Custom</string>
+    <string name="ai_subagent_name">Name (kebab-case)</string>
+    <string name="ai_subagent_summary">Summary</string>
+    <string name="ai_subagent_when_to_use">When to use</string>
+    <string name="ai_subagent_role">Role instructions</string>
+    <string name="ai_subagent_tools">Allowed tools (comma separated, empty means the read-only default)</string>
+    <string name="ai_subagent_disabled_tools">Blocked tools (comma separated)</string>
+    <string name="ai_subagent_allow_write">Allow file and command access</string>
+    <string name="ai_subagent_allow_write_summary">Off by default; when on the subagent may write files and run commands</string>
+    <string name="ai_subagent_available_tools">Available tools</string>
+    <string name="ai_subagent_save">Save</string>
+    <string name="ai_subagent_cancel">Cancel</string>
+    <string name="ai_subagent_close">Close</string>
+    <string name="ai_subagent_delete">Delete</string>
+    <string name="ai_subagent_delete_title">Delete profile</string>
+    <string name="ai_subagent_delete_message">Delete the subagent profile “%1$s”?</string>
+    <string name="ai_subagent_error_name">Name must be 2-48 characters of lower-case letters, digits and hyphens</string>
+    <string name="ai_subagent_error_summary">Summary cannot be empty</string>
+    <string name="ai_subagent_error_role">Role instructions cannot be empty</string>
+    <string name="ai_subagent_notice_saved">Saved</string>
+    <string name="ai_subagent_notice_deleted">Deleted</string>
+    <string name="ai_subagent_notice_save_failed">Save failed</string>
+    <string name="ai_subagent_notice_delete_failed">Delete failed</string>
+    <string name="ai_subagent_notice_toggle_failed">Could not change the switch</string>
+    <string name="ai_subagent_builtin_readonly">Built-in profiles are read-only; only the switch can change</string>
+    <string name="ai_subagent_tools_line">Tools: %1$s</string>
+    <string name="ai_subagent_disabled_tag">Off</string>
+    <string name="ai_subagent_settings_entry">Subagents</string>
+    <string name="ai_subagent_settings_summary">Manage the subagent profiles and their tool scope</string>
+</resources>

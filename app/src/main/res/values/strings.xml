@@ -1,0 +1,41 @@
+<resources>
+    <string name="about_resources">Resources</string>
+    <!-- Expand Demo -->
+    <!-- Dialog Demo -->
+    <!-- Empty States -->
+    <!-- Loading States -->
+    <!-- 引导页 -->
+    <!-- 我的页面 -->
+    <!-- 分享应用弹层，微信与 QQ 复用已有 wechat / qq 文案 -->
+    <!-- Unified permissions -->
+    <!-- 按应用禁用 -->
+    <!-- 按页面禁用 -->
+    <!-- 快照审查 -->
+    <!-- 快照详情 -->
+    <!-- 节点检查 -->
+    <!-- 规则编辑：可视化表单 -->
+    <!-- Common dialog actions -->
+    <!-- Auth & User -->
+    <!-- AI 模式 -->
+    <string name="ai_task_unsupported">Not supported: %1$s</string>
+    <string name="ai_executing">Running…</string>
+    <string name="ai_chat_title">AI Chat</string>
+    <string name="ai_conversation_title">Chats</string>
+    <string name="ai_conversation_actions">Chat actions</string>
+    <string name="ai_conversation_confirm">OK</string>
+    <string name="ai_chat_new_conversation">New chat</string>
+    <string name="ai_chat_generating">Generating…</string>
+    <string name="ai_chat_empty_hint">Say something and it will operate your phone</string>
+    <string name="ai_chat_conversation_count">%1$d chats</string>
+    <string name="ai_step_count">%1$d steps</string>
+    <string name="ai_step_seconds">%1$s s</string>
+    <string name="ai_step_tokens">%1$d tokens</string>
+    <string name="ai_step_thumbnail">Step screenshot</string>
+    <string name="ai_chat_thinking_live">Thinking…</string>
+    <string name="ai_chat_thinking_done">Thought for %1$d s</string>
+    <string name="ai_result_success_title">Task completed</string>
+    <string name="ai_result_success_default">The task has been completed successfully.</string>
+    <string name="ai_result_failure_title">Task not completed</string>
+    <string name="ai_result_failure_default">The task could not be completed.</string>
+    <!-- 方案市场 -->
+</resources>

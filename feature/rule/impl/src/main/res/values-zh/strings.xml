@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="a11y_service_description">用于读取页面节点并按规则执行点击与手势，不采集页面内容上传</string>
+<string name="a11y_service_summary">按规则自动处理页面弹窗与广告</string>
+</resources>

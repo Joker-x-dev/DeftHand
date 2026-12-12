@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="workspace_sidebar_record_market">Macro market</string>
+<string name="workspace_sidebar_my_publish">My posts</string>
+<string name="workspace_sidebar_favorite">Favorites</string>
+<string name="ai_conversation_new">New</string>
+<string name="workspace_sidebar_triggers">Triggers</string>
+<string name="workspace_sidebar_rule_market">Rule market</string>
+<string name="workspace_sidebar_apps">Apps</string>
+<string name="ai_conversation_empty">No chats yet</string>
+<string name="ai_conversation_rename">Rename</string>
+<string name="ai_conversation_unpin">Unpin</string>
+<string name="ai_conversation_pin">Pin</string>
+<string name="ai_conversation_delete">Delete</string>
+<string name="ai_conversation_rename_title">Rename chat</string>
+<string name="ai_conversation_rename_field">Title</string>
+<string name="ai_conversation_delete_title">Delete chat</string>
+<string name="ai_conversation_delete_summary">Messages and screenshots in this chat will be deleted permanently.</string>
+<string name="ai_conversation_cancel">Cancel</string>
+<string name="workspace_sidebar_models">Models</string>
+<string name="workspace_sidebar_schedule">Scheduled tasks</string>
+<string name="workspace_sidebar_memory">Memory</string>
+<string name="workspace_sidebar_skills">Skills</string>
+<string name="workspace_sidebar_browser">Browser</string>
+<string name="workspace_sidebar_planned">Planned</string>
+<string name="workspace_sidebar_planned_hint">This entry is planned and not available yet</string>
+<string name="workspace_sidebar_settings">Settings</string>
+<string name="workspace_sidebar_search">Search</string>
+<string name="me_not_logged_in">Not signed in</string>
+<string name="workspace_sidebar_permission">Permissions</string>
+<string name="workspace_open_menu">Open menu</string>
+<string name="workspace_mode_ai">AI Mode</string>
+<string name="workspace_mode_ai_desc">AI plans and runs it</string>
+<string name="workspace_mode_rule">Rule Mode</string>
+<string name="workspace_mode_rule_desc">Subscriptions and rules</string>
+<string name="workspace_mode_record">Record Mode</string>
+<string name="workspace_mode_record_desc">Record once as a macro</string>
+</resources>

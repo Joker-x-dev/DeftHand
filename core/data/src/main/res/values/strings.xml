@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">New version %1$s available</string>
+    <string name="update_summary_default">Updating is recommended for a better experience.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Failed to check updates, try again later</string>
+    <string name="update_latest">Already up to date</string>
+    <string name="update_downloading">Downloading the package in the background</string>
+    <string name="update_download_failed">Package download failed</string>
+    <string name="update_download_url_missing">No download url available</string>
+    <string name="update_open_browser_failed">Unable to open the download page</string>
+    <string name="update_install_failed">Unable to start the installer, install manually</string>
+</resources>

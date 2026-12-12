@@ -1,0 +1,516 @@
+package com.joker.defthand.feature.ai.impl.runtime.agent.loop
+
+import com.joker.defthand.feature.ai.api.model.agent.AgentApprovalDecision
+import com.joker.defthand.feature.ai.api.model.agent.AgentApprovalRequest
+import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
+import com.joker.defthand.feature.ai.api.model.agent.ToolCall
+import com.joker.defthand.feature.ai.api.model.agent.ToolResult
+import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptBuilder
+import com.joker.defthand.feature.ai.impl.runtime.agent.provider.AssistantStopReason
+import com.joker.defthand.feature.ai.impl.runtime.agent.provider.throwIfCancelled
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
+import java.util.UUID
+import java.util.concurrent.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import com.joker.defthand.feature.ai.impl.component.message
+import com.joker.defthand.feature.ai.impl.markdown.text
+
+/**
+ * Agent 工具批次执行。
+ *
+ * 结束原因不是工具调用时整批拒绝执行，避免把被截断或语义不符的调用变成真实副作用。并行执行只在
+ * 调用方允许、协议声明支持、全部调用可用且无需审批时生效，结果顺序始终与调用声明顺序一致。
+ * 工具异常转换为结构化失败结果回填给模型，运行取消按取消处理。
+ *
+ * @param screenshots 工具操作截图记录器
+ * @param promptBuilder 系统提示与初始消息组装器，用于追加工具观测图片消息
+ * @author Joker.X
+ */
+internal class AgentToolBatchRunner(
+    private val screenshots: AgentToolScreenshotRecorder,
+    private val promptBuilder: AgentPromptBuilder,
+) {
+
+    /**
+     * 执行本轮的完整工具批次。
+     *
+     * 结束原因不是工具调用时整批拒绝执行，避免把被截断或语义不符的调用变成真实副作用。并行执行只在
+     * 调用方允许、协议声明支持、全部调用可用且无需审批时生效，结果顺序始终与调用声明顺序一致。
+     *
+     * @param state 运行状态
+     * @param toolCalls 本轮的工具调用
+     * @param stopReason 模型响应的结束原因
+     * @return 按声明顺序排列的工具结果
+     * @author Joker.X
+     */
+    internal suspend fun executeToolBatch(
+        state: AgentRunState,
+        toolCalls: List<ToolCall>,
+        stopReason: AssistantStopReason,
+    ): List<AgentToolOutcome> {
+        val round = state.round
+        if (stopReason != AssistantStopReason.TOOL_USE) {
+            val code = when (stopReason) {
+                AssistantStopReason.OUTPUT_LIMIT -> CODE_TRUNCATED_TOOL_CALL
+                else -> CODE_UNEXPECTED_TOOL_CALL
+            }
+            val message = when (stopReason) {
+                AssistantStopReason.OUTPUT_LIMIT ->
+                    "模型输出达到长度上限，工具参数可能不完整；本批调用未执行，请重新提交完整参数。"
+
+                else ->
+                    "模型在 " + stopReason.name + " 终止状态下返回了工具调用；本批调用未执行，请重新规划。"
+            }
+            return toolCalls.map { call ->
+                rejectedOutcome(state, call.copy(round = round), code, message)
+            }
+        }
+        val availableNames = state.availableToolNames()
+        val parallel = !state.compactMode &&
+            state.request.parallelToolCalls &&
+            state.provider.capabilities.parallelToolCalls &&
+            toolCalls.size > 1 &&
+            toolCalls.all { call -> call.name in availableNames } &&
+            toolCalls.none { call ->
+                call.name !in state.approvedTools &&
+                    state.request.approvalPolicy.approvalRequirement(call) != null
+            }
+        if (parallel) {
+            AgentRunCheckpoints.awaitCheckpoint(state.control)
+            toolCalls.forEach { call ->
+                state.emit(
+                    AgentEvent.ToolStarted(
+                        round = round,
+                        toolCallId = call.id,
+                        name = call.name,
+                        argsPreview = argsPreview(call),
+                        command = null,
+                    ),
+                )
+            }
+            val outcomes = coroutineScope {
+                toolCalls.map { call ->
+                    val roundCall = call.copy(round = round)
+                    async { runToolWithScreenshot(state, roundCall) }
+                }.awaitAll()
+            }
+            outcomes.forEach { outcome -> state.emit(toolFinishedEvent(round, outcome)) }
+            state.control.throwIfCancelled()
+            return outcomes
+        }
+        val outcomes = mutableListOf<AgentToolOutcome>()
+        toolCalls.forEach { call ->
+            AgentRunCheckpoints.awaitCheckpoint(state.control)
+            outcomes += executeTool(state, call, availableNames)
+        }
+        return outcomes
+    }
+
+    /**
+     * 顺序执行一次工具调用。
+     *
+     * 工具未在本轮目录中发布时直接拒绝；需要审批时先推送审批事件并等待决策，拒绝的调用不产生副作用。
+     *
+     * @param state 运行状态
+     * @param rawCall 模型发起的工具调用
+     * @param availableNames 本轮可执行的工具名集合
+     * @return 工具结果
+     * @author Joker.X
+     */
+    internal suspend fun executeTool(
+        state: AgentRunState,
+        rawCall: ToolCall,
+        availableNames: Set<String>,
+    ): AgentToolOutcome {
+        val round = state.round
+        val call = rawCall.copy(round = round)
+        if (state.compactMode && call.name in state.metaToolNames) {
+            return executeMetaTool(state, call)
+        }
+        if (call.name !in availableNames) {
+            return rejectedOutcome(
+                state = state,
+                call = call,
+                code = CODE_TOOL_UNAVAILABLE,
+                message = "工具未在本轮能力目录中提供，请使用当前可用工具。",
+            )
+        }
+        val requirement = state.request.approvalPolicy.approvalRequirement(call)
+        if (requirement != null && call.name !in state.approvedTools) {
+            val preview = argsPreview(call)
+            state.emit(
+                AgentEvent.ToolApprovalRequired(
+                    round = round,
+                    toolCallId = call.id,
+                    name = call.name,
+                    argsPreview = preview,
+                    requirement = requirement,
+                ),
+            )
+            val decision = state.control.awaitApproval(
+                AgentApprovalRequest(
+                    requestId = UUID.randomUUID().toString(),
+                    round = round,
+                    toolCallId = call.id,
+                    toolName = call.name,
+                    argsPreview = preview,
+                    requirement = requirement,
+                ),
+            )
+            when (decision) {
+                AgentApprovalDecision.Approve -> Unit
+                AgentApprovalDecision.AlwaysApprove -> state.approvedTools += call.name
+                is AgentApprovalDecision.Reject -> return rejectedOutcome(
+                    state = state,
+                    call = call,
+                    code = CODE_TOOL_REJECTED,
+                    message = decision.reason.ifBlank { "用户拒绝了本次工具调用，未执行。" },
+                )
+            }
+        }
+        state.emit(
+            AgentEvent.ToolStarted(
+                round = round,
+                toolCallId = call.id,
+                name = call.name,
+                argsPreview = argsPreview(call),
+                command = null,
+            ),
+        )
+        val outcome = runToolWithScreenshot(state, call)
+        state.emit(toolFinishedEvent(round, outcome))
+        return outcome
+    }
+
+    /**
+     * 执行工具发现与加载元工具。
+     *
+     * @param state 运行状态
+     * @param call 元工具调用
+     * @return 元工具结果
+     * @author Joker.X
+     */
+    private fun executeMetaTool(
+        state: AgentRunState,
+        call: ToolCall,
+    ): AgentToolOutcome {
+        state.emit(
+            AgentEvent.ToolStarted(
+                round = state.round,
+                toolCallId = call.id,
+                name = call.name,
+                argsPreview = argsPreview(call),
+                command = null,
+            ),
+        )
+        val arguments = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }
+            .getOrDefault(emptyMap())
+        val result = when (call.name) {
+            AgentMetaTools.LIST -> listTools(state, arguments)
+            AgentMetaTools.LOAD -> loadTools(state, arguments)
+            else -> error("未知元工具：" + call.name)
+        }
+        val outcome = AgentToolOutcome(call, result)
+        state.emit(toolFinishedEvent(state.round, outcome))
+        return outcome
+    }
+
+    /**
+     * 查询工具名称与说明，不返回参数 Schema。
+     *
+     * @param state 运行状态
+     * @param arguments 查询参数
+     * @return 工具目录结果
+     * @author Joker.X
+     */
+    private fun listTools(
+        state: AgentRunState,
+        arguments: Map<String, kotlinx.serialization.json.JsonElement>,
+    ): ToolResult {
+        val query = (arguments["query"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
+        val group = (arguments["group"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
+        val tools = state.descriptors
+            .asSequence()
+            .filter { descriptor -> descriptor.enabled && descriptor.name !in state.metaToolNames }
+            .filter { descriptor ->
+                query.isEmpty() ||
+                    descriptor.name.contains(query, ignoreCase = true) ||
+                    descriptor.description.contains(query, ignoreCase = true)
+            }
+            .filter { descriptor ->
+                group.isEmpty() || descriptor.description.contains(group, ignoreCase = true)
+            }
+            .take(40)
+            .map { descriptor ->
+                buildJsonObject {
+                    put("name", descriptor.name)
+                    put("description", descriptor.description)
+                }
+            }
+            .toList()
+        return ToolResult(
+            content = buildJsonObject {
+                put("ok", true)
+                put("tools", buildJsonArray { tools.forEach(::add) })
+            }.toString(),
+        )
+    }
+
+    /**
+     * 加载指定工具的完整 Schema，供下一轮模型调用。
+     *
+     * @param state 运行状态
+     * @param arguments 加载参数
+     * @return 加载结果
+     * @author Joker.X
+     */
+    private fun loadTools(
+        state: AgentRunState,
+        arguments: Map<String, kotlinx.serialization.json.JsonElement>,
+    ): ToolResult {
+        val names = (arguments["names"] as? JsonArray)
+            ?.mapNotNull { element -> (element as? JsonPrimitive)?.contentOrNull }
+            ?.map { name -> name.trim() }
+            ?.filter { name -> name.isNotEmpty() }
+            ?.distinct()
+            .orEmpty()
+        if (names.isEmpty()) {
+            return ToolResult(
+                content = buildJsonObject {
+                    put("ok", false)
+                    put("code", "INVALID_TOOL_NAMES")
+                    put("message", "names 不能为空")
+                }.toString(),
+            )
+        }
+        val enabled = state.descriptors
+            .filter { descriptor -> descriptor.enabled && descriptor.name !in state.metaToolNames }
+            .associateBy { descriptor -> descriptor.name }
+        val loaded = names.filter { name -> enabled.containsKey(name) && state.allToolSchemas.containsKey(name) }
+        val unknown = names.filterNot { name -> loaded.contains(name) }
+        state.loadedToolNames += loaded
+        state.refreshPublishedTools()
+        return ToolResult(
+            content = buildJsonObject {
+                put("ok", true)
+                put("loaded", buildJsonArray { loaded.forEach { name -> add(JsonPrimitive(name)) } })
+                put("unknown", buildJsonArray { unknown.forEach { name -> add(JsonPrimitive(name)) } })
+            }.toString(),
+        )
+    }
+
+    /**
+     * 执行一次工具并记录耗时与操作截图。
+     *
+     * 耗时只覆盖工具本身，截图采集在计时之后进行；截图失败只返回 null，不改变工具结果。
+     *
+     * @param state 运行状态
+     * @param call 工具调用
+     * @return 带耗时与截图路径的工具结果
+     * @author Joker.X
+     */
+    internal suspend fun runToolWithScreenshot(
+        state: AgentRunState,
+        call: ToolCall,
+    ): AgentToolOutcome {
+        val startedAtMillis = System.currentTimeMillis()
+        val startedNanos = System.nanoTime()
+        val result = executeToolSafely(state, call)
+        val elapsedMs = ((System.nanoTime() - startedNanos) / NANOS_PER_MILLI).coerceAtLeast(0L)
+        val screenshotPath = if (state.request.recordScreenshots) {
+            screenshots.capture(
+                conversationId = state.request.sessionId,
+                toolCallId = call.id,
+                toolName = call.name,
+                startedAtMillis = startedAtMillis,
+                result = result,
+            )
+        } else {
+            null
+        }
+        return AgentToolOutcome(
+            call = call,
+            result = result.copy(elapsedMs = elapsedMs, screenshotPath = screenshotPath),
+        )
+    }
+
+    /**
+     * 执行工具并归类异常。
+     *
+     * 工具层异常转换为结构化失败结果回填给模型，使模型可以调整策略；运行已取消时按取消处理。
+     *
+     * @param state 运行状态
+     * @param call 工具调用
+     * @return 工具结果
+     * @throws CancellationException 运行已取消时
+     * @author Joker.X
+     */
+    internal fun executeToolSafely(
+        state: AgentRunState,
+        call: ToolCall,
+    ): ToolResult = try {
+        state.request.toolExecutor.execute(call)
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (failure: Exception) {
+        if (state.control.isCancelled) throw CancellationException("工具执行已取消")
+        ToolResult(
+            content = errorContent(
+                code = CODE_TOOL_ERROR,
+                message = failure.message ?: failure.javaClass.simpleName,
+            ),
+        )
+    }
+
+    /**
+     * 构造未执行的工具结果。
+     *
+     * @param state 运行状态
+     * @param call 工具调用
+     * @param code 拒绝原因码
+     * @param message 面向模型的拒绝说明
+     * @return 工具结果
+     * @author Joker.X
+     */
+    internal fun rejectedOutcome(
+        state: AgentRunState,
+        call: ToolCall,
+        code: String,
+        message: String,
+    ): AgentToolOutcome {
+        state.emit(
+            AgentEvent.ToolStarted(
+                round = state.round,
+                toolCallId = call.id,
+                name = call.name,
+                argsPreview = argsPreview(call),
+                command = null,
+            ),
+        )
+        val outcome = AgentToolOutcome(call, ToolResult(content = errorContent(code, message)))
+        state.emit(toolFinishedEvent(state.round, outcome))
+        return outcome
+    }
+
+    /**
+     * 构造工具结束事件。
+     *
+     * @param round 轮次序号
+     * @param outcome 工具结果
+     * @return 工具结束事件
+     * @author Joker.X
+     */
+    internal fun toolFinishedEvent(
+        round: Int,
+        outcome: AgentToolOutcome,
+    ): AgentEvent.ToolFinished = AgentEvent.ToolFinished(
+        round = round,
+        toolCallId = outcome.call.id,
+        name = outcome.call.name,
+        resultSummary = summarizeResult(outcome.result),
+        imageCount = outcome.result.images.size,
+        imageBytes = outcome.result.images.sumOf { image -> image.bytes },
+        success = successOf(outcome.result),
+        sensitive = outcome.result.sensitive,
+        command = outcome.result.command,
+        elapsedMs = outcome.result.elapsedMs,
+        screenshotPath = outcome.result.screenshotPath,
+        resultContent = outcome.result.content,
+        argumentsJson = outcome.call.argumentsJson,
+        executedStep = AgentToolStepParser.parse(outcome.call, outcome.result),
+    )
+
+    /**
+     * 把工具返回的图片追加为一条观测消息。
+     *
+     * 协议不支持在工具结果消息中携带图片，图片以独立用户消息回传，并在文本中注明来源工具；
+     * 整批只追加一条消息，避免逐条图片消息打断工具结果与助手消息的对应关系。
+     *
+     * @param state 运行状态
+     * @param outcomes 本轮工具结果
+     * @author Joker.X
+     */
+    internal fun appendToolImages(
+        state: AgentRunState,
+        outcomes: List<AgentToolOutcome>,
+    ) {
+        // 无视觉能力的模型不追加任何工具图片，避免协议拒绝或图像被当作文本。
+        if (!state.capabilities.visionAvailable) return
+        val imageOutcomes = outcomes.filter { outcome -> outcome.result.images.isNotEmpty() }
+        if (imageOutcomes.isEmpty()) return
+        val toolNames = imageOutcomes
+            .map { outcome -> outcome.call.name }
+            .distinct()
+            .joinToString(separator = ", ")
+        val message = promptBuilder.userMessage(
+            text = "以下为工具 " + toolNames + " 返回的观测图片。",
+            images = imageOutcomes.flatMap { outcome -> outcome.result.images },
+        )
+        state.session.append(message)
+        state.transcript += message
+    }
+
+    /**
+     * 生成工具参数预览。
+     *
+     * @param call 工具调用
+     * @return 长度受限的参数文本
+     * @author Joker.X
+     */
+    internal fun argsPreview(call: ToolCall): String {
+        val text = call.argumentsJson.trim()
+        return if (text.length <= PREVIEW_CHARS) text else text.take(PREVIEW_CHARS) + "…"
+    }
+
+    /**
+     * 生成工具结果摘要。
+     *
+     * @param result 工具结果
+     * @return 长度受限的结果文本
+     * @author Joker.X
+     */
+    internal fun summarizeResult(result: ToolResult): String {
+        val text = result.content.trim().ifEmpty { "（空结果）" }
+        return if (text.length <= SUMMARY_CHARS) text else text.take(SUMMARY_CHARS) + "…"
+    }
+
+    /**
+     * 从结构化结果中读取成功标记。
+     *
+     * @param result 工具结果
+     * @return 结果中的 ok 字段，缺失或无法解析时为 null
+     * @author Joker.X
+     */
+    internal fun successOf(result: ToolResult): Boolean? = runCatching {
+        (Json.parseToJsonElement(result.content).jsonObject["ok"] as? JsonPrimitive)?.booleanOrNull
+    }.getOrNull()
+
+    /**
+     * 构造结构化失败结果。
+     *
+     * @param code 原因码
+     * @param message 说明文本
+     * @return JSON 结果文本
+     * @author Joker.X
+     */
+    internal fun errorContent(
+        code: String,
+        message: String,
+    ): String = buildJsonObject {
+        put("ok", false)
+        put("code", code)
+        put("message", message)
+    }.toString()
+}

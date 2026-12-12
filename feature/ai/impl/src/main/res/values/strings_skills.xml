@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_skills_title">Skills</string>
+    <string name="ai_skills_section_installed">Installed skills</string>
+    <string name="ai_skills_section_builtin">Built-in skills</string>
+    <string name="ai_skills_install_entry">Install skills</string>
+    <string name="ai_skills_install">Install from GitHub</string>
+    <string name="ai_skills_import_zip">Import from file</string>
+    <string name="ai_skills_import_replace_title">Overwrite skill</string>
+    <string name="ai_skills_import_replace_prompt">“%1$s” already exists. Overwrite it?</string>
+    <string name="ai_skills_installed_empty">No installed skills yet</string>
+    <string name="ai_skills_empty">No skills available</string>
+    <string name="ai_skills_tag_builtin">Built-in</string>
+    <string name="ai_skills_tag_installed">Installed</string>
+    <string name="ai_skills_resource_count">%1$d resources</string>
+    <string name="ai_skills_detail_examples">Typical requests</string>
+    <string name="ai_skills_detail_body">Instructions</string>
+    <string name="ai_skills_detail_close">Close</string>
+    <string name="ai_skills_uninstall">Uninstall</string>
+    <string name="ai_skills_uninstall_title">Uninstall skill</string>
+    <string name="ai_skills_uninstall_message">Uninstall “%1$s”? Installed files will be removed and cannot be recovered.</string>
+    <string name="ai_skills_install_title">Install from GitHub</string>
+    <string name="ai_skills_install_hint">Enter owner/repo or a GitHub link</string>
+    <string name="ai_skills_install_check">Check</string>
+    <string name="ai_skills_install_cancel">Cancel</string>
+    <string name="ai_skills_install_action">Install</string>
+    <string name="ai_skills_install_inspecting">Reading the repository…</string>
+    <string name="ai_skills_install_installing">Downloading and installing…</string>
+    <string name="ai_skills_install_replace_prompt">“%1$s” already exists. Overwrite it?</string>
+    <string name="ai_skills_install_replace">Overwrite</string>
+    <string name="ai_skills_install_keep">Keep</string>
+    <string name="ai_skills_notice_installed">Skill installed</string>
+    <string name="ai_skills_notice_uninstalled">Skill uninstalled</string>
+    <string name="ai_skills_notice_failed">Operation failed: %1$s</string>
+    <string name="ai_settings_skills">Skills</string>
+    <string name="ai_settings_skills_summary">Manage built-in and installed skills, enable or remove them</string>
+</resources>

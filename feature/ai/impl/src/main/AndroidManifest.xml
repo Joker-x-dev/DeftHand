@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 语音输入：麦克风采集用于语音识别 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application>
+        <!-- 端侧推理（LiteRT-LM）：Android 12+ 需声明才能 dlopen 非 NDK 原生库。
+             未声明时 OpenCL 加载失败会回退 WebGPU，视觉编码器在 Adreno 上会原生崩溃。 -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+
+        <!-- 小窗：在虚拟屏上运行目标应用，并把画面以悬浮窗形式展示给用户 -->
+        <service
+            android:name="com.joker.defthand.feature.ai.impl.service.AiPipWindowService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Show the task result screen of the target app in a floating window" />
+        </service>
+    </application>
+
+</manifest>

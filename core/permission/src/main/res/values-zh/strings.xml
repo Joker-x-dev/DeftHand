@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="permission_dialog_title">权限缺失</string>
+    <string name="permission_capability_required">必须</string>
+    <string name="permission_capability_optional">可选</string>
+    <string name="permission_capability_ready">已就绪</string>
+    <string name="permission_capability_missing">未开通</string>
+    <string name="permission_action_grant_continue">去开通并继续</string>
+    <string name="permission_action_manage">去权限中心</string>
+    <string name="permission_runtime_name_app_list">应用列表权限</string>
+    <string name="permission_runtime_name_notification">通知权限</string>
+    <string name="permission_runtime_no_activity">无法获取 Activity 实例，权限申请失败</string>
+    <string name="permission_runtime_denied">%1$s 获取失败</string>
+    <string name="permission_runtime_denied_forever">%1$s 被永久拒绝，请在系统设置中手动授予</string>
+</resources>

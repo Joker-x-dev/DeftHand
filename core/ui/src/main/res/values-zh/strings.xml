@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_data_subtitle">暂时没有相关内容</string>
+    <string name="empty_error">加载失败</string>
+    <string name="empty_error_subtitle">页面加载出现了问题</string>
+    <string name="empty_network">网络连接失败</string>
+    <string name="empty_network_subtitle">请检查网络连接后重试</string>
+    <string name="click_retry">重新加载</string>
+    <string name="empty_preview_long_title">这是一个足够长的缺省页标题，会折行显示到第二行</string>
+    <string name="empty_preview_long_subtitle">这是一段足够长的缺省页副标题，会折行显示到第三行，让整个文字区超过最大高度并进入滚动状态。</string>
+    <string name="loading">加载中…</string>
+    <string name="load_more_no_more">没有更多了</string>
+    <string name="refresh_pull_down">下拉刷新</string>
+    <string name="refresh_release">松开刷新</string>
+    <string name="refresh_refreshing">刷新中…</string>
+    <string name="refresh_complete">刷新完成</string>
+    <string name="me_quick_share_app">分享应用</string>
+    <string name="me_share_text">%1$s —— 录制、规则与端侧 AI，让安卓上的重复操作自动完成。\n%2$s</string>
+    <string name="me_share_copied">分享文案已复制到剪贴板</string>
+    <string name="me_share_copy_failed">无法分享或复制分享文案</string>
+    <string name="share_app_title">分享应用</string>
+    <string name="share_target_weibo">微博</string>
+    <string name="share_target_dingtalk">钉钉</string>
+    <string name="share_target_xiaohongshu">小红书</string>
+    <string name="share_target_twitter">Twitter</string>
+    <string name="share_target_facebook">Facebook</string>
+    <string name="share_target_sms">短信</string>
+    <string name="share_target_copy">复制</string>
+    <string name="share_target_more">更多</string>
+    <string name="share_target_not_installed">未安装 %1$s，分享文案已复制</string>
+    <string name="default_avatar">默认头像</string>
+    <string name="engine_state_enabled">已开启</string>
+    <string name="engine_state_connected">已连接</string>
+    <string name="engine_state_disconnected">未连接</string>
+    <string name="engine_state_unauthorized">未授权</string>
+    <string name="engine_state_granted">已授予</string>
+    <string name="tri_state_default">默认</string>
+    <string name="tri_state_enabled">启用</string>
+    <string name="tri_state_disabled">关闭</string>
+    <string name="system_privilege_shizuku">Shizuku</string>
+    <string name="system_permission_a11y">无障碍服务</string>
+    <string name="system_permission_a11y_summary">基础能力 · 读取节点和执行点击</string>
+    <string name="system_permission_shizuku_summary">增强能力 · 通过系统 API 执行</string>
+    <string name="record_service_title">录制服务</string>
+    <string name="record_service_summary">开启后悬浮球常驻屏幕，可在其他应用上录制与回放宏。</string>
+</resources>

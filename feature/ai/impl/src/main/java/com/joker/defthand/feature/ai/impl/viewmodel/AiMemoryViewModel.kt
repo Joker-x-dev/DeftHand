@@ -1,0 +1,634 @@
+package com.joker.defthand.feature.ai.impl.viewmodel
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.viewModelScope
+import com.joker.defthand.core.base.viewmodel.BaseViewModel
+import com.joker.defthand.core.foundation.context.AppRuntimeContext
+import com.joker.defthand.feature.ai.impl.R
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryMutation
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryScope
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryScopeSource
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryStore
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryWriteResult
+import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
+import com.joker.defthand.feature.ai.impl.model.AiMemoryContentChunker
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
+import com.joker.defthand.feature.ai.impl.component.message
+
+/**
+ * 记忆管理页 ViewModel。
+ *
+ * 页面按作用域展示记忆条目，支持查看、编辑、删除与清空。读写全部经过
+ * [AgentMemoryRepository]：作用域隔离、版本前置条件与容量上限由仓库统一实施，页面不直接访问
+ * 键值存储。作用域枚举取自 [AgentMemoryStore] 的键列表，因为仓库只暴露当前作用域的内容。
+ *
+ * 页面阶段由 [uiState] 承载；条目列表、选中条目、编辑草稿、保存状态与操作提示都是独立业务状态。
+ * 保存与删除在写入前重新读取当前内容，草稿基于旧内容时放弃写入并重新加载，避免覆盖其他写入方。
+ *
+ * @param memoryStore 记忆存储后端，用于枚举已写入的作用域
+ * @param globalMemory 全局作用域记忆仓库，与工具执行层共享同一实例
+ * @author Joker.X
+ */
+@HiltViewModel
+internal class AiMemoryViewModel @Inject constructor(
+    private val memoryStore: AgentMemoryStore,
+    private val globalMemory: AgentMemoryRepository,
+) : BaseViewModel() {
+
+    /** 页面阶段可变状态源。 */
+    private val _uiState = MutableStateFlow<AiMemoryUiState>(AiMemoryUiState.Loading)
+
+    /** 对外暴露的页面阶段。 */
+    val uiState: StateFlow<AiMemoryUiState> = _uiState.asStateFlow()
+
+    /** 记忆条目可变状态源。 */
+    private val _scopeEntries = MutableStateFlow<List<AiMemoryScopeEntry>>(emptyList())
+
+    /** 对外暴露的按作用域分组的记忆条目，顺序为分组与作用域名称。 */
+    val scopeEntries: StateFlow<List<AiMemoryScopeEntry>> = _scopeEntries.asStateFlow()
+
+    /** 当前选中条目可变状态源。 */
+    private val _selectedEntry = MutableStateFlow(globalPlaceholder())
+
+    /** 对外暴露的当前选中条目，空内容时指向全局作用域。 */
+    val selectedEntry: StateFlow<AiMemoryScopeEntry> = _selectedEntry.asStateFlow()
+
+    /** 编辑草稿可变状态源。 */
+    private val _draft = MutableStateFlow("")
+
+    /** 对外暴露的编辑草稿。 */
+    val draft: StateFlow<String> = _draft.asStateFlow()
+
+    /** 草稿字节数可变状态源。 */
+    private val _draftByteSize = MutableStateFlow(0)
+
+    /** 对外暴露的草稿 UTF-8 字节数，用于容量展示与保存校验。 */
+    val draftByteSize: StateFlow<Int> = _draftByteSize.asStateFlow()
+
+    /** 保存中标记可变状态源。 */
+    private val _isSaving = MutableStateFlow(false)
+
+    /** 对外暴露的保存中标记。 */
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    /** 待确认删除操作可变状态源。 */
+    private val _confirmation = MutableStateFlow<AiMemoryConfirmation?>(null)
+
+    /** 对外暴露的待确认删除操作，为空表示没有待确认的操作。 */
+    val confirmation: StateFlow<AiMemoryConfirmation?> = _confirmation.asStateFlow()
+
+    /** 操作结果提示可变状态源。 */
+    private val _notice = MutableStateFlow<String?>(null)
+
+    /** 对外暴露的操作结果提示，为空表示不展示提示。 */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    /** 单个作用域的容量上限（字节），用于文档头部的用量展示。 */
+    val maxByteSize: Int = AgentMemoryRepository.MAX_CONTENT_BYTES
+
+    /** 当前选中作用域标识，用于重新加载后恢复选中项。 */
+    private var selectedStorageKey: String = AgentMemoryScope.Global.storageKey
+
+    /** 进行中的读取任务，新的读取会取消上一次读取，避免旧结果覆盖新结果。 */
+    private var loadJob: Job? = null
+
+    /** 对外暴露的未保存改动标记。 */
+    val hasUnsavedChanges: StateFlow<Boolean> = combine(_draft, _selectedEntry) { draft, entry ->
+        draft != entry.content
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = false,
+    )
+
+    /** 对外暴露的保存可用标记。 */
+    val canSave: StateFlow<Boolean> =
+        combine(_draft, _draftByteSize, _isSaving, _selectedEntry) { draft, bytes, saving, entry ->
+            !saving && draft != entry.content && bytes <= AgentMemoryRepository.MAX_CONTENT_BYTES
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = false,
+        )
+
+    init {
+        refresh()
+    }
+
+    /**
+     * 重新读取全部作用域的记忆内容。
+     *
+     * @author Joker.X
+     */
+    fun refresh() {
+        _uiState.value = AiMemoryUiState.Loading
+        load(keepDraft = false)
+    }
+
+    /**
+     * 选中一个作用域条目，并把该条目的内容回填到草稿。
+     *
+     * @param storageKey 作用域标识
+     * @author Joker.X
+     */
+    fun onSelectScope(storageKey: String) {
+        val entry = _scopeEntries.value.firstOrNull { it.storageKey == storageKey } ?: return
+        if (entry.storageKey == _selectedEntry.value.storageKey) return
+        selectedStorageKey = entry.storageKey
+        _selectedEntry.value = entry
+        _draft.value = entry.content
+        _draftByteSize.value = entry.byteSize
+        _notice.value = null
+    }
+
+    /**
+     * 更新编辑草稿。
+     *
+     * @param value 草稿内容
+     * @author Joker.X
+     */
+    fun onDraftChange(value: String) {
+        _draft.value = value
+        _draftByteSize.value = value.toByteArray(Charsets.UTF_8).size
+        _notice.value = null
+    }
+
+    /**
+     * 放弃草稿改动，恢复到当前选中条目的已保存内容。
+     *
+     * @author Joker.X
+     */
+    fun onDiscardDraft() {
+        val entry = _selectedEntry.value
+        _draft.value = entry.content
+        _draftByteSize.value = entry.byteSize
+    }
+
+    /**
+     * 请求清空全部作用域的记忆。
+     *
+     * @author Joker.X
+     */
+    fun onRequestClearAll() {
+        if (_isSaving.value || _scopeEntries.value.isEmpty()) return
+        _confirmation.value = AiMemoryConfirmation.ClearAll
+    }
+
+    /**
+     * 请求删除单个作用域的记忆。
+     *
+     * @param storageKey 作用域标识
+     * @author Joker.X
+     */
+    fun onRequestDeleteScope(storageKey: String) {
+        val entry = _scopeEntries.value.firstOrNull { it.storageKey == storageKey } ?: return
+        _confirmation.value = AiMemoryConfirmation.DeleteScope(
+            storageKey = entry.storageKey,
+            kind = entry.kind,
+            label = entry.label,
+        )
+    }
+
+    /**
+     * 确认并执行待确认的删除操作。
+     *
+     * @author Joker.X
+     */
+    fun onConfirmDeletion() {
+        val pending = _confirmation.value ?: return
+        _confirmation.value = null
+        when (pending) {
+            AiMemoryConfirmation.ClearAll -> clearAllScopes()
+            is AiMemoryConfirmation.DeleteScope -> deleteScope(pending.storageKey)
+        }
+    }
+
+    /**
+     * 关闭待确认对话框，不执行删除。
+     *
+     * @author Joker.X
+     */
+    fun onDismissConfirmation() {
+        _confirmation.value = null
+    }
+
+    /**
+     * 关闭操作结果提示。
+     *
+     * @author Joker.X
+     */
+    fun onDismissNotice() {
+        _notice.value = null
+    }
+
+    /**
+     * 保存当前草稿。
+     *
+     * 写入前先校验单作用域的字节与行数上限，以及单行长度是否超过单次写入上限；校验通过后按行分块
+     * 写入，块之间的拼接结果与草稿一致。
+     *
+     * @author Joker.X
+     */
+    fun onSave() {
+        if (!canSave.value) return
+        val entry = _selectedEntry.value
+        val scope = scopeOf(entry.storageKey) ?: return
+        val target = _draft.value
+        validateDraft(target)?.let { reason ->
+            _notice.value = reason
+            return
+        }
+        _isSaving.value = true
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { writeScope(scope, entry, target) }
+            _isSaving.value = false
+            applyWriteOutcome(outcome, R.string.ai_memory_saved)
+        }
+    }
+
+    /**
+     * 执行读取并刷新页面状态。
+     *
+     * @param keepDraft 是否保留当前未保存的草稿
+     * @author Joker.X
+     */
+    private fun load(keepDraft: Boolean) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { readScopeEntries() } }
+                .fold(
+                    onSuccess = { entries -> applyEntries(entries, keepDraft) },
+                    onFailure = { _uiState.value = AiMemoryUiState.Error },
+                )
+        }
+    }
+
+    /**
+     * 应用读取结果：更新条目、恢复选中项与草稿，并推导页面阶段。
+     *
+     * @param entries 读取到的记忆条目
+     * @param keepDraft 是否保留当前未保存的草稿
+     * @author Joker.X
+     */
+    private fun applyEntries(entries: List<AiMemoryScopeEntry>, keepDraft: Boolean) {
+        _scopeEntries.value = entries
+        val previous = _selectedEntry.value
+        val next = entries.firstOrNull { it.storageKey == selectedStorageKey }
+            ?: entries.firstOrNull { it.kind == AiMemoryScopeKind.GLOBAL }
+            ?: entries.firstOrNull()
+            ?: globalPlaceholder()
+        selectedStorageKey = next.storageKey
+        // 同一作用域仍有未保存内容时保留草稿，其余情况以仓库内容回填。
+        val keepCurrentDraft = keepDraft &&
+            previous.storageKey == next.storageKey &&
+            _draft.value != previous.content
+        _selectedEntry.value = next
+        if (!keepCurrentDraft) {
+            _draft.value = next.content
+            _draftByteSize.value = next.byteSize
+        }
+        _uiState.value = if (entries.isEmpty()) AiMemoryUiState.Empty else AiMemoryUiState.Success
+    }
+
+    /**
+     * 读取全部已写入作用域的记忆条目。
+     *
+     * @return 按分组与名称排序的记忆条目
+     * @author Joker.X
+     */
+    private fun readScopeEntries(): List<AiMemoryScopeEntry> =
+        memoryStore.keys()
+            .mapNotNull { key -> scopeOfKey(key) }
+            .mapNotNull { scope -> readEntry(scope) }
+            .filter { entry -> entry.content.isNotEmpty() }
+            .sortedWith(compareBy({ it.kind.ordinal }, { it.label }))
+
+    /**
+     * 读取单个作用域的记忆条目。
+     *
+     * @param scope 目标作用域
+     * @return 记忆条目，读取失败时返回空
+     * @author Joker.X
+     */
+    private fun readEntry(scope: AgentMemoryScope): AiMemoryScopeEntry? {
+        val snapshot = runCatching { repositoryOf(scope).snapshot() }.getOrNull() ?: return null
+        return AiMemoryScopeEntry(
+            storageKey = scope.storageKey,
+            kind = kindOf(scope),
+            label = scope.label,
+            content = snapshot.content,
+            byteSize = snapshot.byteSize,
+            lineCount = snapshot.lineCount,
+        )
+    }
+
+    /**
+     * 保存单个作用域的草稿。
+     *
+     * @param scope 目标作用域
+     * @param entry 页面持有的条目快照
+     * @param content 待写入的完整内容
+     * @return 写入结果
+     * @author Joker.X
+     */
+    private fun writeScope(
+        scope: AgentMemoryScope,
+        entry: AiMemoryScopeEntry,
+        content: String,
+    ): MemoryWriteOutcome {
+        val repository = repositoryOf(scope)
+        val current = runCatching { repository.snapshot() }.getOrElse {
+            return MemoryWriteOutcome.Failure(string(R.string.ai_memory_load_failed))
+        }
+        // 草稿基于页面读取时的内容：内容已变化时交由页面重新加载，不覆盖其他写入方。
+        if (current.content != entry.content) return MemoryWriteOutcome.Conflict
+        val chunks = AiMemoryContentChunker.chunk(content)
+        if (chunks.isEmpty()) {
+            return outcomeOf(repository.write(AgentMemoryMutation.Clear(current.revision)))
+        }
+        var revision = current.revision
+        // 已有内容时用首块整体替换旧行范围，空作用域直接追加首块。
+        val first = if (current.lineCount == 0) {
+            AgentMemoryMutation.Append(revision, chunks.first())
+        } else {
+            AgentMemoryMutation.ReplaceRange(revision, 1, current.lineCount, chunks.first())
+        }
+        when (val result = repository.write(first)) {
+            is AgentMemoryWriteResult.Success -> revision = result.snapshot.revision
+            is AgentMemoryWriteResult.Conflict -> return MemoryWriteOutcome.Conflict
+            is AgentMemoryWriteResult.Failure -> return MemoryWriteOutcome.Failure(result.message)
+        }
+        chunks.drop(1).forEach { chunk ->
+            when (val result = repository.write(AgentMemoryMutation.Append(revision, chunk))) {
+                is AgentMemoryWriteResult.Success -> revision = result.snapshot.revision
+                is AgentMemoryWriteResult.Conflict -> return MemoryWriteOutcome.Conflict
+                is AgentMemoryWriteResult.Failure -> return MemoryWriteOutcome.Failure(result.message)
+            }
+        }
+        return MemoryWriteOutcome.Success
+    }
+
+    /**
+     * 删除单个作用域的记忆。
+     *
+     * @param storageKey 作用域标识
+     * @author Joker.X
+     */
+    private fun deleteScope(storageKey: String) {
+        val entry = _scopeEntries.value.firstOrNull { it.storageKey == storageKey } ?: return
+        val scope = scopeOf(storageKey) ?: return
+        if (_isSaving.value) return
+        _isSaving.value = true
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { clearScope(scope, entry) }
+            _isSaving.value = false
+            applyWriteOutcome(outcome, R.string.ai_memory_deleted)
+        }
+    }
+
+    /**
+     * 清空全部作用域的记忆。
+     *
+     * @author Joker.X
+     */
+    private fun clearAllScopes() {
+        val entries = _scopeEntries.value
+        if (entries.isEmpty() || _isSaving.value) return
+        _isSaving.value = true
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                var failure: MemoryWriteOutcome = MemoryWriteOutcome.Success
+                for (entry in entries) {
+                    val scope = scopeOf(entry.storageKey) ?: continue
+                    failure = clearScope(scope, entry)
+                    if (failure != MemoryWriteOutcome.Success) break
+                }
+                failure
+            }
+            _isSaving.value = false
+            applyWriteOutcome(outcome, R.string.ai_memory_cleared)
+        }
+    }
+
+    /**
+     * 清空单个作用域的记忆。
+     *
+     * @param scope 目标作用域
+     * @param entry 页面持有的条目快照
+     * @return 写入结果
+     * @author Joker.X
+     */
+    private fun clearScope(scope: AgentMemoryScope, entry: AiMemoryScopeEntry): MemoryWriteOutcome {
+        val repository = repositoryOf(scope)
+        val current = runCatching { repository.snapshot() }.getOrElse {
+            return MemoryWriteOutcome.Failure(string(R.string.ai_memory_load_failed))
+        }
+        if (current.content != entry.content) return MemoryWriteOutcome.Conflict
+        return outcomeOf(repository.write(AgentMemoryMutation.Clear(current.revision)))
+    }
+
+    /**
+     * 把写入结果映射为页面处理结果。
+     *
+     * @param result 仓库写入结果
+     * @return 页面处理结果
+     * @author Joker.X
+     */
+    private fun outcomeOf(result: AgentMemoryWriteResult): MemoryWriteOutcome = when (result) {
+        is AgentMemoryWriteResult.Success -> MemoryWriteOutcome.Success
+        is AgentMemoryWriteResult.Conflict -> MemoryWriteOutcome.Conflict
+        is AgentMemoryWriteResult.Failure -> MemoryWriteOutcome.Failure(result.message)
+    }
+
+    /**
+     * 根据写入结果更新提示并重新加载。
+     *
+     * @param outcome 页面处理结果
+     * @param successMessageResId 写入成功时的提示文案资源
+     * @author Joker.X
+     */
+    private fun applyWriteOutcome(outcome: MemoryWriteOutcome, @StringRes successMessageResId: Int) {
+        when (outcome) {
+            MemoryWriteOutcome.Success -> {
+                _notice.value = string(successMessageResId)
+                load(keepDraft = false)
+            }
+
+            MemoryWriteOutcome.Conflict -> {
+                _notice.value = string(R.string.ai_memory_conflict)
+                load(keepDraft = false)
+            }
+
+            is MemoryWriteOutcome.Failure -> {
+                // 写入失败时保留草稿，避免用户重新输入。
+                _notice.value = outcome.message
+                load(keepDraft = true)
+            }
+        }
+    }
+
+    /**
+     * 校验草稿是否满足单作用域的容量与行数上限。
+     *
+     * @param content 待写入内容
+     * @return 不满足时返回提示文案，满足时返回空
+     * @author Joker.X
+     */
+    private fun validateDraft(content: String): String? = when {
+        content.toByteArray(Charsets.UTF_8).size > AgentMemoryRepository.MAX_CONTENT_BYTES ->
+            string(R.string.ai_memory_over_capacity)
+
+        content.split(LINE_SEPARATOR).size > AgentMemoryRepository.MAX_LINES ->
+            string(R.string.ai_memory_over_lines)
+
+        AiMemoryContentChunker.hasOverlongLine(content) ->
+            string(R.string.ai_memory_line_too_long)
+
+        else -> null
+    }
+
+    /**
+     * 返回绑定到指定作用域的记忆仓库。
+     *
+     * 全局作用域复用工具执行层注册的仓库实例，与会话内的记忆工具共享写入锁；会话与命名空间作用域
+     * 按需构造，作用域隔离、版本前置条件与容量上限仍由仓库统一实施。
+     *
+     * @param scope 目标作用域
+     * @return 目标作用域的记忆仓库
+     * @author Joker.X
+     */
+    private fun repositoryOf(scope: AgentMemoryScope): AgentMemoryRepository =
+        if (scope == AgentMemoryScope.Global) {
+            globalMemory
+        } else {
+            AgentMemoryRepository(memoryStore, AgentMemoryScopeSource { scope })
+        }
+
+    /**
+     * 解析存储键对应的作用域。
+     *
+     * @param key 存储键
+     * @return 作用域，键不属于记忆存储或名称非法时返回空
+     * @author Joker.X
+     */
+    private fun scopeOfKey(key: String): AgentMemoryScope? {
+        if (!key.startsWith(AgentMemoryRepository.STORAGE_KEY_PREFIX)) return null
+        return scopeOf(key.removePrefix(AgentMemoryRepository.STORAGE_KEY_PREFIX))
+    }
+
+    /**
+     * 解析作用域标识对应的作用域。
+     *
+     * @param storageKey 作用域标识
+     * @return 作用域，标识无法识别或名称非法时返回空
+     * @author Joker.X
+     */
+    private fun scopeOf(storageKey: String): AgentMemoryScope? = when {
+        storageKey == AgentMemoryScope.Global.storageKey -> AgentMemoryScope.Global
+        storageKey.startsWith(SESSION_STORAGE_PREFIX) -> runCatching {
+            AgentMemoryScope.Session(storageKey.removePrefix(SESSION_STORAGE_PREFIX))
+        }.getOrNull()
+
+        storageKey.startsWith(NAMESPACE_STORAGE_PREFIX) -> runCatching {
+            AgentMemoryScope.Namespace(storageKey.removePrefix(NAMESPACE_STORAGE_PREFIX))
+        }.getOrNull()
+
+        else -> null
+    }
+
+    /**
+     * 返回作用域对应的页面分组。
+     *
+     * @param scope 目标作用域
+     * @return 页面分组
+     * @author Joker.X
+     */
+    private fun kindOf(scope: AgentMemoryScope): AiMemoryScopeKind = when (scope) {
+        is AgentMemoryScope.Global -> AiMemoryScopeKind.GLOBAL
+        is AgentMemoryScope.Session -> AiMemoryScopeKind.SESSION
+        is AgentMemoryScope.Namespace -> AiMemoryScopeKind.NAMESPACE
+    }
+
+    /**
+     * 返回全局作用域的占位条目。
+     *
+     * 用于尚未写入任何记忆时展示全局文档，使用户可以直接开始记录。
+     *
+     * @return 内容为空的全局记忆条目
+     * @author Joker.X
+     */
+    private fun globalPlaceholder(): AiMemoryScopeEntry = AiMemoryScopeEntry(
+        storageKey = AgentMemoryScope.Global.storageKey,
+        kind = AiMemoryScopeKind.GLOBAL,
+        label = AgentMemoryScope.Global.label,
+        content = "",
+        byteSize = 0,
+        lineCount = 0,
+    )
+
+    /**
+     * 解析字符串资源。
+     *
+     * @param resId 字符串资源 ID
+     * @param formatArgs 格式化参数
+     * @return 解析后的文本
+     * @author Joker.X
+     */
+    private fun string(@StringRes resId: Int, vararg formatArgs: Any): String =
+        AppRuntimeContext.application.getString(resId, *formatArgs)
+
+    /** 作用域标识的会话前缀，与 [AgentMemoryScope.Session] 的存储键布局一致。 */
+    private companion object {
+
+        /** 会话作用域标识前缀。 */
+        const val SESSION_STORAGE_PREFIX = "session/"
+
+        /** 命名空间作用域标识前缀。 */
+        const val NAMESPACE_STORAGE_PREFIX = "namespace/"
+
+        /** 记忆文本的行分隔符。 */
+        const val LINE_SEPARATOR = '\n'
+
+        /** 派生状态流在无订阅者后保持活跃的时长（毫秒）。 */
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}
+
+/**
+ * 记忆写入的页面处理结果。
+ *
+ * @author Joker.X
+ */
+private sealed interface MemoryWriteOutcome {
+
+    /** 写入成功。 */
+    data object Success : MemoryWriteOutcome
+
+    /** 记忆内容已被其他写入方修改，本次未写入。 */
+    data object Conflict : MemoryWriteOutcome
+
+    /**
+     * 写入失败。
+     *
+     * @param message 失败说明
+     * @author Joker.X
+     */
+    data class Failure(
+        val message: String,
+    ) : MemoryWriteOutcome
+}
