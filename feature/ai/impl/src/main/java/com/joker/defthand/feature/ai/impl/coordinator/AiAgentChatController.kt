@@ -343,16 +343,17 @@ internal class AiAgentChatController @Inject constructor(
     /**
      * 构造端侧运行配置。
      *
-     * 端侧引擎仅提供纯文本通道，工具分组全部关闭，工具目录因此为空，
-     * 避免向模型下发其无法处理的工具声明。
+     * 协议、上下文窗口与推理参数取自端侧模型元数据；工具分组沿用工具列表页的用户开关，
+     * 未声明 Agent 能力的模型不参与任何分组，避免向模型下发其无法处理的工具声明。
      *
      * @param modelId 当前选中的端侧模型标识
      * @return 端侧运行配置
      * @author Joker.X
      */
     private fun localModelConfig(modelId: String): ModelConfig {
-        // 工具分组、自动压缩与系统提示沿用当前供应商配置，端侧因此与云端共用同一套设置。
+        // 自动压缩与系统提示沿用当前供应商配置，端侧因此与云端共用同一套运行设置。
         val base = providerConfigRepository.config.value.toModelConfig(defaultSystemPrompt = "")
+        val toolSettings = aiToolCatalogState.get().catalogOptions.value
         val model = localModelRepository.find(modelId)
         val tuning = model?.let {
             localModelConfigStore.effective(it, agentDefaultsState.thinkingEnabled.value)
@@ -373,20 +374,20 @@ internal class AiAgentChatController @Inject constructor(
             thinkingEnabled = supportsThinking && tuning?.thinkingEnabled == true,
             reasoningEffort = null,
             reasoningCapabilities = null,
-            terminalTools = supportsAgent && base.terminalTools,
-            browserTools = supportsAgent && base.browserTools,
-            deviceDirectTools = supportsAgent && base.deviceDirectTools,
-            deviceSensitiveReadTools = supportsAgent && base.deviceSensitiveReadTools,
-            deviceSensitiveActionTools = supportsAgent && base.deviceSensitiveActionTools,
-            subagentTools = supportsAgent && base.subagentTools,
+            terminalTools = supportsAgent && toolSettings.terminalTools,
+            browserTools = supportsAgent && toolSettings.browserTools,
+            deviceDirectTools = supportsAgent && toolSettings.deviceDirectTools,
+            deviceSensitiveReadTools = supportsAgent && toolSettings.deviceSensitiveReadTools,
+            deviceSensitiveActionTools = supportsAgent && toolSettings.deviceSensitiveActionTools,
+            subagentTools = supportsAgent && toolSettings.subagentTools,
         )
     }
 
     /**
      * 构造工具目录开关。
      *
-     * 云端沿用配置里的五个分组开关；端侧只有声明 Agent 能力的模型才发布工具，其余模型关闭全部工具，
-     * 包括 MCP 动态登记的工具，避免模型收到无法处理的调用声明。
+     * 工具列表页保存的开关是运行期唯一来源，云端与端侧读取同一份设置；
+     * 端侧额外强制精简模式，防止完整工具 Schema 超出上下文窗口。
      *
      * @param modelConfig 本次运行的模型配置
      * @param capabilities 设备能力快照
@@ -397,24 +398,16 @@ internal class AiAgentChatController @Inject constructor(
         modelConfig: ModelConfig,
         capabilities: AgentToolCapabilities,
     ): AgentToolCatalogOptions {
-        val options = AgentToolCatalogOptions(
-            terminalTools = modelConfig.terminalTools,
-            browserTools = modelConfig.browserTools,
-            deviceDirectTools = modelConfig.deviceDirectTools,
-            deviceSensitiveReadTools = modelConfig.deviceSensitiveReadTools,
-            deviceSensitiveActionTools = modelConfig.deviceSensitiveActionTools,
-            subagentTools = modelConfig.subagentTools,
-        )
         val userOptions = aiToolCatalogState.get().catalogOptions.value
         if (modelConfig.providerType != ProviderTypes.LOCAL) {
-            return options.copy(compactMode = userOptions.compactMode)
+            return userOptions
         }
-        val model = localModelRepository.find(modelConfig.model) ?: return options.copy(compactMode = true)
+        val model = localModelRepository.find(modelConfig.model)
         // 旧版本导入的模型可能缺少 Agent 能力标记，仍按工具列表页提供工具。
-        if (!model.supportAgent) {
+        if (model != null && !model.supportAgent) {
             AppLogger.d("端侧模型未声明 Agent 能力，仍按工具目录提供工具：", model.id)
         }
-        // 本地模型固定使用精简工具模式，避免完整工具 Schema 超出端侧上下文。
+        // 端侧固定使用精简工具模式，避免完整工具 Schema 超出上下文窗口。
         return userOptions.copy(compactMode = true)
     }
 
