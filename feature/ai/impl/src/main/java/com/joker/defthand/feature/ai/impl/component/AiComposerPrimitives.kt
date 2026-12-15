@@ -49,6 +49,7 @@ import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 
 /** 行尾动作按钮尺寸，与 ComposerIconButton 的点击区域一致。 */
 internal val ComposerActionButtonSize = 40.dp
@@ -224,6 +225,7 @@ private fun attachActionIcon(action: AiComposerAttachAction): Int = when (action
  * @param action 左侧槽位语义
  * @param onAddMenuAction 选中附件入口回调
  * @param onCancelRecord 取消录音回调
+ * @param onDebugClick 打开当前对话调试页回调
  * @param modifier 修饰符
  * @author Joker.X
  */
@@ -232,6 +234,7 @@ internal fun ComposerLeadingSlot(
     action: ComposerLeadingAction,
     onAddMenuAction: (AiComposerAttachAction) -> Unit,
     onCancelRecord: () -> Unit,
+    onDebugClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // 菜单与加号共用同一个锚点容器，从按钮上方展开，不占用底部弹出层。
@@ -264,29 +267,56 @@ internal fun ComposerLeadingSlot(
                 onDismissRequest = { addMenuExpanded = false },
                 position = AppPopupPosition.CONTEXT_MENU,
                 alignment = AppPopupAlignment.BOTTOM_START,
-                groups = listOf(
-                    AppDropdownGroup(
-                        items = AiComposerAttachAction.entries.map { attachAction ->
-                            AppDropdownItem(
-                                text = stringResource(attachAction.titleResId),
-                                // 附件入口按图片、文件、文件夹与手动路径各给一个图标。
-                                icon = { iconModifier ->
-                                    CommonIcon(
-                                        painter = painterResource(attachActionIcon(attachAction)),
-                                        contentDescription = null,
-                                        modifier = iconModifier,
-                                        size = null,
-                                        tint = AppColors.onSurfaceVariantSummary,
-                                    )
-                                },
-                                onClick = {
-                                    addMenuExpanded = false
-                                    onAddMenuAction(attachAction)
-                                },
-                            )
-                        },
-                    ),
-                ),
+                groups = buildList {
+                    add(
+                        AppDropdownGroup(
+                            items = AiComposerAttachAction.entries.map { attachAction ->
+                                AppDropdownItem(
+                                    text = stringResource(attachAction.titleResId),
+                                    // 附件入口按图片、文件、文件夹与手动路径各给一个图标。
+                                    icon = { iconModifier ->
+                                        CommonIcon(
+                                            painter = painterResource(attachActionIcon(attachAction)),
+                                            contentDescription = null,
+                                            modifier = iconModifier,
+                                            size = null,
+                                            tint = AppColors.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                    onClick = {
+                                        addMenuExpanded = false
+                                        onAddMenuAction(attachAction)
+                                    },
+                                )
+                            },
+                        ),
+                    )
+                    // 调试入口单独成组放在附件入口下方，只在调试构建可见。
+                    if (AgentDebugTrace.available) {
+                        add(
+                            AppDropdownGroup(
+                                items = listOf(
+                                    AppDropdownItem(
+                                        text = stringResource(AiImplRes.string.ai_debug_menu_title),
+                                        icon = { iconModifier ->
+                                            CommonIcon(
+                                                painter = painterResource(CoreRes.drawable.ic_tabler_list_check),
+                                                contentDescription = null,
+                                                modifier = iconModifier,
+                                                size = null,
+                                                tint = AppColors.onSurfaceVariantSummary,
+                                            )
+                                        },
+                                        onClick = {
+                                            addMenuExpanded = false
+                                            onDebugClick()
+                                        },
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
+                },
             )
         }
     }

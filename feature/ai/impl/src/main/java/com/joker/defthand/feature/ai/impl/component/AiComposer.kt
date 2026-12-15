@@ -57,6 +57,7 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
  * @param imeTargetVisible 键盘目标是否可见：动画开始时即切换，输入框随之展开或折叠
  * @param onSend 提交任务回调，参数为待发送附件，返回输入是否被接受
  * @param runControls 运行控制入口：生成中右下角换成停止按钮，长按在暂停与继续之间切换
+ * @param onDebugClick 打开当前对话调试页回调
  * @param modifier 修饰符
  * @author Joker.X
  */
@@ -66,6 +67,7 @@ internal fun AiComposer(
     imeTargetVisible: Boolean = false,
     onSend: (List<AiComposerAttachment>) -> Boolean,
     runControls: AiRunControls = AiRunControls(),
+    onDebugClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -218,6 +220,7 @@ internal fun AiComposer(
                     }
                 }
             },
+            onDebugClick = onDebugClick,
             onModelMenuExpandedChange = { modelMenuExpanded = it },
         ),
         interactionSource = interactionSource,

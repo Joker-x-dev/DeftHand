@@ -309,4 +309,34 @@
     <string name="ai_composer_state_multiline">多行文本</string>
     <string name="ai_composer_state_voice_disabled">语音禁用</string>
     <string name="ai_composer_state_buttons">模型选择器与上下文按钮</string>
+    <!-- 开发调试页：入口、页面标题与操作提示。 -->
+    <string name="ai_debug_menu_title">调试当前对话</string>
+    <string name="ai_debug_title">当前对话调试</string>
+    <string name="ai_debug_section_conversation">会话信息</string>
+    <string name="ai_debug_section_messages">消息记录（%1$d）</string>
+    <string name="ai_debug_section_traces">运行原始数据（%1$d）</string>
+    <string name="ai_debug_copy_all">复制全部</string>
+    <string name="ai_debug_export">导出到文件</string>
+    <string name="ai_debug_clear_traces">清空运行记录</string>
+    <string name="ai_debug_empty">当前会话暂无内容。</string>
+    <string name="ai_debug_trace_empty">暂无运行记录。发送一条消息后会记录原始请求、响应与工具调用。</string>
+    <string name="ai_debug_no_conversation">当前没有会话。</string>
+    <string name="ai_debug_copy_done">已复制</string>
+    <string name="ai_debug_copy_empty">没有可复制的内容</string>
+    <string name="ai_debug_export_done">已导出</string>
+    <string name="ai_debug_export_failed">导出失败</string>
+    <string name="ai_debug_conversation_id">会话 ID</string>
+    <string name="ai_debug_conversation_title">标题</string>
+    <string name="ai_debug_conversation_message_count">消息数</string>
+    <string name="ai_debug_conversation_created">创建时间</string>
+    <string name="ai_debug_conversation_updated">更新时间</string>
+    <string name="ai_debug_record_time">时间</string>
+    <string name="ai_debug_record_detail">原始数据</string>
+    <string name="ai_debug_menu_actions">操作</string>
+    <string name="ai_debug_fields">全部字段</string>
+    <string name="ai_debug_content">内容</string>
+    <string name="ai_debug_reasoning">思考内容</string>
+    <string name="ai_debug_tool_name">工具</string>
+    <string name="ai_debug_tool_args">调用参数</string>
+    <string name="ai_debug_tool_result">执行结果</string>
 </resources>

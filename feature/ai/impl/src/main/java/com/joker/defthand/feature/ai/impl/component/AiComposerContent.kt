@@ -55,6 +55,7 @@ internal data class AiComposerInputState(
  * @param onCancelRecord 取消录音回调
  * @param onStopRecord 停止录音回调
  * @param onAddMenuAction 选中附件入口回调
+ * @param onDebugClick 打开当前对话调试页回调
  * @param onModelMenuExpandedChange 模型菜单展开状态变更回调
  * @author Joker.X
  */
@@ -66,6 +67,7 @@ internal data class AiComposerInputActions(
     val onCancelRecord: () -> Unit,
     val onStopRecord: () -> Unit,
     val onAddMenuAction: (AiComposerAttachAction) -> Unit,
+    val onDebugClick: () -> Unit = {},
     val onModelMenuExpandedChange: (Boolean) -> Unit,
 )
 
@@ -131,6 +133,7 @@ internal fun AiComposerContent(
             textEntry = { textEntry(expanded) },
             onModelMenuExpandedChange = inputActions.onModelMenuExpandedChange,
             onAddMenuAction = inputActions.onAddMenuAction,
+            onDebugClick = inputActions.onDebugClick,
             onStartRecord = inputActions.onStartRecord,
             onCancelRecord = inputActions.onCancelRecord,
             onStopRecord = inputActions.onStopRecord,

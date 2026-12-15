@@ -64,6 +64,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhas
  * @param textEntry 文本框内容槽，位置固定
  * @param onModelMenuExpandedChange 模型菜单展开状态变化回调
  * @param onAddMenuAction 选中附件入口回调
+ * @param onDebugClick 打开当前对话调试页回调
  * @param onStartRecord 开始录音回调
  * @param onCancelRecord 取消录音回调
  * @param onStopRecord 停止录音回调
@@ -87,6 +88,7 @@ internal fun ComposerEditingBar(
     textEntry: @Composable () -> Unit,
     onModelMenuExpandedChange: (Boolean) -> Unit,
     onAddMenuAction: (AiComposerAttachAction) -> Unit,
+    onDebugClick: () -> Unit = {},
     onStartRecord: () -> Unit,
     onCancelRecord: () -> Unit,
     onStopRecord: () -> Unit,
@@ -171,6 +173,7 @@ internal fun ComposerEditingBar(
             action = slotState.leading,
             onAddMenuAction = onAddMenuAction,
             onCancelRecord = onCancelRecord,
+            onDebugClick = onDebugClick,
             modifier = Modifier.align(Alignment.BottomStart),
         )
         // 上下文入口：展开态紧邻加号落在左侧，与加号共用底对齐基线；收起与录音形态不组合。

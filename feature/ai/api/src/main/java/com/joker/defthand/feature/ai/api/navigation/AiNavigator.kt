@@ -119,4 +119,11 @@ object AiNavigator {
      */
     fun toBrowser(sessionKey: String = AiBrowserSessionKeys.MANUAL) =
         navigate(AiRoutes.Browser(sessionKey = sessionKey))
+
+    /**
+     * 打开当前对话调试页。
+     *
+     * @author Joker.X
+     */
+    fun toDebug() = navigate(AiRoutes.Debug)
 }

@@ -309,4 +309,34 @@
     <string name="ai_composer_state_multiline">Multiline text</string>
     <string name="ai_composer_state_voice_disabled">Voice disabled</string>
     <string name="ai_composer_state_buttons">Model selector and context button</string>
+    <!-- 开发调试页：入口、页面标题与操作提示。 -->
+    <string name="ai_debug_menu_title">Debug conversation</string>
+    <string name="ai_debug_title">Conversation debug</string>
+    <string name="ai_debug_section_conversation">Conversation</string>
+    <string name="ai_debug_section_messages">Messages (%1$d)</string>
+    <string name="ai_debug_section_traces">Runtime raw data (%1$d)</string>
+    <string name="ai_debug_copy_all">Copy all</string>
+    <string name="ai_debug_export">Export to file</string>
+    <string name="ai_debug_clear_traces">Clear runtime records</string>
+    <string name="ai_debug_empty">No content in the current conversation.</string>
+    <string name="ai_debug_trace_empty">No runtime records. Send a message to capture raw requests, responses, and tool calls.</string>
+    <string name="ai_debug_no_conversation">No active conversation.</string>
+    <string name="ai_debug_copy_done">Copied</string>
+    <string name="ai_debug_copy_empty">Nothing to copy</string>
+    <string name="ai_debug_export_done">Exported</string>
+    <string name="ai_debug_export_failed">Export failed</string>
+    <string name="ai_debug_conversation_id">Conversation ID</string>
+    <string name="ai_debug_conversation_title">Title</string>
+    <string name="ai_debug_conversation_message_count">Messages</string>
+    <string name="ai_debug_conversation_created">Created</string>
+    <string name="ai_debug_conversation_updated">Updated</string>
+    <string name="ai_debug_record_time">Time</string>
+    <string name="ai_debug_record_detail">Raw data</string>
+    <string name="ai_debug_menu_actions">Actions</string>
+    <string name="ai_debug_fields">All fields</string>
+    <string name="ai_debug_content">Content</string>
+    <string name="ai_debug_reasoning">Reasoning</string>
+    <string name="ai_debug_tool_name">Tool</string>
+    <string name="ai_debug_tool_args">Arguments</string>
+    <string name="ai_debug_tool_result">Result</string>
 </resources>

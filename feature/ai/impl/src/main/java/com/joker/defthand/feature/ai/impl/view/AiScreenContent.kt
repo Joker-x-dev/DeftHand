@@ -33,6 +33,7 @@ import com.joker.defthand.core.state.LocalAppSettings
 import com.joker.defthand.core.tts.AiTtsState
 import com.joker.defthand.core.ui.component.scaffold.BottomBarGlow
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
+import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.impl.component.AI_CHAT_HAZE_EXTRA_HEIGHT
 import com.joker.defthand.feature.ai.impl.component.AiAuroraBackground
 import com.joker.defthand.feature.ai.impl.component.AiChatListActions
@@ -319,6 +320,7 @@ internal fun AiScreenContent(
                                     imeTargetVisible = viewport.imeTargetVisible,
                                     onSend = onSend,
                                     runControls = runControls,
+                                    onDebugClick = { AiNavigator.toDebug() },
                                 )
                             }
                         }

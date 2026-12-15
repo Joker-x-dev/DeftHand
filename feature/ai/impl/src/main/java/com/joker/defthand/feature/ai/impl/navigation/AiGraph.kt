@@ -3,6 +3,7 @@ package com.joker.defthand.feature.ai.impl.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.impl.view.AgentDebugRoute
 import com.joker.defthand.feature.ai.impl.view.AgentToolsRoute
 import com.joker.defthand.feature.ai.impl.view.AiIslandSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiMemoryRoute
@@ -69,5 +70,8 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.Browser> { key ->
         BrowserRoute(navKey = key)
+    }
+    entry<AiRoutes.Debug> {
+        AgentDebugRoute()
     }
 }

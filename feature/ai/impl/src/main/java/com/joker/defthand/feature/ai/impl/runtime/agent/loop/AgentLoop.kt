@@ -18,6 +18,8 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.provider.providerMessage
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.stringValue
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -446,6 +448,13 @@ internal class AgentLoop(
                 throw cancel
             }
         } catch (failure: AgentModelFailure) {
+            recordRunFailure(
+                state = state,
+                code = failure.code,
+                message = failure.message.orEmpty(),
+                retryable = failure.retryable,
+                cause = failure.cause,
+            )
             emit(
                 AgentEvent.RunFailed(
                     round = state.round,
@@ -458,6 +467,13 @@ internal class AgentLoop(
             if (control.isCancelled) {
                 emit(AgentEvent.Cancelled(state.round))
             } else {
+                recordRunFailure(
+                    state = state,
+                    code = CODE_RUN_FAILED,
+                    message = failure.message ?: failure.javaClass.simpleName,
+                    retryable = false,
+                    cause = failure,
+                )
                 emit(
                     AgentEvent.RunFailed(
                         round = state.round,
@@ -468,6 +484,42 @@ internal class AgentLoop(
                 )
             }
         }
+    }
+
+    /**
+     * 写入一次运行失败调试记录。
+     *
+     * 只在可调试构建记录；会话标识为空时不写，异常类型与分类原因码保留在明细中。
+     *
+     * @param state 运行状态
+     * @param code 失败原因码
+     * @param message 失败说明
+     * @param retryable 是否可重试
+     * @param cause 底层异常
+     * @author Joker.X
+     */
+    private fun recordRunFailure(
+        state: AgentRunState,
+        code: String,
+        message: String,
+        retryable: Boolean,
+        cause: Throwable?,
+    ) {
+        val conversationId = state.request.sessionId
+        if (!AgentDebugTrace.available || conversationId.isBlank()) return
+        AgentDebugTrace.record(
+            conversationId = conversationId,
+            kind = AgentDebugTrace.Kind.ERROR,
+            title = "运行失败 " + code,
+            detail = AgentDebugPayloads.modelFailure(
+                round = state.round,
+                code = code,
+                retryable = retryable,
+                message = message,
+                cause = cause,
+            ),
+            round = state.round,
+        )
     }
 
     /**

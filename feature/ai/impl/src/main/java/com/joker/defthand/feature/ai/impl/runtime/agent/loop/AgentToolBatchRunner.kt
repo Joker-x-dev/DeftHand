@@ -9,6 +9,8 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptBuilde
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.AssistantStopReason
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.throwIfCancelled
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.async
@@ -217,12 +219,14 @@ internal class AgentToolBatchRunner(
         )
         val arguments = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }
             .getOrDefault(emptyMap())
+        recordTool(state, "元工具调用 " + call.name, call.argumentsJson)
         val result = when (call.name) {
             AgentMetaTools.LIST -> listTools(state, arguments)
             AgentMetaTools.LOAD -> loadTools(state, arguments)
             else -> error("未知元工具：" + call.name)
         }
         val outcome = AgentToolOutcome(call, result)
+        recordTool(state, "元工具结果 " + call.name, result.content)
         state.emit(toolFinishedEvent(state.round, outcome))
         return outcome
     }
@@ -325,6 +329,7 @@ internal class AgentToolBatchRunner(
         state: AgentRunState,
         call: ToolCall,
     ): AgentToolOutcome {
+        recordTool(state, "调用 " + call.name, call.argumentsJson)
         val startedAtMillis = System.currentTimeMillis()
         val startedNanos = System.nanoTime()
         val result = executeToolSafely(state, call)
@@ -340,10 +345,20 @@ internal class AgentToolBatchRunner(
         } else {
             null
         }
-        return AgentToolOutcome(
+        val outcome = AgentToolOutcome(
             call = call,
             result = result.copy(elapsedMs = elapsedMs, screenshotPath = screenshotPath),
         )
+        val resultTitle = buildString {
+            append("结果 ").append(call.name)
+            append(" · ").append(outcome.result.elapsedMs).append("ms")
+            if (outcome.result.sensitive) append(" · 敏感")
+            if (outcome.result.images.isNotEmpty()) {
+                append(" · 图片").append(outcome.result.images.size)
+            }
+        }
+        recordTool(state, resultTitle, outcome.result.content)
+        return outcome
     }
 
     /**
@@ -400,6 +415,11 @@ internal class AgentToolBatchRunner(
             ),
         )
         val outcome = AgentToolOutcome(call, ToolResult(content = errorContent(code, message)))
+        recordTool(
+            state = state,
+            title = "拒绝 " + call.name,
+            detail = AgentDebugPayloads.rejectedTool(call.argumentsJson, outcome.result.content),
+        )
         state.emit(toolFinishedEvent(state.round, outcome))
         return outcome
     }
@@ -472,6 +492,28 @@ internal class AgentToolBatchRunner(
     internal fun argsPreview(call: ToolCall): String {
         val text = call.argumentsJson.trim()
         return if (text.length <= PREVIEW_CHARS) text else text.take(PREVIEW_CHARS) + "…"
+    }
+
+    /**
+     * 写入一条工具调用调试记录。
+     *
+     * 仅在可调试构建记录；会话标识为空时不写，避免把无会话运行写入错误位置。
+     *
+     * @param state 运行状态
+     * @param title 记录标题
+     * @param detail 原始明细
+     * @author Joker.X
+     */
+    private fun recordTool(state: AgentRunState, title: String, detail: String) {
+        val conversationId = state.request.sessionId
+        if (!AgentDebugTrace.available || conversationId.isBlank()) return
+        AgentDebugTrace.record(
+            conversationId = conversationId,
+            kind = AgentDebugTrace.Kind.TOOL,
+            title = title,
+            detail = detail,
+            round = state.round,
+        )
     }
 
     /**

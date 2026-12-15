@@ -4,6 +4,8 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderClient
 import com.joker.defthand.feature.ai.impl.component.message
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 
 /**
  * 模型请求重试。
@@ -60,6 +62,15 @@ internal class AgentModelRetry(
         var retries = 0
         while (true) {
             runControl.throwIfCancelled()
+            if (AgentDebugTrace.available && request.sessionId.isNotBlank()) {
+                AgentDebugTrace.record(
+                    conversationId = request.sessionId,
+                    kind = AgentDebugTrace.Kind.REQUEST,
+                    title = "第 " + round + " 轮请求",
+                    detail = AgentDebugPayloads.request(request, round),
+                    round = round,
+                )
+            }
             onEvent(AgentEvent.RoundStarted(round, request.messages.size))
             var hostedToolStarted = false
             var callbackFailed = false
@@ -73,11 +84,41 @@ internal class AgentModelRetry(
                         throw failure
                     }
                 }
+                if (AgentDebugTrace.available && request.sessionId.isNotBlank()) {
+                    AgentDebugTrace.record(
+                        conversationId = request.sessionId,
+                        kind = AgentDebugTrace.Kind.RESPONSE,
+                        title = "第 " + round + " 轮响应",
+                        detail = AgentDebugPayloads.response(request, round, response),
+                        round = round,
+                    )
+                }
                 return Result(round, response)
             } catch (failure: Exception) {
                 runControl.throwIfCancelled()
                 if (callbackFailed || Thread.currentThread().isInterrupted) throw failure
-                val classified = AgentModelFailure.transport(failure) ?: throw failure
+                val classified = AgentModelFailure.transport(failure)
+                if (AgentDebugTrace.available && request.sessionId.isNotBlank()) {
+                    val detail = if (classified != null) {
+                        AgentDebugPayloads.modelFailure(
+                            round = round,
+                            code = classified.code,
+                            retryable = classified.retryable,
+                            message = classified.message.orEmpty(),
+                            cause = classified.cause ?: failure,
+                        )
+                    } else {
+                        AgentDebugPayloads.failure(round, failure)
+                    }
+                    AgentDebugTrace.record(
+                        conversationId = request.sessionId,
+                        kind = AgentDebugTrace.Kind.ERROR,
+                        title = "第 " + round + " 轮请求失败",
+                        detail = detail,
+                        round = round,
+                    )
+                }
+                if (classified == null) throw failure
                 if (hostedToolStarted) {
                     throw AgentModelFailure(
                         classified.code,

@@ -158,4 +158,14 @@ object AiRoutes {
     data class Browser(
         val sessionKey: String = AiBrowserSessionKeys.MANUAL,
     ) : NavKey
+
+    /**
+     * 当前对话调试页路由。
+     *
+     * 展示当前会话的全部消息行与本次应用运行的原始请求、响应和工具调用记录。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object Debug : NavKey
 }
