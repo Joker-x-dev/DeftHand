@@ -41,7 +41,7 @@ class DefaultAgentToolRequirementRegistryTest {
 
         assertEquals(PARTIAL_TOOLS, partial.toSet())
         assertEquals(REQUIRED_TOOLS, required.toSet())
-        assertEquals(57, none.size, "不需要 Root 的工具数量与清单不一致")
+        assertEquals(58, none.size, "不需要 Root 的工具数量与清单不一致")
         assertEquals(PARTIAL_TOOLS.size + REQUIRED_TOOLS.size + none.size, registry.toolNames.size)
     }
 
@@ -267,6 +267,7 @@ class DefaultAgentToolRequirementRegistryTest {
             "skills_list_curated",
             "skills_inspect_github",
             "skills_install_from_github",
+            "manage_automation",
             "subagent_run",
             "subagent_profile",
             "recent_notifications",

@@ -151,7 +151,9 @@ internal object LocalToolProtocol {
                 cursor++
             }
             if (cursor >= text.length || text[cursor] != '{') break
-            val end = matchJsonEnd(text, cursor) ?: break
+            val end = matchJsonEnd(text, cursor)
+            // 截断对象无法配平时结束恢复，避免下标回退造成死循环
+            if (end < 0) break
             val element = runCatching {
                 json.parseToJsonElement(text.substring(cursor, end + 1))
             }.getOrNull()

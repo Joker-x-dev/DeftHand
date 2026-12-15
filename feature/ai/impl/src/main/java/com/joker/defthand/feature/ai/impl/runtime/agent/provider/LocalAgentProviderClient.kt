@@ -10,8 +10,7 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentEndpointKind
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderCapabilities
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderClient
 import com.joker.defthand.feature.ai.impl.runtime.local.LocalAgentEngine
-import com.google.ai.edge.litertlm.tool
-import com.joker.defthand.feature.ai.impl.runtime.local.LocalOpenApiTool
+import com.joker.defthand.feature.ai.impl.runtime.local.LocalNativeTool
 import com.joker.defthand.feature.ai.impl.runtime.local.LocalToolCall
 import com.joker.defthand.feature.ai.impl.runtime.local.LocalToolProtocol
 import com.joker.defthand.core.foundation.util.log.AppLogger
@@ -106,7 +105,7 @@ internal class LocalAgentProviderClient @Inject constructor(
         val nativeTools = tools.mapNotNull { element ->
             val function = (element as? JsonObject)?.get("function") as? JsonObject
                 ?: return@mapNotNull null
-            tool(LocalOpenApiTool(function.toString()))
+            LocalNativeTool(function.toString())
         }
         val messages = LocalProviderMessages.toAiMessages(request.messages)
         val imageBase64 = LocalProviderMessages.lastUserImageBase64(request.messages)

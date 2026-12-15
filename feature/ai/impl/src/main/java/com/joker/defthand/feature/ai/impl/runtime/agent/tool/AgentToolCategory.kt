@@ -54,4 +54,25 @@ internal enum class AgentToolCategory {
 
     /** 子代理派发与档案管理。 */
     SUBAGENT,
+    ;
+
+    /** 工具目录索引展示的分组名称。 */
+    val label: String
+        get() = when (this) {
+            SCREEN -> "屏幕观察"
+            GESTURE -> "手势操作"
+            TEXT_SYSTEM -> "文本与系统按键"
+            DEVICE_DIRECT -> "设备控制"
+            DEVICE_SENSITIVE_READ -> "设备敏感读取"
+            DEVICE_SENSITIVE_ACTION -> "设备敏感操作"
+            WEB -> "网页搜索"
+            BROWSER -> "浏览器"
+            FILE -> "文件"
+            PHONE -> "手机应用"
+            MEMORY -> "记忆"
+            AUTOMATION -> "自动化"
+            SKILL -> "技能"
+            NOTIFICATION -> "通知"
+            SUBAGENT -> "子代理"
+        }
 }

@@ -21,7 +21,6 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
-import com.google.ai.edge.litertlm.ToolProvider
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -32,6 +31,7 @@ import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
+import com.google.ai.edge.litertlm.tool
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
@@ -60,14 +60,11 @@ import com.joker.defthand.feature.ai.api.runtime.AiMessage
  * @param repository 端侧模型仓库
  * @author Joker.X
  */
-/** 端侧历史占记忆长度的比例，其余留给系统提示与生成输出，避免预填充超出上下文。 */
-private const val HISTORY_BUDGET_RATIO = 0.5f
-
 /** 上下文长度下限，防止用户设得过小。 */
 private const val MIN_CONTEXT_TOKENS = 512
 
-/** 上下文溢出重试时使用的更小历史比例。 */
-private const val RETRY_BUDGET_RATIO = 0.25f
+/** 上下文溢出重试时历史可占用剩余空间的比例。 */
+private const val RETRY_BUDGET_RATIO = 0.5f
 
 /** 原生引擎的思考通道名。 */
 private const val THOUGHT_CHANNEL = "thought"
@@ -75,8 +72,11 @@ private const val THOUGHT_CHANNEL = "thought"
 /** 原生引擎的思考开关扩展字段。 */
 private const val ENABLE_THINKING_KEY = "enable_thinking"
 
-/** 端侧单轮最大输出 token；需覆盖思考预算与工具调用/正文。 */
-private const val LOCAL_MAX_OUTPUT_TOKENS = 8192
+/** 端侧生成输出预留的最小 token 数。 */
+private const val MIN_OUTPUT_RESERVE_TOKENS = 1024
+
+/** 端侧生成输出预留的最大 token 数。 */
+private const val MAX_OUTPUT_RESERVE_TOKENS = 2048
 
 @Singleton
 class LocalLlmEngine @Inject constructor(
@@ -167,7 +167,7 @@ class LocalLlmEngine @Inject constructor(
         enableThinking: Boolean?,
         cancelToken: Any?,
         isCancelled: () -> Boolean = { false },
-        nativeTools: List<ToolProvider> = emptyList(),
+        nativeTools: List<LocalNativeTool> = emptyList(),
         automaticToolCalling: Boolean = true,
         onNativeToolCalls: ((List<LocalToolCall>) -> Unit)? = null,
     ): AiResponse {
@@ -495,7 +495,7 @@ class LocalLlmEngine @Inject constructor(
         onDelta: ((content: String, reasoning: String) -> Unit)?,
         cancelToken: Any?,
         retried: Boolean = false,
-        nativeTools: List<ToolProvider> = emptyList(),
+        nativeTools: List<LocalNativeTool> = emptyList(),
         automaticToolCalling: Boolean = true,
         onNativeToolCalls: ((List<LocalToolCall>) -> Unit)? = null,
     ): AiResponse {
@@ -505,17 +505,35 @@ class LocalLlmEngine @Inject constructor(
         val history = turns.dropLast(1)
         val hasImage = visionEnabled && !imageBase64.isNullOrBlank()
 
-        val key = "${system.orEmpty()}|${config.topK}|${config.topP}|${config.temperature}|${config.maxNumTokens}"
-        // 历史预算：记忆长度的一半，其余留给系统提示与生成输出，避免预填充超出上下文。
-        val budgetTokens = (config.maxNumTokens * HISTORY_BUDGET_RATIO).toInt()
+        // 工具声明参与会话键：load_tools 改变工具集合后必须重建会话，未变化时才允许复用。
+        val toolSignature = nativeTools.joinToString("\u0001") { tool ->
+            tool.descriptionJson
+        }
+        val key = "${system.orEmpty()}|${config.topK}|${config.topP}|${config.temperature}|${config.maxNumTokens}|$toolSignature"
+        // 预算需扣除系统提示、工具声明与生成输出，其余空间才留给历史，避免预填充超出上下文。
+        val systemTokens = TokenEstimator.estimate(system.orEmpty())
+        val toolTokens = nativeTools.sumOf { tool ->
+            TokenEstimator.estimate(tool.descriptionJson)
+        }
+        val baseOutputReserve = (config.maxNumTokens / 4).coerceIn(MIN_OUTPUT_RESERVE_TOKENS, MAX_OUTPUT_RESERVE_TOKENS)
+        // 开启思考时输出上限需覆盖思考预算与正文/工具调用，避免思考耗尽额度导致工具调用被截断。
+        val outputReserve = (baseOutputReserve + if (thinking) config.thinkingBudget else 0)
+            .coerceAtMost((config.maxNumTokens - systemTokens - toolTokens).coerceAtLeast(MIN_OUTPUT_RESERVE_TOKENS))
+        val availableHistoryTokens = (config.maxNumTokens - systemTokens - toolTokens - outputReserve).coerceAtLeast(0)
+        val budgetTokens = if (retried) {
+            (availableHistoryTokens * RETRY_BUDGET_RATIO).toInt()
+        } else {
+            availableHistoryTokens
+        }
+        val lastTurnTokens = TokenEstimator.estimate(last.content)
+        val historyBudgetTokens = (budgetTokens - lastTurnTokens).coerceAtLeast(0)
         val committedTokens = committedTurns.sumOf { TokenEstimator.estimate(it.second) }
         // 仅当历史与上次提交完全一致（纯追加、未被折叠/裁剪）、未超出预算且本轮无截图时复用会话；
         // 一旦累积接近预算就重建会话，避免 KV 无界增长导致"Prefill exceeds"。
         val reusable = conversation != null &&
             conversationKey == key &&
-            nativeTools.isEmpty() &&
             !hasImage &&
-            committedTokens <= budgetTokens &&
+            committedTokens <= historyBudgetTokens &&
             history.size == committedTurns.size &&
             history.withIndex().all { (index, message) ->
                 committedTurns[index].first == message.role && committedTurns[index].second == message.content
@@ -525,8 +543,8 @@ class LocalLlmEngine @Inject constructor(
             conversation
         } else {
             closeConversation()
-            // 重试时用更小的窗口，确保能塞进上下文。
-            val windowed = windowedHistory(history, config.maxNumTokens, if (retried) RETRY_BUDGET_RATIO else HISTORY_BUDGET_RATIO)
+            // 历史按扣除系统提示、工具声明与输出预留后的预算裁剪，重试时进一步收紧。
+            val windowed = windowedHistory(history, historyBudgetTokens)
             // 原生工具调用开启约束解码，降低工具名/参数格式错误。
             ExperimentalFlags.enableConversationConstrainedDecoding = nativeTools.isNotEmpty()
             val created = try {
@@ -539,7 +557,7 @@ class LocalLlmEngine @Inject constructor(
                         ),
                         systemInstruction = system?.takeIf { it.isNotBlank() }?.let { Contents.of(it) },
                         initialMessages = windowed.mapNotNull { toMessage(it) },
-                        tools = nativeTools,
+                        tools = nativeTools.map { declared -> tool(LocalOpenApiTool(declared.descriptionJson)) },
                         automaticToolCalling = automaticToolCalling,
                     )
                 )
@@ -576,7 +594,10 @@ class LocalLlmEngine @Inject constructor(
             val content = StringBuilder()
             val reasoning = StringBuilder()
             val nativeCalls = mutableListOf<LocalToolCall>()
-            val tokensBefore = runCatching { active.getTokenCount() }.getOrDefault(0)
+            // 预填充 token 估算：系统提示、历史轮次、工具声明与本轮输入之和。
+            val promptTokensBefore = TokenEstimator.estimate(system.orEmpty()) +
+                TokenEstimator.estimateAll(committedTurns.map { turn -> turn.second }) +
+                TokenEstimator.estimate(last.content) + toolTokens
             activeToken = cancelToken
             activeConversation = active
             active.sendMessageAsync(
@@ -614,21 +635,27 @@ class LocalLlmEngine @Inject constructor(
                     }
                 },
                 extraContext,
-                // 思考与正文共用生成上限；默认值偏小时工具调用会被截断成非法 JSON。
-                maxOutputToken = LOCAL_MAX_OUTPUT_TOKENS,
+                // 思考与正文共用生成上限，取值不超过上下文剩余空间，避免生成挤爆 16K 窗口。
+                maxOutputToken = outputReserve,
                 thinkingConfig = thinkingConfig,
             )
             deferred.await()
             val text = content.toString()
-            val tokensAfter = runCatching { active.getTokenCount() }.getOrDefault(tokensBefore)
+            // 新建会话时 getTokenCount 恒为 0，token 统计按估算值上报，避免把预填充计成输出。
+            val inputTokens = promptTokensBefore
+            val outputTokens = TokenEstimator.estimate(text + reasoning)
             val usage = AiUsage(
-                inputTokens = tokensBefore.coerceAtLeast(0),
-                outputTokens = (tokensAfter - tokensBefore).coerceAtLeast(0),
+                inputTokens = inputTokens.coerceAtLeast(0),
+                outputTokens = outputTokens.coerceAtLeast(0),
                 cachedTokens = 0,
             )
             if (nativeCalls.isNotEmpty()) {
                 AppLogger.d("端侧原生工具调用", nativeCalls.size, nativeCalls.map { call -> call.name })
                 runCatching { onNativeToolCalls?.invoke(nativeCalls.toList()) }
+                // 原生工具调用轮次同样提交到会话状态，使下一轮请求的历史与已提交轮次一致，避免每轮重建会话。
+                val assistantTurn = text.trim().ifBlank { LocalToolProtocol.renderToolCalls(nativeCalls) }
+                committedTurns = committedTurns + (last.role to last.content) +
+                    (AiRole.Assistant to assistantTurn)
                 return AiResponse.Success("", usage)
             }
             if (text.isNotBlank()) {
@@ -659,6 +686,9 @@ class LocalLlmEngine @Inject constructor(
                     onDelta,
                     cancelToken,
                     retried = true,
+                    nativeTools = nativeTools,
+                    automaticToolCalling = automaticToolCalling,
+                    onNativeToolCalls = onNativeToolCalls,
                 )
             }
             AiResponse.Failure(error.message ?: "本地推理失败")
@@ -709,20 +739,18 @@ class LocalLlmEngine @Inject constructor(
      * 按上下文预算保留最近的历史轮次。
      *
      * 用 [TokenEstimator] 估算 token，超出预算时从最早的一轮开始丢弃，保留最近的完整轮次。
-     * 预算取记忆长度的一半，为系统提示与生成输出留出空间。
+     * 预算由调用方按上下文长度扣除系统提示、工具声明与生成输出预留后给出。
      *
      * @param history 对话历史（不含系统提示）
-     * @param maxNumTokens 记忆长度
+     * @param budgetTokens 历史可用的 token 预算
      * @return 裁剪后的历史
      * @author Joker.X
      */
     private fun windowedHistory(
         history: List<AiMessage>,
-        maxNumTokens: Int,
-        ratio: Float = HISTORY_BUDGET_RATIO,
+        budgetTokens: Int,
     ): List<AiMessage> {
-        if (maxNumTokens <= 0) return history
-        val budgetTokens = (maxNumTokens * ratio).toInt()
+        if (budgetTokens <= 0) return if (history.size <= 1) history else history.takeLast(1)
         var total = TokenEstimator.estimateAll(history.map { it.content })
         if (total <= budgetTokens) return history
         val result = ArrayDeque(history)

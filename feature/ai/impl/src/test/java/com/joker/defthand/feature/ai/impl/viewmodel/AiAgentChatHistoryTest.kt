@@ -17,6 +17,8 @@ import com.joker.defthand.feature.ai.api.datastore.AiConversationTitleSettingsSt
 import com.joker.defthand.feature.ai.api.datastore.AiAgentDefaultsStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiPipStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiTaskVerifyStoreDataSource
+import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogSettings
+import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogStoreDataSource
 import com.joker.defthand.feature.ai.api.file.AiImageDataSource
 import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
@@ -42,6 +44,7 @@ import com.joker.defthand.feature.ai.api.repository.AiPipStoreRepository
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
 import com.joker.defthand.feature.ai.api.repository.AiSettingsStoreRepository
 import com.joker.defthand.feature.ai.api.repository.AiTaskVerifyStoreRepository
+import com.joker.defthand.feature.ai.api.repository.AiToolCatalogSettingsRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunCoordinator
 import com.joker.defthand.feature.ai.impl.runtime.display.AiRunScreenSession
 import com.joker.defthand.feature.ai.impl.runtime.display.FakeAiDisplayGateway
@@ -57,6 +60,7 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.registration.McpToolRegist
 import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpServerManager
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderRegistry
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistry
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolDispatcher
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderClient
 import com.joker.defthand.feature.ai.impl.runtime.chat.AiChatTranscriptRecorder
@@ -64,6 +68,7 @@ import com.joker.defthand.feature.ai.impl.runtime.chat.AiConversationTitleGenera
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
 import com.joker.defthand.feature.ai.impl.state.AiConversationTitleSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
+import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -185,6 +190,18 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
     )
 
+    /** 工具目录状态，使用默认设置且不调用工具执行器。 */
+    private val aiToolCatalogState = AiToolCatalogState(
+        aiToolCatalogSettingsRepository = AiToolCatalogSettingsRepository(FakeToolCatalogStoreDataSource()),
+        requirementRegistry = LoopToolRequirementRegistry(emptySet()),
+        toolDispatcher = AgentToolDispatcher(
+            handlers = emptyList(),
+            registry = LoopToolRequirementRegistry(emptySet()),
+            gateway = com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.FakeAgentToolActionGateway(),
+        ),
+        applicationScope = scope,
+    )
+
     /** 标题生成器：测试中标题设置关闭，不会发起真实请求。 */
     private val titleGenerator = AiConversationTitleGenerator(
         titleSettingsState = AiConversationTitleSettingsState(
@@ -217,7 +234,7 @@ class AiAgentChatHistoryTest {
         localModelConfigStore = localModelConfigStore,
         settingsState = settingsState,
         agentDefaultsState = agentDefaultsState,
-        aiToolCatalogState = dagger.Lazy { error("测试不访问端侧工具目录") },
+        aiToolCatalogState = dagger.Lazy { aiToolCatalogState },
         toolExecutor = ToolExecutor { ToolResult("") },
         requirementRegistry = LoopToolRequirementRegistry(emptySet()),
         transcriptRecorder = recorder,
@@ -851,4 +868,18 @@ private class FakeLocalModelConfigDataSource : AiLocalModelConfigDataSource {
     override suspend fun delete(modelId: String) = Unit
 
     override fun observeAll(): Flow<Map<String, LocalModelConfig>> = MutableStateFlow(emptyMap())
+}
+
+/**
+ * 空工具目录设置数据源。
+ *
+ * 不保存任何开关，仓库读取时返回默认设置。
+ *
+ * @author Joker.X
+ */
+private class FakeToolCatalogStoreDataSource : AiToolCatalogStoreDataSource {
+
+    override suspend fun readSettings(): AiToolCatalogSettings? = null
+
+    override suspend fun writeSettings(settings: AiToolCatalogSettings): Result<Unit> = Result.success(Unit)
 }

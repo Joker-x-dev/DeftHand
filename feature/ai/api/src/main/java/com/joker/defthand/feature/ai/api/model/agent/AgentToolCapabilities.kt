@@ -142,6 +142,7 @@ data class AgentToolCapabilities(
  * @param requirement 执行条件声明
  * @param external 是否为外部注册工具，如 MCP 工具
  * @param schema 发布给模型的 JSON Schema，尚未生成时为 null
+ * @param group 工具分组的中文名称，供工具目录索引展示
  * @author Joker.X
  */
 data class AgentToolDescriptor(
@@ -152,6 +153,7 @@ data class AgentToolDescriptor(
     val requirement: LocalToolRequirement = LocalToolRequirement(RootRequirement.NONE),
     val external: Boolean = false,
     val schema: JsonObject? = null,
+    val group: String = "",
 )
 
 /**
@@ -172,7 +174,7 @@ data class AgentToolDescriptor(
  * @param localWebSearch 是否发布本地网页搜索工具
  * @param subagentTools 是否发布子代理工具
  * @param disabledTools 运行时禁用的单工具名集合
- * @param compactMode 是否只下发核心工具和工具目录，其余工具按需加载
+ * @param compactMode 是否只下发元工具和工具目录，其余工具按需加载
  * @author Joker.X
  */
 data class AgentToolCatalogOptions(

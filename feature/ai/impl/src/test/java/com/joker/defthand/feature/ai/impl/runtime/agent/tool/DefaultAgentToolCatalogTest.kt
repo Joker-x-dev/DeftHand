@@ -45,16 +45,16 @@ class DefaultAgentToolCatalogTest {
         val schemas = AgentToolSchemaTestSupport.byName(catalog.schemas(fullCapabilities, ALL_OPTIONS))
         assertEquals(ALL_PUBLISHED_TOOLS, schemas.keys)
         assertEquals(ALL_PUBLISHED_TOOLS.size, schemas.keys.size)
-        assertEquals(82, schemas.size)
+        assertEquals(83, schemas.size)
     }
 
     /** 默认条件与全条件发布的工具数量固定且无重名。 */
     @Test
     fun `发布数量与唯一性固定`() {
-        assertEquals(50, catalog.schemas(fullCapabilities).size)
+        assertEquals(51, catalog.schemas(fullCapabilities).size)
 
         val descriptors = catalog.descriptors(fullCapabilities, ALL_OPTIONS)
-        assertEquals(82, descriptors.size)
+        assertEquals(83, descriptors.size)
         assertEquals(descriptors.size, descriptors.map { it.name }.distinct().size)
     }
 
@@ -371,13 +371,16 @@ class DefaultAgentToolCatalogTest {
         /** 子代理工具。 */
         val SUBAGENT_TOOLS = setOf("subagent_run", "subagent_profile")
 
+        /** 录制与规则管理工具。 */
+        val AUTOMATION_TOOLS = setOf("manage_automation")
+
         /** 通知工具。 */
         val NOTIFICATION_TOOLS = setOf("recent_notifications", "search_notification_history")
 
         /** 默认条件发布的工具并集。 */
         val BASE_PUBLISHED_TOOLS =
             SCREEN_TOOLS + GESTURE_TOOLS + TEXT_TOOLS + DEVICE_TOOLS + WEB_TOOLS + BROWSER_TOOLS +
-                PHONE_TOOLS + BASE_SKILL_TOOLS + SUBAGENT_TOOLS
+                PHONE_TOOLS + BASE_SKILL_TOOLS + SUBAGENT_TOOLS + AUTOMATION_TOOLS
 
         /** 全部分组开启后发布的工具并集。 */
         val ALL_PUBLISHED_TOOLS =

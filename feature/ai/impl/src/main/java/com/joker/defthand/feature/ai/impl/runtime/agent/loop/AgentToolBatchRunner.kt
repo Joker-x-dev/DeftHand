@@ -8,6 +8,8 @@ import com.joker.defthand.feature.ai.api.model.agent.ToolResult
 import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptBuilder
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.AssistantStopReason
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.throwIfCancelled
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolSummary
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
@@ -146,7 +148,11 @@ internal class AgentToolBatchRunner(
                 state = state,
                 call = call,
                 code = CODE_TOOL_UNAVAILABLE,
-                message = "工具未在本轮能力目录中提供，请使用当前可用工具。",
+                message = if (state.compactMode) {
+                    "工具未在本轮能力目录中提供；目录中的工具先用 load_tools 加载完整参数 Schema，加载成功后下一轮再调用。"
+                } else {
+                    "工具未在本轮能力目录中提供，请使用当前可用工具。"
+                },
             )
         }
         val requirement = state.request.approvalPolicy.approvalRequirement(call)
@@ -245,32 +251,77 @@ internal class AgentToolBatchRunner(
     ): ToolResult {
         val query = (arguments["query"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
         val group = (arguments["group"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
-        val tools = state.descriptors
+        val candidates = state.descriptors
             .asSequence()
             .filter { descriptor -> descriptor.enabled && descriptor.name !in state.metaToolNames }
+            .toList()
+        // 空查询只返回分组索引，避免一次性灌入全部工具说明占满上下文
+        if (query.isEmpty() && group.isEmpty()) {
+            val groups = candidates
+                .groupBy { descriptor -> descriptor.group.ifBlank { DefaultAgentToolCatalog.EXTERNAL_TOOL_GROUP } }
+                .map { (name, descriptors) ->
+                    buildJsonObject {
+                        put("name", name)
+                        put("count", descriptors.size)
+                        put("examples", JsonArray(descriptors.take(3).map { descriptor -> JsonPrimitive(descriptor.name) }))
+                    }
+                }
+            return ToolResult(
+                content = buildJsonObject {
+                    put("ok", true)
+                    put("groups", buildJsonArray { groups.forEach(::add) })
+                    put("total", candidates.size)
+                    put("hint", "请传入 query 或 group 查询具体工具；目录中的工具直接按名称用 load_tools 加载。")
+                }.toString(),
+            )
+        }
+        // 精确名称优先，其次名称前缀与包含，最后才匹配说明，保证关键词命中稳定
+        val matched = candidates
             .filter { descriptor ->
-                query.isEmpty() ||
-                    descriptor.name.contains(query, ignoreCase = true) ||
-                    descriptor.description.contains(query, ignoreCase = true)
+                (query.isEmpty() || matchesTool(descriptor.name, descriptor.description, query)) &&
+                    (group.isEmpty() || descriptor.group.contains(group, ignoreCase = true))
             }
-            .filter { descriptor ->
-                group.isEmpty() || descriptor.description.contains(group, ignoreCase = true)
-            }
-            .take(40)
+            .sortedWith(
+                compareByDescending<com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor> { descriptor ->
+                    query.isNotEmpty() && descriptor.name.equals(query, ignoreCase = true)
+                }.thenByDescending { descriptor ->
+                    query.isNotEmpty() && descriptor.name.startsWith(query, ignoreCase = true)
+                }.thenByDescending { descriptor ->
+                    query.isNotEmpty() && descriptor.name.contains(query, ignoreCase = true)
+                }.thenBy { descriptor -> descriptor.name },
+            )
+        val tools = matched
+            .take(AgentMetaTools.LIST_LIMIT)
             .map { descriptor ->
                 buildJsonObject {
                     put("name", descriptor.name)
-                    put("description", descriptor.description)
+                    put("summary", AgentToolSummary.of(descriptor.description))
+                    // 已加载的工具在索引中标出，模型不必重复 load_tools
+                    put("loaded", descriptor.name in state.loadedToolNames)
                 }
             }
-            .toList()
         return ToolResult(
             content = buildJsonObject {
                 put("ok", true)
                 put("tools", buildJsonArray { tools.forEach(::add) })
+                put("total", matched.size)
+                put("truncated", matched.size > tools.size)
+                put("hint", "需要调用的工具使用 load_tools 加载完整参数 Schema，加载成功后下一轮调用。")
             }.toString(),
         )
     }
+
+    /**
+     * 判断工具是否命中查询词。
+     *
+     * @param name 工具名
+     * @param description 工具说明
+     * @param query 查询词
+     * @return 命中时为 true
+     * @author Joker.X
+     */
+    private fun matchesTool(name: String, description: String, query: String): Boolean =
+        name.contains(query, ignoreCase = true) || description.contains(query, ignoreCase = true)
 
     /**
      * 加载指定工具的完整 Schema，供下一轮模型调用。
@@ -311,6 +362,18 @@ internal class AgentToolBatchRunner(
                 put("ok", true)
                 put("loaded", buildJsonArray { loaded.forEach { name -> add(JsonPrimitive(name)) } })
                 put("unknown", buildJsonArray { unknown.forEach { name -> add(JsonPrimitive(name)) } })
+                if (loaded.isNotEmpty()) {
+                    put("hint", "下一轮可直接调用已加载工具：" + loaded.joinToString(", ") + "。")
+                }
+                // 未知名称补充最接近的候选，避免模型在 2B 规模下反复猜测工具名
+                if (unknown.isNotEmpty()) {
+                    val suggestions = unknown.flatMap { name ->
+                        enabled.keys.filter { candidate -> candidate.contains(name, ignoreCase = true) || name.contains(candidate, ignoreCase = true) }
+                    }.distinct().take(5)
+                    if (suggestions.isNotEmpty()) {
+                        put("suggestions", buildJsonArray { suggestions.forEach { name -> add(JsonPrimitive(name)) } })
+                    }
+                }
             }.toString(),
         )
     }
@@ -555,4 +618,5 @@ internal class AgentToolBatchRunner(
         put("code", code)
         put("message", message)
     }.toString()
+
 }

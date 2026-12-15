@@ -56,7 +56,12 @@ internal class DefaultAgentToolCatalog(
     ): List<AgentToolDescriptor> {
         val declaredNames = LinkedHashSet<String>()
         val builtInDescriptors = sections
-            .flatMap { section -> section.descriptors(options, capabilities) }
+            .flatMap { section ->
+                section.descriptors(options, capabilities).map { descriptor ->
+                    // 分区类别即工具分组，目录索引按分组展示
+                    descriptor.copy(group = section.category.label)
+                }
+            }
             .mapNotNull { descriptor ->
                 val requirement = registry.find(descriptor.name) ?: return@mapNotNull null
                 check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
@@ -122,6 +127,7 @@ internal class DefaultAgentToolCatalog(
             sensitive = AgentSensitiveToolPolicy.isSensitive(name),
             requirement = requirement,
             external = true,
+            group = EXTERNAL_TOOL_GROUP,
             schema = AgentToolSchema.function(
                 name = name,
                 description = registration.description,
@@ -132,6 +138,9 @@ internal class DefaultAgentToolCatalog(
 
     /** 默认分区装配。 */
     companion object {
+
+        /** 外部注册工具在目录索引中的分组名称。 */
+        const val EXTERNAL_TOOL_GROUP = "外部工具"
 
         /**
          * 构造默认参与的目录分区。

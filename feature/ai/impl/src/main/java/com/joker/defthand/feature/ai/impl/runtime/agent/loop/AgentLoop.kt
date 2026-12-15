@@ -3,7 +3,6 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.loop
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentMessageRoles
 import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
-import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.api.model.agent.ModelResponse
 import com.joker.defthand.feature.ai.impl.runtime.agent.context.AgentContextSession
 import com.joker.defthand.feature.ai.impl.runtime.agent.context.AgentConversationCodec
@@ -16,6 +15,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderRequest
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderResponse
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.providerMessageText
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.stringValue
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolArgumentNormalizer
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
@@ -34,6 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -46,10 +47,6 @@ private const val MAX_VERIFY_ATTEMPTS = 2
 
 /** 连续空回复的最大轮数。 */
 private const val MAX_EMPTY_RESPONSE_COUNT = 3
-
-/** 本地模型在计划阶段停住时最多追加的继续执行提示次数。 */
-private const val MAX_LOCAL_CONTINUATIONS = 2
-
 
 /** 连续非法工具调用的最大轮数。 */
 private const val MAX_INVALID_RESPONSE_COUNT = 3
@@ -167,6 +164,7 @@ internal class AgentLoop(
                 capabilities = request.capabilities,
                 tools = state.descriptors,
                 extensions = request.extensions,
+                compact = state.compactMode,
             ),
             snapshot = request.snapshot,
         )
@@ -199,7 +197,6 @@ internal class AgentLoop(
         var stagnantRounds = 0
         var emptyResponseCount = 0
         var invalidResponseCount = 0
-        var localContinuations = 0
         try {
             while (true) {
                 AgentRunCheckpoints.awaitCheckpoint(control)
@@ -276,6 +273,13 @@ internal class AgentLoop(
                         )
                     }
                 }
+                // 按工具 Schema 统一归一化模型参数，云端与端侧共用同一修复规则。
+                val normalized = normalizeToolCalls(assistant, toolCalls, schemasForNormalization(state))
+                if (normalized.first !== assistant) {
+                    assistant = normalized.first
+                    toolCalls = normalized.second
+                    rawToolCalls = assistant["tool_calls"] as? JsonArray
+                }
                 state.session.appendNormalizedMessage(assistant)
                 state.transcript += AgentConversationCodec.fromProviderMessage(assistant)
                 // 原始 tool_calls 非空但解析不出任何调用，视为非法返回；连续三次终止。
@@ -349,27 +353,6 @@ internal class AgentLoop(
                     state.observeTranscriptSize()
                     emit(AgentEvent.RoundFinished(state.round, response.stopReason.name))
                     compact(state)
-                    state.round += 1
-                    continue
-                }
-                // 本地模型在工具结果后可能提前结束；只要本次或历史中执行过工具，就要求它确认是否真的完成。
-                val hasToolContext = usedTools || request.history.any { message ->
-                    message.role == AgentMessageRoles.TOOL
-                }
-                if (
-                    request.config.providerType == ProviderTypes.LOCAL &&
-                    hasToolContext &&
-                    localContinuations < MAX_LOCAL_CONTINUATIONS
-                ) {
-                    localContinuations += 1
-                    val feedback = ConversationMessage(
-                        role = AgentMessageRoles.USER,
-                        content = "如果任务尚未完成，请继续调用所需工具；只有任务已经完成时才输出最终结论。不要只说明下一步或请求再次确认。",
-                    )
-                    state.session.append(feedback)
-                    state.transcript += feedback
-                    state.observeTranscriptSize()
-                    emit(AgentEvent.RoundFinished(state.round, "LOCAL_CONTINUE"))
                     state.round += 1
                     continue
                 }
@@ -590,7 +573,7 @@ internal class AgentLoop(
     /**
      * 按当前工具模式配置本轮初始工具集合。
      *
-     * 完整模式发布全部启用工具；精简模式只发布核心工具与元工具，其余工具等待 load_tools。
+     * 完整模式发布全部启用工具；精简模式初始只发布元工具，其余工具等待 load_tools。
      *
      * @param state 运行状态
      * @param descriptors 完整工具条目
@@ -623,9 +606,6 @@ internal class AgentLoop(
         state.loadedToolNames.clear()
         if (compact) {
             state.loadedToolNames += AgentMetaTools.names
-            state.loadedToolNames += AgentMetaTools.coreNames.filter { name ->
-                state.descriptors.any { descriptor -> descriptor.enabled && descriptor.name == name }
-            }
         } else {
             state.loadedToolNames += state.descriptors
                 .filter { descriptor -> descriptor.enabled }
@@ -664,9 +644,104 @@ internal class AgentLoop(
                 capabilities = refreshed,
                 tools = state.descriptors,
                 extensions = state.request.extensions,
+                compact = state.compactMode,
             ),
             snapshot = snapshot,
         )
+    }
+
+    /**
+     * 归一化助手消息中的工具调用参数。
+     *
+     * 按工具 Schema 修复模型输出中可还原的格式偏差；参数未变化时返回原消息与原调用列表。
+     *
+     * @param assistant 助手消息
+     * @param toolCalls 解析出的工具调用
+     * @param schemas 工具名到完整 Schema 的映射
+     * @return 归一化后的助手消息与工具调用列表
+     * @author Joker.X
+     */
+    private fun normalizeToolCalls(
+        assistant: JsonObject,
+        toolCalls: List<com.joker.defthand.feature.ai.api.model.agent.ToolCall>,
+        schemas: Map<String, JsonObject>,
+    ): Pair<JsonObject, List<com.joker.defthand.feature.ai.api.model.agent.ToolCall>> {
+        if (toolCalls.isEmpty()) return assistant to toolCalls
+        var changed = false
+        val normalizedCalls = toolCalls.map { call ->
+            val schema = schemas[call.name]
+            val argumentsJson = schema?.let { AgentToolArgumentNormalizer.normalize(call.argumentsJson, it) }
+                ?: call.argumentsJson
+            if (argumentsJson == call.argumentsJson) {
+                call
+            } else {
+                changed = true
+                call.copy(argumentsJson = argumentsJson)
+            }
+        }
+        if (!changed) return assistant to toolCalls
+        // 按调用标识逐个合并参数，保留协议附加的思考签名等不透明字段。
+        val normalizedById = normalizedCalls.associateBy { call -> call.id }
+        val existingCalls = assistant["tool_calls"] as? JsonArray
+        val mergedCalls = buildJsonArray {
+            existingCalls?.forEach { element ->
+                val call = element as? JsonObject
+                val id = call?.stringValue("id").orEmpty()
+                val replacement = normalizedById[id]
+                if (call != null && replacement != null) {
+                    val function = call["function"] as? JsonObject
+                    add(
+                        buildJsonObject {
+                            call.forEach { (key, value) -> put(key, value) }
+                            put(
+                                "function",
+                                buildJsonObject {
+                                    function?.forEach { (key, value) -> put(key, value) }
+                                    put("arguments", JsonPrimitive(replacement.argumentsJson))
+                                },
+                            )
+                        },
+                    )
+                } else {
+                    add(element)
+                }
+            }
+        }
+        if (mergedCalls.size == normalizedCalls.size) {
+            val updated = buildJsonObject {
+                assistant.forEach { (key, value) -> put(key, value) }
+                put("tool_calls", mergedCalls)
+            }
+            return updated to normalizedCalls
+        }
+        val updated = buildJsonObject {
+            assistant.forEach { (key, value) -> put(key, value) }
+            put("tool_calls", AgentConversationCodec.toolCallsJson(normalizedCalls))
+        }
+        return updated to normalizedCalls
+    }
+
+    /**
+     * 收集用于参数归一化的工具 Schema 映射。
+     *
+     * 覆盖当前目录全部启用工具与元工具，确保未加载工具的参数也不会因格式偏差执行失败。
+     *
+     * @param state 运行状态
+     * @return 工具名到完整 Schema 的映射
+     * @author Joker.X
+     */
+    private fun schemasForNormalization(state: AgentRunState): Map<String, JsonObject> = buildMap {
+        putAll(state.allToolSchemas)
+        state.descriptors.forEach { descriptor ->
+            descriptor.schema?.let { schema -> put(descriptor.name, schema) }
+        }
+        if (state.compactMode) {
+            AgentMetaTools.schemas().forEach { schema ->
+                val function = schema.jsonObject["function"]?.jsonObject ?: return@forEach
+                val name = (function["name"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
+                put(name, schema.jsonObject)
+            }
+        }
     }
 
     /**

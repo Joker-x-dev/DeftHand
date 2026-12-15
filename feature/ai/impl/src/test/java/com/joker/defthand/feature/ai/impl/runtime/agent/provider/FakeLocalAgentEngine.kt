@@ -3,6 +3,8 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.provider
 import com.joker.defthand.feature.ai.api.runtime.AiMessage
 import com.joker.defthand.feature.ai.api.runtime.AiResponse
 import com.joker.defthand.feature.ai.impl.runtime.local.LocalAgentEngine
+import com.joker.defthand.feature.ai.impl.runtime.local.LocalNativeTool
+import com.joker.defthand.feature.ai.impl.runtime.local.LocalToolCall
 
 /**
  * 端侧引擎替身。
@@ -46,6 +48,15 @@ internal class FakeLocalAgentEngine(
     /** 最近一次取消传入的令牌。 */
     var lastCancelledToken: Any? = null
 
+    /** 最近一次推理收到的原生工具声明。 */
+    var lastNativeTools: List<LocalNativeTool> = emptyList()
+
+    /** 最近一次推理是否允许引擎自动执行工具。 */
+    var lastAutomaticToolCalling: Boolean = true
+
+    /** 最近一次原生工具使用的输入语言模型。 */
+    var lastNativeToolCaller: ((List<LocalToolCall>) -> Unit)? = null
+
     /** 推理过程中需要分片回调的增量（正文 to 思考）。 */
     var deltas: List<Pair<String, String>> = emptyList()
 
@@ -77,6 +88,30 @@ internal class FakeLocalAgentEngine(
         lastImageBase64 = imageBase64
         lastEnableThinking = enableThinking
         lastCancelToken = cancelToken
+        deltas.forEach { (content, reasoning) -> onDelta?.invoke(content, reasoning) }
+        return if (responseQueue.isNotEmpty()) responseQueue.removeFirst() else response
+    }
+
+    /** 记录原生工具声明并回放预置增量，返回预置结果。 */
+    override suspend fun chatWithNativeTools(
+        messages: List<AiMessage>,
+        imageBase64: String?,
+        onDelta: ((content: String, reasoning: String) -> Unit)?,
+        enableThinking: Boolean?,
+        cancelToken: Any?,
+        isCancelled: () -> Boolean,
+        nativeTools: List<LocalNativeTool>,
+        automaticToolCalling: Boolean,
+        onNativeToolCalls: ((List<LocalToolCall>) -> Unit)?,
+    ): AiResponse {
+        chatCount += 1
+        lastMessages = messages
+        lastImageBase64 = imageBase64
+        lastEnableThinking = enableThinking
+        lastCancelToken = cancelToken
+        lastNativeTools = nativeTools
+        lastAutomaticToolCalling = automaticToolCalling
+        lastNativeToolCaller = onNativeToolCalls
         deltas.forEach { (content, reasoning) -> onDelta?.invoke(content, reasoning) }
         return if (responseQueue.isNotEmpty()) responseQueue.removeFirst() else response
     }

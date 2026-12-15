@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.impl.runtime.local
 
-import com.google.ai.edge.litertlm.ToolProvider
 import com.joker.defthand.feature.ai.api.runtime.AiResponse
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -76,6 +75,7 @@ internal class LocalLlmAgentEngine @Inject constructor(
      * @param isCancelled 取消状态查询
      * @param nativeTools 原生工具声明
      * @param automaticToolCalling 是否由引擎自动执行工具
+     * @param onNativeToolCalls 引擎解析出的原生工具调用回调
      * @return 推理结果
      * @author Joker.X
      */
@@ -86,7 +86,7 @@ internal class LocalLlmAgentEngine @Inject constructor(
         enableThinking: Boolean?,
         cancelToken: Any?,
         isCancelled: () -> Boolean,
-        nativeTools: List<ToolProvider>,
+        nativeTools: List<LocalNativeTool>,
         automaticToolCalling: Boolean,
         onNativeToolCalls: ((List<LocalToolCall>) -> Unit)?,
     ): AiResponse = localLlmEngine.chatWithThinking(

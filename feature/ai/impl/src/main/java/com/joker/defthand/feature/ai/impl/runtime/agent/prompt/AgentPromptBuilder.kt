@@ -7,6 +7,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
 import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
 import com.joker.defthand.feature.ai.api.model.agent.ModelImage
 import com.joker.defthand.feature.ai.impl.runtime.prompt.Prompts
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolSummary
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -38,6 +39,7 @@ internal class AgentPromptBuilder(
      * @param capabilities 本次运行的设备能力快照
      * @param tools 本轮发布给模型的工具条目，仅启用的条目写入工具清单
      * @param extensions 扩展段落集合，未接入的能力保持为空
+     * @param compact 是否精简工具模式：目录只保留名称与一句摘要，并注入按需加载规则
      * @return 按请求顺序排列的系统消息列表
      * @throws IllegalStateException 系统提示模板资源缺失时
      * @author Joker.X
@@ -47,6 +49,7 @@ internal class AgentPromptBuilder(
         capabilities: AgentToolCapabilities,
         tools: List<AgentToolDescriptor>,
         extensions: AgentPromptExtensions = AgentPromptExtensions.EMPTY,
+        compact: Boolean = false,
     ): List<ConversationMessage> {
         val context = AgentPromptExtensionContext(
             config = config,
@@ -57,7 +60,7 @@ internal class AgentPromptBuilder(
             if (config.systemPrompt.isNotBlank()) {
                 add(systemMessage(config.systemPrompt))
             }
-            add(systemMessage(renderSystemPrompt(config, capabilities, tools)))
+            add(systemMessage(renderSystemPrompt(config, capabilities, tools, compact)))
             addSection(extensions.roleplay, context)
             addSection(extensions.memory, context)
             addSection(extensions.skill, context)
@@ -76,6 +79,7 @@ internal class AgentPromptBuilder(
      * @param images 当前请求附带的图片
      * @param history 此前的会话消息
      * @param extensions 扩展段落集合
+     * @param compact 是否精简工具模式
      * @return 初始消息列表
      * @throws IllegalStateException 系统提示模板资源缺失时
      * @author Joker.X
@@ -88,8 +92,9 @@ internal class AgentPromptBuilder(
         images: List<ModelImage> = emptyList(),
         history: List<ConversationMessage> = emptyList(),
         extensions: AgentPromptExtensions = AgentPromptExtensions.EMPTY,
+        compact: Boolean = false,
     ): List<ConversationMessage> = buildList {
-        addAll(systemMessages(config, capabilities, tools, extensions))
+        addAll(systemMessages(config, capabilities, tools, extensions, compact))
         addAll(history)
         add(userMessage(prompt, images))
     }
@@ -147,6 +152,7 @@ internal class AgentPromptBuilder(
      * @param config 本次运行的模型配置
      * @param capabilities 本次运行的设备能力快照
      * @param tools 本轮发布给模型的工具条目
+     * @param compact 是否精简工具模式
      * @return 渲染后的系统提示正文
      * @author Joker.X
      */
@@ -154,16 +160,26 @@ internal class AgentPromptBuilder(
         config: ModelConfig,
         capabilities: AgentToolCapabilities,
         tools: List<AgentToolDescriptor>,
+        compact: Boolean,
     ): String {
         val toolLines = tools
             .filter { descriptor -> descriptor.enabled }
-            .map { descriptor -> "- " + descriptor.name + "：" + descriptor.description.ifBlank { "无说明" } }
+            .map { descriptor ->
+                val description = if (compact) {
+                    // 精简模式只保留说明首句，完整用法通过 load_tools 按需获取
+                    AgentToolSummary.of(descriptor.description)
+                } else {
+                    descriptor.description
+                }
+                "- " + descriptor.name + "：" + description.ifBlank { "无说明" }
+            }
             .ifEmpty { listOf("- 本轮未发布可用工具") }
         return Prompts.render(
             template.agentSystem(),
             mapOf(
                 "model" to config.model.ifBlank { config.modelDisplayName }.ifBlank { "未配置" },
                 "tools" to toolLines.joinToString(separator = "\n"),
+                "compact_tools" to if (compact) "1" else null,
                 "root_available" to if (capabilities.rootAvailable) SECTION_ENABLED else null,
                 "root_unavailable" to if (capabilities.rootAvailable) null else SECTION_ENABLED,
             ),

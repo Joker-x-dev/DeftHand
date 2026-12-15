@@ -34,19 +34,24 @@ class LocalAgentLoopIntegrationTest {
                 """{"tool_calls":[{"name":"tap","arguments":{"index":1}}]}""",
             ),
         )
+        // 工具结果回填后模型直接结束本轮，不再追加本地完成确认轮次。
         engine.responseQueue.addLast(AiResponse.Success("已完成"))
         val executed = mutableListOf<ToolCall>()
         val events = mutableListOf<AgentEvent>()
         val completed = mutableListOf<String>()
         val loop = newAgentLoop(LocalAgentProviderClient(engine), loopTool("tap"))
         val request = loopRequest(
-            config = loopConfig().copy(providerType = ProviderTypes.LOCAL, model = "local-model"),
+            config = loopConfig().copy(
+                providerType = ProviderTypes.LOCAL,
+                model = "local-model",
+                autoCompactionEnabled = false,
+            ),
             executor = ToolExecutor { call ->
                 executed += call
                 ToolResult("""{"ok":true}""")
             },
             onCompleted = { response -> completed += response.content },
-        )
+        ).copy(prompt = "点击第一个节点")
 
         loop.run(request).toList(events)
 
@@ -55,7 +60,7 @@ class LocalAgentLoopIntegrationTest {
         assertEquals(listOf("已完成"), completed)
         assertTrue(events.any { event -> event is AgentEvent.ToolStarted })
         assertTrue(events.any { event -> event is AgentEvent.ToolFinished })
-        // 两轮请求都带上了云端同款工具声明。
+        // 工具调用轮与最终答复轮各请求一次，结束原因不是端侧续跑。
         assertEquals(2, engine.chatCount)
         assertEquals(AiRole.System, engine.lastMessages.first().role)
     }

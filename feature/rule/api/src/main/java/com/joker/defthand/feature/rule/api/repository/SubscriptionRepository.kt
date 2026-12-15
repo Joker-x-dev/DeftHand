@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
  * @author Joker.X
  */
 @Singleton
-class SubscriptionRepository @Inject internal constructor(
+class SubscriptionRepository @Inject constructor(
     private val indexDataSource: SubscriptionIndexDataSource,
     private val fileDataSource: SubscriptionFileDataSource,
 ) {

@@ -107,6 +107,7 @@ class AgentGestureToolCatalogTest {
             "tap" to setOf("x", "y", "coordinate_space"),
             "tap_area" to setOf("x1", "y1", "x2", "y2", "coordinate_space"),
             "tap_element" to setOf("index", "observation_id"),
+            "click_sequence" to setOf("indices", "observation_id"),
             "long_press" to setOf("x", "y", "coordinate_space"),
             "long_press_element" to setOf("index", "observation_id"),
             "swipe" to setOf("x1", "y1", "x2", "y2", "coordinate_space"),

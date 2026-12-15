@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.impl.runtime.local
 
-import com.google.ai.edge.litertlm.ToolProvider
 import com.joker.defthand.feature.ai.api.runtime.AiResponse
 import com.joker.defthand.feature.ai.api.runtime.AiMessage
 
@@ -65,6 +64,7 @@ internal interface LocalAgentEngine {
      * @param isCancelled 取消状态查询
      * @param nativeTools 原生工具声明
      * @param automaticToolCalling 是否由引擎自动执行工具
+     * @param onNativeToolCalls 引擎解析出的原生工具调用回调
      * @return 推理结果
      * @author Joker.X
      */
@@ -75,7 +75,7 @@ internal interface LocalAgentEngine {
         enableThinking: Boolean? = null,
         cancelToken: Any? = null,
         isCancelled: () -> Boolean = { false },
-        nativeTools: List<ToolProvider>,
+        nativeTools: List<LocalNativeTool>,
         automaticToolCalling: Boolean = true,
         onNativeToolCalls: ((List<LocalToolCall>) -> Unit)? = null,
     ): AiResponse = chat(

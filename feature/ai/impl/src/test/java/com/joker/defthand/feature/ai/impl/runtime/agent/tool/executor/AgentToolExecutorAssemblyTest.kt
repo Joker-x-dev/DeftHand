@@ -17,6 +17,11 @@ import com.joker.defthand.feature.ai.impl.runtime.skill.SkillGitHubDiscovery
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillGitHubTransport
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillHttpResponse
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillPackageInstaller
+import com.joker.defthand.feature.rule.api.database.SubscriptionIndexDataSource
+import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
+import com.joker.defthand.feature.rule.api.file.SubscriptionFileDataSource
+import com.joker.defthand.feature.rule.api.model.RawSubscription
+import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
 import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentProfileRepository
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentActivityRegistry
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentConcurrencyGate
@@ -133,6 +138,7 @@ class AgentToolExecutorAssemblyTest {
         "search_notification_history",
         "skills_inspect_github",
         "skills_install_from_github",
+        "manage_automation",
     )
 
     /** 网页工具设置数据源假实现，装配测试不读写真实存储。 */
@@ -194,6 +200,11 @@ class AgentToolExecutorAssemblyTest {
         ),
         skillWorkspace = FakeSkillInstallWorkspace(),
         displayHandover = FakeAgentDisplayHandover(),
+        // 录制与规则管理只核对装配结果，订阅数据源在装配测试中不会被访问。
+        subscriptionRepository = SubscriptionRepository(
+            indexDataSource = FakeSubscriptionIndexDataSource(),
+            fileDataSource = FakeSubscriptionFileDataSource(),
+        ),
     )
     }
 
@@ -316,4 +327,30 @@ private class FakeSkillGitHubTransport : SkillGitHubTransport, com.joker.defthan
 
     override fun download(owner: String, repository: String, ref: String, destination: File): Result<Unit> =
         Result.failure(IllegalStateException("装配测试不下载技能包"))
+}
+
+/** 测试用订阅索引数据源假实现，装配测试不读写数据库。 */
+private class FakeSubscriptionIndexDataSource : SubscriptionIndexDataSource {
+    override fun observeItems() = emptyFlow<List<RuleSubsItemEntity>>()
+
+    override suspend fun queryItems(): List<RuleSubsItemEntity> = emptyList()
+
+    override suspend fun upsertItem(item: RuleSubsItemEntity) = Unit
+
+    override suspend fun updateItemEnable(id: Long, enable: Boolean) = Unit
+
+    override suspend fun deleteItem(id: Long) = Unit
+}
+
+/** 测试用订阅文件数据源假实现，装配测试不读写文件。 */
+private class FakeSubscriptionFileDataSource : SubscriptionFileDataSource {
+    override fun read(id: Long): RawSubscription? = null
+
+    override fun write(subscription: RawSubscription) = Unit
+
+    override fun delete(id: Long) = Unit
+
+    override fun exists(id: Long): Boolean = false
+
+    override fun readText(uri: android.net.Uri): String = ""
 }

@@ -26,7 +26,7 @@ import com.joker.defthand.feature.ai.api.repository.AiToolCatalogSettingsReposit
  * @param memoryWritable 是否允许写入记忆
  * @param localWebSearch 是否发布本地网页搜索工具
  * @param subagentTools 是否发布子代理工具
- * @param compactMode 是否启用精简工具模式：只下发核心工具和工具目录，其余工具按需加载
+ * @param compactMode 是否启用精简工具模式：只下发元工具和工具目录，其余工具按需加载
  * @param disabledTools 单工具禁用集合，工具名与工具目录声明一致
  * @author Joker.X
  */

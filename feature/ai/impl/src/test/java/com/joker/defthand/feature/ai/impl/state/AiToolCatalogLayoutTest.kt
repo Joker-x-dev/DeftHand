@@ -34,11 +34,11 @@ class AiToolCatalogLayoutTest {
     @Test
     fun `枚举全部分区与工具`() {
         val groups = layout.groups(AiToolCatalogSettings())
-        // 工具目录新增 ask_explorer 与 click_sequence 后同步更新总数。
-        assertEquals(82, layout.totalToolCount)
-        assertEquals(82, groups.sumOf { group -> group.tools.size })
-        assertEquals(82, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
-        assertEquals(14, groups.size)
+        // 工具总数与工具目录组装器发布的条目保持一致。
+        assertEquals(83, layout.totalToolCount)
+        assertEquals(83, groups.sumOf { group -> group.tools.size })
+        assertEquals(83, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
+        assertEquals(15, groups.size)
         assertEquals(AgentToolCategory.SCREEN, groups.first().category)
         assertEquals(AgentToolCategory.NOTIFICATION, groups.last().category)
     }

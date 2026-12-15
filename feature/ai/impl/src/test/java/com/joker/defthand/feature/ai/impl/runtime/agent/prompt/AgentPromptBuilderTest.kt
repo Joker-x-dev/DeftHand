@@ -152,6 +152,7 @@ class AgentPromptBuilderTest {
             mapOf(
                 "model" to "test-model",
                 "tools" to "- echo：测试工具",
+                "compact_tools" to null,
                 "root_available" to "1",
                 "root_unavailable" to null,
             ),
@@ -165,6 +166,7 @@ class AgentPromptBuilderTest {
             mapOf(
                 "model" to "test-model",
                 "tools" to "- echo：测试工具",
+                "compact_tools" to null,
                 "root_available" to null,
                 "root_unavailable" to "1",
             ),

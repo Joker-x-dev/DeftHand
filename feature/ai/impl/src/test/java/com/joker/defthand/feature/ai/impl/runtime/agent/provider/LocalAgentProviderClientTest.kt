@@ -63,6 +63,18 @@ class LocalAgentProviderClientTest {
         assertEquals(AssistantStopReason.END_TURN, response.stopReason)
     }
 
+    /** 发布的工具声明作为原生工具交给端侧引擎，且由主循环执行而非引擎自动执行。 */
+    @Test
+    fun `工具声明作为原生工具交给端侧引擎`() {
+        val engine = FakeLocalAgentEngine(AiResponse.Success("直接回答"))
+        val client = LocalAgentProviderClient(engine)
+        client.complete(request(user("你好"), toolsPublished = true), FakeAgentRunControl())
+        assertEquals(1, engine.lastNativeTools.size)
+        assertTrue(engine.lastNativeTools.single().descriptionJson.contains("\"name\":\"tap\""))
+        assertFalse(engine.lastAutomaticToolCalling)
+        assertEquals(1, engine.chatCount)
+    }
+
     /** 正文以单块增量下发并正常结束。 */
     @Test
     fun `正文以单块增量下发`() {

@@ -14,6 +14,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ToolResult
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.AgentModelFailure
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderEvent
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderRequestPurpose
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.agentToolDescriptor
 import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import com.joker.defthand.feature.ai.impl.component.message
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.completed
@@ -430,6 +434,52 @@ class AgentLoopTest {
         // 同一工具第二次调用沿用「始终允许」，不再请求审批
         assertEquals(1, control.approvalRequests.size)
         assertEquals(2, executed)
+    }
+
+    /** 端侧模型返回畸形数组字符串时，前端按 Schema 统一归一化后再交给执行器。 */
+    @Test
+    fun malformedToolArgumentsAreNormalizedBySchema() = runBlocking {
+        var calls = 0
+        val client = ScriptedAgentProviderClient { _, _ ->
+            calls += 1
+            if (calls == 1) {
+                assistantToolCalls(
+                    ToolCall("call-a", "echo", "{\"names\":\"[<|\\\"|>memory_get<|\\\"|>]\",\"index\":\"7\"}"),
+                )
+            } else {
+                assistantText("完成")
+            }
+        }
+        val received = mutableListOf<String>()
+        val executor = ToolExecutor { call ->
+            received += call.argumentsJson
+            ToolResult(okContent(call.name))
+        }
+        val tool = agentToolDescriptor(
+            name = "echo",
+            description = "测试工具",
+            properties = mapOf(
+                "names" to kotlinx.serialization.json.Json.parseToJsonElement(
+                    "{\"type\":\"array\",\"items\":{\"type\":\"string\"}}",
+                ).let { it as kotlinx.serialization.json.JsonObject },
+                "index" to com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema.integer("序号"),
+            ),
+        )
+        val loop = newAgentLoop(client, tool)
+        loop.run(loopRequest(executor = executor)).toList()
+
+        val arguments = kotlinx.serialization.json.Json.parseToJsonElement(received.single())
+            as kotlinx.serialization.json.JsonObject
+        val names = arguments["names"] as kotlinx.serialization.json.JsonArray
+        assertEquals("memory_get", names.single().jsonPrimitive.content)
+        assertEquals(7, arguments["index"]!!.jsonPrimitive.intOrNull)
+        // 历史中的助手消息同步保存归一化后的参数
+        val assistantHistory = client.requests[1].messages
+            .filterIsInstance<kotlinx.serialization.json.JsonObject>()
+            .first { message -> message["role"]?.jsonPrimitive?.content == AgentMessageRoles.ASSISTANT }
+        val savedCalls = assistantHistory["tool_calls"] as kotlinx.serialization.json.JsonArray
+        val savedArguments = savedCalls.single().jsonObject["function"]!!.jsonObject["arguments"]!!.jsonPrimitive.content
+        assertTrue(savedArguments.contains("[\"memory_get\"]"), savedArguments)
     }
 
     /**
