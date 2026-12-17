@@ -126,20 +126,41 @@ internal fun AiSpeechSecretField(
 /**
  * 服务地址字段。
  *
- * 留空时使用所选地域的官方地址，该说明作为占位提示放在输入卡片内部。
+ * 留空时使用所选地域或服务商的官方地址，占位提示展示默认地址格式。
  *
  * @param value 当前值
  * @param onValueChange 值变化回调
+ * @param hint 占位提示，默认通用提示
  * @author Joker.X
  */
 @Composable
-internal fun AiSpeechBaseUrlField(value: String, onValueChange: (String) -> Unit) {
+internal fun AiSpeechBaseUrlField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String = stringResource(AiImplRes.string.ai_speech_base_url_hint),
+) {
     AiSpeechInputField(
         value = value,
         onValueChange = onValueChange,
         labelRes = AiImplRes.string.ai_speech_base_url,
-        label = stringResource(AiImplRes.string.ai_speech_base_url_hint),
+        label = hint,
         keyboardType = KeyboardType.Uri,
+    )
+}
+
+/**
+ * 语音配置说明文本。
+ *
+ * @param text 说明文本
+ * @author Joker.X
+ */
+@Composable
+internal fun AiSpeechNote(text: String) {
+    AppText(
+        text = text,
+        level = AppTextLevel.LABEL,
+        color = AppColors.onSurfaceSecondary,
+        modifier = Modifier.padding(horizontal = SpacePaddingLarge),
     )
 }
 
