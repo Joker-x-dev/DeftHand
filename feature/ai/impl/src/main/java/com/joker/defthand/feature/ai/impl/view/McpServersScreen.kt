@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
@@ -322,7 +324,7 @@ private fun toCard(draft: McpServerEditorDraft): McpServerCard = McpServerCard(
  *
  * @author Joker.X
  */
-@ScreenPreview
+@ScreenPreviewMultiDevice
 @Composable
 private fun McpServersScreenPreview() {
     AppTheme {
@@ -338,7 +340,7 @@ private fun McpServersScreenPreview() {
  *
  * @author Joker.X
  */
-@ScreenPreviewDark
+@ScreenPreviewMultiDeviceDark
 @Composable
 private fun McpServersScreenPreviewDark() {
     AppTheme(darkTheme = true) {

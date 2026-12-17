@@ -10,6 +10,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.card.AppCard
@@ -163,8 +165,8 @@ private fun formatCallTimestamp(context: android.content.Context, epochMs: Long,
     }
 }
 
-/** 调用记录页浅色预览：展示成功与被拒绝两条记录。 */
-@ScreenPreview
+/** 调用记录页浅色预览：成功与被拒绝两条记录，覆盖手机、折叠屏与平板。 */
+@ScreenPreviewMultiDevice
 @Composable
 private fun McpServerCallsScreenPreview() {
     AppTheme {
@@ -176,15 +178,59 @@ private fun McpServerCallsScreenPreview() {
     }
 }
 
-/** 调用记录页深色预览：最近 24 小时没有调用，仅展示空态行。 */
-@ScreenPreviewDark
+/** 调用记录页深色预览：成功与被拒绝两条记录，覆盖手机、折叠屏与平板。 */
+@ScreenPreviewMultiDeviceDark
 @Composable
 private fun McpServerCallsScreenDarkPreview() {
+    AppTheme(darkTheme = true) {
+        McpServerCallsScreen(
+            uiState = McpServerCallsUiState.Success,
+            calls = McpServerHostPreviewData.recentCalls,
+            nowMs = McpServerHostPreviewData.NOW_MS,
+        )
+    }
+}
+
+/** 调用记录页浅色预览：最近 24 小时没有调用。 */
+@ScreenPreview
+@Composable
+private fun McpServerCallsScreenEmptyPreview() {
+    AppTheme {
+        McpServerCallsScreen(
+            uiState = McpServerCallsUiState.Success,
+            calls = emptyList(),
+            nowMs = McpServerHostPreviewData.NOW_MS,
+        )
+    }
+}
+
+/** 调用记录页深色预览：最近 24 小时没有调用。 */
+@ScreenPreviewDark
+@Composable
+private fun McpServerCallsScreenEmptyDarkPreview() {
     AppTheme(darkTheme = true) {
         McpServerCallsScreen(
             uiState = McpServerCallsUiState.Success,
             calls = emptyList(),
             nowMs = McpServerHostPreviewData.NOW_MS,
         )
+    }
+}
+
+/** 调用记录页浅色预览：加载中阶段。 */
+@ScreenPreview
+@Composable
+private fun McpServerCallsScreenLoadingPreview() {
+    AppTheme {
+        McpServerCallsScreen(uiState = McpServerCallsUiState.Loading)
+    }
+}
+
+/** 调用记录页浅色预览：读取失败阶段。 */
+@ScreenPreview
+@Composable
+private fun McpServerCallsScreenErrorPreview() {
+    AppTheme {
+        McpServerCallsScreen(uiState = McpServerCallsUiState.Error)
     }
 }

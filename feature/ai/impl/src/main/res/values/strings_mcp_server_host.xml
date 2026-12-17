@@ -66,6 +66,8 @@
     <string name="mcp_host_confirm_allow_tier">Allow similar for 10 min</string>
     <string name="mcp_host_fg_title">Local MCP server is running</string>
     <string name="mcp_host_action_stop">Stop server</string>
+    <string name="mcp_host_action_cancel">Cancel</string>
+    <string name="mcp_host_action_confirm">Confirm</string>
     <string name="mcp_host_port_changed_title">Local MCP server port changed</string>
     <string name="mcp_host_open_settings">Open settings</string>
     <string name="mcp_host_port_changed_text">Port %1$d was in use; switched to %2$d. Update your client configs.</string>

@@ -24,8 +24,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppDialogListItem
@@ -216,17 +219,10 @@ internal fun McpServerHostScreen(
             )
         }
     }
-    AppConfirmDialog(
+    McpServerLocalNetworkDialog(
         show = showLocalNetworkGuide,
-        onDismissRequest = { showLocalNetworkGuide = false },
-        title = stringResource(AiImplRes.string.mcp_host_lan),
-        summary = stringResource(AiImplRes.string.mcp_host_lan_permission_missing),
-        confirmText = stringResource(AiImplRes.string.mcp_host_open_settings),
-        onConfirm = {
-            showLocalNetworkGuide = false
-            openAppSystemPage(context)
-        },
-        onCancel = { showLocalNetworkGuide = false },
+        onDismiss = { showLocalNetworkGuide = false },
+        onOpenSettings = { openAppSystemPage(context) },
     )
 }
 
@@ -280,8 +276,6 @@ private fun McpServerHostContent(
     val context = LocalContext.current
     // 端口输入弹层是否展示。
     var showPortDialog by remember { mutableStateOf(false) }
-    // 端口输入草稿，确认前只停留在界面。
-    var portDraft by remember { mutableStateOf("") }
     // 令牌操作列表是否展示。
     var showTokenMenu by remember { mutableStateOf(false) }
     // 重新生成令牌的二次确认是否展示。
@@ -377,10 +371,7 @@ private fun McpServerHostContent(
                                     color = AppColors.onSurfaceVariantActions,
                                 )
                             },
-                            onClick = {
-                                portDraft = settings.port.toString()
-                                showPortDialog = true
-                            },
+                            onClick = { showPortDialog = true },
                         )
                     }
                 }
@@ -463,111 +454,46 @@ private fun McpServerHostContent(
         }
     }
 
-    // 端口输入：合法范围内才允许确认，越界或非数字在输入框摘要处即时提示。
-    val parsedPort = McpServerClientConfig.parsePort(portDraft)
-    AppInputDialog(
+    McpServerPortDialog(
         show = showPortDialog,
-        value = portDraft,
-        onValueChange = { input -> portDraft = input.filter { it.isDigit() }.take(5) },
-        onDismissRequest = { showPortDialog = false },
-        title = stringResource(AiImplRes.string.mcp_host_port),
-        summary = if (portDraft.isNotEmpty() && parsedPort == null) {
-            stringResource(AiImplRes.string.mcp_host_port_invalid)
-        } else {
-            null
-        },
-        label = stringResource(AiImplRes.string.mcp_host_port),
-        maxLength = 5,
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-        confirmEnabled = parsedPort != null,
-        onConfirm = { input ->
-            val value = McpServerClientConfig.parsePort(input) ?: return@AppInputDialog
-            onPortChange(value)
-        },
-        onCancel = { showPortDialog = false },
+        currentPort = settings.port,
+        onDismiss = { showPortDialog = false },
+        onConfirm = onPortChange,
     )
-
-    // 令牌操作列表：未读取到令牌时只保留重新生成入口。
-    val tokenMenuItems = buildList {
-        if (token != null) {
-            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_claude_code)))
-            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_json)))
-            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_token)))
-        }
-        add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_token_regenerate)))
-    }
-    AppListDialog(
+    McpServerTokenMenuDialog(
         show = showTokenMenu,
-        title = stringResource(AiImplRes.string.mcp_host_token),
-        items = tokenMenuItems,
-        onItemClick = { index ->
+        token = token,
+        url = primaryUrl,
+        onCopy = copyText,
+        onDismiss = { showTokenMenu = false },
+        onRequestRegenerate = {
             showTokenMenu = false
-            val currentToken = token
-            if (currentToken == null) {
-                showRegenerateConfirm = true
-            } else {
-                when (index) {
-                    0 -> copyText(McpServerClientConfig.claudeCodeCommand(primaryUrl, currentToken), true)
-                    1 -> copyText(McpServerClientConfig.jsonConfig(primaryUrl, currentToken), true)
-                    2 -> copyText(currentToken, true)
-                    else -> showRegenerateConfirm = true
-                }
-            }
+            showRegenerateConfirm = true
         },
-        onDismissRequest = { showTokenMenu = false },
     )
-
-    AppConfirmDialog(
-        show = pendingTier != null,
-        onDismissRequest = { pendingTier = null },
-        title = pendingTier?.let { tier ->
-            stringResource(
-                AiImplRes.string.mcp_host_tier_enable_title,
-                stringResource(McpServerConfirmation.tierTitleRes(tier)),
-            )
-        },
-        summary = pendingTier?.let { tier ->
-            stringResource(
-                AiImplRes.string.mcp_host_tier_enable_message,
-                stringResource(mcpTierSummaryRes(tier)),
-            )
-        },
-        confirmText = stringResource(AiImplRes.string.mcp_host_enable_action),
-        destructive = true,
-        onConfirm = {
-            val tier = pendingTier
+    McpServerTierConfirmDialog(
+        tier = pendingTier,
+        onDismiss = { pendingTier = null },
+        onConfirm = { tier ->
             pendingTier = null
-            if (tier != null) onTierEnabledChange(tier, true)
+            onTierEnabledChange(tier, true)
         },
-        onCancel = { pendingTier = null },
     )
-
-    AppConfirmDialog(
+    McpServerRootConfirmDialog(
         show = showRootConfirm,
-        onDismissRequest = { showRootConfirm = false },
-        title = stringResource(AiImplRes.string.mcp_host_allow_root),
-        summary = stringResource(AiImplRes.string.mcp_host_allow_root_message),
-        confirmText = stringResource(AiImplRes.string.mcp_host_enable_action),
-        destructive = true,
+        onDismiss = { showRootConfirm = false },
         onConfirm = {
             showRootConfirm = false
             onAllowRootChange(true)
         },
-        onCancel = { showRootConfirm = false },
     )
-
-    AppConfirmDialog(
+    McpServerRegenerateDialog(
         show = showRegenerateConfirm,
-        onDismissRequest = { showRegenerateConfirm = false },
-        title = stringResource(AiImplRes.string.mcp_host_token_regenerate),
-        summary = stringResource(AiImplRes.string.mcp_host_token_regenerate_summary),
-        confirmText = stringResource(AiImplRes.string.mcp_host_token_regenerate),
-        destructive = true,
+        onDismiss = { showRegenerateConfirm = false },
         onConfirm = {
             showRegenerateConfirm = false
             onRegenerateToken()
         },
-        onCancel = { showRegenerateConfirm = false },
     )
 }
 
@@ -630,7 +556,7 @@ private fun mcpTierSummaryRes(tier: McpExposureTier): Int = when (tier) {
 }
 
 /** 本地 MCP 服务设置页浅色预览：运行中、开放局域网且已开放屏幕分级。 */
-@ScreenPreview
+@ScreenPreviewMultiDevice
 @Composable
 private fun McpServerHostScreenPreview() {
     AppTheme {
@@ -650,7 +576,7 @@ private fun McpServerHostScreenPreview() {
 }
 
 /** 本地 MCP 服务设置页深色预览：默认关闭状态，仅展示总开关。 */
-@ScreenPreviewDark
+@ScreenPreviewMultiDeviceDark
 @Composable
 private fun McpServerHostScreenDarkPreview() {
     AppTheme(darkTheme = true) {
@@ -682,5 +608,309 @@ private fun McpServerHostScreenBindFailedPreview() {
             localNetworkGranted = false,
             rootAvailable = false,
         )
+    }
+}
+
+/**
+ * 本地网络权限引导弹层。
+ *
+ * 权限被拒后说明局域网访问为何不可用，并给出前往应用系统页手动授权的入口。
+ *
+ * @param show 是否展示
+ * @param onDismiss 关闭回调
+ * @param onOpenSettings 前往应用系统页回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerLocalNetworkDialog(show: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit) {
+    AppConfirmDialog(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = stringResource(AiImplRes.string.mcp_host_lan),
+        summary = stringResource(AiImplRes.string.mcp_host_lan_permission_missing),
+        confirmText = stringResource(AiImplRes.string.mcp_host_open_settings),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        onConfirm = {
+            onDismiss()
+            onOpenSettings()
+        },
+        onCancel = onDismiss,
+    )
+}
+
+/**
+ * 端口编辑弹层。
+ *
+ * 输入只保留数字与五位长度；端口超出 1024 到 65535 时在摘要处即时提示并禁用确认。
+ *
+ * @param show 是否展示
+ * @param currentPort 当前配置端口，作为每次打开时的初始输入
+ * @param onDismiss 关闭回调
+ * @param onConfirm 合法端口确认回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerPortDialog(show: Boolean, currentPort: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    // 端口输入草稿随每次打开重置为当前端口，确认前只停留在界面
+    var draft by remember(show, currentPort) { mutableStateOf(currentPort.toString()) }
+    val parsedPort = McpServerClientConfig.parsePort(draft)
+    AppInputDialog(
+        show = show,
+        value = draft,
+        onValueChange = { input -> draft = input.filter { it.isDigit() }.take(5) },
+        onDismissRequest = onDismiss,
+        title = stringResource(AiImplRes.string.mcp_host_port),
+        summary = if (draft.isNotEmpty() && parsedPort == null) {
+            stringResource(AiImplRes.string.mcp_host_port_invalid)
+        } else {
+            null
+        },
+        label = stringResource(AiImplRes.string.mcp_host_port),
+        maxLength = 5,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+        confirmText = stringResource(AiImplRes.string.mcp_host_action_confirm),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        confirmEnabled = parsedPort != null,
+        onConfirm = { input -> McpServerClientConfig.parsePort(input)?.let(onConfirm) },
+        onCancel = onDismiss,
+    )
+}
+
+/**
+ * 令牌操作菜单。
+ *
+ * 已读取到令牌时提供复制命令、复制 JSON 配置、仅复制令牌与重新生成四项；
+ * 令牌尚未读取或保存失败时只保留重新生成入口。
+ *
+ * @param show 是否展示
+ * @param token 明文访问令牌，null 表示尚未可用
+ * @param url 当前主连接地址
+ * @param onCopy 复制文本回调，第二个参数表示是否为敏感内容
+ * @param onDismiss 关闭回调
+ * @param onRequestRegenerate 请求重新生成令牌回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerTokenMenuDialog(
+    show: Boolean,
+    token: String?,
+    url: String,
+    onCopy: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onRequestRegenerate: () -> Unit,
+) {
+    val items = buildList {
+        if (token != null) {
+            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_claude_code)))
+            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_json)))
+            add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_copy_token)))
+        }
+        add(AppDialogListItem(text = stringResource(AiImplRes.string.mcp_host_token_regenerate)))
+    }
+    AppListDialog(
+        show = show,
+        title = stringResource(AiImplRes.string.mcp_host_token),
+        items = items,
+        onItemClick = { index ->
+            onDismiss()
+            val currentToken = token
+            if (currentToken == null) {
+                onRequestRegenerate()
+            } else {
+                when (index) {
+                    0 -> onCopy(McpServerClientConfig.claudeCodeCommand(url, currentToken), true)
+                    1 -> onCopy(McpServerClientConfig.jsonConfig(url, currentToken), true)
+                    2 -> onCopy(currentToken, true)
+                    else -> onRequestRegenerate()
+                }
+            }
+        },
+        onDismissRequest = onDismiss,
+    )
+}
+
+/**
+ * 开放高级分级前的二次确认弹层。
+ *
+ * @param tier 等待确认的分级，null 表示弹层关闭
+ * @param onDismiss 取消回调
+ * @param onConfirm 确认开放回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerTierConfirmDialog(tier: McpExposureTier?, onDismiss: () -> Unit, onConfirm: (McpExposureTier) -> Unit) {
+    AppConfirmDialog(
+        show = tier != null,
+        onDismissRequest = onDismiss,
+        title = tier?.let { current ->
+            stringResource(
+                AiImplRes.string.mcp_host_tier_enable_title,
+                stringResource(McpServerConfirmation.tierTitleRes(current)),
+            )
+        },
+        summary = tier?.let { current ->
+            stringResource(
+                AiImplRes.string.mcp_host_tier_enable_message,
+                stringResource(mcpTierSummaryRes(current)),
+            )
+        },
+        confirmText = stringResource(AiImplRes.string.mcp_host_enable_action),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        destructive = true,
+        onConfirm = { tier?.let(onConfirm) },
+        onCancel = onDismiss,
+    )
+}
+
+/**
+ * 允许外部客户端使用 Root 能力前的二次确认弹层。
+ *
+ * @param show 是否展示
+ * @param onDismiss 取消回调
+ * @param onConfirm 确认允许回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerRootConfirmDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AppConfirmDialog(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = stringResource(AiImplRes.string.mcp_host_allow_root),
+        summary = stringResource(AiImplRes.string.mcp_host_allow_root_message),
+        confirmText = stringResource(AiImplRes.string.mcp_host_enable_action),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        destructive = true,
+        onConfirm = onConfirm,
+        onCancel = onDismiss,
+    )
+}
+
+/**
+ * 重新生成访问令牌前的二次确认弹层。
+ *
+ * @param show 是否展示
+ * @param onDismiss 取消回调
+ * @param onConfirm 确认重新生成回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerRegenerateDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AppConfirmDialog(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = stringResource(AiImplRes.string.mcp_host_token_regenerate),
+        summary = stringResource(AiImplRes.string.mcp_host_token_regenerate_summary),
+        confirmText = stringResource(AiImplRes.string.mcp_host_token_regenerate),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        destructive = true,
+        onConfirm = onConfirm,
+        onCancel = onDismiss,
+    )
+}
+
+/** 本地 MCP 服务设置页浅色预览：加载中阶段。 */
+@ScreenPreview
+@Composable
+private fun McpServerHostScreenLoadingPreview() {
+    AppTheme {
+        McpServerHostScreen(uiState = McpServerHostUiState.Loading)
+    }
+}
+
+/** 本地 MCP 服务设置页浅色预览：配置读取失败阶段。 */
+@ScreenPreview
+@Composable
+private fun McpServerHostScreenErrorPreview() {
+    AppTheme {
+        McpServerHostScreen(uiState = McpServerHostUiState.Error)
+    }
+}
+
+/**
+ * 弹层预览宿主。
+ *
+ * 提供主题、页面骨架与根弹层宿主，使对话框在真实页面背景上按系统主题渲染；预览不触发任何业务回调。
+ *
+ * @param content 弹层内容
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerDialogPreviewHost(content: @Composable () -> Unit) {
+    AppTheme {
+        AppScaffold(titleText = stringResource(AiImplRes.string.mcp_host_title), onBackClick = {}) { _ ->
+            content()
+        }
+    }
+}
+
+/** 端口编辑弹层浅色与深色预览：合法当前端口。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerPortDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerPortDialog(show = true, currentPort = 8790, onDismiss = {}, onConfirm = {})
+    }
+}
+
+/** 端口编辑弹层浅色预览：非法端口触发错误摘要与禁用确认。 */
+@ScreenPreview
+@Composable
+private fun McpServerPortDialogInvalidPreview() {
+    AppTheme(darkTheme = false) {
+        AppScaffold(titleText = stringResource(AiImplRes.string.mcp_host_title), onBackClick = {}) { _ ->
+            McpServerPortDialog(show = true, currentPort = 80, onDismiss = {}, onConfirm = {})
+        }
+    }
+}
+
+/** 令牌操作菜单浅色与深色预览：四个操作均已提供。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerTokenDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerTokenMenuDialog(
+            show = true,
+            token = McpServerHostPreviewData.PREVIEW_TOKEN,
+            url = "http://192.168.1.20:8790/mcp",
+            onCopy = { _, _ -> },
+            onDismiss = {},
+            onRequestRegenerate = {},
+        )
+    }
+}
+
+/** 开放高级分级确认弹层浅色与深色预览。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerTierConfirmDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerTierConfirmDialog(tier = McpExposureTier.SCREEN, onDismiss = {}, onConfirm = {})
+    }
+}
+
+/** 允许 Root 确认弹层浅色与深色预览。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerRootConfirmDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerRootConfirmDialog(show = true, onDismiss = {}, onConfirm = {})
+    }
+}
+
+/** 重新生成令牌确认弹层浅色与深色预览。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerRegenerateDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerRegenerateDialog(show = true, onDismiss = {}, onConfirm = {})
+    }
+}
+
+/** 本地网络权限引导弹层浅色与深色预览。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerLocalNetworkDialogPreview() {
+    McpServerDialogPreviewHost {
+        McpServerLocalNetworkDialog(show = true, onDismiss = {}, onOpenSettings = {})
     }
 }

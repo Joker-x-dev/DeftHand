@@ -66,6 +66,8 @@
     <string name="mcp_host_confirm_allow_tier">10 分钟内允许同类调用</string>
     <string name="mcp_host_fg_title">本地 MCP 服务运行中</string>
     <string name="mcp_host_action_stop">停止服务</string>
+    <string name="mcp_host_action_cancel">取消</string>
+    <string name="mcp_host_action_confirm">确定</string>
     <string name="mcp_host_port_changed_title">本地 MCP 服务端口已变更</string>
     <string name="mcp_host_open_settings">前往设置</string>
     <string name="mcp_host_port_changed_text">端口 %1$d 已被占用，已切换到 %2$d。请更新客户端配置。</string>
