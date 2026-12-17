@@ -3,14 +3,14 @@ package com.joker.defthand.feature.ai.api.model.mcp
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 
 /**
  * MCP 服务器配置模型测试。
  *
- * 覆盖地址校验、取值收敛与集合去重：配置是连接管理与界面展示的唯一输入，收敛规则出错会让非法地址
- * 进入请求层，或让重复标识的条目在界面上出现两次。
+ * 覆盖地址校验、协议模式与认证方式收敛、取值清理、集合去重、启用工具投影与 OAuth 凭据过期判断。
  *
  * @author Joker.X
  */
@@ -28,26 +28,31 @@ class McpServerConfigTest {
         assertFalse(McpServerConfig.isValidHttpEndpoint("https://exa mple.com"))
     }
 
-    /** 收敛去除首尾空白并过滤空名称请求头。 */
+    /** 收敛去除首尾空白、过滤空名称请求头并回落非法枚举取值。 */
     @Test
-    fun `收敛去除空白并过滤空名称请求头`() {
+    fun `收敛清理字段并回落非法枚举`() {
         val config = McpServerConfig(
             id = " id ",
             name = " Weather ",
             url = " https://mcp.example.com ",
-            bearerToken = " token ",
+            protocolMode = "unknown",
+            authorizationType = "magic",
             customHeaders = listOf(
                 ProviderCustomHeader(" X-Tenant ", " acme "),
                 ProviderCustomHeader("   ", "ignored"),
             ),
+            tools = listOf(McpToolDefinition(name = " get_weather "), McpToolDefinition(name = " ")),
+            enabledToolNames = setOf(" get_weather ", " "),
         ).normalized()
 
         assertEquals("id", config.id)
         assertEquals("Weather", config.name)
         assertEquals("https://mcp.example.com", config.url)
-        assertEquals("token", config.bearerToken)
+        assertEquals(McpProtocolMode.AUTO, config.protocolMode)
+        assertEquals(McpAuthorizationType.NONE, config.authorizationType)
         assertEquals(listOf(ProviderCustomHeader("X-Tenant", " acme ")), config.customHeaders)
-        assertTrue(config.hasBearerToken)
+        assertEquals(listOf("get_weather"), config.tools.map { it.name })
+        assertEquals(setOf("get_weather"), config.enabledToolNames)
         assertTrue(config.ready)
     }
 
@@ -71,5 +76,47 @@ class McpServerConfigTest {
 
         assertEquals(1, entries.servers.size)
         assertEquals("A", entries.servers.single().name)
+    }
+
+    /** 停用服务器不投影任何启用工具；启用时仅投影启用集合中的已发现工具。 */
+    @Test
+    fun `启用工具投影遵循停用与启用集合`() {
+        val tools = listOf(McpToolDefinition(name = "a"), McpToolDefinition(name = "b"))
+        val enabled = McpServerConfig(tools = tools, enabledToolNames = setOf("a", "missing"))
+        val disabled = enabled.copy(enabled = false)
+
+        assertEquals(listOf("a"), enabled.activeTools.map { it.name })
+        assertTrue(disabled.activeTools.isEmpty())
+    }
+
+    /** OAuth 凭据有效期判断与去令牌保留覆盖项。 */
+    @Test
+    fun `OAuth 凭据过期判断与去令牌`() {
+        val credential = McpOAuthCredential(
+            accessToken = "access",
+            refreshToken = "refresh",
+            expiresAt = 10_000L,
+            scope = "read",
+            clientId = "client",
+            customClientId = "custom",
+            customScope = "read write",
+        )
+
+        assertTrue(credential.isAuthorized)
+        assertTrue(credential.isExpiredOrExpiring(8_000L, marginMillis = 60_000L))
+        assertFalse(credential.isExpiredOrExpiring(0L, marginMillis = 1_000L))
+        assertTrue(credential.isExpiredOrExpiring(9_500L, marginMillis = 1_000L))
+        assertFalse(credential.copy(expiresAt = null).isExpiredOrExpiring(20_000L))
+
+        val cleared = credential.withoutTokens()
+        assertFalse(cleared.isAuthorized)
+        assertTrue(cleared.needsReauthorization)
+        assertEquals("", cleared.accessToken)
+        assertEquals("", cleared.refreshToken)
+        assertNull(cleared.expiresAt)
+        assertEquals("custom", cleared.customClientId)
+        assertEquals("read write", cleared.customScope)
+        assertFalse(credential.toString().contains("access"))
+        assertFalse(credential.toString().contains("refresh"))
     }
 }

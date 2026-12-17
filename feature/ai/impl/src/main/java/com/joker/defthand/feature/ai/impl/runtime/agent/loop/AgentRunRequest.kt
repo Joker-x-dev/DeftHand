@@ -3,6 +3,7 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.loop
 import com.joker.defthand.feature.ai.api.model.agent.AgentContextSnapshot
 import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
 import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
@@ -73,6 +74,12 @@ internal data class AgentRunRequest(
 
     /** 是否在自动化运行结束前执行完成校验；纯聊天不触发。 */
     val taskVerifyEnabled: Boolean = false,
+
+    /** 本次运行专属的外部工具目录条目（如冻结的 MCP 工具快照），与内置工具合并发布，不读取可变全局外部表。 */
+    val runDynamicTools: List<AgentToolDescriptor> = emptyList(),
+
+    /** 运行结束时调用一次的清理回调，用于释放本次运行持有的外部工具客户端。 */
+    val onDispose: (() -> Unit)? = null,
 ) {
 
     companion object {

@@ -25,6 +25,8 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentToolApprovalPo
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.toModelImages
 import com.joker.defthand.feature.ai.impl.model.withPrompt
+import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpRunSnapshot
+import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpRunToolRouter
 import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpServerManager
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentSensitiveToolPolicy
 import com.joker.defthand.feature.ai.impl.runtime.chat.AiChatTranscriptRecorder
@@ -140,7 +142,7 @@ internal class AiAgentChatController @Inject constructor(
      * @return 受理成功时为 true，已有运行进行中或正文为空时为 false
      * @author Joker.X
      */
-    fun start(
+    suspend fun start(
         prompt: String,
         conversationId: String?,
         history: List<ConversationMessage>,
@@ -159,9 +161,13 @@ internal class AiAgentChatController @Inject constructor(
         screenSession.configure(pipEnabled = settings.pipEnabled, operable = settings.pipOperable)
         // 浏览器会话按对话隔离：本轮网页工具与浏览器页面共用该键，不同对话互不可见。
         BrowserRunSession.begin(conversationId)
-        // 外部工具由用户配置的 MCP 服务器提供：受理运行时按已保存配置发现工具，
-        // 使进程重启后的首次运行也能拿到远端工具，发现动作本身不阻塞受理。
-        mcpServerManager.start()
+        // 外部工具由用户配置的 MCP 服务器提供：受理前读取并冻结本次运行的工具快照，
+        // 使进程重启后的首次运行也能拿到远端工具，且运行中配置变化只影响下一次运行。
+        val mcpSnapshot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { mcpServerManager.loadRunSnapshot() }.getOrElse { McpRunSnapshot.EMPTY }
+        }
+        val mcpExecutor = mcpServerManager.createRunExecutor(mcpSnapshot)
+        val mcpRouter = McpRunToolRouter(snapshot = mcpSnapshot, mcpExecutor = mcpExecutor, local = toolExecutor)
         // 运行配置在受理时确定一次：主循环与首轮标题生成共用同一份模型配置。
         // 端侧模式使用本地推理客户端；端侧引擎只有纯文本通道，因此不下发任何工具声明。
         val modelConfig = if (settingsState.uiState.value.useLocalModel) {
@@ -187,11 +193,13 @@ internal class AiAgentChatController @Inject constructor(
                 prompt = text,
                 history = history,
                 capabilities = capabilities,
-                toolExecutor = toolExecutor,
+                toolExecutor = mcpRouter,
                 runControl = control,
                 catalogOptions = catalogOptions,
                 approvalPolicy = approvalPolicy(),
                 steering = steering,
+                runDynamicTools = mcpSnapshot.descriptors(),
+                onDispose = mcpExecutor::close,
                 // 无视觉能力的模型不携带图片，避免协议拒绝或把图片当成文本；用户消息仍保留截图预览。
                 images = if (modelConfig.supportsVision) attachments.toModelImages() else emptyList(),
                 displayImages = attachments.filterIsInstance<AiComposerAttachment.Image>()
@@ -210,6 +218,7 @@ internal class AiAgentChatController @Inject constructor(
                 recordScreenshots = agentDefaultsState.recordScreenshots.value,
             )
         }
+        if (!accepted) mcpExecutor.close()
         // 受理后立即开始落库：用户输入与每轮消息都写入当前会话。
         if (accepted) {
             transcriptRecorder.begin(

@@ -53,9 +53,13 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunStre
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentRunRequest
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.LoopToolRequirementRegistry
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderClientFactory
+import com.joker.defthand.feature.ai.api.model.mcp.McpOAuthCredential
 import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
 import com.joker.defthand.feature.ai.api.repository.McpServerRepository
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthManager
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.OkHttpMcpOAuthHttp
 import com.joker.defthand.feature.ai.impl.runtime.mcp.registration.McpToolRegistrar
 import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpServerManager
 import com.joker.defthand.feature.ai.impl.runtime.agent.AgentProviderRegistry
@@ -240,9 +244,15 @@ class AiAgentChatHistoryTest {
         transcriptRecorder = recorder,
         mcpServerManager = McpServerManager(
             repository = FakeMcpServerRepository(),
-            registrar = McpToolRegistrar(AgentDynamicToolRegistry(LoopToolRequirementRegistry(emptySet()))),
+            oauthManager = McpOAuthManager(
+                repository = FakeMcpServerRepository(),
+                client = McpOAuthClient(OkHttpMcpOAuthHttp(OkHttpClient())),
+                dispatcher = Dispatchers.Unconfined,
+                nowMillis = { 1_700_000_000_000L },
+            ),
             transport = McpHttpTransport { throw UnsupportedOperationException("测试不发起 MCP 请求") },
             applicationScope = scope,
+            nowMillis = { 1_700_000_000_000L },
         ),
         subagentRunContext = SubagentRunContextHolder(),
         memoryRepository = com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository(
@@ -825,15 +835,37 @@ private class FakeMcpServerRepository : McpServerRepository {
 
     override val servers: StateFlow<List<McpServerConfig>> = MutableStateFlow(emptyList())
 
-    override suspend fun addServer(config: McpServerConfig): Result<McpServerConfig> = Result.success(config)
+    override suspend fun addServer(
+        config: McpServerConfig,
+        bearerToken: String,
+        oauthCredential: McpOAuthCredential?,
+    ): Result<McpServerConfig> = Result.success(config)
 
-    override suspend fun updateServer(config: McpServerConfig): Result<Unit> = Result.success(Unit)
+    override suspend fun updateServer(
+        config: McpServerConfig,
+        bearerToken: String?,
+        oauthCredential: McpOAuthCredential?,
+    ): Result<Unit> = Result.success(Unit)
 
     override suspend fun deleteServer(serverId: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun setServerEnabled(serverId: String, enabled: Boolean): Result<Unit> = Result.success(Unit)
 
+    override suspend fun setToolEnabled(serverId: String, toolName: String, enabled: Boolean): Result<Unit> = Result.success(Unit)
+
+    override suspend fun setAllToolsEnabled(serverId: String, enabled: Boolean): Result<Unit> = Result.success(Unit)
+
+    override suspend fun setAllServersToolsEnabled(enabled: Boolean): Result<Unit> = Result.success(Unit)
+
     override suspend fun reload(): Result<List<McpServerConfig>> = Result.success(emptyList())
+
+    override suspend fun bearerToken(serverId: String): String? = null
+
+    override suspend fun oauthCredential(serverId: String): McpOAuthCredential? = null
+
+    override suspend fun saveOAuthCredential(serverId: String, credential: McpOAuthCredential): Result<Unit> = Result.success(Unit)
+
+    override suspend fun clearOAuthCredential(serverId: String): Result<Unit> = Result.success(Unit)
 }
 
 /**

@@ -91,12 +91,13 @@ internal fun rpcError(id: Long, code: Int, message: String): McpHttpResponse = M
 internal fun initializeResult(
     protocolVersion: String = "2025-03-26",
     toolsSupported: Boolean = true,
+    serverName: String = "test-server",
 ): JsonObject = buildJsonObject {
     put("protocolVersion", protocolVersion)
     put(
         "serverInfo",
         buildJsonObject {
-            put("name", "test-server")
+            put("name", serverName)
             put("version", "1.2.3")
         },
     )
@@ -121,9 +122,13 @@ internal fun initializeResult(
 internal fun toolListResult(
     tools: List<JsonObject> = emptyList(),
     nextCursor: String? = null,
+    resultType: String? = null,
+    ttlMs: Long? = null,
 ): JsonObject = buildJsonObject {
     put("tools", kotlinx.serialization.json.buildJsonArray { tools.forEach { add(it) } })
     if (nextCursor != null) put("nextCursor", nextCursor)
+    if (resultType != null) put("resultType", resultType)
+    if (ttlMs != null) put("ttlMs", ttlMs)
 }
 /**
  * 读取请求正文 JSON。
@@ -161,12 +166,17 @@ internal fun requestId(request: McpHttpRequest): Long =
  * @return 携带 Bearer 认证与自定义请求头的配置
  * @author Joker.X
  */
-internal fun testServerConfig(url: String = "https://mcp.example.com/mcp"): McpServerConfig =
+internal fun testServerConfig(
+    url: String = "https://mcp.example.com/mcp",
+    protocolMode: String = com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode.AUTO,
+    authorizationType: String = com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType.BEARER,
+): McpServerConfig =
     McpServerConfig(
         id = "server-1",
         name = "Weather",
         url = url,
-        bearerToken = "secret-token",
+        protocolMode = protocolMode,
+        authorizationType = authorizationType,
         customHeaders = listOf(ProviderCustomHeader("X-Tenant", "acme")),
     )
 

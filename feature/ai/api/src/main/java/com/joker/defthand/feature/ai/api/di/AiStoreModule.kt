@@ -46,6 +46,8 @@ import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSou
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.McpServerConfigStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.McpServerConfigStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.datastore.McpServerSecretStore
+import com.joker.defthand.feature.ai.api.datastore.McpServerSecretStoreImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -194,6 +196,17 @@ internal abstract class AiStoreModule {
     abstract fun bindMcpServerConfigStoreDataSource(
         impl: McpServerConfigStoreDataSourceImpl,
     ): McpServerConfigStoreDataSource
+
+    /**
+     * 绑定 MCP 凭据安全存储。
+     *
+     * @param impl Android Keystore 密文存储实现
+     * @return MCP 凭据安全存储契约
+     * @author Joker.X
+     */
+    @Binds
+    @Singleton
+    abstract fun bindMcpServerSecretStore(impl: McpServerSecretStoreImpl): McpServerSecretStore
 
     /**
      * 绑定技能设置数据源。

@@ -38,8 +38,9 @@ internal class OkHttpMcpHttpTransport(
                 McpHttpResponse(
                     statusCode = response.code,
                     headers = response.headers.toMultimap()
-                        .mapValues { (_, values) -> values.first() },
+                        .mapValues { (_, values) -> values.joinToString("\n") },
                     body = response.body.byteStream().use { stream -> readBounded(stream) },
+                    statusMessage = response.message,
                 )
             }
         }

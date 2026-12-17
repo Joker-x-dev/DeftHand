@@ -4,26 +4,24 @@ import com.joker.defthand.core.foundation.util.log.AppLogger
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
 import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpClient
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpRemoteTool
+import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolExecutor
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistration
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistry
+import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpClient
+import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpRunSnapshot
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * 远端工具的动态登记与注销。
  *
- * 把 `tools/list` 返回的工具声明转换为动态工具注册项：名称经 [McpToolNaming] 收敛，
- * 说明带服务器来源前缀，参数直接使用远端 Schema，执行器转到对应服务器的 `tools/call`。
- * 外部工具不依赖 Root、LSPosed、无障碍或系统权限，执行条件固定为 [RootRequirement.NONE]。
+ * 把工具发现结果转换为动态工具注册项：名称经 [McpToolNaming] 计算稳定哈希名，说明带服务器来源前缀，
+ * 参数经对象 Schema 收敛，执行器转到对应服务器的 `tools/call`。外部工具不依赖 Root、LSPosed、无障碍
+ * 或系统权限，执行条件固定为 [RootRequirement.NONE]。
  *
- * 冲突处理沿用动态注册表的既有规则：与内置工具同名时由注册表拒绝，本层只记录被拒绝的远端工具名，
- * 供界面提示用户；同一服务器内收敛后重名的工具只保留第一个。重复登记同一批工具时先注销后登记，
- * 保证名称集合与服务器当前声明一致。
+ * 本登记表用于工具目录页展示与设置项索引；Agent 每次运行使用自己的冻结快照，不依赖本表。
  *
  * @param dynamicTools 动态工具注册表
  * @param nameResolver 远端工具名到本地工具名的映射，默认使用 [McpToolNaming]
@@ -45,7 +43,7 @@ internal class McpToolRegistrar(
      */
     fun register(
         server: McpServerConfig,
-        tools: List<McpRemoteTool>,
+        tools: List<McpToolDefinition>,
         client: McpHttpClient,
     ): McpToolRegistrationResult {
         val registered = mutableListOf<String>()
@@ -62,10 +60,10 @@ internal class McpToolRegistrar(
                 AgentDynamicToolRegistration(
                     name = localName,
                     description = McpToolNaming.description(server, tool),
-                    parameters = McpToolRegistrarSupport.normalizedSchema(tool.inputSchema),
+                    parameters = McpToolRegistrarSupport.normalizedSchema(McpRunSnapshot.parseSchemaObject(tool.inputSchemaJson)),
                     requirement = LocalToolRequirement(RootRequirement.NONE),
                     executor = AgentDynamicToolExecutor { arguments ->
-                        client.callTool(tool.name, arguments).text
+                        client.callTool(tool, arguments).text
                     },
                 ),
             )
