@@ -30,6 +30,8 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentSensitiveToolP
 import com.joker.defthand.feature.ai.impl.runtime.chat.AiChatTranscriptRecorder
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserRunSession
 import com.joker.defthand.feature.ai.impl.runtime.display.AiRunScreenSession
+import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContext
+import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContext
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
@@ -94,6 +96,7 @@ internal class AiAgentChatController @Inject constructor(
     private val skillRegistry: SkillRegistry,
     private val screenSession: AiRunScreenSession,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
+    private val imageGenRunContextHolder: ImageGenRunContextHolder,
 ) {
 
     /** 当前运行快照。 */
@@ -182,6 +185,16 @@ internal class AiAgentChatController @Inject constructor(
             ),
         )
         val accepted = coordinator.start { control, steering ->
+            // 发布本轮用户图片与取消状态，供生图工具解析参考图和中断请求。
+            imageGenRunContextHolder.publish(
+                ImageGenRunContext(
+                    conversationId = conversationId,
+                    sessionKey = conversationId ?: UUID.randomUUID().toString(),
+                    currentTurnUserImages = attachments.filterIsInstance<AiComposerAttachment.Image>()
+                        .map { image -> image.dataUrl },
+                    isCancelled = { control.isCancelled },
+                ),
+            )
             AgentRunRequest(
                 config = modelConfig,
                 prompt = text,
@@ -297,6 +310,13 @@ internal class AiAgentChatController @Inject constructor(
             ),
         )
         val accepted = coordinator.start { control, steering ->
+            imageGenRunContextHolder.publish(
+                ImageGenRunContext(
+                    conversationId = conversationId,
+                    sessionKey = conversationId ?: UUID.randomUUID().toString(),
+                    isCancelled = { control.isCancelled },
+                ),
+            )
             AgentRunRequest(
                 config = modelConfig,
                 prompt = "",

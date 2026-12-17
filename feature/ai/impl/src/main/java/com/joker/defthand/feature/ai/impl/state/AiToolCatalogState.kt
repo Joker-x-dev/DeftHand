@@ -8,6 +8,8 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistr
 import com.joker.defthand.feature.ai.api.repository.AiToolCatalogSettingsRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolDispatcher
+import com.joker.defthand.feature.ai.impl.state.AiImageGenSettingsState
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,7 @@ import com.joker.defthand.feature.ai.impl.model.AiToolGroup
  * @param requirementRegistry 工具需求注册表
  * @param toolDispatcher 工具执行聚合器，提供已接入执行层的工具名集合
  * @param applicationScope 应用级协程作用域
+ * @param imageGenSettingsState 生图设置状态，决定生图工具是否发布
  * @author Joker.X
  */
 @Singleton
@@ -48,6 +51,7 @@ internal class AiToolCatalogState @Inject constructor(
     requirementRegistry: AgentToolRequirementRegistry,
     toolDispatcher: AgentToolDispatcher,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
+    imageGenSettingsState: AiImageGenSettingsState,
 ) {
 
     /** 工具目录布局，按分区推导分组与单项开关的前置条件。 */
@@ -69,13 +73,17 @@ internal class AiToolCatalogState @Inject constructor(
     val settings: StateFlow<AiToolCatalogSettings> = _settings.asStateFlow()
 
     /** 对外暴露的运行期工具目录开关。 */
-    val catalogOptions: StateFlow<AgentToolCatalogOptions> = _settings
-        .map { settings -> settings.toCatalogOptions() }
-        .stateIn(
-            scope = applicationScope,
-            started = SharingStarted.Eagerly,
-            initialValue = _settings.value.toCatalogOptions(),
-        )
+    val catalogOptions: StateFlow<AgentToolCatalogOptions> = combine(
+        _settings,
+        imageGenSettingsState.settings,
+    ) { settings, imageGen ->
+        // 生图工具仅由 AI 生图开关控制，关闭时不进入模型工具目录。
+        settings.toCatalogOptions().copy(imageGenTools = imageGen.enabled)
+    }.stateIn(
+        scope = applicationScope,
+        started = SharingStarted.Eagerly,
+        initialValue = _settings.value.toCatalogOptions(),
+    )
 
     /** 对外暴露的工具分组，随设置变化重新计算。 */
     val groups: StateFlow<List<AiToolGroup>> = _settings

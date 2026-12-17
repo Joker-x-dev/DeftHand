@@ -172,6 +172,7 @@ internal class DefaultAgentToolCatalog(
             AgentAutomationToolCatalog(),
             AgentSubagentToolCatalog(subagentProfileSummary),
             AgentNotificationToolCatalog(),
+            AgentImageGenToolCatalog(),
         )
     }
 }

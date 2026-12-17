@@ -46,6 +46,10 @@ import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSou
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.McpServerConfigStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.McpServerConfigStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.datastore.ImageGenCredentialsStoreDataSource
+import com.joker.defthand.feature.ai.api.datastore.ImageGenCredentialsStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.datastore.ImageGenSettingsStoreDataSource
+import com.joker.defthand.feature.ai.api.datastore.ImageGenSettingsStoreDataSourceImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -155,6 +159,20 @@ internal abstract class AiStoreModule {
     abstract fun bindAiConversationTitleSettingsStoreDataSource(
         impl: AiConversationTitleSettingsStoreDataSourceImpl,
     ): AiConversationTitleSettingsStoreDataSource
+
+    /** 绑定 AI 生图设置数据源。 */
+    @Binds
+    @Singleton
+    abstract fun bindImageGenSettingsStoreDataSource(
+        impl: ImageGenSettingsStoreDataSourceImpl,
+    ): ImageGenSettingsStoreDataSource
+
+    /** 绑定 AI 生图凭据数据源。 */
+    @Binds
+    @Singleton
+    abstract fun bindImageGenCredentialsStoreDataSource(
+        impl: ImageGenCredentialsStoreDataSourceImpl,
+    ): ImageGenCredentialsStoreDataSource
 
     /**
      * 绑定推荐回复开关数据源。

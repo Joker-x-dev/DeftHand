@@ -68,6 +68,7 @@ import com.joker.defthand.feature.ai.impl.runtime.chat.AiConversationTitleGenera
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
 import com.joker.defthand.feature.ai.impl.state.AiConversationTitleSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
+import com.joker.defthand.feature.ai.impl.state.AiImageGenSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -190,6 +191,16 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
     )
 
+    /** 生图设置状态，默认关闭生图工具。 */
+    private val imageGenSettingsState = AiImageGenSettingsState(
+        repository = com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository(
+            HistoryImageGenSettingsStore(),
+            HistoryImageGenCredentialsStore(),
+            FakeProviderConfigRepository(),
+        ),
+        applicationScope = scope,
+    )
+
     /** 工具目录状态，使用默认设置且不调用工具执行器。 */
     private val aiToolCatalogState = AiToolCatalogState(
         aiToolCatalogSettingsRepository = AiToolCatalogSettingsRepository(FakeToolCatalogStoreDataSource()),
@@ -200,6 +211,7 @@ class AiAgentChatHistoryTest {
             gateway = com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.FakeAgentToolActionGateway(),
         ),
         applicationScope = scope,
+        imageGenSettingsState = imageGenSettingsState,
     )
 
     /** 标题生成器：测试中标题设置关闭，不会发起真实请求。 */
@@ -257,6 +269,7 @@ class AiAgentChatHistoryTest {
         ),
         screenSession = AiRunScreenSession(FakeAiDisplayGateway()),
         applicationScope = scope,
+        imageGenRunContextHolder = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder(),
     )
 
     /**
@@ -882,4 +895,16 @@ private class FakeToolCatalogStoreDataSource : AiToolCatalogStoreDataSource {
     override suspend fun readSettings(): AiToolCatalogSettings? = null
 
     override suspend fun writeSettings(settings: AiToolCatalogSettings): Result<Unit> = Result.success(Unit)
+}
+
+/** 生图设置数据源空实现。 */
+private class HistoryImageGenSettingsStore : com.joker.defthand.feature.ai.api.datastore.ImageGenSettingsStoreDataSource {
+    override suspend fun readSettings(): com.joker.defthand.feature.ai.api.datastore.ImageGenSettings? = null
+    override suspend fun writeSettings(settings: com.joker.defthand.feature.ai.api.datastore.ImageGenSettings): Result<Unit> = Result.success(Unit)
+}
+
+/** 生图凭据数据源空实现。 */
+private class HistoryImageGenCredentialsStore : com.joker.defthand.feature.ai.api.datastore.ImageGenCredentialsStoreDataSource {
+    override suspend fun readCredentials(): com.joker.defthand.feature.ai.api.datastore.ImageGenCredentials = com.joker.defthand.feature.ai.api.datastore.ImageGenCredentials()
+    override suspend fun writeCredentials(credentials: com.joker.defthand.feature.ai.api.datastore.ImageGenCredentials): Result<Unit> = Result.success(Unit)
 }

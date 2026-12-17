@@ -126,4 +126,18 @@ object AiNavigator {
      * @author Joker.X
      */
     fun toDebug() = navigate(AiRoutes.Debug)
+
+    /**
+     * 打开 AI 生图设置页。
+     *
+     * @author Joker.X
+     */
+    fun toImageGenSettings() = navigate(AiRoutes.ImageGenSettings)
+
+    /**
+     * 打开 AI 生图图库页。
+     *
+     * @author Joker.X
+     */
+    fun toImageGenGallery() = navigate(AiRoutes.ImageGenGallery)
 }
