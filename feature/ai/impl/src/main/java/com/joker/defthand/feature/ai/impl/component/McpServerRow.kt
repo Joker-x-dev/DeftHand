@@ -7,22 +7,22 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndD
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
+import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
 import com.joker.defthand.feature.ai.impl.model.McpServerCard
 import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
+import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpConnectionStatus
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.markdown.text
-import com.joker.defthand.core.ui.component.card.AppCard
 
 /**
  * MCP 服务器列表项。
  *
- * 名称与端点地址、连接状态作为标题与摘要，左侧点击进入编辑，右侧开关独立控制启停；
- * 竖分隔线与两段各自的按压反馈由 COUI 带分隔线设置项绘制。
- * 摘要给出协议版本与工具数量，同名冲突单独占一行，使用户知道有多少远端工具没有登记成功。
+ * 名称与端点地址、连接状态作为标题与摘要，左侧点击进入详情，右侧开关独立控制启停；
+ * 摘要给出工具启用数量、截断提示或 OAuth 需要重新授权的状态，使用户在列表即可识别需要处理的服务器。
  *
  * @param card 服务器列表条目
  * @param onEnabledChange 启停开关变化回调
@@ -47,7 +47,7 @@ internal fun McpServerRow(
 /**
  * 组合列表项摘要文本。
  *
- * 第一行是端点地址，第二行是连接状态；失败时附带原因，工具被同名拒绝时追加一行冲突说明。
+ * 第一行是端点地址，第二行是连接状态；再追加工具启用摘要或 OAuth 待授权提示，目录被截断时明确标注。
  *
  * @param card 服务器列表条目
  * @return 摘要文本
@@ -69,12 +69,25 @@ internal fun mcpServerSummary(card: McpServerCard): String {
             mcpFailureText(card.failureCode, card.failureDetail),
         )
     }
-    val conflictLine = if (card.conflictCount > 0) {
-        "\n" + stringResource(AiImplRes.string.ai_mcp_conflict_note, card.conflictCount)
-    } else {
-        ""
+    val toolsLine = when {
+        card.authorizationType == McpAuthorizationType.OAUTH && card.oauthNeedsAuthorization ->
+            "\n" + stringResource(AiImplRes.string.ai_mcp_summary_reauth)
+
+        card.truncated -> "\n" + stringResource(
+            AiImplRes.string.ai_mcp_summary_tools_truncated,
+            card.enabledToolCount,
+            card.toolCount,
+        )
+
+        card.toolCount > 0 -> "\n" + stringResource(
+            AiImplRes.string.ai_mcp_summary_tools,
+            card.enabledToolCount,
+            card.toolCount,
+        )
+
+        else -> ""
     }
-    return card.url + "\n" + statusLine + conflictLine
+    return card.url + "\n" + statusLine + toolsLine
 }
 
 /**
@@ -110,16 +123,18 @@ internal fun mcpFailureTextRes(code: McpFailureCode?): Int = when (code) {
     McpFailureCode.UNSUPPORTED_PROTOCOL -> AiImplRes.string.ai_mcp_failure_unsupported_protocol
     McpFailureCode.TOOL_ERROR -> AiImplRes.string.ai_mcp_failure_tool_error
     McpFailureCode.CLOSED -> AiImplRes.string.ai_mcp_failure_closed
+    McpFailureCode.OAUTH_REAUTH_REQUIRED -> AiImplRes.string.ai_mcp_summary_reauth
     McpFailureCode.UNKNOWN -> AiImplRes.string.ai_mcp_failure_unknown
     McpFailureCode.CONNECTION, null -> AiImplRes.string.ai_mcp_failure_connection
 }
 
 /** 失败说明最大展示字符数。 */
 private const val MAX_DETAIL_CHARS = 120
+
 /**
  * 服务器列表项浅色与深色预览。
  *
- * 覆盖已连接、失败与停用三种状态，便于同时检查状态文案、冲突提示与开关形态。
+ * 覆盖已连接、失败、停用、OAuth 待授权与目录截断状态，便于同时检查摘要文案、截断提示与开关形态。
  *
  * @author Joker.X
  */

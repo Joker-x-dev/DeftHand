@@ -47,11 +47,17 @@ internal fun McpTestSection(
             ""
         }
 
-        is McpServerTestState.Failure -> stringResource(
-            AiImplRes.string.ai_mcp_test_failure,
-            stringResource(mcpFailureTextRes(state.code)),
-            state.detail.take(MAX_TEST_DETAIL_CHARS),
-        )
+        is McpServerTestState.Failure -> {
+            if (state.oauthDetected) {
+                stringResource(AiImplRes.string.ai_mcp_oauth_detected_hint)
+            } else {
+                stringResource(
+                    AiImplRes.string.ai_mcp_test_failure,
+                    stringResource(mcpFailureTextRes(state.code)),
+                    state.detail.take(MAX_TEST_DETAIL_CHARS),
+                )
+            }
+        }
     }
     AppColumn {
         AppTextButton(
