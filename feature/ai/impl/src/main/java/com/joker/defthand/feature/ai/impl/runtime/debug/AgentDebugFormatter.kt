@@ -21,6 +21,9 @@ internal object AgentDebugFormatter {
     /** 允许格式化缩进的 JSON 文本长度上限。 */
     private const val PRETTY_JSON_LIMIT = 20_000
 
+    /** 单段原始数据展示的最大字符数。 */
+    private const val PAYLOAD_LIMIT = 80_000
+
     private val prettyJson = Json { prettyPrint = true }
 
     /**
@@ -118,6 +121,33 @@ internal object AgentDebugFormatter {
      * @author Joker.X
      */
     fun formatTraceDetail(record: AgentDebugTrace.Record): String = formatJson(record.detail)
+
+    /**
+     * 格式化可能超长的原始数据。
+     *
+     * 超过展示上限时截断并附带截断提示，避免超大报文拖慢页面绘制。
+     *
+     * @param raw 原始文本
+     * @param limit 最大字符数
+     * @return 展示文本
+     * @author Joker.X
+     */
+    fun formatPayload(raw: String, limit: Int = PAYLOAD_LIMIT): String {
+        val text = if (raw.length <= limit) raw else raw.take(limit) + "\n…（已截断）"
+        return formatJson(text)
+    }
+
+    /**
+     * 格式化字符数量为易读文本。
+     *
+     * @param chars 字符数
+     * @return 字符数文本
+     * @author Joker.X
+     */
+    fun formatCharCount(chars: Int): String = when {
+        chars >= 10_000 -> String.format(Locale.getDefault(), "%.1f 万字符", chars / 10_000.0)
+        else -> chars.toString() + " 字符"
+    }
 
     /**
      * 导出整段会话调试文本。

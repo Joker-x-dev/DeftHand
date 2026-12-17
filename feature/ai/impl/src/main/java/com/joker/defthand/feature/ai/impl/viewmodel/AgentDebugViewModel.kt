@@ -6,7 +6,11 @@ import com.joker.defthand.feature.ai.api.database.entity.AiMessageEntity
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.feature.ai.api.repository.AiConversationMessageRepository
 import com.joker.defthand.feature.ai.api.state.AiConversationState
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugDetails
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugFormatter
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugRound
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
+import kotlinx.coroutines.flow.map
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +61,18 @@ internal class AgentDebugViewModel @Inject constructor(
     val traces: StateFlow<List<AgentDebugTrace.Record>> = AiConversationState.currentConversationId
         .flatMapLatest { id -> AgentDebugTrace.observe(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** 按轮次归并后的调试视图，供页面直接渲染。 */
+    val rounds: StateFlow<List<AgentDebugRound>> = traces
+        .map { records -> AgentDebugDetails.rounds(records) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** 消息字段格式化结果，按消息标识索引。 */
+    val messageFields: StateFlow<Map<String, List<Pair<String, String>>>> = messages
+        .map { rows ->
+            rows.associate { message -> message.id to AgentDebugFormatter.messageFields(message) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** 清空当前会话的运行期原始记录，不删除数据库中的消息。 */
     fun onClearTraces() {

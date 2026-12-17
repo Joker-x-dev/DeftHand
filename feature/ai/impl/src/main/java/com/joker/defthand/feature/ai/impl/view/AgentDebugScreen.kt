@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,8 +33,6 @@ import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
 import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
 import com.joker.defthand.core.ui.component.menu.AppDropdownItem
 import com.joker.defthand.core.ui.component.menu.AppIconDropdownMenu
@@ -54,7 +50,14 @@ import com.joker.defthand.feature.ai.api.database.entity.AiMessageTypes
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.feature.ai.impl.component.AgentDebugField
+import com.joker.defthand.feature.ai.impl.component.AgentDebugHint
+import com.joker.defthand.feature.ai.impl.component.AgentDebugLabeledBlock
+import com.joker.defthand.feature.ai.impl.component.AgentDebugRoundCard
+import com.joker.defthand.feature.ai.impl.component.AgentDebugSection
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugFormatter
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugDetails
+import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugRound
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 import com.joker.defthand.feature.ai.impl.viewmodel.AgentDebugViewModel
 
@@ -78,6 +81,10 @@ internal fun AgentDebugRoute(
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     // 当前会话的运行期原始记录。
     val traces by viewModel.traces.collectAsStateWithLifecycle()
+    // 按轮次归并后的调试视图。
+    val rounds by viewModel.rounds.collectAsStateWithLifecycle()
+    // 消息字段格式化结果。
+    val messageFields by viewModel.messageFields.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // 导出文本在打开文件选择器前冻结，回调里只负责写入。
     val pendingExport = remember { mutableListOf<String>() }
@@ -104,6 +111,8 @@ internal fun AgentDebugRoute(
         conversationId = conversationId,
         messages = messages,
         traces = traces,
+        rounds = rounds,
+        messageFields = messageFields,
         onBack = { navigateBack() },
         onClearTraces = viewModel::onClearTraces,
         onCopyAll = {
@@ -138,12 +147,14 @@ internal fun AgentDebugRoute(
 /**
  * 当前对话调试页骨架。
  *
- * 顶部栏右上角菜单承载复制、导出与清空动作，页面正文按会话信息、消息记录与运行原始数据分段。
+ * 顶部栏右上角菜单承载复制、导出与清空动作，页面正文按会话信息、分轮运行数据与消息记录分段。
  *
  * @param conversation 当前会话信息
  * @param conversationId 当前会话标识
  * @param messages 当前会话的全部消息行
  * @param traces 当前会话的运行期原始记录
+ * @param rounds 按轮次归并后的调试视图
+ * @param messageFields 消息字段格式化结果
  * @param onBack 返回回调
  * @param onClearTraces 清空运行记录回调
  * @param onCopyAll 复制全部内容回调
@@ -156,6 +167,8 @@ internal fun AgentDebugScreen(
     conversationId: String? = null,
     messages: List<AiMessageEntity> = emptyList(),
     traces: List<AgentDebugTrace.Record> = emptyList(),
+    rounds: List<AgentDebugRound> = emptyList(),
+    messageFields: Map<String, List<Pair<String, String>>> = emptyMap(),
     onBack: () -> Unit = {},
     onClearTraces: () -> Unit = {},
     onCopyAll: () -> Unit = {},
@@ -179,6 +192,8 @@ internal fun AgentDebugScreen(
             conversationId = conversationId,
             messages = messages,
             traces = traces,
+            rounds = rounds,
+            messageFields = messageFields,
         )
     }
 }
@@ -228,14 +243,16 @@ private fun AgentDebugActionsMenu(
 /**
  * 当前对话调试页内容。
  *
- * 会话信息、消息记录与运行原始数据按卡片分段；消息的完整字段和运行记录的明细折叠展示，
- * 避免大段原始 JSON 直接铺满页面。
+ * 会话信息之后按轮次展示每次模型请求的参数、系统提示词、上下文消息、工具声明与模型响应，
+ * 再展示落库消息记录；各区块均可展开，避免大段原始内容直接铺满页面。
  *
  * @param contentPadding 页面安全区边距
  * @param conversation 当前会话信息
  * @param conversationId 当前会话标识
  * @param messages 当前会话的全部消息行
  * @param traces 当前会话的运行期原始记录
+ * @param rounds 按轮次归并后的调试视图
+ * @param messageFields 消息字段格式化结果
  * @author Joker.X
  */
 @Composable
@@ -245,6 +262,8 @@ private fun AgentDebugContent(
     conversationId: String?,
     messages: List<AiMessageEntity>,
     traces: List<AgentDebugTrace.Record>,
+    rounds: List<AgentDebugRound>,
+    messageFields: Map<String, List<Pair<String, String>>>,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         item(key = "debug-heading-conversation") {
@@ -266,20 +285,12 @@ private fun AgentDebugContent(
                 }
             }
         } else {
-            item(key = "debug-heading-messages") {
+            item(key = "debug-heading-rounds") {
                 SectionHeading(
-                    titleText = stringResource(AiImplRes.string.ai_debug_section_messages, messages.size),
+                    titleText = stringResource(AiImplRes.string.ai_debug_section_rounds, rounds.size),
                 )
             }
-            items(messages, key = { message -> message.id }) { message ->
-                AgentDebugMessageCard(message)
-            }
-            item(key = "debug-heading-traces") {
-                SectionHeading(
-                    titleText = stringResource(AiImplRes.string.ai_debug_section_traces, traces.size),
-                )
-            }
-            if (traces.isEmpty()) {
+            if (rounds.isEmpty()) {
                 item(key = "debug-trace-empty") {
                     AppCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -292,8 +303,25 @@ private fun AgentDebugContent(
                     }
                 }
             } else {
-                items(traces, key = { record -> record.sequence }) { record ->
-                    AgentDebugTraceCard(record)
+                items(rounds, key = { round -> round.key }) { round ->
+                    AgentDebugRoundCard(round)
+                }
+            }
+            item(key = "debug-heading-messages") {
+                SectionHeading(
+                    titleText = stringResource(AiImplRes.string.ai_debug_section_messages, messages.size),
+                )
+            }
+            if (messages.isEmpty()) {
+                item(key = "debug-message-empty") {
+                    AgentDebugHint(stringResource(AiImplRes.string.ai_debug_message_list_empty))
+                }
+            } else {
+                items(messages, key = { message -> message.id }) { message ->
+                    AgentDebugMessageCard(
+                        message = message,
+                        fields = messageFields[message.id].orEmpty(),
+                    )
                 }
             }
         }
@@ -347,12 +375,14 @@ private fun AgentDebugConversationCard(
  * 头部用标签展示消息类型与状态，正文优先展示内容、思考或工具摘要；完整字段折叠在可展开分组中。
  *
  * @param message 消息行
+ * @param fields 消息字段格式化结果
  * @author Joker.X
  */
 @Composable
-private fun AgentDebugMessageCard(message: AiMessageEntity) {
-    var fieldsExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
-    val fields = remember(message) { AgentDebugFormatter.messageFields(message) }
+private fun AgentDebugMessageCard(
+    message: AiMessageEntity,
+    fields: List<Pair<String, String>>,
+) {
     AppCard(
         modifier = Modifier.fillMaxWidth(),
         insideMargin = PaddingValues(SpacePaddingLarge),
@@ -365,8 +395,8 @@ private fun AgentDebugMessageCard(message: AiMessageEntity) {
                 text = "#" + message.sortIndex,
                 level = AppTextLevel.SUBTITLE,
             )
-            AppTag(text = message.type, tone = messageTypeTone(message.type))
-            AppTag(text = message.status, tone = messageStatusTone(message.status))
+            AppTag(text = messageTypeLabel(message.type), tone = messageTypeTone(message.type))
+            AppTag(text = messageStatusLabel(message.status), tone = messageStatusTone(message.status))
         }
         SpaceVerticalXSmall()
         AppText(
@@ -374,15 +404,14 @@ private fun AgentDebugMessageCard(message: AiMessageEntity) {
             level = AppTextLevel.CAPTION,
             color = AppColors.onSurfaceVariantSummary,
         )
-        AgentDebugMessageSummary(message)
         SpaceVerticalSmall()
-        AppExpandableGroupHeader(
+        AgentDebugMessageSummary(message)
+        SpaceVerticalXSmall()
+        AgentDebugSection(
+            sectionKey = "message-" + message.id + "-fields",
             title = stringResource(AiImplRes.string.ai_debug_fields),
-            expanded = fieldsExpanded,
-            onExpandedChange = { expanded -> fieldsExpanded = expanded },
-            arrowColor = AppColors.onSurfaceVariantActions,
-        )
-        AppExpandableGroupContent(expanded = fieldsExpanded) {
+            summary = stringResource(AiImplRes.string.ai_debug_field_count, fields.size),
+        ) {
             fields.forEachIndexed { index, field ->
                 if (index > 0) SpaceVerticalXSmall()
                 AgentDebugField(label = field.first, value = field.second)
@@ -394,6 +423,8 @@ private fun AgentDebugMessageCard(message: AiMessageEntity) {
 /**
  * 消息摘要区：展示消息的可读内容与工具结果摘要。
  *
+ * 各字段独立折叠，标题行保留首行摘要或字符数量，避免长正文直接铺满列表。
+ *
  * @param message 消息行
  * @author Joker.X
  */
@@ -402,133 +433,102 @@ private fun AgentDebugMessageSummary(message: AiMessageEntity) {
     val content = message.content.takeIf { it.isNotBlank() }
     val reasoning = message.reasoningContent.takeIf { it.isNotBlank() }
     if (content != null) {
-        SpaceVerticalSmall()
-        AgentDebugTextBlock(
-            labelResId = AiImplRes.string.ai_debug_content,
-            text = content,
-            level = AppTextLevel.SECONDARY,
-        )
+        AgentDebugSection(
+            sectionKey = "message-" + message.id + "-content",
+            title = stringResource(AiImplRes.string.ai_debug_content),
+            summary = content.lineSequence().firstOrNull { line -> line.isNotBlank() }?.trim().orEmpty()
+                .take(80),
+        ) {
+            AppText(text = content, level = AppTextLevel.CAPTION)
+        }
+        SpaceVerticalXSmall()
     }
     if (reasoning != null) {
-        SpaceVerticalSmall()
-        AgentDebugTextBlock(
-            labelResId = AiImplRes.string.ai_debug_reasoning,
-            text = reasoning,
-            level = AppTextLevel.CAPTION,
-        )
+        AgentDebugSection(
+            sectionKey = "message-" + message.id + "-reasoning",
+            title = stringResource(AiImplRes.string.ai_debug_reasoning),
+            summary = AgentDebugFormatter.formatCharCount(reasoning.length),
+        ) {
+            AppText(text = reasoning, level = AppTextLevel.CAPTION)
+        }
+        SpaceVerticalXSmall()
     }
     if (message.type == AiMessageTypes.TOOL) {
         message.toolName?.takeIf { it.isNotBlank() }?.let { toolName ->
-            SpaceVerticalSmall()
-            AgentDebugTextBlock(
-                labelResId = AiImplRes.string.ai_debug_tool_name,
-                text = toolName,
-                level = AppTextLevel.SECONDARY,
-            )
-        }
-        message.argumentsSummary?.takeIf { it.isNotBlank() }?.let { arguments ->
-            SpaceVerticalSmall()
-            AgentDebugTextBlock(
-                labelResId = AiImplRes.string.ai_debug_tool_args,
-                text = AgentDebugFormatter.formatJson(arguments),
-                level = AppTextLevel.CAPTION,
-            )
-        }
-        message.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
-            SpaceVerticalSmall()
-            AgentDebugTextBlock(
-                labelResId = AiImplRes.string.ai_debug_tool_result,
-                text = AgentDebugFormatter.formatJson(result),
-                level = AppTextLevel.CAPTION,
-            )
-        }
-    }
-}
-
-/**
- * 带标签的文本块。
- *
- * @param labelResId 标签资源 ID
- * @param text 文本内容
- * @param level 文本层级
- * @author Joker.X
- */
-@Composable
-private fun AgentDebugTextBlock(
-    labelResId: Int,
-    text: String,
-    level: AppTextLevel,
-) {
-    AppText(
-        text = stringResource(labelResId),
-        level = AppTextLevel.LABEL,
-        color = AppColors.onSurfaceVariantSummary,
-    )
-    SpaceVerticalXSmall()
-    AppText(text = text, level = level)
-}
-
-/**
- * 调试字段行。
- *
- * @param label 字段名
- * @param value 字段原始值
- * @author Joker.X
- */
-@Composable
-private fun AgentDebugField(label: String, value: String) {
-    AppText(
-        text = label,
-        level = AppTextLevel.LABEL,
-        color = AppColors.onSurfaceVariantSummary,
-    )
-    AppText(text = value, level = AppTextLevel.CAPTION)
-}
-
-/**
- * 单条运行记录卡。
- *
- * @param record 调试记录
- * @author Joker.X
- */
-@Composable
-private fun AgentDebugTraceCard(record: AgentDebugTrace.Record) {
-    var detailExpanded by rememberSaveable(record.sequence) { mutableStateOf(false) }
-    val detail = remember(record.sequence, record.detail) { AgentDebugFormatter.formatTraceDetail(record) }
-    AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(SpacePaddingLarge),
-    ) {
-        AppRow(
-            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppTag(text = record.kind.label, tone = traceKindTone(record.kind))
-            AppText(
-                text = "#" + record.sequence + " · r" + record.round,
-                level = AppTextLevel.CAPTION,
-                color = AppColors.onSurfaceVariantSummary,
-            )
-        }
-        SpaceVerticalXSmall()
-        AppText(text = record.title, level = AppTextLevel.SECONDARY)
-        SpaceVerticalXSmall()
-        AppText(
-            text = AgentDebugFormatter.formatClock(record.timestamp),
-            level = AppTextLevel.CAPTION,
-            color = AppColors.onSurfaceVariantSummary,
-        )
-        SpaceVerticalSmall()
-        AppExpandableGroupHeader(
-            title = stringResource(AiImplRes.string.ai_debug_record_detail),
-            expanded = detailExpanded,
-            onExpandedChange = { expanded -> detailExpanded = expanded },
-            arrowColor = AppColors.onSurfaceVariantActions,
-        )
-        AppExpandableGroupContent(expanded = detailExpanded) {
-            AppText(text = detail, level = AppTextLevel.CAPTION)
+            AgentDebugSection(
+                sectionKey = "message-" + message.id + "-tool",
+                title = stringResource(AiImplRes.string.ai_debug_tool_name),
+                summary = toolName,
+            ) {
+                AgentDebugField(
+                    label = stringResource(AiImplRes.string.ai_debug_tool_name),
+                    value = toolName,
+                )
+                message.toolStatus?.takeIf { it.isNotBlank() }?.let { status ->
+                    SpaceVerticalXSmall()
+                    AgentDebugField(
+                        label = stringResource(AiImplRes.string.ai_debug_tool_status),
+                        value = status,
+                    )
+                }
+                message.argumentsSummary?.takeIf { it.isNotBlank() }?.let { arguments ->
+                    SpaceVerticalXSmall()
+                    AgentDebugLabeledBlock(
+                        label = stringResource(AiImplRes.string.ai_debug_tool_args),
+                        text = AgentDebugFormatter.formatPayload(arguments),
+                        level = AppTextLevel.CAPTION,
+                    )
+                }
+                message.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
+                    SpaceVerticalXSmall()
+                    AgentDebugLabeledBlock(
+                        label = stringResource(AiImplRes.string.ai_debug_tool_result),
+                        text = AgentDebugFormatter.formatPayload(result),
+                        level = AppTextLevel.CAPTION,
+                    )
+                }
+            }
         }
     }
+}
+
+/**
+ * 消息类型中文名称。
+ *
+ * @param type 消息类型
+ * @return 中文名称，未知类型原样返回
+ * @author Joker.X
+ */
+@Composable
+private fun messageTypeLabel(type: String): String {
+    val resId = when (type) {
+        AiMessageTypes.USER -> AiImplRes.string.ai_debug_type_user
+        AiMessageTypes.ASSISTANT -> AiImplRes.string.ai_debug_type_assistant
+        AiMessageTypes.THINKING -> AiImplRes.string.ai_debug_type_thinking
+        AiMessageTypes.TOOL -> AiImplRes.string.ai_debug_type_tool
+        AiMessageTypes.TOOL_SUMMARY -> AiImplRes.string.ai_debug_type_tool_summary
+        AiMessageTypes.SYSTEM_NOTICE -> AiImplRes.string.ai_debug_type_system_notice
+        else -> return type
+    }
+    return stringResource(resId)
+}
+
+/**
+ * 消息状态中文名称。
+ *
+ * @param status 消息状态
+ * @return 中文名称，未知状态原样返回
+ * @author Joker.X
+ */
+@Composable
+private fun messageStatusLabel(status: String): String {
+    val resId = when (status) {
+        AiMessageStatuses.DONE -> AiImplRes.string.ai_debug_status_done
+        AiMessageStatuses.STREAMING -> AiImplRes.string.ai_debug_status_streaming
+        AiMessageStatuses.FAILED -> AiImplRes.string.ai_debug_status_failed
+        else -> return status
+    }
+    return stringResource(resId)
 }
 
 /**
@@ -560,21 +560,6 @@ private fun messageStatusTone(status: String): AppTagTone = when (status) {
     else -> AppTagTone.NEUTRAL
 }
 
-/**
- * 运行记录类别对应的标签色调。
- *
- * @param kind 记录类别
- * @return 标签色调
- * @author Joker.X
- */
-private fun traceKindTone(kind: AgentDebugTrace.Kind): AppTagTone = when (kind) {
-    AgentDebugTrace.Kind.REQUEST -> AppTagTone.PRIMARY
-    AgentDebugTrace.Kind.RESPONSE -> AppTagTone.SUCCESS
-    AgentDebugTrace.Kind.TOOL -> AppTagTone.NEUTRAL
-    AgentDebugTrace.Kind.ENGINE -> AppTagTone.WARNING
-    AgentDebugTrace.Kind.ERROR -> AppTagTone.DANGER
-}
-
 /** 当前对话调试页浅色预览。 */
 @ScreenPreview
 @Composable
@@ -591,6 +576,10 @@ private fun AgentDebugScreenPreview() {
             conversationId = "preview-conversation",
             messages = previewMessages(),
             traces = previewTraces(),
+            rounds = AgentDebugDetails.rounds(previewTraces()),
+            messageFields = previewMessages().associate {
+                message -> message.id to AgentDebugFormatter.messageFields(message)
+            },
         )
     }
 }
@@ -611,6 +600,10 @@ private fun AgentDebugScreenPreviewDark() {
             conversationId = "preview-conversation",
             messages = previewMessages(),
             traces = previewTraces(),
+            rounds = AgentDebugDetails.rounds(previewTraces()),
+            messageFields = previewMessages().associate {
+                message -> message.id to AgentDebugFormatter.messageFields(message)
+            },
         )
     }
 }
