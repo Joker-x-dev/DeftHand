@@ -71,6 +71,9 @@ internal data class AiChatListInsets(
  * @param onPrefillSuggestion 把对话建议预填到输入框回调
  * @param onApprove 允许工具审批回调
  * @param onReject 拒绝工具审批回调
+ * @param onSaveGeneratedImages 保存生成图片到系统相册回调
+ * @param onShareGeneratedImage 分享生成图片回调
+ * @param onEditGeneratedImage 把生成图片载入输入栏继续改图回调
  * @author Joker.X
  */
 @Immutable
@@ -85,6 +88,9 @@ internal data class AiChatListActions(
     val onPrefillSuggestion: (String) -> Unit,
     val onApprove: (String) -> Unit,
     val onReject: (String) -> Unit,
+    val onSaveGeneratedImages: (List<String>) -> Unit = {},
+    val onShareGeneratedImage: (String) -> Unit = {},
+    val onEditGeneratedImage: (String) -> Unit = {},
 )
 
 /**

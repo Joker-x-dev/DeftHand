@@ -101,6 +101,8 @@ internal fun AiScreen(
     val conversationId by contract.currentConversationId.collectAsStateWithLifecycle()
     // 最后一次运行的推荐回复：贴底时把它带入视野。
     val replySuggestions by contract.replySuggestions.collectAsStateWithLifecycle()
+    // 生图卡片操作的一次性提示。
+    val imageGenNotice by contract.imageGenNotice.collectAsStateWithLifecycle()
 
     val density = LocalDensity.current
     // 组合期只捕获 insets 实例，动画值在协程里读取，避免键盘动画每帧重组整页。
@@ -202,6 +204,13 @@ internal fun AiScreen(
     LaunchedEffect(errorMessage) {
         if (!errorMessage.isNullOrBlank()) {
             snackbarHostState.showSnackbar(errorMessage)
+        }
+    }
+    LaunchedEffect(imageGenNotice) {
+        val notice = imageGenNotice
+        if (!notice.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(notice)
+            contract.onConsumeImageGenNotice()
         }
     }
     // 输入被接受后收起键盘，避免面板遮挡刚发送的消息。

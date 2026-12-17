@@ -138,4 +138,19 @@ internal class AiChatScreenContractAdapter(
 
     /** 压缩当前上下文。 */
     override fun compactCurrentContext() = viewModel.compactCurrentContext()
+
+    /** 生图卡片操作的一次性提示。 */
+    override val imageGenNotice: StateFlow<String?> = viewModel.imageGenNotice
+
+    /** 保存生成图片到系统相册。 */
+    override fun onSaveGeneratedImages(paths: List<String>) = viewModel.onSaveGeneratedImages(paths)
+
+    /** 分享生成图片。 */
+    override fun onShareGeneratedImage(path: String) = viewModel.onShareGeneratedImage(path)
+
+    /** 把生成图片载入输入栏继续改图。 */
+    override fun onEditGeneratedImage(path: String) = viewModel.onEditGeneratedImage(path)
+
+    /** 消费生图卡片操作提示。 */
+    override fun onConsumeImageGenNotice() = viewModel.consumeImageGenNotice()
 }

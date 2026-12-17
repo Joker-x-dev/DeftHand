@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.model
 
 import androidx.compose.runtime.Immutable
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunSnapshot
+import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenToolCatalog
 import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
@@ -67,13 +68,21 @@ internal sealed interface AiChatEntry {
         val turnIndex: Int = 0,
     ) : AiChatEntry {
 
+        /** 生图工具活动，直接在对话正文中渲染为图片卡片。 */
+        val generatedImageTools: List<AiToolActivity>
+            get() = tools.filter { tool -> tool.toolName == ImageGenToolCatalog.TOOL_NAME }
+
+        /** 进入过程时间线的非生图工具活动。 */
+        val traceTools: List<AiToolActivity>
+            get() = tools.filterNot { tool -> tool.toolName == ImageGenToolCatalog.TOOL_NAME }
+
         /** 是否存在可展开的工具详情；思考过程直接内嵌在气泡里，不再进入弹层。 */
         val hasDetails: Boolean
             get() = tools.isNotEmpty()
 
-        /** 工具进度行是否可见：没有工具时整体隐藏。 */
+        /** 工具进度行是否可见：只有生图卡片时不绘制过程状态行。 */
         val hasStatus: Boolean
-            get() = tools.isNotEmpty()
+            get() = traceTools.isNotEmpty()
 
         /** 是否存在思考或执行记录；本次运行的轮次即使暂无内容也展示思考状态行。 */
         val hasTrace: Boolean
@@ -81,7 +90,7 @@ internal sealed interface AiChatEntry {
 
         /** 气泡是否存在可见内容。 */
         val hasVisibleContent: Boolean
-            get() = body.text.isNotBlank() || hasTrace || error != null
+            get() = body.text.isNotBlank() || hasTrace || error != null || generatedImageTools.isNotEmpty()
     }
 }
 
