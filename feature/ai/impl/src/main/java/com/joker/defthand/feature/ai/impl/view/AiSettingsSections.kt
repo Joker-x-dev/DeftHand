@@ -328,17 +328,31 @@ internal fun AiSettingsToolsCard(
 }
 
 /**
- * 显示与提示分组：执行画面承载在灵动岛时的入口。
+ * 显示与提示分组：悬浮球开关与灵动岛设置入口。
  *
+ * @param floatingBallEnabled 是否启用悬浮球
+ * @param onFloatingBallEnabledChange 悬浮球开关回调
  * @param onIslandSettingsClick 灵动岛设置入口回调，需要先补齐无障碍能力
  * @author Joker.X
  */
 @Composable
 internal fun AiSettingsDisplayCard(
+    floatingBallEnabled: Boolean,
+    onFloatingBallEnabledChange: (Boolean) -> Unit,
     onIslandSettingsClick: () -> Unit,
 ) {
     AppCard {
         AppListGroup {
+            item(key = "ai-floating-ball") {
+                // 悬浮球默认关闭；开启后需无障碍服务连接才会显示。
+                AppSwitchPreference(
+                    title = stringResource(AiRes.string.ai_settings_floating_ball),
+                    summary = stringResource(AiRes.string.ai_settings_floating_ball_summary),
+                    startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_microphone) },
+                    checked = floatingBallEnabled,
+                    onCheckedChange = onFloatingBallEnabledChange,
+                )
+            }
             item(key = "ai-island-settings") {
                 AppArrowPreference(
                     title = stringResource(AiRes.string.ai_island_settings),

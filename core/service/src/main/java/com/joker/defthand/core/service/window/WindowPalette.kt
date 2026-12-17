@@ -43,6 +43,9 @@ object WindowPalette {
     /** 数字进步器按钮背景色。 */
     val stepperButton: Color = Color(0x0DFFFFFF)
 
+    /** 悬浮窗遮罩色，用于压暗背后的应用内容。 */
+    val scrim: Color = Color(0x3D000000)
+
     /** 危险操作色。 */
     val danger: Color = Color(0xFFEF4444)
 
@@ -69,6 +72,15 @@ object WindowPalette {
  */
 @Composable
 fun windowAccent(): Color = AppColors.primary
+
+/**
+ * 悬浮窗强调色上的内容色。
+ *
+ * @return 内容色
+ * @author Joker.X
+ */
+@Composable
+fun windowOnAccent(): Color = AppColors.onPrimary
 
 /**
  * 灵动岛强调色。

@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
+import com.joker.defthand.feature.ai.impl.state.AiFloatingBallState
 import com.joker.defthand.feature.ai.impl.state.AiReplySuggestionSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
@@ -42,6 +43,7 @@ import kotlinx.coroutines.launch
  * @param agentDefaultsState 新建配置默认值状态
  * @param replySuggestionSettingsState 推荐回复开关状态
  * @param localLlmEngine 端侧引擎，切换端侧模型后预热
+ * @param floatingBallState 悬浮球开关与位置状态
  * @author Joker.X
  */
 @HiltViewModel
@@ -53,6 +55,7 @@ internal class AiSettingsViewModel @Inject constructor(
     private val replySuggestionSettingsState: AiReplySuggestionSettingsState,
     private val localLlmEngine: LocalLlmEngine,
     private val aiToolCatalogState: AiToolCatalogState,
+    private val floatingBallState: AiFloatingBallState,
 ) : BaseViewModel() {
 
     /** AI 设置状态。 */
@@ -80,6 +83,9 @@ internal class AiSettingsViewModel @Inject constructor(
 
     /** 每次工具执行后是否保存操作截图。 */
     val recordScreenshots: StateFlow<Boolean> = agentDefaultsState.recordScreenshots
+
+    /** 悬浮球开关，控制是否在任意界面显示悬浮球。 */
+    val floatingBallEnabled: StateFlow<Boolean> = floatingBallState.enabled
 
     /** 精简工具模式；本地模型固定开启。 */
     val compactMode: StateFlow<Boolean> = combine(
@@ -312,5 +318,14 @@ internal class AiSettingsViewModel @Inject constructor(
         PermissionGate.ensure(PermissionMode.AI_ISLAND) { granted ->
             if (granted) AiNavigator.toIsland()
         }
+    }
+
+    /**
+     * 更新悬浮球开关。
+     *
+     * @param value 是否启用悬浮球
+     */
+    fun onFloatingBallEnabledChange(value: Boolean) {
+        floatingBallState.updateEnabled(value)
     }
 }

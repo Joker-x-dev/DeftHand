@@ -20,6 +20,8 @@ import com.joker.defthand.feature.ai.api.datastore.AiAgentDefaultsStoreDataSourc
 import com.joker.defthand.feature.ai.api.datastore.AiAgentDefaultsStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.AiConversationTitleSettingsStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiConversationTitleSettingsStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.datastore.AiFloatingBallStoreDataSource
+import com.joker.defthand.feature.ai.api.datastore.AiFloatingBallStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.AiIslandStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiIslandStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.AiPipStoreDataSource
@@ -82,6 +84,16 @@ internal abstract class AiStoreModule {
     @Binds
     @Singleton
     abstract fun bindAiIslandStoreDataSource(impl: AiIslandStoreDataSourceImpl): AiIslandStoreDataSource
+
+    /**
+     * 绑定悬浮球开关与停靠位置数据源。
+     *
+     * @param impl 悬浮球本地数据源实现
+     * @return 悬浮球本地数据源契约
+     */
+    @Binds
+    @Singleton
+    abstract fun bindAiFloatingBallStoreDataSource(impl: AiFloatingBallStoreDataSourceImpl): AiFloatingBallStoreDataSource
 
     /**
      * 绑定模型供应商配置数据源。

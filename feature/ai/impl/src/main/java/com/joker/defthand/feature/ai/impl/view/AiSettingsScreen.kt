@@ -114,6 +114,8 @@ private fun AiSettingsContent(
     val replySuggestionEnabled by contract.replySuggestionEnabled.collectAsStateWithLifecycle()
     // 每次工具执行后是否保存操作截图。
     val recordScreenshots by contract.recordScreenshots.collectAsStateWithLifecycle()
+    // 悬浮球开关：控制任意界面是否显示悬浮球。
+    val floatingBallEnabled by contract.floatingBallEnabled.collectAsStateWithLifecycle()
     // 精简工具模式与本地模型强制状态。
     val compactMode by contract.compactMode.collectAsStateWithLifecycle()
     val compactModeForced by contract.compactModeForced.collectAsStateWithLifecycle()
@@ -218,6 +220,8 @@ private fun AiSettingsContent(
         }
         item(key = "settings-card-display") {
             AiSettingsDisplayCard(
+                floatingBallEnabled = floatingBallEnabled,
+                onFloatingBallEnabledChange = contract::onFloatingBallEnabledChange,
                 onIslandSettingsClick = contract::onIslandSettingsClick,
             )
         }

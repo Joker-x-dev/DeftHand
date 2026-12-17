@@ -45,6 +45,9 @@ internal interface AiSettingsContract {
     /** 每次工具执行后是否保存操作截图。 */
     val recordScreenshots: StateFlow<Boolean>
 
+    /** 是否启用悬浮球。 */
+    val floatingBallEnabled: StateFlow<Boolean>
+
     /** 是否启用精简工具模式。 */
     val compactMode: StateFlow<Boolean>
 
@@ -127,6 +130,13 @@ internal interface AiSettingsContract {
      * @param value 是否允许在小窗内操作
      */
     fun onPipOperableChange(value: Boolean)
+
+    /**
+     * 更新悬浮球开关。
+     *
+     * @param value 是否启用悬浮球
+     */
+    fun onFloatingBallEnabledChange(value: Boolean)
 
     /** 进入灵动岛设置。 */
     fun onIslandSettingsClick()

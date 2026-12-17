@@ -49,6 +49,9 @@ internal class AiSettingsContractAdapter(
     /** 每次工具执行后是否保存操作截图。 */
     override val recordScreenshots: StateFlow<Boolean> = viewModel.recordScreenshots
 
+    /** 是否启用悬浮球。 */
+    override val floatingBallEnabled: StateFlow<Boolean> = viewModel.floatingBallEnabled
+
     /** 是否启用精简工具模式。 */
     override val compactMode: StateFlow<Boolean> = viewModel.compactMode
 
@@ -92,6 +95,10 @@ internal class AiSettingsContractAdapter(
 
     /** 更新小窗内操作开关。 */
     override fun onPipOperableChange(value: Boolean) = viewModel.onPipOperableChange(value)
+
+    /** 更新悬浮球开关。 */
+    override fun onFloatingBallEnabledChange(value: Boolean) =
+        viewModel.onFloatingBallEnabledChange(value)
 
     /** 进入灵动岛设置。 */
     override fun onIslandSettingsClick() = viewModel.onIslandSettingsClick()

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * @param autoCompactionDefault 自动压缩默认值
  * @param replySuggestionEnabled 推荐回复开关
  * @param recordScreenshots 操作截图开关
+ * @param floatingBallEnabled 悬浮球开关
  * @author Joker.X
  */
 internal class AiSettingsPreviewContract(
@@ -39,6 +40,7 @@ internal class AiSettingsPreviewContract(
     autoCompactionDefault: Boolean = false,
     replySuggestionEnabled: Boolean = true,
     recordScreenshots: Boolean = true,
+    floatingBallEnabled: Boolean = false,
 ) : AiSettingsContract {
 
     /** AI 设置状态。 */
@@ -78,6 +80,10 @@ internal class AiSettingsPreviewContract(
     override val recordScreenshots: StateFlow<Boolean> =
         MutableStateFlow(recordScreenshots).asStateFlow()
 
+    /** 悬浮球开关。 */
+    override val floatingBallEnabled: StateFlow<Boolean> =
+        MutableStateFlow(floatingBallEnabled).asStateFlow()
+
     /** 精简工具模式开关。 */
     override val compactMode: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
 
@@ -116,6 +122,9 @@ internal class AiSettingsPreviewContract(
 
     /** 预览不更新小窗内操作开关。 */
     override fun onPipOperableChange(value: Boolean) = Unit
+
+    /** 预览不更新悬浮球开关。 */
+    override fun onFloatingBallEnabledChange(value: Boolean) = Unit
 
     /** 预览不进入灵动岛设置。 */
     override fun onIslandSettingsClick() = Unit
