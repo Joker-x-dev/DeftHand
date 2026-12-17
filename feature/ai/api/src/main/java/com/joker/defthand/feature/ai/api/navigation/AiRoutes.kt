@@ -116,6 +116,26 @@ object AiRoutes {
     data object McpServers : NavKey
 
     /**
+     * 本地 MCP 服务设置页路由。
+     *
+     * 承载服务启停、连接地址、访问令牌、开放分级、安全开关与调用记录入口。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object McpServerHost : NavKey
+
+    /**
+     * 本地 MCP 服务调用记录页路由。
+     *
+     * 展示最近 24 小时内的工具调用名称、客户端、结果与耗时。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object McpServerCalls : NavKey
+
+    /**
      * 技能列表页路由。
      *
      * 展示内置与已安装技能，支持启停、查看说明、从 GitHub 安装与卸载。

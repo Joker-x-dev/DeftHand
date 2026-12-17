@@ -38,6 +38,7 @@ import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.model.McpServersNotice
 import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
+import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
@@ -71,6 +72,8 @@ internal fun McpServersRoute(
     val pendingDelete by viewModel.pendingDelete.collectAsState()
     // 最近一次操作结果提示。
     val notice by viewModel.notice.collectAsState()
+    // 本地 MCP 服务是否正在监听，用于顶部入口的状态摘要。
+    val localHostStatus by McpServerHost.status.collectAsState()
 
     McpServersScreen(
         uiState = uiState,
@@ -81,6 +84,7 @@ internal fun McpServersRoute(
         saving = saving,
         pendingDelete = pendingDelete,
         notice = notice,
+        localHostRunning = localHostStatus.running,
         onRetry = viewModel::onRetry,
         onAddClick = viewModel::onAddClick,
         onEditClick = viewModel::onEditClick,
@@ -116,6 +120,7 @@ internal fun McpServersRoute(
  * @param saving 是否正在保存
  * @param pendingDelete 待确认删除的服务器
  * @param notice 操作提示
+ * @param localHostRunning 本地 MCP 服务是否正在监听
  * @param onRetry 读取失败后的重试回调
  * @param onAddClick 打开新增弹层回调
  * @param onEditClick 打开编辑弹层回调
@@ -146,6 +151,7 @@ internal fun McpServersScreen(
     saving: Boolean = false,
     pendingDelete: McpServerCard? = null,
     notice: McpServersNotice? = null,
+    localHostRunning: Boolean = false,
     onRetry: () -> Unit = {},
     onAddClick: () -> Unit = {},
     onEditClick: (McpServerCard) -> Unit = {},
@@ -205,6 +211,7 @@ internal fun McpServersScreen(
             McpServersUiState.Success -> McpServersContent(
                 contentPadding = paddingValues,
                 servers = servers,
+                localHostRunning = localHostRunning,
                 onAdd = onAddClick,
                 onEditClick = onEditClick,
                 onEnabledChange = onEnabledChange,
@@ -244,6 +251,7 @@ internal fun McpServersScreen(
  *
  * @param contentPadding 页面安全区边距
  * @param servers 服务器列表
+ * @param localHostRunning 本地 MCP 服务是否正在监听
  * @param onEditClick 打开编辑弹层回调
  * @param onEnabledChange 启停回调
  * @author Joker.X
@@ -252,11 +260,16 @@ internal fun McpServersScreen(
 private fun McpServersContent(
     contentPadding: PaddingValues,
     servers: List<McpServerCard>,
+    localHostRunning: Boolean,
     onAdd: () -> Unit,
     onEditClick: (McpServerCard) -> Unit,
     onEnabledChange: (McpServerCard, Boolean) -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
+        item(key = "mcp-server-host-entry") {
+            // 本地 MCP 服务入口：开放本机工具给外部客户端，与外部服务器配置同页展示。
+            McpServerHostEntryCard(running = localHostRunning)
+        }
         item(key = "mcp-servers-heading") {
             SectionHeading(
                 titleResId = AiImplRes.string.ai_mcp_section_servers,
