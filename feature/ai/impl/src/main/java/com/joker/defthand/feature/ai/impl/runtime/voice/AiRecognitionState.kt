@@ -43,6 +43,9 @@ internal enum class AiSpeechOwner {
 
     /** 悬浮球按住说话。 */
     FLOATING_BALL,
+
+    /** 语音设置页的识别测试，结果不进入对话输入栏。 */
+    SPEECH_TEST,
 }
 
 /**

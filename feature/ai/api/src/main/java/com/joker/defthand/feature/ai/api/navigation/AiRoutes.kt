@@ -88,6 +88,16 @@ object AiRoutes {
     data object SpeechOutput : NavKey
 
     /**
+     * 千问文件转写使用的 OSS 临时存储配置页路由。
+     *
+     * 承载地域、Bucket、目录前缀与 AccessKey 对。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object SpeechOss : NavKey
+
+    /**
      * 会话标题设置页路由。
      *
      * @author Joker.X

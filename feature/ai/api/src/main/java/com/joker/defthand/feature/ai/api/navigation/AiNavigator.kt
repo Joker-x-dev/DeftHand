@@ -70,6 +70,13 @@ object AiNavigator {
     fun toSpeechOutputSettings() = navigate(AiRoutes.SpeechOutput)
 
     /**
+     * 打开千问文件转写的 OSS 临时存储配置页。
+     *
+     * @author Joker.X
+     */
+    fun toSpeechOssSettings() = navigate(AiRoutes.SpeechOss)
+
+    /**
      * 打开会话标题设置页。
      *
      * @author Joker.X

@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import java.util.Base64
 import javax.inject.Inject
@@ -36,12 +37,18 @@ internal class AiQwenFlashAsrClient @Inject constructor(
      */
     suspend fun recognize(settings: AiSpeechSettings, key: String, wav: ByteArray): String {
         val apiKey = key.requireSpeechKey(asrProvider = PROVIDER)
-        val endpoint = settings.qwen.endpoint().requireSpeechBaseUrl(asrProvider = PROVIDER)
+        val endpoint = settings.qwenAsr.endpoint().requireSpeechBaseUrl(asrProvider = PROVIDER)
         if (wav.size > MAX_WAV_BYTES) {
             throw AiSpeechFailure(AiSpeechErrorCode.AUDIO, asrProvider = PROVIDER, detail = "audio_too_large")
         }
+        val model = AiSpeechModelCatalog.resolveAsr(
+            settings.copy(asrProvider = AiAsrProvider.QWEN_FLASH),
+        ).modelId.ifBlank { AiSpeechModelCatalog.DEFAULT_QWEN_ASR_FLASH_MODEL }
+        val language = settings.qwenLanguage().ifBlank {
+            settings.recognitionLanguage.toRecognitionLocale()
+        }
         val response = http.json(
-            qwenFlashAsrRequest(endpoint, apiKey, settings.recognitionLanguage.toRecognitionLocale(), wav),
+            qwenFlashAsrRequest(endpoint, apiKey, language, wav, model = model),
         )
         val content = response.arr("choices")?.objAt(0)?.obj("message")?.str("content")
             ?: throw AiSpeechFailure(AiSpeechErrorCode.PROTOCOL, asrProvider = PROVIDER, detail = "missing_content")
@@ -65,6 +72,7 @@ internal class AiQwenFlashAsrClient @Inject constructor(
  * @param key 识别凭据
  * @param language 语言标签，空字符串表示自动
  * @param wav WAV 录音
+ * @param model 识别模型标识
  * @return 请求
  * @author Joker.X
  */
@@ -73,6 +81,7 @@ internal fun qwenFlashAsrRequest(
     key: String,
     language: String,
     wav: ByteArray,
+    model: String = AiSpeechModelCatalog.DEFAULT_QWEN_ASR_FLASH_MODEL,
 ): Request {
     val audio = buildJsonObject {
         put("type", "input_audio")
@@ -81,7 +90,7 @@ internal fun qwenFlashAsrRequest(
         }
     }
     val body = buildJsonObject {
-        put("model", "qwen3-asr-flash")
+        put("model", model.ifBlank { AiSpeechModelCatalog.DEFAULT_QWEN_ASR_FLASH_MODEL })
         put("stream", false)
         put("messages", buildJsonArray {
             add(buildJsonObject {

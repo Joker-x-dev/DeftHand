@@ -1,6 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
-import com.joker.defthand.feature.ai.api.datastore.AiDeepSeekSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiDeepSeekTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,7 +32,7 @@ internal class AiTtsDeepSeekClient @Inject constructor(
      * @author Joker.X
      */
     suspend fun synthesize(
-        config: AiDeepSeekSpeechConfig,
+        config: AiDeepSeekTtsConfig,
         key: String,
         text: String,
         onAudio: (ByteArray) -> Unit,

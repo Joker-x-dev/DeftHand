@@ -7,7 +7,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
 /**
  * AI 语音朗读协调器。
  *
- * 在每轮运行完成时决定是否朗读最后一条助手回复：语音合成与自动朗读同时开启才执行，
+ * 在每轮运行完成时决定是否朗读最后一条助手回复：语音合成与聊天页自动朗读同时开启才执行，
  * 没有正文时跳过，不阻塞对话结束流程。朗读任务由注入的播放控制器统一编排。
  *
  * @param settingsState 语音设置状态
@@ -28,7 +28,7 @@ internal class AiSpeechCoordinator(
      */
     fun speakLatestReply() {
         val settings = settingsState.settings.value
-        if (!settings.synthesisEnabled || !settings.autoSpeak) return
+        if (!settings.synthesisEnabled || !settings.chatAutoSpeak) return
         val reply = session.lastAssistant() ?: return
         val text = reply.body.text
         if (text.isBlank()) return

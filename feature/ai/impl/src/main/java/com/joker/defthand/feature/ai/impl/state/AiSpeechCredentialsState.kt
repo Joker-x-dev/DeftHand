@@ -79,6 +79,20 @@ class AiSpeechCredentialsState @Inject constructor(
         persist()
     }
 
+    /**
+     * 显式保存已校验的语音凭据。
+     *
+     * 先持久化，写入成功后再替换运行时内存状态，写入失败时保留已保存的旧值。
+     *
+     * @param credentials 已通过保存校验的语音凭据
+     * @return 持久化结果
+     * @author Joker.X
+     */
+    suspend fun save(credentials: AiSpeechCredentials): Result<Unit> =
+        credentialsRepository.saveCredentials(credentials).onSuccess {
+            _credentials.value = credentials
+        }
+
     /** 持久化当前凭据。 */
     private fun persist() {
         val latest = _credentials.value

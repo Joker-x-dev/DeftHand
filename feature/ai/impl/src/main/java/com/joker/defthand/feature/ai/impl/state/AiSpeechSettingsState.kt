@@ -58,6 +58,9 @@ class AiSpeechSettingsState @Inject constructor(
     /**
      * 更新语音设置。
      *
+     * 设置页的编辑只改页面草稿，运行时使用的已保存设置仅通过 [save] 更新，
+     * 避免未保存或未通过校验的内容进入朗读与识别链路。
+     *
      * @param transform 设置变换
      * @author Joker.X
      */
@@ -65,5 +68,21 @@ class AiSpeechSettingsState @Inject constructor(
         _settings.update { settings -> transform(settings).normalized() }
         val latest = _settings.value
         applicationScope.launch { speechSettingsRepository.saveSettings(latest) }
+    }
+
+    /**
+     * 显式保存已校验的语音设置。
+     *
+     * 先持久化，写入成功后再替换运行时内存状态，写入失败时保留已保存的旧值。
+     *
+     * @param settings 已通过保存校验的语音设置
+     * @return 持久化结果
+     * @author Joker.X
+     */
+    suspend fun save(settings: AiSpeechSettings): Result<Unit> {
+        val normalized = settings.normalized()
+        return speechSettingsRepository.saveSettings(normalized).onSuccess {
+            _settings.value = normalized
+        }
     }
 }

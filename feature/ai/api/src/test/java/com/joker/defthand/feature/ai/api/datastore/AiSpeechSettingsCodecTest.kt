@@ -51,9 +51,89 @@ class AiSpeechSettingsCodecTest {
             autoSendOnPause = false,
             autoSendSilenceMs = 3_000,
             refineTranscript = true,
+            chatAutoSpeak = true,
+            language = "zh",
+            qwenAsr = AiQwenSpeechConfig(voice = "Ethan", flashModel = "qwen3-asr-flash-custom", fileModel = "qwen3-asr-flash-filetrans-custom"),
+            doubaoAsr = AiDoubaoSpeechConfig(legacyAuth = true, appId = "app", resourceId = "volc.custom", model = "bigmodel"),
+            mimoAsr = AiMimoAsrConfig(language = AiMimoAsrLanguage.ENGLISH, model = "mimo-v2.5-asr-custom"),
+            mimoTts = AiMimoTtsConfig(voice = "mimo_custom", style = "温和", model = "mimo-v2.5-tts-custom"),
+            deepseekAsr = AiDeepSeekAsrConfig(baseUrl = "https://example.com/ds-asr"),
+            deepseekTts = AiDeepSeekTtsConfig(voice = "tide", filterMarkdown = false),
+            openaiAsr = AiOpenAiAsrConfig(baseUrl = "https://gateway.example.com/v1", model = "whisper-1", language = "en"),
+            openaiTts = AiOpenAiTtsConfig(model = "tts-1", voice = "nova", speed = 1.5f, instructions = "轻快明亮"),
+            oss = AiSpeechOssConfig(region = "cn-shanghai", bucket = "defthand-audio", prefix = "speech/"),
         )
         val decoded = AiSpeechSettingsCodec.decodeOrNull(AiSpeechSettingsCodec.encode(settings))
         assertEquals(settings.normalized(), decoded)
+    }
+
+    /** 旧版 Gemini 与 MiniMax 模型枚举名映射为开放模型标识。 */
+    @Test
+    fun `旧版模型枚举名映射为模型标识`() {
+        val decoded = AiSpeechSettingsCodec.decodeOrNull(
+            "{\"ttsProvider\":\"GEMINI\",\"gemini\":{\"model\":\"FLASH\"},\"minimax\":{\"model\":\"HD\"}}",
+        )
+        assertEquals(AiSpeechDefaults.GEMINI_TTS_MODEL, decoded?.gemini?.model)
+        assertEquals(AiSpeechDefaults.MINIMAX_TTS_MODEL_HD, decoded?.minimax?.model)
+    }
+
+    /** 旧版共用 MiMo 与 DeepSeek 配置迁移到独立的识别与播报配置。 */
+    @Test
+    fun `旧版共用配置迁移到独立字段`() {
+        val decoded = AiSpeechSettingsCodec.decodeOrNull(
+            "{\"mimo\":{\"baseUrl\":\"https://mimo.example.com/v1\",\"voice\":\"mimo_custom\",\"style\":\"活泼\"}," +
+                "\"deepseek\":{\"baseUrl\":\"https://ds.example.com\",\"voice\":\"tide\",\"filterMarkdown\":false}," +
+                "\"mimoLanguage\":\"CHINESE\"}",
+        )
+        assertEquals("https://mimo.example.com/v1", decoded?.mimoAsr?.baseUrl)
+        assertEquals(AiSpeechDefaults.MIMO_ASR_MODEL, decoded?.mimoAsr?.model)
+        assertEquals(AiMimoAsrLanguage.CHINESE, decoded?.mimoAsr?.language)
+        assertEquals("https://mimo.example.com/v1", decoded?.mimoTts?.baseUrl)
+        assertEquals("mimo_custom", decoded?.mimoTts?.voice)
+        assertEquals("活泼", decoded?.mimoTts?.style)
+        assertEquals(AiSpeechDefaults.MIMO_TTS_MODEL, decoded?.mimoTts?.model)
+        assertEquals("https://ds.example.com", decoded?.deepseekAsr?.baseUrl)
+        assertEquals("https://ds.example.com", decoded?.deepseekTts?.baseUrl)
+        assertEquals("tide", decoded?.deepseekTts?.voice)
+        assertEquals(false, decoded?.deepseekTts?.filterMarkdown)
+    }
+
+    /** 独立的识别与播报配置优先于旧版共用配置。 */
+    @Test
+    fun `独立配置不被旧版共用配置覆盖`() {
+        val decoded = AiSpeechSettingsCodec.decodeOrNull(
+            "{\"mimo\":{\"voice\":\"old\"},\"mimoTts\":{\"voice\":\"new\"}," +
+                "\"deepseek\":{\"baseUrl\":\"https://old.example.com\"}," +
+                "\"deepseekTts\":{\"baseUrl\":\"https://new.example.com\",\"voice\":\"tide\"}}",
+        )
+        assertEquals("new", decoded?.mimoTts?.voice)
+        assertEquals("https://new.example.com", decoded?.deepseekTts?.baseUrl)
+        assertEquals("tide", decoded?.deepseekTts?.voice)
+        assertEquals("https://old.example.com", decoded?.deepseekAsr?.baseUrl)
+    }
+
+    /** OpenAI 兼容与默认值保持关闭自动朗读与默认 OSS 配置。 */
+    @Test
+    fun `默认字段与 OSS 默认值`() {
+        val settings = AiSpeechSettings()
+        assertEquals(false, settings.chatAutoSpeak)
+        assertEquals("", settings.language)
+        assertEquals(AiSpeechDefaults.OPENAI_ASR_MODEL, settings.openaiAsr.model)
+        assertEquals(AiSpeechDefaults.OPENAI_TTS_MODEL, settings.openaiTts.model)
+        assertEquals(1f, settings.openaiTts.speed)
+        assertEquals("cn-beijing", settings.oss.region)
+        assertEquals("https://oss-cn-beijing.aliyuncs.com", settings.oss.endpoint)
+        assertEquals("defthand-speech/", settings.oss.prefix)
+    }
+
+    /** OpenAI 速度与风格长度在规范化时收敛。 */
+    @Test
+    fun `OpenAI 语速与朗读指令收敛`() {
+        val normalized = AiSpeechSettings(
+            openaiTts = AiOpenAiTtsConfig(speed = 12f, instructions = "字".repeat(600)),
+        ).normalized()
+        assertEquals(AiSpeechSettings.OPENAI_MAX_SPEED, normalized.openaiTts.speed)
+        assertEquals(AiSpeechSettings.MAX_STYLE_LENGTH, normalized.openaiTts.instructions.length)
     }
 
     /** 语速、音调与停顿时长收敛到合法区间。 */
@@ -62,7 +142,7 @@ class AiSpeechSettingsCodecTest {
         val settings = AiSpeechSettings(
             speechRate = 9f,
             pitch = 0.1f,
-            autoSendSilenceMs = 10,
+            autoSendSilenceMs = -5,
             minimax = AiMiniMaxSpeechConfig(speed = 5f),
         ).normalized()
         assertEquals(AiSpeechSettings.MAX_RATE, settings.speechRate)

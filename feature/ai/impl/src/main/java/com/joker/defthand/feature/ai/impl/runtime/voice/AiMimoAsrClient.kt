@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import java.util.Base64
 import javax.inject.Inject
@@ -36,11 +38,16 @@ internal class AiMimoAsrClient @Inject constructor(
      */
     suspend fun recognize(settings: AiSpeechSettings, key: String, wav: ByteArray): String {
         val apiKey = key.requireSpeechKey(asrProvider = PROVIDER)
-        val baseUrl = settings.mimo.baseUrl.requireSpeechBaseUrl(asrProvider = PROVIDER)
+        val baseUrl = settings.mimoAsr.baseUrl.requireSpeechBaseUrl(asrProvider = PROVIDER)
         if (wav.size > MAX_WAV_BYTES) {
             throw AiSpeechFailure(AiSpeechErrorCode.AUDIO, asrProvider = PROVIDER, detail = "audio_too_large")
         }
-        val response = http.json(mimoAsrRequest(baseUrl, apiKey, settings.mimo.language.apiId, wav))
+        val model = AiSpeechModelCatalog.resolveAsr(
+            settings.copy(asrProvider = AiAsrProvider.MIMO),
+        ).modelId.ifBlank { AiSpeechDefaults.MIMO_ASR_MODEL }
+        val response = http.json(
+            mimoAsrRequest(baseUrl, apiKey, settings.mimoAsr.language.apiId, wav, model = model),
+        )
         if (response["error"] != null) {
             throw AiSpeechFailure(AiSpeechErrorCode.SERVER, asrProvider = PROVIDER, detail = "mimo_error")
         }
@@ -78,10 +85,17 @@ internal class AiMimoAsrClient @Inject constructor(
  * @param key 识别凭据
  * @param language 识别语言标识
  * @param wav WAV 录音
+ * @param model 识别模型标识
  * @return 请求
  * @author Joker.X
  */
-internal fun mimoAsrRequest(baseUrl: String, key: String, language: String, wav: ByteArray): Request {
+internal fun mimoAsrRequest(
+    baseUrl: String,
+    key: String,
+    language: String,
+    wav: ByteArray,
+    model: String = AiSpeechDefaults.MIMO_ASR_MODEL,
+): Request {
     val audio = buildJsonObject {
         put("type", "input_audio")
         putJsonObject("input_audio") {
@@ -89,7 +103,7 @@ internal fun mimoAsrRequest(baseUrl: String, key: String, language: String, wav:
         }
     }
     val body = buildJsonObject {
-        put("model", "mimo-v2.5-asr")
+        put("model", model.ifBlank { AiSpeechDefaults.MIMO_ASR_MODEL })
         put("stream", false)
         put("messages", buildJsonArray {
             add(buildJsonObject {

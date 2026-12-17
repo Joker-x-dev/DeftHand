@@ -21,7 +21,10 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechOwner
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechRecognitionController
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunMessage
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
+import com.joker.defthand.feature.ai.impl.tts.AiTtsPlayer
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import javax.inject.Inject
@@ -51,6 +54,7 @@ import kotlinx.coroutines.withContext
  * @param speechSettingsState 语音设置状态
  * @param chatController Agent 对话运行接入层
  * @param turnStarter 对话轮次启动器
+ * @param ttsPlayer 语音朗读控制器，在悬浮球发起的运行完成后自动朗读回复
  * @param scope 应用级协程作用域
  * @author Joker.X
  */
@@ -60,6 +64,7 @@ internal class AiFloatingBallCoordinator @Inject constructor(
     private val speechSettingsState: AiSpeechSettingsState,
     private val chatController: AiAgentChatController,
     private val turnStarter: AiChatTurnStarter,
+    private val ttsPlayer: AiTtsPlayer,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) : AiFloatingBallRuntime {
 
@@ -97,12 +102,54 @@ internal class AiFloatingBallCoordinator @Inject constructor(
                 if (outcome.owner == AiSpeechOwner.FLOATING_BALL) onOutcome(outcome.text)
             }
         }
+        // 悬浮球自动朗读：监听悬浮球持有且由它发起的运行进入完成阶段，朗读最后一条助手回复。
+        scope.launch(Dispatchers.Main.immediate) {
+            observeFloatingAutoSpeak()
+        }
         scope.launch(Dispatchers.Main.immediate) {
             combine(speech.state, speech.activeOwner) { state, owner -> state to owner }
                 .collect { (state, owner) ->
                     if (active && owner == AiSpeechOwner.FLOATING_BALL) onSpeechState(state)
                 }
         }
+    }
+
+    /** 悬浮球已发起运行，下一次完成阶段可触发自动朗读。 */
+    private var floatingAutoSpeakArmed = false
+
+    /** 上一份运行快照阶段，用于识别进入完成阶段的边沿。 */
+    private var lastRunPhase: AgentRunPhase = AgentRunPhase.IDLE
+
+    /**
+     * 监听悬浮球发起的运行阶段。
+     *
+     * 运行由非完成阶段进入完成阶段时，且语音合成与悬浮球自动朗读均开启，朗读最后一条已完成的
+     * 助手回复；流式中间态与历史重放不会触发。文本为空或朗读已由播放器去重时跳过。
+     */
+    private suspend fun observeFloatingAutoSpeak() {
+        chatController.snapshot.collect { snapshot ->
+            val previous = lastRunPhase
+            lastRunPhase = snapshot.phase
+            if (!snapshot.phase.isTerminal || previous == snapshot.phase) return@collect
+            val armed = floatingAutoSpeakArmed
+            floatingAutoSpeakArmed = false
+            if (snapshot.phase != AgentRunPhase.COMPLETED || !armed) return@collect
+            val settings = speechSettingsState.settings.value
+            if (!settings.synthesisEnabled || !settings.autoSpeak) return@collect
+            val reply = snapshot.messages.lastOrNull {
+                it is AgentRunMessage.Assistant && !it.streaming && it.text.isNotBlank()
+            } as? AgentRunMessage.Assistant ?: return@collect
+            ttsPlayer.play("floating-" + snapshot.round + "-" + snapshot.messages.size + "-" + reply.text.hashCode(), reply.text)
+        }
+    }
+
+    /**
+     * 标记下一次进入完成阶段的运行由悬浮球发起，需要参与自动朗读判定。
+     *
+     * @param text 已受理的当前任务文本
+     */
+    private fun armFloatingAutoSpeak() {
+        floatingAutoSpeakArmed = true
     }
 
     /** 校验入口在主线程调用，保证运行时字段与状态流只有一个写入线程。 */
@@ -260,6 +307,7 @@ internal class AiFloatingBallCoordinator @Inject constructor(
             withContext(Dispatchers.Main.immediate) {
                 result.onSuccess { accepted ->
                     if (accepted) {
+                        armFloatingAutoSpeak()
                         collapse()
                         showNotice(string(AiRes.string.ai_floating_ball_sent, snippet(prompt)))
                     } else {
@@ -468,6 +516,8 @@ internal class AiFloatingBallCoordinator @Inject constructor(
             withContext(Dispatchers.Main.immediate) {
                 result.onSuccess { accepted ->
                     if (accepted) {
+                        // 悬浮球受理的运行在完成阶段参与自动朗读判定。
+                        armFloatingAutoSpeak()
                         showNotice(string(AiRes.string.ai_floating_ball_sent, snippet(trimmed)))
                     } else {
                         showNotice(string(AiRes.string.ai_floating_ball_speech_busy))
