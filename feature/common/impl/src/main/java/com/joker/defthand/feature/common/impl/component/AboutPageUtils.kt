@@ -65,8 +65,5 @@ fun pageContentPadding(
 fun rememberBlurBackdrop(): LayerBackdrop? {
     if (!isRuntimeShaderSupported()) return null
     val surfaceColor = COUITheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }

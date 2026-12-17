@@ -151,11 +151,9 @@ class MainActivity : ComponentActivity() {
                     // 根级内容录制层：只录制导航宿主，弹层由同一窗口的根 Scaffold 绘制在其上层，
                     // 采样方与被采样内容互不包含，材质模糊才能在下方内容上生效。
                     val surfaceColor = COUITheme.colorScheme.backgroundWithCard
+                    // 不透明底色由 record 参数在捕获层内补齐，屏幕与捕获共用一次内容录制。
                     val rootBackdrop: LayerBackdrop? = if (isRuntimeShaderSupported()) {
-                        rememberLayerBackdrop {
-                            drawRect(surfaceColor)
-                            drawContent()
-                        }
+                        rememberLayerBackdrop(backgroundColor = surfaceColor)
                     } else {
                         null
                     }

@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppDialogOptions
-import com.joker.defthand.core.ui.component.material.rememberDialogPanelMaterial
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.layout.GuideDialogDefaults
@@ -67,9 +66,6 @@ fun AppGuideDialog(
     options: AppDialogOptions = AppDialogOptions(),
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val material = rememberDialogPanelMaterial(
-        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
-    )
     OverlayGuideDialog(
         show = show,
         pages = pages.map { page ->
@@ -82,16 +78,14 @@ fun AppGuideDialog(
         },
         onStart = onStart,
         modifier = modifier,
-        backgroundModifier = material.backgroundModifier,
         onSkip = onSkip,
         onNext = onNext,
         onDismissRequest = onDismissRequest,
         skipText = skipText,
         nextText = nextText,
         startText = startText,
-        backgroundColor = material.backgroundColor,
+        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
         enableWindowDim = options.enableWindowDim,
-        materialStroke = material.materialStroke,
         onDismissFinished = onDismissFinished ?: options.onDismissFinished,
     )
 }

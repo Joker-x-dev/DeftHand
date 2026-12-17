@@ -8,7 +8,6 @@ import com.joker.defthand.core.state.AppDialogAction
 import com.joker.defthand.core.state.AppDialogListItem
 import com.joker.defthand.core.state.AppDialogOptions
 import com.joker.defthand.core.state.AppDialogState
-import com.joker.defthand.core.ui.component.material.rememberDialogPanelMaterial
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.layout.ListDialogItem
@@ -51,9 +50,6 @@ fun AppListDialog(
     onDismissFinished: (() -> Unit)? = null,
 ) {
     val barActions = buildDialogBarActions(actions, destructive)
-    val material = rememberDialogPanelMaterial(
-        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
-    )
     OverlayListDialog(
         show = show,
         items = items.map { item ->
@@ -65,7 +61,6 @@ fun AppListDialog(
         },
         onItemClick = onItemClick,
         modifier = modifier,
-        backgroundModifier = material.backgroundModifier,
         title = title,
         titleColor = options.titleColor ?: DialogDefaults.titleColor(),
         summary = summary,
@@ -73,11 +68,10 @@ fun AppListDialog(
         negative = barActions.negative,
         positive = barActions.positive,
         neutral = barActions.neutral,
-        backgroundColor = material.backgroundColor,
+        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
         enableWindowDim = options.enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished ?: options.onDismissFinished,
-        materialStroke = material.materialStroke,
     )
 }
 

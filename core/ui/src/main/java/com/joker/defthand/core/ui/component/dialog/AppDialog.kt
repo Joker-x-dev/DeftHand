@@ -10,9 +10,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.ui.component.material.rememberPanelMaterial
 import com.joker.defthand.core.ui.component.text.AppText
-import io.github.suqi8.coui.kmp.blur.MaterialBlurDefaults
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
@@ -23,7 +21,7 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
  *
  * 直接承载 COUI [OverlayDialog]，渲染在根 Scaffold 的弹层宿主中：
  * 覆盖整个窗口、不被页面容器裁剪，并且可以采样页面录制层绘制 COUI 17 材质模糊。
- * 面板模糊源自 [io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur]，
+ * 面板模糊由 COUI 读取 [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] 解析，
  * 可用时底色置透明并补齐材质描边，不可用时保留不透明底色。
  *
  * [customContent] 承载主体内容（说明文字、输入框、列表等），左右按 [insideMargin] 留白；
@@ -71,19 +69,14 @@ fun AppDialog(
     customContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
-    val material = rememberPanelMaterial(
-        backgroundColor = backgroundColor,
-        style = { isDark -> MaterialBlurDefaults.dialog(isDark) },
-    )
     OverlayDialog(
         show = show,
         modifier = modifier,
-        backgroundModifier = material.backgroundModifier,
         title = title,
         titleColor = titleColor,
         summary = summary,
         summaryColor = summaryColor,
-        backgroundColor = material.backgroundColor,
+        backgroundColor = backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
@@ -91,7 +84,6 @@ fun AppDialog(
         insideMargin = insideMargin,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
         renderInRootScaffold = renderInRootScaffold,
-        materialStroke = material.materialStroke,
         maxWidth = maxWidth,
         largeScreen = largeScreen,
         cornerRadius = cornerRadius,

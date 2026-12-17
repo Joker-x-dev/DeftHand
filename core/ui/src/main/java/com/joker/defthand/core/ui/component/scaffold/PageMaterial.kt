@@ -10,6 +10,7 @@ import com.joker.defthand.core.ui.component.material.toMaterialBlurStyle
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 
@@ -24,8 +25,8 @@ val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 /**
  * 将内容录制层同时提供为弹层材质模糊源。
  *
- * 弹窗、底部面板和下拉菜单读取 [LocalPopupMaterialBlur] 决定面板背景是否启用材质模糊，
- * 未提供时退回 COUI 默认不透明底色。录制层与弹层的组合位置必须互不包含：
+ * 弹窗、底部面板和下拉菜单读取 [LocalPopupMaterialBlur] 与 [LocalPanelMaterialBlur] 决定面板背景
+ * 是否启用材质模糊，未提供时退回 COUI 默认不透明底色。录制层与弹层的组合位置必须互不包含：
  * 弹层采样录制层，录制层不能再录制弹层自身。
  *
  * @param backdrop 内容录制层，为空、应用关闭模糊或运行时 Shader 不支持时不提供模糊源。
@@ -40,6 +41,7 @@ fun ProvidePageMaterial(
     CompositionLocalProvider(
         LocalPageBackdrop provides backdrop,
         LocalPopupMaterialBlur provides blurProvider,
+        LocalPanelMaterialBlur provides blurProvider,
     ) {
         content()
     }

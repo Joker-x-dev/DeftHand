@@ -6,7 +6,6 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndD
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppDialogAction
 import com.joker.defthand.core.state.AppDialogOptions
-import com.joker.defthand.core.ui.component.material.rememberDialogPanelMaterial
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog
@@ -44,21 +43,16 @@ fun AppProgressDialog(
     options: AppDialogOptions = AppDialogOptions(),
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val material = rememberDialogPanelMaterial(
-        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
-    )
     val cancelBarAction = cancelAction?.toBarAction(recommended = false)
     if (progress == null) {
         OverlayLoadingDialog(
             show = show,
             modifier = modifier,
-            backgroundModifier = material.backgroundModifier,
             text = summary,
-            backgroundColor = material.backgroundColor,
+            backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
             enableWindowDim = options.enableWindowDim,
             onDismissRequest = onDismissRequest,
             onDismissFinished = onDismissFinished ?: options.onDismissFinished,
-            materialStroke = material.materialStroke,
             title = title,
             titleColor = options.titleColor ?: DialogDefaults.titleColor(),
             cancelAction = cancelBarAction,
@@ -68,17 +62,15 @@ fun AppProgressDialog(
             show = show,
             progress = progress.coerceIn(0f, 1f),
             modifier = modifier,
-            backgroundModifier = material.backgroundModifier,
             title = title,
             titleColor = options.titleColor ?: DialogDefaults.titleColor(),
             summary = summary,
             summaryColor = options.summaryColor ?: DialogDefaults.summaryColor(),
             cancelAction = cancelBarAction,
-            backgroundColor = material.backgroundColor,
+            backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
             enableWindowDim = options.enableWindowDim,
             onDismissRequest = onDismissRequest,
             onDismissFinished = onDismissFinished ?: options.onDismissFinished,
-            materialStroke = material.materialStroke,
         )
     }
 }

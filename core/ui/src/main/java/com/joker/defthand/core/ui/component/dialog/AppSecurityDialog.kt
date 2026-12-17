@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppDialogOptions
-import com.joker.defthand.core.ui.component.material.rememberDialogPanelMaterial
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.overlay.OverlaySecurityDialog
@@ -55,15 +54,11 @@ fun AppSecurityDialog(
     options: AppDialogOptions = AppDialogOptions(),
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val material = rememberDialogPanelMaterial(
-        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
-    )
     OverlaySecurityDialog(
         show = show,
         onConfirm = onConfirm,
         onCancel = onCancel,
         modifier = modifier,
-        backgroundModifier = material.backgroundModifier,
         title = title,
         summary = summary,
         statement = statement,
@@ -76,10 +71,9 @@ fun AppSecurityDialog(
         cancelText = cancelText,
         titleColor = options.titleColor ?: DialogDefaults.titleColor(),
         summaryColor = options.summaryColor ?: DialogDefaults.summaryColor(),
-        backgroundColor = material.backgroundColor,
+        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
         enableWindowDim = options.enableWindowDim,
         onDismissFinished = onDismissFinished ?: options.onDismissFinished,
-        materialStroke = material.materialStroke,
     )
 }
 

@@ -17,7 +17,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppDialogAction
 import com.joker.defthand.core.state.AppDialogOptions
 import com.joker.defthand.core.state.AppDialogState
-import com.joker.defthand.core.ui.component.material.rememberDialogPanelMaterial
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldDefaults
@@ -79,9 +78,6 @@ fun AppInputDialog(
             focusRequester.requestFocus()
         }
     }
-    val material = rememberDialogPanelMaterial(
-        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
-    )
     AppDialog(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -90,7 +86,7 @@ fun AppInputDialog(
         summary = summary,
         titleColor = options.titleColor ?: DialogDefaults.titleColor(),
         summaryColor = options.summaryColor ?: DialogDefaults.summaryColor(),
-        backgroundColor = material.backgroundColor,
+        backgroundColor = options.backgroundColor ?: DialogDefaults.backgroundColor(),
         enableWindowDim = options.enableWindowDim,
         onDismissFinished = onDismissFinished ?: options.onDismissFinished,
         maxWidth = options.maxWidth,

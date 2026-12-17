@@ -8,8 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.state.AppBottomSheetState
-import com.joker.defthand.core.ui.component.material.rememberPanelMaterial
-import io.github.suqi8.coui.kmp.blur.MaterialBlurDefaults
 import io.github.suqi8.coui.kmp.layout.BottomSheetDefaults
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet
 
@@ -36,19 +34,12 @@ fun AppBottomSheetHost() {
     val activeConfig = config ?: lastConfig ?: return
     val options = activeConfig.options
 
-    // 面板底色与材质模糊由同一份配置解析，模糊生效时底色置透明。
-    val material = rememberPanelMaterial(
-        backgroundColor = options.backgroundColor ?: BottomSheetDefaults.backgroundColor(),
-        style = { isDark -> MaterialBlurDefaults.bottomSheet(isDark) },
-    )
-
     OverlayBottomSheet(
         show = config != null,
-        backgroundModifier = material.backgroundModifier,
         title = activeConfig.title,
         startAction = options.startAction,
         endAction = options.endAction,
-        backgroundColor = material.backgroundColor,
+        backgroundColor = options.backgroundColor ?: BottomSheetDefaults.backgroundColor(),
         enableWindowDim = options.enableWindowDim,
         cornerRadius = options.cornerRadius,
         sheetMaxWidth = options.sheetMaxWidth,
@@ -60,7 +51,6 @@ fun AppBottomSheetHost() {
         allowDismiss = options.allowDismiss,
         enableNestedScroll = options.enableNestedScroll,
         renderInRootScaffold = true,
-        materialStroke = material.materialStroke,
         onDismissRequest = {
             AppBottomSheetState.hide()
             activeConfig.onDismissRequest?.invoke()

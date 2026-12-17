@@ -38,7 +38,6 @@ import io.github.suqi8.coui.kmp.basic.ScrollBehavior
 import io.github.suqi8.coui.kmp.basic.SnackbarHost
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import io.github.suqi8.coui.kmp.basic.TopAppBar
-import io.github.suqi8.coui.kmp.basic.glowScrollOffsetPx
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlowDefaults
@@ -164,26 +163,27 @@ fun AppScaffold(
     } else {
         backgroundColor
     }
-    // 页面内容录制层：运行时 Shader 不可用时为 null，弹窗和凝光退回不透明底色。
+    // 页面内容录制层：不透明底色由捕获层补齐，屏幕与捕获共用一次内容录制；Shader 不可用时为空。
     val backdrop: LayerBackdrop? = if (isRuntimeShaderSupported()) {
-        rememberLayerBackdrop {
-            drawRect(resolvedBackgroundColor)
-            drawContent()
-        }
+        rememberLayerBackdrop(backgroundColor = resolvedBackgroundColor)
     } else {
         null
     }
     // 凝光效果同时受组件参数、应用设置和进度范围约束。
     val resolvedBlurProgress = if (blurEnabled && appSettings.enableBlur) blurProgress.coerceIn(0f, 1f) else 0f
     val blurActive = resolvedBlurProgress > 0f && backdrop != null
-    // 凝光显现进度：有滚动行为时跟随其偏移，无滚动行为时按阈值把进度换算成滚动距离。
-    val glowScrollOffsetPx = if (blurActive) {
-        resolvedScrollBehavior?.glowScrollOffsetPx()
-            ?: with(LocalDensity.current) {
-                TopAppBarGlowDefaults.AlphaScrollThreshold.toPx() * resolvedBlurProgress
-            }
-    } else {
-        0f
+    // 凝光显现进度在绘制阶段读取：有滚动行为时跟随其偏移，无滚动行为时按阈值把进度换算成滚动距离，
+    // 滚动帧不再触发顶栏重组。
+    val density = LocalDensity.current
+    val glowScrollOffsetPx: () -> Float = {
+        if (blurActive) {
+            resolvedScrollBehavior?.state?.glowScrollOffsetPx
+                ?: with(density) {
+                    TopAppBarGlowDefaults.AlphaScrollThreshold.toPx() * resolvedBlurProgress
+                }
+        } else {
+            0f
+        }
     }
     val resolvedTopBarColor = topBarColor ?: surfaceColor
     // 底部安全区高度由应用设置与页面声明共同决定，关闭时不向内容提供高度。
@@ -291,7 +291,7 @@ fun AppScaffold(
 @Composable
 private fun CustomTopBarGlow(
     backdrop: LayerBackdrop,
-    scrollOffsetPx: Float,
+    scrollOffsetPx: () -> Float,
     isDark: Boolean,
     baseColor: Color,
     topBar: @Composable () -> Unit,

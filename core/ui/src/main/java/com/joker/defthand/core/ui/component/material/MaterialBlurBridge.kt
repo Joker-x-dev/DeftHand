@@ -8,27 +8,9 @@ import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
 /**
  * COUI 材质模糊参数桥接。
  *
- * coui-blur 使用 [MaterialBlurStyle] 绘制面板背景，coui-ui 的弹层组件通过
- * [io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur] 传递 [MaterialBlurSpec]，
- * 两个模块的参数类型不同且没有公共超类，此文件承担双向转换。
+ * coui-ui 的弹层模糊提供者传递 [MaterialBlurSpec]，coui-blur 的渲染入口接收 [MaterialBlurStyle]；
+ * 两个模块的参数类型不同且没有公共超类，此文件承担转换。
  */
-
-/**
- * 将 coui-blur 的模糊样式转换为 coui-ui 的模糊参数。
- *
- * @return 与当前样式等价的 [MaterialBlurSpec]
- */
-internal fun MaterialBlurStyle.toMaterialBlurSpec(): MaterialBlurSpec = MaterialBlurSpec(
-    blurRadiusPx = blurRadiusPx,
-    mixColor = mixColor,
-    blendColor = blendColor,
-    blendMode = when (blendMode) {
-        MaterialBlendMode.Overlay -> MaterialBlurBlendMode.Overlay
-        MaterialBlendMode.ColorDodge -> MaterialBlurBlendMode.ColorDodge
-        MaterialBlendMode.GlowOverlay -> MaterialBlurBlendMode.GlowOverlay
-        MaterialBlendMode.GlowColorDodge -> MaterialBlurBlendMode.GlowColorDodge
-    },
-)
 
 /**
  * 将 coui-ui 的模糊参数转换为 coui-blur 的模糊样式。

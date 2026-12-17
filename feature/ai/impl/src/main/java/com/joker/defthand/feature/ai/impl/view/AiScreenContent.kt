@@ -216,11 +216,8 @@ internal fun AiScreenContent(
         // 因此采样到的是内容区而不是输入区自身。运行时 Shader 不可用时为空，凝光退回不透明底色。
         val contentBaseColor = AppColors.surface
         val backdrop: LayerBackdrop? = if (isRuntimeShaderSupported()) {
-            rememberLayerBackdrop {
-                // 内容区存在透明像素，先铺与页面一致的不透明底色，避免透明区域被模糊成色块。
-                drawRect(contentBaseColor)
-                drawContent()
-            }
+            // 内容区存在透明像素，捕获层内铺设与页面一致的不透明底色，屏幕与捕获共用一次录制。
+            rememberLayerBackdrop(backgroundColor = contentBaseColor)
         } else {
             null
         }

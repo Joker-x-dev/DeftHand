@@ -156,7 +156,7 @@ scale = "1.1.1-beta.3"
 # COUI Compose UI: https://github.com/suqi8/coui
 # 用途: ColorOS 17 风格的 Compose 组件库，本项目的主题、卡片、列表、开关等 UI 全部基于它
 # 位置: core/designsystem/
-coui = "2.1.0"
+coui = "2.3.0"
 
 # AndroidX Annotation: https://developer.android.com/jetpack/androidx/releases/annotation
 # 用途: @IntDef/@NonNull 等编译期注解，:hidden-api 模块用它标注隐藏 API 的方法签名
