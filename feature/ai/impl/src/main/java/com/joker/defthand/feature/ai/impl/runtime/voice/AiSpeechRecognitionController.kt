@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
@@ -8,6 +11,7 @@ import com.joker.defthand.feature.ai.api.datastore.usesServerEndpoint
 import com.joker.defthand.feature.ai.impl.state.AiSpeechCredentialsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
 import java.util.concurrent.atomic.AtomicBoolean
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -22,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import com.joker.defthand.feature.ai.impl.markdown.text
 
@@ -42,6 +48,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param mimo MiMo 识别客户端
  * @param deepseek DeepSeek 识别客户端
  * @param scope 应用级协程作用域
+ * @param context 应用上下文，用于启动前校验麦克风权限
  * @author Joker.X
  */
 @Singleton
@@ -55,6 +62,7 @@ internal class AiSpeechRecognitionController @Inject constructor(
     private val mimo: AiMimoAsrClient,
     private val deepseek: AiDeepSeekAsrClient,
     @param:ApplicationScope private val scope: CoroutineScope,
+    @param:ApplicationContext private val context: Context,
 ) {
 
     /** 识别运行状态。 */
@@ -62,6 +70,12 @@ internal class AiSpeechRecognitionController @Inject constructor(
 
     /** 对外暴露的识别运行状态。 */
     val state: StateFlow<AiRecognitionState> = _state.asStateFlow()
+
+    /** 当前会话归属可变状态源。 */
+    private val _activeOwner = MutableStateFlow(AiSpeechOwner.CHAT)
+
+    /** 当前会话归属，供输入栏过滤悬浮球发起的识别状态。 */
+    val activeOwner: StateFlow<AiSpeechOwner> = _activeOwner.asStateFlow()
 
     /** 识别结果事件。 */
     private val _outcomes = MutableSharedFlow<AiRecognitionOutcome>(extraBufferCapacity = 4)
@@ -90,27 +104,52 @@ internal class AiSpeechRecognitionController @Inject constructor(
     /** 是否由停顿判定或服务端断句触发结束。 */
     private val endpointTriggered = AtomicBoolean(false)
 
+    /** 启动串行锁：等待设置水合期间阻止重复启动。 */
+    private val startLock = Mutex()
+
     /**
      * 开始识别。
      *
      * 未启用识别或已有任务进行时直接返回，不采集音频也不建立连接。
+     * 启动先等待设置与凭据完成首次水合，再按实际配置执行预检与录音；
+     * 同一时刻只受理一次启动，等待期间重复调用直接返回。
      *
+     * @param owner 发起本次识别的入口，默认对话输入栏
+     * @return 成功开始识别时为 true
      * @author Joker.X
      */
-    fun start() {
-        if (job?.isActive == true) return
-        val settings = settingsState.settings.value
-        // 识别开关生效点：关闭时不启动录音与网络请求。
-        if (!settings.recognitionEnabled) return
-        val provider = settings.asrProvider
-        val signal = CompletableDeferred<Unit>()
-        activeProvider = provider
-        stopSignal = signal
-        partial = ""
-        level = 0f
-        endpointTriggered.set(false)
-        _state.value = AiRecognitionState.Preparing(provider)
-        job = scope.launch { runSession(settings, provider, signal) }
+    suspend fun start(owner: AiSpeechOwner = AiSpeechOwner.CHAT): Boolean {
+        if (job?.isActive == true) return false
+        if (!startLock.tryLock()) return false
+        try {
+            // 冷启动时默认设置不是实际配置，预检必须等待存储读取完成。
+            settingsState.awaitLoaded()
+            credentialsState.awaitLoaded()
+            if (job?.isActive == true) return false
+            val settings = settingsState.settings.value
+            // 识别开关生效点：关闭时不启动录音与网络请求。
+            if (!settings.recognitionEnabled) return false
+            val provider = settings.asrProvider
+            // 入口前置校验：识别服务不可用时直接返回可展示的失败状态，不进入录音与网络阶段。
+            preflightFailure(settings, provider)?.let { failure ->
+                _activeOwner.value = owner
+                _state.value = AiRecognitionState.Error(provider, failure)
+                // 预检失败不启动任务，由消费方提示并复位。
+                return false
+            }
+            val signal = CompletableDeferred<Unit>()
+            _activeOwner.value = owner
+            activeProvider = provider
+            stopSignal = signal
+            partial = ""
+            level = 0f
+            endpointTriggered.set(false)
+            _state.value = AiRecognitionState.Preparing(provider)
+            job = scope.launch { runSession(settings, provider, signal, owner) }
+            return true
+        } finally {
+            startLock.unlock()
+        }
     }
 
     /**
@@ -135,11 +174,20 @@ internal class AiSpeechRecognitionController @Inject constructor(
         activeProvider = null
         partial = ""
         level = 0f
+        _activeOwner.value = AiSpeechOwner.CHAT
         _state.value = AiRecognitionState.Idle
     }
 
+    /** 清除启动前校验失败产生的错误状态。 */
+    fun dismissError() {
+        if (_state.value is AiRecognitionState.Error) {
+            _activeOwner.value = AiSpeechOwner.CHAT
+            _state.value = AiRecognitionState.Idle
+        }
+    }
+
     /** 在开始与结束之间切换，供语音按钮复用同一入口。 */
-    fun toggle() {
+    suspend fun toggle() {
         if (_state.value == AiRecognitionState.Idle) start() else stop()
     }
 
@@ -155,6 +203,7 @@ internal class AiSpeechRecognitionController @Inject constructor(
         settings: AiSpeechSettings,
         provider: AiAsrProvider,
         signal: CompletableDeferred<Unit>,
+        owner: AiSpeechOwner,
     ) {
         try {
             val text = if (provider == AiAsrProvider.SYSTEM) {
@@ -162,12 +211,16 @@ internal class AiSpeechRecognitionController @Inject constructor(
             } else {
                 runRecorderSession(settings, provider)
             }
-            finishWith(settings, provider, text)
+            finishWith(settings, provider, text, owner)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
             val failure = error.toSpeechFailure(asrProvider = provider)
-            Timber.w("asr_failed %s", failure.code)
+            if (provider == AiAsrProvider.SYSTEM && failure.detail == "system_9_service_permission") {
+                // 系统识别服务自身不可用；本次进程内后续启动前直接拦截，避免重复录音。
+                system.markUnavailable()
+            }
+            Timber.w("asr_failed %s detail=%s", failure.code, failure.detail)
             _state.value = AiRecognitionState.Error(provider, failure)
         } finally {
             recorder = null
@@ -291,6 +344,31 @@ internal class AiSpeechRecognitionController @Inject constructor(
     }
 
     /**
+     * 校验识别服务商在启动前是否可用。
+     *
+     * @param settings 当前语音设置
+     * @param provider 待启动的识别服务商
+     * @return 无法启动时的失败描述；可用时为 null
+     */
+    private fun preflightFailure(settings: AiSpeechSettings, provider: AiAsrProvider): AiSpeechFailure? {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return AiSpeechFailure(AiSpeechErrorCode.PERMISSION, asrProvider = provider)
+        }
+        if (provider == AiAsrProvider.SYSTEM && !system.isAvailable()) {
+            return AiSpeechFailure(
+                AiSpeechErrorCode.CONFIGURATION,
+                asrProvider = provider,
+                detail = "system_9_service_permission",
+            )
+        }
+        val field = provider.credentialField() ?: return null
+        if (credentialsState.credentials.value.value(field).isBlank()) {
+            return AiSpeechFailure(AiSpeechErrorCode.CREDENTIALS, asrProvider = provider)
+        }
+        return null
+    }
+
+    /**
      * 收敛最终文本并输出结果。
      *
      * @param settings 语音设置
@@ -298,7 +376,12 @@ internal class AiSpeechRecognitionController @Inject constructor(
      * @param text 原始识别文本
      * @author Joker.X
      */
-    private suspend fun finishWith(settings: AiSpeechSettings, provider: AiAsrProvider, text: String) {
+    private suspend fun finishWith(
+        settings: AiSpeechSettings,
+        provider: AiAsrProvider,
+        text: String,
+        owner: AiSpeechOwner,
+    ) {
         val refined = if (settings.refineTranscript) AiSpeechTranscriptRefiner.refine(text) else text.trim()
         _state.value = AiRecognitionState.Idle
         if (refined.isBlank()) {
@@ -309,6 +392,6 @@ internal class AiSpeechRecognitionController @Inject constructor(
             return
         }
         val autoSend = settings.autoSendOnPause && endpointTriggered.get()
-        _outcomes.emit(AiRecognitionOutcome(refined, autoSend))
+        _outcomes.emit(AiRecognitionOutcome(refined, autoSend, owner))
     }
 }

@@ -157,7 +157,6 @@
     <string name="ai_speech_api_key">API Key</string>
     <string name="ai_speech_key_missing">未配置</string>
     <string name="ai_speech_key_configured">密钥已保存在本机</string>
-    <string name="ai_speech_key_clear">清除</string>
     <string name="ai_speech_model">模型</string>
     <string name="ai_speech_voice">音色</string>
     <string name="ai_speech_style">朗读风格</string>
@@ -339,4 +338,5 @@
     <string name="ai_debug_tool_name">工具</string>
     <string name="ai_debug_tool_args">调用参数</string>
     <string name="ai_debug_tool_result">执行结果</string>
+    <string name="ai_speech_error_system_unavailable">系统语音识别服务不可用，请在语音设置中切换识别服务商。</string>
 </resources>

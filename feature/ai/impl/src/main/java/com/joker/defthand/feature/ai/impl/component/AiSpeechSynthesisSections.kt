@@ -67,7 +67,6 @@ internal fun AiSpeechSynthesisServiceSection(
  * @param credentials 语音凭据
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @author Joker.X
  */
 @Composable
@@ -76,7 +75,6 @@ internal fun AiSpeechSynthesisConnectionSection(
     credentials: AiSpeechCredentials,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
-    onClearCredential: (AiSpeechCredentialField) -> Unit,
 ) {
     // 系统引擎与关闭状态没有连接参数，整段不展示，避免出现只有标题的空分区。
     if (settings.ttsProvider == AiTtsProvider.NONE || settings.ttsProvider == AiTtsProvider.SYSTEM) return
@@ -101,7 +99,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.QWEN_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
             }
             AiTtsProvider.DOUBAO -> {
@@ -115,7 +112,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.DOUBAO_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
                 AiSpeechDoubaoAuthFields(settings = settings, onUpdateSettings = onUpdateSettings)
             }
@@ -130,7 +126,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.GEMINI_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
                 AppCard {
                     val models = AiGeminiTtsModel.entries
@@ -158,7 +153,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.MINIMAX_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
                 AppCard {
                     val models = AiMiniMaxTtsModel.entries
@@ -186,7 +180,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.MIMO_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
             }
             AiTtsProvider.DEEPSEEK -> {
@@ -200,7 +193,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     field = AiSpeechCredentialField.DEEPSEEK_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                    onClear = onClearCredential,
                 )
             }
             AiTtsProvider.NONE, AiTtsProvider.SYSTEM -> Unit
@@ -405,7 +397,6 @@ private fun AiSpeechSynthesisSectionsPreview() {
                     credentials = PreviewSynthesisCredentials,
                     onUpdateSettings = {},
                     onUpdateCredential = { _, _ -> },
-                    onClearCredential = {},
                 )
             }
             item {

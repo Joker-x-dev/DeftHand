@@ -37,7 +37,6 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * @param credentials 语音凭据
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @author Joker.X
  */
 @Composable
@@ -46,7 +45,6 @@ internal fun AiSpeechRecognitionSection(
     credentials: AiSpeechCredentials,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
-    onClearCredential: (AiSpeechCredentialField) -> Unit,
 ) {
     val providers = AiAsrProvider.entries
     val providerLabels = asrProviderItems()
@@ -87,7 +85,6 @@ internal fun AiSpeechRecognitionSection(
             credentials = credentials,
             onUpdateSettings = onUpdateSettings,
             onUpdateCredential = onUpdateCredential,
-            onClearCredential = onClearCredential,
         )
         AppCard {
             AppListGroup {
@@ -150,7 +147,6 @@ internal fun AiSpeechRecognitionSection(
  * @param credentials 语音凭据
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @author Joker.X
  */
 @Composable
@@ -159,7 +155,6 @@ private fun AiSpeechRecognitionProviderFields(
     credentials: AiSpeechCredentials,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
-    onClearCredential: (AiSpeechCredentialField) -> Unit,
 ) {
     when (settings.asrProvider) {
         AiAsrProvider.SYSTEM -> Unit
@@ -180,7 +175,6 @@ private fun AiSpeechRecognitionProviderFields(
                 field = AiSpeechCredentialField.QWEN_ASR,
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
-                onClear = onClearCredential,
             )
         }
         AiAsrProvider.DOUBAO -> {
@@ -192,7 +186,6 @@ private fun AiSpeechRecognitionProviderFields(
                 field = AiSpeechCredentialField.DOUBAO_ASR,
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
-                onClear = onClearCredential,
             )
             AiSpeechDoubaoAuthFields(
                 settings = settings,
@@ -222,7 +215,6 @@ private fun AiSpeechRecognitionProviderFields(
                 field = AiSpeechCredentialField.MIMO_ASR,
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
-                onClear = onClearCredential,
             )
         }
         AiAsrProvider.DEEPSEEK -> {
@@ -234,7 +226,6 @@ private fun AiSpeechRecognitionProviderFields(
                 field = AiSpeechCredentialField.DEEPSEEK_ASR,
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
-                onClear = onClearCredential,
             )
         }
     }
@@ -368,7 +359,6 @@ private fun AiSpeechRecognitionSectionPreview() {
                     credentials = PreviewSpeechCredentials,
                     onUpdateSettings = {},
                     onUpdateCredential = { _, _ -> },
-                    onClearCredential = {},
                 )
             }
         }

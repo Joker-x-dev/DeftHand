@@ -31,6 +31,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhas
  * @param recording 是否处于录音形态
  * @param voiceEnabled 语音输入是否可用
  * @param recognitionText 识别中的实时文本
+ * @param recognitionLevel 识别中的归一化输入音量
  * @param attachments 待发送附件
  * @param modelMenuExpanded 模型选择菜单是否展开
  * @author Joker.X
@@ -43,6 +44,7 @@ internal data class AiComposerInputState(
     val recognitionText: String,
     val attachments: List<AiComposerAttachment>,
     val modelMenuExpanded: Boolean,
+    val recognitionLevel: Float = 0f,
 )
 
 /**
@@ -125,6 +127,7 @@ internal fun AiComposerContent(
             expanded = expanded,
             recording = inputState.recording,
             recognitionText = inputState.recognitionText,
+            recognitionLevel = inputState.recognitionLevel,
             attachments = inputState.attachments,
             voiceEnabled = inputState.voiceEnabled,
             hasContent = hasContent,

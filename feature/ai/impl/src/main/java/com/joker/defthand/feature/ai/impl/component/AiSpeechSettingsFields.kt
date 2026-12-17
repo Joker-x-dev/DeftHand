@@ -2,7 +2,6 @@ package com.joker.defthand.feature.ai.impl.component
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,8 +16,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
@@ -85,13 +82,12 @@ internal fun AiSpeechInputField(
 /**
  * 密钥字段。
  *
- * 已保存的密钥默认遮蔽，由卡片自带的密码显隐切换明文；下方说明密钥只保存在本机，
- * 并提供清除入口，便于更换服务商后立刻失效旧密钥。
+ * 与服务地址等字段复用同一套卡片式输入外观；已保存的密钥默认以密码圆点展示，
+ * 通过内置尾部图标切换明文，空值即表示未配置，不再额外提供重复的清除操作。
  *
  * @param field 凭据字段
  * @param credentials 语音凭据
  * @param onValueChange 凭据变化回调
- * @param onClear 清除回调
  * @author Joker.X
  */
 @Composable
@@ -99,7 +95,6 @@ internal fun AiSpeechSecretField(
     field: AiSpeechCredentialField,
     credentials: AiSpeechCredentials,
     onValueChange: (AiSpeechCredentialField, String) -> Unit,
-    onClear: (AiSpeechCredentialField) -> Unit,
 ) {
     val value = credentials.value(field)
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
@@ -109,30 +104,22 @@ internal fun AiSpeechSecretField(
             title = stringResource(AiImplRes.string.ai_speech_api_key),
             showClearButton = true,
             showPasswordToggle = true,
+            initialPasswordVisible = false,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
-        // 凭据状态行：说明密钥只保存在本机，并给出清除入口。
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalMedium)) {
-            AppText(
-                text = stringResource(
-                    if (value.isBlank()) {
-                        AiImplRes.string.ai_speech_key_missing
-                    } else {
-                        AiImplRes.string.ai_speech_key_configured
-                    },
-                ),
-                level = AppTextLevel.LABEL,
-                color = AppColors.onSurfaceSecondary,
-                modifier = Modifier.padding(start = SpaceHorizontalMedium),
-            )
-            if (value.isNotBlank()) {
-                AppTextButton(
-                    text = stringResource(AiImplRes.string.ai_speech_key_clear),
-                    onClick = { onClear(field) },
-                    tone = AppTextButtonTone.FILLED,
-                )
-            }
-        }
+        // 凭据状态行：仅说明密钥保存在本机或尚未配置，不重复提供输入框已有的清除操作。
+        AppText(
+            text = stringResource(
+                if (value.isBlank()) {
+                    AiImplRes.string.ai_speech_key_missing
+                } else {
+                    AiImplRes.string.ai_speech_key_configured
+                },
+            ),
+            level = AppTextLevel.LABEL,
+            color = AppColors.onSurfaceSecondary,
+            modifier = Modifier.padding(start = SpaceHorizontalMedium),
+        )
     }
 }
 
@@ -213,7 +200,6 @@ private fun AiSpeechSettingsFieldsPreview() {
                 field = AiSpeechCredentialField.QWEN_TTS,
                 credentials = PreviewSpeechFieldsCredentials,
                 onValueChange = { _, _ -> },
-                onClear = {},
             )
             AiSpeechBaseUrlField(value = PreviewSpeechBaseUrl, onValueChange = {})
             AiSpeechDropdown(

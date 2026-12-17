@@ -114,8 +114,12 @@ internal fun AiComposer(
     val recognitionState by speechInput.state.collectAsState()
     // 开始识别前的输入文本，识别结果追加在它之后。
     var voiceBase by remember { mutableStateOf("") }
+    // 语音启动等待设置水合期间阻止重复受理。
+    var voiceStarting by remember { mutableStateOf(false) }
     // 识别中的实时文本，录音形态下展示给用户确认。
     val recognitionText = recognitionState.partialText
+    // 录音波形的归一化音量，只跟随识别状态中的真实采样结果。
+    val recognitionLevel = (recognitionState as? AiRecognitionState.Listening)?.level ?: 0f
     // 识别失败提示文案，状态变化时弹出一次。
     val recognitionErrorText = (recognitionState as? AiRecognitionState.Error)?.failure?.message()
     // 开始语音识别：先确认麦克风权限，授权后进入录音形态。
@@ -123,9 +127,22 @@ internal fun AiComposer(
         val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         val begin = {
-            voiceBase = task
-            speechInput.start()
-            recording = true
+            if (!voiceStarting) {
+                voiceStarting = true
+                voiceBase = task
+                scope.launch {
+                    try {
+                        if (speechInput.start()) {
+                            recording = true
+                        } else {
+                            // 预检失败时由错误状态收集弹出一次提示，不进入录音形态。
+                            recording = false
+                        }
+                    } finally {
+                        voiceStarting = false
+                    }
+                }
+            }
         }
         if (granted) {
             begin()
@@ -161,6 +178,8 @@ internal fun AiComposer(
     }
     LaunchedEffect(recognitionErrorText) {
         if (recognitionErrorText != null) {
+            // 识别失败立即退出录音形态，避免残留取消/停止控件并触发重复提示。
+            recording = false
             AppSnackbar.show(recognitionErrorText)
             speechInput.dismiss()
         }
@@ -178,6 +197,7 @@ internal fun AiComposer(
             recording = recording,
             voiceEnabled = recognitionEnabled,
             recognitionText = recognitionText,
+            recognitionLevel = recognitionLevel,
             attachments = attachments,
             modelMenuExpanded = modelMenuExpanded,
         ),

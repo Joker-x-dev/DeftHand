@@ -22,10 +22,10 @@ internal fun AiSpeechFailure.message(): String = when (code) {
     } else {
         stringResource(AiImplRes.string.ai_speech_error_missing_key_tts, providerName())
     }
-    AiSpeechErrorCode.CONFIGURATION -> if (detail == "no_provider") {
-        stringResource(AiImplRes.string.ai_speech_error_no_provider)
-    } else {
-        stringResource(AiImplRes.string.ai_speech_error_configuration)
+    AiSpeechErrorCode.CONFIGURATION -> when (detail) {
+        "no_provider" -> stringResource(AiImplRes.string.ai_speech_error_no_provider)
+        "system_9_service_permission" -> stringResource(AiImplRes.string.ai_speech_error_system_unavailable)
+        else -> stringResource(AiImplRes.string.ai_speech_error_configuration)
     }
     AiSpeechErrorCode.PERMISSION -> stringResource(AiImplRes.string.ai_speech_error_permission)
     AiSpeechErrorCode.AUDIO -> stringResource(AiImplRes.string.ai_speech_error_audio)

@@ -56,6 +56,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhas
  * @param expanded 是否展开
  * @param recording 是否录音中
  * @param recognitionText 识别中的实时文本
+ * @param recognitionLevel 识别中的归一化音量
  * @param attachments 待发送附件
  * @param voiceEnabled 语音输入是否可用
  * @param hasContent 是否已有可发送内容
@@ -80,6 +81,7 @@ internal fun ComposerEditingBar(
     expanded: Boolean,
     recording: Boolean,
     recognitionText: String,
+    recognitionLevel: Float = 0f,
     attachments: List<AiComposerAttachment>,
     voiceEnabled: Boolean,
     hasContent: Boolean,
@@ -136,7 +138,7 @@ internal fun ComposerEditingBar(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (recording) {
-                    ComposerRecordingBar(partialText = recognitionText)
+                    ComposerRecordingBar(partialText = recognitionText, level = recognitionLevel)
                 } else {
                     Box(
                         modifier = Modifier
@@ -307,6 +309,7 @@ private fun ComposerEditingBarSample(
     task: String,
     hasContent: Boolean,
     recognitionText: String = "",
+    recognitionLevel: Float = 0f,
     runControls: AiRunControls,
 ) {
     ComposerCardSurface(
@@ -318,6 +321,7 @@ private fun ComposerEditingBarSample(
             expanded = expanded,
             recording = recording,
             recognitionText = recognitionText,
+            recognitionLevel = recognitionLevel,
             attachments = emptyList(),
             voiceEnabled = true,
             hasContent = hasContent,
@@ -401,6 +405,7 @@ private fun ComposerEditingBarPreview() {
                 task = "",
                 hasContent = false,
                 recognitionText = "帮我打开抖音搜索原神",
+                recognitionLevel = 0.55f,
                 runControls = AiRunControls(),
             )
         }

@@ -157,7 +157,6 @@
     <string name="ai_speech_api_key">API key</string>
     <string name="ai_speech_key_missing">Not configured</string>
     <string name="ai_speech_key_configured">Key saved on this device</string>
-    <string name="ai_speech_key_clear">Clear</string>
     <string name="ai_speech_model">Model</string>
     <string name="ai_speech_voice">Voice</string>
     <string name="ai_speech_style">Reading style</string>
@@ -339,4 +338,5 @@
     <string name="ai_debug_tool_name">Tool</string>
     <string name="ai_debug_tool_args">Arguments</string>
     <string name="ai_debug_tool_result">Result</string>
+    <string name="ai_speech_error_system_unavailable">The system speech service is unavailable. Switch the speech recognition provider in Speech settings.</string>
 </resources>

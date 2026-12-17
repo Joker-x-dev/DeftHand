@@ -1,11 +1,10 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import android.content.ComponentName
+import android.content.pm.ApplicationInfo
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -44,6 +43,48 @@ internal class AiSystemAsrClient @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
 
+    /** 当前进程内是否已确认系统识别服务不可用。 */
+    @Volatile private var knownUnavailable = false
+
+    /**
+     * 检查当前设备是否具备可用的系统识别服务。
+     *
+     * @return 存在可绑定系统服务或端侧识别时返回 true
+     */
+    fun isAvailable(): Boolean {
+        if (knownUnavailable) return false
+        val app = context.applicationContext
+        val configured = Settings.Secure.getString(
+            app.contentResolver,
+            VOICE_RECOGNITION_SERVICE,
+        )?.let(ComponentName::unflattenFromString)
+        if (configured != null && isRecognitionService(app, configured)) return true
+        val component = resolveRecognitionService(app)
+        if (component != null && hasStandardBindPermission(app, component)) return true
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
+    }
+
+    /**
+     * 检查识别服务是否声明标准系统绑定权限。
+     *
+     * OEM 自带的自定义识别服务可能在绑定后无法录音，不作为可用系统识别能力。
+     *
+     * @param context 应用上下文
+     * @param component 识别服务组件
+     * @return 使用标准 BIND_SPEECH_RECOGNITION_SERVICE 权限时为 true
+     */
+    private fun hasStandardBindPermission(context: Context, component: ComponentName): Boolean =
+        runCatching {
+            context.packageManager.getServiceInfo(component, 0).permission ==
+                "android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
+        }.getOrDefault(false)
+
+    /** 标记系统识别服务在当前进程内不可用，供后续启动前拦截。 */
+    fun markUnavailable() {
+        knownUnavailable = true
+    }
+
     /**
      * 执行一次识别。
      *
@@ -81,13 +122,16 @@ internal class AiSystemAsrClient @Inject constructor(
     /**
      * 创建系统识别器。
      *
+     * 优先使用系统默认识别服务，其次在可用时使用端侧识别；不遍历已安装服务，
+     * 避免把其他应用开放的识别服务误当成系统服务绑定。
+     *
      * @param context 应用上下文
      * @return 识别器，设备没有可用识别服务时为 null
-     * @author Joker.X
      */
     private fun createRecognizer(context: Context): SpeechRecognizer? {
         val app = context.applicationContext
-        resolveExternalService(app)?.let { component ->
+        val component = resolveRecognitionService(app)
+        if (component != null) {
             return SpeechRecognizer.createSpeechRecognizer(app, component)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -99,66 +143,55 @@ internal class AiSystemAsrClient @Inject constructor(
     }
 
     /**
-     * 解析系统配置或已安装的外部识别服务。
+     * 解析系统默认识别服务。
+     *
+     * 优先采用系统明确配置的服务；否则取系统解析出的默认识别服务（isDefault），
+     * 再回退到系统应用提供的识别服务，避免误选其他应用自行注册的服务。
      *
      * @param context 应用上下文
-     * @return 外部识别服务组件，没有时为 null
-     * @author Joker.X
+     * @return 识别服务组件，没有可用服务时为 null
      */
-    private fun resolveExternalService(context: Context): ComponentName? {
+    private fun resolveRecognitionService(context: Context): ComponentName? {
+        val intent = Intent(RecognitionService.SERVICE_INTERFACE)
         val configured = Settings.Secure.getString(
             context.contentResolver,
             VOICE_RECOGNITION_SERVICE,
         )?.let(ComponentName::unflattenFromString)
+        if (configured != null && isRecognitionService(context, configured)) {
+            return configured
+        }
         @Suppress("DEPRECATION")
-        val services = context.packageManager.queryIntentServices(
-            Intent(RecognitionService.SERVICE_INTERFACE),
-            PackageManager.MATCH_ALL,
-        )
-        return selectExternalService(services, context.packageName, configured)
+        val services = context.packageManager.queryIntentServices(intent, PackageManager.MATCH_ALL)
+        val resolved = context.packageManager.resolveService(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        val selected = resolved
+            ?: services.firstOrNull { it.isDefault }
+            ?: services.firstOrNull { info ->
+                val appInfo = info.serviceInfo?.applicationInfo
+                appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            }
+        val info = selected?.serviceInfo ?: return null
+        if (!info.exported || !info.enabled || info.applicationInfo?.enabled == false) return null
+        return ComponentName(info.packageName, info.name)
     }
 
     /**
-     * 从查询结果中选出可用的外部识别服务。
+     * 检查指定组件是否为可用的系统识别服务。
      *
-     * @param services 查询结果
-     * @param ownPackage 当前应用包名
-     * @param configured 系统配置的服务组件
-     * @return 识别服务组件，没有时为 null
-     * @author Joker.X
+     * @param context 应用上下文
+     * @param component 系统配置的识别服务组件
+     * @return 服务可解析时为 true
      */
-    private fun selectExternalService(
-        services: List<ResolveInfo>,
-        ownPackage: String,
-        configured: ComponentName?,
-    ): ComponentName? = services
-        .asSequence()
-        .mapNotNull { it.serviceInfo }
-        .filter {
-            it.packageName != ownPackage && it.exported && it.enabled &&
-                it.applicationInfo?.enabled != false
-        }
-        .filter {
-            val component = ComponentName(it.packageName, it.name)
-            component == configured || it.permission == BIND_SPEECH_RECOGNITION
-        }
-        .sortedWith(
-            compareByDescending<android.content.pm.ServiceInfo> {
-                ComponentName(it.packageName, it.name) == configured
-            }.thenByDescending {
-                (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
-            },
-        )
-        .map { ComponentName(it.packageName, it.name) }
-        .firstOrNull()
+    private fun isRecognitionService(context: Context, component: ComponentName): Boolean {
+        val intent = Intent(RecognitionService.SERVICE_INTERFACE).setComponent(component)
+        return runCatching {
+            context.packageManager.resolveService(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
+        }.getOrDefault(false)
+    }
 
     private companion object {
 
         /** 系统识别服务配置键。 */
         const val VOICE_RECOGNITION_SERVICE = "voice_recognition_service"
-
-        /** 识别服务绑定权限。 */
-        const val BIND_SPEECH_RECOGNITION = "android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
     }
 }
 
@@ -326,7 +359,8 @@ private class SystemAsrSession(
         SpeechRecognizer.ERROR_AUDIO ->
             AiSpeechFailure(AiSpeechErrorCode.AUDIO, asrProvider = AiAsrProvider.SYSTEM, detail = "system_$error")
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-            AiSpeechFailure(AiSpeechErrorCode.PERMISSION, asrProvider = AiAsrProvider.SYSTEM, detail = "system_$error")
+            // 调用前已由输入栏校验自身录音权限；系统服务返回 9 多为系统识别服务自身不可用。
+            AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, asrProvider = AiAsrProvider.SYSTEM, detail = "system_9_service_permission")
         else -> AiSpeechFailure(AiSpeechErrorCode.SERVER, asrProvider = AiAsrProvider.SYSTEM, detail = "system_$error")
     }
 }

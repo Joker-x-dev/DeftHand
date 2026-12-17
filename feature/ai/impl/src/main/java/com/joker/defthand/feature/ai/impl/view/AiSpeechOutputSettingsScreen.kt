@@ -65,7 +65,6 @@ internal fun AiSpeechOutputSettingsRoute(
         onRetry = viewModel::onRetry,
         onUpdateSettings = viewModel::updateSettings,
         onUpdateCredential = viewModel::updateCredential,
-        onClearCredential = viewModel::clearCredential,
         onPreview = viewModel::preview,
         onStopPreview = viewModel::stopPreview,
     )
@@ -84,7 +83,6 @@ internal fun AiSpeechOutputSettingsRoute(
  * @param onRetry 读取失败后的重试回调
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @param onPreview 开始试听回调
  * @param onStopPreview 停止试听回调
  * @author Joker.X
@@ -99,7 +97,6 @@ internal fun AiSpeechOutputSettingsScreen(
     onRetry: () -> Unit = {},
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit = {},
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit = { _, _ -> },
-    onClearCredential: (AiSpeechCredentialField) -> Unit = {},
     onPreview: (String) -> Unit = {},
     onStopPreview: () -> Unit = {},
 ) {
@@ -119,7 +116,6 @@ internal fun AiSpeechOutputSettingsScreen(
                 previewFailure = previewFailure,
                 onUpdateSettings = onUpdateSettings,
                 onUpdateCredential = onUpdateCredential,
-                onClearCredential = onClearCredential,
                 onPreview = onPreview,
                 onStopPreview = onStopPreview,
             )
@@ -140,7 +136,6 @@ internal fun AiSpeechOutputSettingsScreen(
  * @param previewFailure 试听失败
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @param onPreview 开始试听回调
  * @param onStopPreview 停止试听回调
  * @author Joker.X
@@ -154,7 +149,6 @@ private fun AiSpeechOutputSettingsContent(
     previewFailure: AiSpeechFailure?,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
-    onClearCredential: (AiSpeechCredentialField) -> Unit,
     onPreview: (String) -> Unit,
     onStopPreview: () -> Unit,
 ) {
@@ -184,7 +178,6 @@ private fun AiSpeechOutputSettingsContent(
                         credentials = credentials,
                         onUpdateSettings = onUpdateSettings,
                         onUpdateCredential = onUpdateCredential,
-                        onClearCredential = onClearCredential,
                     )
                 }
             }

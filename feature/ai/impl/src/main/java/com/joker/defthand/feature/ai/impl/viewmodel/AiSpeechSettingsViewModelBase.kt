@@ -68,15 +68,6 @@ internal abstract class AiSpeechSettingsViewModelBase(
         credentialsState.update(field, value)
     }
 
-    /**
-     * 清空单个凭据字段。
-     *
-     * @param field 凭据字段
-     * @author Joker.X
-     */
-    fun clearCredential(field: AiSpeechCredentialField) {
-        credentialsState.clear(field)
-    }
 
     /** 读取持久化设置并进入对应页面阶段。 */
     private fun loadSettings() {

@@ -33,13 +33,31 @@ internal sealed interface AiRecognitionState {
 }
 
 /**
+ * 语音识别会话归属。
+ *
+ * 输入栏与悬浮球共用同一个识别控制器，事件按归属分发，避免一方的识别结果被另一方消费。
+ */
+internal enum class AiSpeechOwner {
+    /** 对话输入栏。 */
+    CHAT,
+
+    /** 悬浮球按住说话。 */
+    FLOATING_BALL,
+}
+
+/**
  * 识别结果。
  *
  * @param text 最终文本
  * @param autoSend 是否由停顿判定触发，需要自动发送
+ * @param owner 发起本次识别的入口
  * @author Joker.X
  */
-internal data class AiRecognitionOutcome(val text: String, val autoSend: Boolean)
+internal data class AiRecognitionOutcome(
+    val text: String,
+    val autoSend: Boolean,
+    val owner: AiSpeechOwner = AiSpeechOwner.CHAT,
+)
 
 /**
  * 读取状态中的实时文本。

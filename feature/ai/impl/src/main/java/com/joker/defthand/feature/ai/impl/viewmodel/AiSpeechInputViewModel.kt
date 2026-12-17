@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionOutcome
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
+import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechOwner
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechRecognitionController
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,7 +12,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -30,19 +34,29 @@ internal class AiSpeechInputViewModel @Inject constructor(
     settingsState: AiSpeechSettingsState,
 ) : BaseViewModel() {
 
-    /** 识别运行状态。 */
-    val state: StateFlow<AiRecognitionState> = controller.state
+    /** 识别运行状态：悬浮球发起的会话对输入栏表现为空闲，避免串写输入框。 */
+    val state: StateFlow<AiRecognitionState> = combine(controller.state, controller.activeOwner) { state, owner ->
+        if (owner == AiSpeechOwner.CHAT) state else AiRecognitionState.Idle
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AiRecognitionState.Idle)
 
-    /** 识别最终结果。 */
+    /** 识别最终结果：只转发输入栏发起的会话结果。 */
     val outcomes: SharedFlow<AiRecognitionOutcome> = controller.outcomes
+        .filter { outcome -> outcome.owner == AiSpeechOwner.CHAT }
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 0)
 
     /** 语音识别是否启用。 */
     val enabled: StateFlow<Boolean> = settingsState.settings
         .map { settings -> settings.recognitionEnabled }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** 开始识别。 */
-    fun start() = controller.start()
+    /**
+     * 开始识别。
+     *
+     * 等待设置与凭据完成首次水合后校验并开始采集。
+     *
+     * @return 校验通过并开始采集时为 true
+     */
+    suspend fun start(): Boolean = controller.start()
 
     /** 结束识别并等待最终结果。 */
     fun stop() = controller.stop()
@@ -51,5 +65,5 @@ internal class AiSpeechInputViewModel @Inject constructor(
     fun cancel() = controller.cancel()
 
     /** 关闭失败提示。 */
-    fun dismiss() = controller.cancel()
+    fun dismiss() = controller.dismissError()
 }

@@ -50,9 +50,9 @@ data class AiSpeechSettings(
     val minimax: AiMiniMaxSpeechConfig = AiMiniMaxSpeechConfig(),
     val mimo: AiMimoSpeechConfig = AiMimoSpeechConfig(),
     val deepseek: AiDeepSeekSpeechConfig = AiDeepSeekSpeechConfig(),
-    val autoSendOnPause: Boolean = true,
+    val autoSendOnPause: Boolean = false,
     val autoSendSilenceMs: Int = DEFAULT_AUTO_SEND_SILENCE_MS,
-    val refineTranscript: Boolean = false,
+    val refineTranscript: Boolean = true,
 ) {
 
     /**

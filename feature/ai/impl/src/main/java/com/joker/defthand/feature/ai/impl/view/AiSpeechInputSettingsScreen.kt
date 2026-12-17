@@ -50,7 +50,6 @@ internal fun AiSpeechInputSettingsRoute(
         onRetry = viewModel::onRetry,
         onUpdateSettings = viewModel::updateSettings,
         onUpdateCredential = viewModel::updateCredential,
-        onClearCredential = viewModel::clearCredential,
     )
 }
 
@@ -65,7 +64,6 @@ internal fun AiSpeechInputSettingsRoute(
  * @param onRetry 读取失败后的重试回调
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @author Joker.X
  */
 @Composable
@@ -76,7 +74,6 @@ internal fun AiSpeechInputSettingsScreen(
     onRetry: () -> Unit = {},
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit = {},
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit = { _, _ -> },
-    onClearCredential: (AiSpeechCredentialField) -> Unit = {},
 ) {
     AppScaffold(
         titleText = stringResource(AiImplRes.string.ai_speech_input_title),
@@ -92,7 +89,6 @@ internal fun AiSpeechInputSettingsScreen(
                 credentials = credentials,
                 onUpdateSettings = onUpdateSettings,
                 onUpdateCredential = onUpdateCredential,
-                onClearCredential = onClearCredential,
             )
         }
     }
@@ -108,7 +104,6 @@ internal fun AiSpeechInputSettingsScreen(
  * @param credentials 语音凭据
  * @param onUpdateSettings 设置变化回调
  * @param onUpdateCredential 凭据变化回调
- * @param onClearCredential 凭据清除回调
  * @author Joker.X
  */
 @Composable
@@ -118,7 +113,6 @@ private fun AiSpeechInputSettingsContent(
     credentials: AiSpeechCredentials,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
-    onClearCredential: (AiSpeechCredentialField) -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         item(key = "speech-input-recognition-heading") {
@@ -134,7 +128,6 @@ private fun AiSpeechInputSettingsContent(
                 credentials = credentials,
                 onUpdateSettings = onUpdateSettings,
                 onUpdateCredential = onUpdateCredential,
-                onClearCredential = onClearCredential,
             )
         }
     }
@@ -156,7 +149,6 @@ private fun AiSpeechInputSettingsScreenPreview() {
             settings = AiSpeechSettings(
                 recognitionEnabled = true,
                 asrProvider = AiAsrProvider.SYSTEM,
-                autoSendOnPause = true,
             ),
         )
     }
@@ -178,7 +170,7 @@ private fun AiSpeechInputSettingsScreenPreviewDark() {
             settings = AiSpeechSettings(
                 recognitionEnabled = true,
                 asrProvider = AiAsrProvider.QWEN_REALTIME,
-                autoSendOnPause = false,
+                autoSendOnPause = true,
             ),
             credentials = AiSpeechCredentials(qwenAsr = PreviewSpeechSecret),
         )
