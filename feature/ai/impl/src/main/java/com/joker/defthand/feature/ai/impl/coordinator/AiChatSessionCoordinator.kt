@@ -56,9 +56,6 @@ internal class AiChatSessionCoordinator(
     /** 上一次收集到的运行阶段，用于识别新一轮运行的开始。 */
     private var previousPhase = AgentRunPhase.IDLE
 
-    /** 本轮用户消息携带的图片 data URL，供运行快照映射使用。 */
-    internal var runUserImages: List<String> = emptyList()
-
     /** 提交中标记：历史读取与运行启动在协程内完成，阻止同一帧重复提交。 */
     internal var sending = false
 
@@ -141,7 +138,7 @@ internal class AiChatSessionCoordinator(
                     snapshot = snapshot,
                     runToken = runToken,
                     turnOffset = turnOffset,
-                    userImages = runUserImages,
+                    userImages = snapshot.userImages,
                 )
             }
             // 仅在本轮运行从非终态进入完成时触发自动朗读，页面重新打开不会重播历史回复。
@@ -172,7 +169,6 @@ internal class AiChatSessionCoordinator(
             draftInternal.value = ""
             chatController.finish()
             currentEntries.value = emptyList()
-            runUserImages = emptyList()
             previousPhase = AgentRunPhase.IDLE
             // 推荐属于上一次运行，切换会话后必须丢弃。
             onSwitched()

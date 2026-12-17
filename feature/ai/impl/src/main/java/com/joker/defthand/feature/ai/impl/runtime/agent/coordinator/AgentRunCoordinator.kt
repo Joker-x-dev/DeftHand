@@ -77,7 +77,11 @@ internal class AgentRunCoordinator @Inject constructor(
             val request = factory.create(control, control)
             val scope = CoroutineScope(SupervisorJob() + RUN_DISPATCHER)
             // 起始快照立即清空上一次运行的数据，事件到达前页面即可切换为运行态
-            _snapshot.value = _snapshot.value.launching(request.prompt, request.compactOnly)
+            _snapshot.value = _snapshot.value.launching(
+                prompt = request.prompt,
+                isCompactRun = request.compactOnly,
+                userImages = request.displayImages,
+            )
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 observe(request, control, scope)
             }

@@ -576,6 +576,7 @@ internal class AgentToolBatchRunner(
             title = title,
             detail = detail,
             round = state.round,
+            runId = state.runId,
         )
     }
 

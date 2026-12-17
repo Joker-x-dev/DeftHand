@@ -45,6 +45,7 @@ internal class AgentModelRetry(
      * @param onEvent Agent 事件回调
      * @param onProviderEvent Provider 流式事件回调，携带事件所属轮次
      * @param discardAttemptReasoning 丢弃失败尝试思考内容的回调
+     * @param debugRunId 本次运行的唯一调试标识，仅供同一次运行的调试记录归并
      * @return 成功请求的结果
      * @throws AgentModelFailure 重试预算耗尽或错误不可重试时
      * @author Joker.X
@@ -57,6 +58,7 @@ internal class AgentModelRetry(
         onEvent: (AgentEvent) -> Unit,
         onProviderEvent: (Int, ProviderEvent) -> Unit,
         discardAttemptReasoning: () -> Unit,
+        debugRunId: String = "",
     ): Result {
         var round = initialRound
         var retries = 0
@@ -69,6 +71,7 @@ internal class AgentModelRetry(
                     title = "第 " + round + " 轮请求",
                     detail = AgentDebugPayloads.request(request, round),
                     round = round,
+                    runId = debugRunId,
                 )
             }
             onEvent(AgentEvent.RoundStarted(round, request.messages.size))
@@ -91,6 +94,7 @@ internal class AgentModelRetry(
                         title = "第 " + round + " 轮响应",
                         detail = AgentDebugPayloads.response(request, round, response),
                         round = round,
+                        runId = debugRunId,
                     )
                 }
                 return Result(round, response)
@@ -116,6 +120,7 @@ internal class AgentModelRetry(
                         title = "第 " + round + " 轮请求失败",
                         detail = detail,
                         round = round,
+                        runId = debugRunId,
                     )
                 }
                 if (classified == null) throw failure

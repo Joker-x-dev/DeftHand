@@ -151,6 +151,7 @@ internal class AgentLoop(
             sessionId = sessionId,
             provider = provider,
             emit = emit,
+            runId = operationId,
         )
         applyToolExposure(
             state = state,
@@ -225,6 +226,7 @@ internal class AgentLoop(
                         tools = state.tools,
                         sessionId = sessionId,
                     ),
+                    debugRunId = operationId,
                     provider = provider,
                     runControl = control,
                     onEvent = emit,
@@ -502,6 +504,7 @@ internal class AgentLoop(
                 cause = cause,
             ),
             round = state.round,
+            runId = state.runId,
         )
     }
 

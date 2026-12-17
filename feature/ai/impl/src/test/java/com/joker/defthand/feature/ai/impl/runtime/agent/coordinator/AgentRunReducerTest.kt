@@ -363,6 +363,29 @@ class AgentRunReducerTest {
         assertNull(next.error)
     }
 
+    /** 新一轮起始快照不继承上一轮用户消息的展示图片。 */
+    @Test
+    fun launchingDoesNotInheritPreviousRunImages() {
+        val first = AgentRunSnapshot().launching(
+            prompt = "查看截图",
+            userImages = listOf("data:image/jpeg;base64,first"),
+        )
+        val second = first.launching("继续描述")
+
+        assertEquals(listOf("data:image/jpeg;base64,first"), first.userImages)
+        assertTrue(second.userImages.isEmpty())
+    }
+
+    /** 模型启动事件保留本轮起始快照带来的展示图片。 */
+    @Test
+    fun runStartedKeepsLaunchingImages() {
+        val snapshot = AgentRunSnapshot()
+            .launching("查看截图", userImages = listOf("data:image/png;base64,second"))
+            .reduce(runStartedEvent())
+
+        assertEquals(listOf("data:image/png;base64,second"), snapshot.userImages)
+    }
+
     @Test
     fun launchingWithBlankPromptKeepsMessageListEmpty() {
         assertTrue(startedSnapshot().launching("   ").messages.isEmpty())

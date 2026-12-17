@@ -24,6 +24,7 @@ import kotlinx.serialization.json.buildJsonArray
  * @param sessionId Provider 会话标识
  * @param provider 协议客户端
  * @param emit 事件推送入口
+ * @param runId 本次运行的唯一调试标识
  * @author Joker.X
  */
 internal class AgentRunState(
@@ -32,6 +33,7 @@ internal class AgentRunState(
     val sessionId: String,
     val provider: AgentProviderClient,
     val emit: (AgentEvent) -> Unit,
+    val runId: String = "",
 ) {
 
     /** 运行控制入口。 */

@@ -10,15 +10,18 @@ import com.joker.defthand.feature.ai.api.model.agent.ModelResponse
  *
  * @param prompt 用户请求正文
  * @param isCompactRun 是否为纯压缩运行
+ * @param userImages 本轮用户消息展示用的图片 data URL
  * @return 起始快照
  * @author Joker.X
  */
 internal fun AgentRunSnapshot.launching(
     prompt: String,
     isCompactRun: Boolean = false,
+    userImages: List<String> = emptyList(),
 ): AgentRunSnapshot = AgentRunSnapshot(
     phase = AgentRunPhase.RUNNING,
     isCompactRun = isCompactRun,
+    userImages = userImages,
     messages = if (prompt.isBlank()) emptyList() else listOf(AgentRunMessage.User(prompt)),
 )
 

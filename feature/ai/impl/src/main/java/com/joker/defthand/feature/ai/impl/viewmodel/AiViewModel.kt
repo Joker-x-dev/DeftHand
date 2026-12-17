@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import com.joker.defthand.feature.ai.impl.coordinator.AiAgentChatController
 import com.joker.defthand.feature.ai.impl.coordinator.AiChatSessionCoordinator
 import com.joker.defthand.feature.ai.impl.coordinator.AiChatTurnCoordinator
+import com.joker.defthand.feature.ai.impl.coordinator.AiChatTurnStarter
 import com.joker.defthand.feature.ai.impl.coordinator.AiModelConfigCoordinator
 import com.joker.defthand.feature.ai.impl.coordinator.AiReplySuggestionCoordinator
 import com.joker.defthand.feature.ai.impl.coordinator.AiRunControlCoordinator
@@ -74,6 +75,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param ttsController 消息朗读控制器
  * @param replySuggestionGenerator 推荐回复生成器，运行结束后生成对话建议
  * @param replySuggestionSettingsState 推荐回复开关状态
+ * @param turnStarter 对话轮次启动器
  * @author Joker.X
  */
 @HiltViewModel
@@ -92,13 +94,14 @@ internal class AiViewModel @Inject constructor(
     private val replySuggestionSettingsState: AiReplySuggestionSettingsState,
     private val aiToolCatalogState: AiToolCatalogState,
     private val subscriptionRepository: SubscriptionRepository,
+    private val turnStarter: AiChatTurnStarter,
 ) : BaseViewModel() {
 
     /** 会话与消息状态。 */
     private val session = AiChatSessionCoordinator(viewModelScope, chatController, transcriptRecorder, imageRepository)
 
     /** 轮次提交与消息动作。 */
-    private val turns = AiChatTurnCoordinator(viewModelScope, session, chatController, transcriptRecorder)
+    private val turns = AiChatTurnCoordinator(viewModelScope, session, chatController, transcriptRecorder, turnStarter)
 
     /** 模型与配置状态。 */
     private val models = AiModelConfigCoordinator(

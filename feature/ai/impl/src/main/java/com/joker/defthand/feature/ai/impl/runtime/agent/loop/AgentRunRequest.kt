@@ -29,6 +29,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptExtens
  * @param toolExecutor 工具执行入口
  * @param runControl 运行控制入口
  * @param images 当前请求附带的图片
+ * @param displayImages 本轮用户消息展示用的图片 data URL，不受模型视觉能力限制
  * @param history 此前的会话消息
  * @param snapshot 恢复用的上下文快照
  * @param catalogOptions 工具目录开关与单工具禁用集合
@@ -51,6 +52,7 @@ internal data class AgentRunRequest(
     val toolExecutor: ToolExecutor,
     val runControl: AgentRunControl,
     val images: List<ModelImage> = emptyList(),
+    val displayImages: List<String> = emptyList(),
     val history: List<ConversationMessage> = emptyList(),
     val snapshot: AgentContextSnapshot? = null,
     val catalogOptions: AgentToolCatalogOptions = AgentToolCatalogOptions(),

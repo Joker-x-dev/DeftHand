@@ -192,8 +192,10 @@ internal class AiAgentChatController @Inject constructor(
                 catalogOptions = catalogOptions,
                 approvalPolicy = approvalPolicy(),
                 steering = steering,
-                // 无视觉能力的模型不携带图片，避免协议拒绝或把图片当成文本。
+                // 无视觉能力的模型不携带图片，避免协议拒绝或把图片当成文本；用户消息仍保留截图预览。
                 images = if (modelConfig.supportsVision) attachments.toModelImages() else emptyList(),
+                displayImages = attachments.filterIsInstance<AiComposerAttachment.Image>()
+                    .map { image -> image.dataUrl },
                 capabilitiesProvider = { capabilities(modelConfig) },
                 operationId = UUID.randomUUID().toString(),
                 sessionId = conversationId.orEmpty(),

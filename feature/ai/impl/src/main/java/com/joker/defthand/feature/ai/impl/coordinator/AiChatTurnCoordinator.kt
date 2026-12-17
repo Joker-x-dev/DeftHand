@@ -25,6 +25,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param session 对话会话协调器
  * @param chatController 对话运行接入层
  * @param transcriptRecorder 对话消息落库器
+ * @param turnStarter 对话轮次启动器
  * @author Joker.X
  */
 internal class AiChatTurnCoordinator(
@@ -32,6 +33,7 @@ internal class AiChatTurnCoordinator(
     private val session: AiChatSessionCoordinator,
     private val chatController: AiAgentChatController,
     private val transcriptRecorder: AiChatTranscriptRecorder,
+    private val turnStarter: AiChatTurnStarter,
 ) {
 
     /**
@@ -181,27 +183,27 @@ internal class AiChatTurnCoordinator(
         restoreDraftOnReject: Boolean,
     ) {
         session.sending = true
-        val conversationId = AiConversationState.currentConversationId.value
         scope.launch {
             try {
-                val history = transcriptRecorder.loadContextHistory(conversationId, text)
-                // 读库期间切换了会话：放弃本次提交，避免把内容写进另一个会话。
-                if (AiConversationState.currentConversationId.value != conversationId) {
-                    if (restoreDraftOnReject && session.draft.value.isBlank()) {
-                        session.updateDraft(text)
+                val result = turnStarter.start(
+                    text = text,
+                    attachments = attachments,
+                )
+                when (result) {
+                    AiChatTurnStartResult.STARTED -> Unit
+                    AiChatTurnStartResult.CONVERSATION_CHANGED -> {
+                        if (restoreDraftOnReject && session.draft.value.isBlank()) {
+                            session.updateDraft(text)
+                        }
                     }
-                    return@launch
+                    AiChatTurnStartResult.REJECTED -> {
+                        // 未受理时把输入还给用户，避免内容随一次失败提交丢失。
+                        if (restoreDraftOnReject && session.draft.value.isBlank()) {
+                            session.updateDraft(text)
+                        }
+                        AppSnackbar.show(AiRes.string.ai_busy_hint)
+                    }
                 }
-                // 图片随运行快照进入气泡；未受理时清空，避免沿用到下一次运行。
-                session.runUserImages = attachments.filterIsInstance<AiComposerAttachment.Image>()
-                    .map { image -> image.dataUrl }
-                if (chatController.start(text, conversationId, history, attachments)) return@launch
-                session.runUserImages = emptyList()
-                // 未受理时把输入还给用户，避免内容随一次失败提交丢失。
-                if (restoreDraftOnReject && session.draft.value.isBlank()) {
-                    session.updateDraft(text)
-                }
-                AppSnackbar.show(AiRes.string.ai_busy_hint)
             } finally {
                 session.sending = false
             }

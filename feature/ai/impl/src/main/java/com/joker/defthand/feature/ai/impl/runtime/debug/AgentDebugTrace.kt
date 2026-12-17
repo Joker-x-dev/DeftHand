@@ -53,6 +53,7 @@ internal object AgentDebugTrace {
      * @property sequence 进程内递增序号，用于界面稳定排序
      * @property timestamp 记录时间
      * @property round 所属轮次，未知时为 0
+     * @property runId 所属运行标识，空字符串表示未提供运行标识的记录
      * @property kind 记录类别
      * @property title 记录标题
      * @property detail 原始明细
@@ -62,6 +63,7 @@ internal object AgentDebugTrace {
         val sequence: Long,
         val timestamp: Long,
         val round: Int,
+        val runId: String = "",
         val kind: Kind,
         val title: String,
         val detail: String,
@@ -95,6 +97,7 @@ internal object AgentDebugTrace {
      * @param title 记录标题
      * @param detail 原始明细
      * @param round 所属轮次
+     * @param runId 所属运行标识，同一次运行的请求、响应、工具与错误记录共用一个标识
      * @author Joker.X
      */
     fun record(
@@ -103,6 +106,7 @@ internal object AgentDebugTrace {
         title: String,
         detail: String,
         round: Int = 0,
+        runId: String = "",
     ) {
         if (!available) return
         val key = conversationId?.takeIf { it.isNotBlank() } ?: return
@@ -116,6 +120,7 @@ internal object AgentDebugTrace {
                 sequence = ++sequence,
                 timestamp = System.currentTimeMillis(),
                 round = round,
+                runId = runId,
                 kind = kind,
                 title = title,
                 detail = bounded,
