@@ -191,6 +191,14 @@ data class AgentToolCatalogOptions(
     val subagentTools: Boolean = true,
     val disabledTools: Set<String> = emptySet(),
     val compactMode: Boolean = false,
+    /** 主对话是否发布定时任务管理工具；定时任务自身运行与子代理默认不发布。 */
+    val scheduledTaskManage: Boolean = false,
+    /** 定时任务无人值守运行期间是否发布自身的记事本与交付上报工具。 */
+    val scheduledTaskSelfRun: Boolean = false,
+    /** 是否发布外部 MCP 工具；无人值守任务关闭后只剩内置工具。 */
+    val mcpTools: Boolean = true,
+    /** 是否发布 GUI 与无障碍界面工具；无人值守任务默认关闭。 */
+    val guiTools: Boolean = true,
 ) {
 
     /**

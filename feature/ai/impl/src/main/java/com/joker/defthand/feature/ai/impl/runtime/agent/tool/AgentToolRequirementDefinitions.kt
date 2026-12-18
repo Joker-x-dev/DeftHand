@@ -183,6 +183,13 @@ internal object AgentToolRequirementDefinitions {
         "subagent_profile",
     )
 
+    /** 定时任务管理工具与自作用域工具，均为无 Root 要求的域内工具。 */
+    private val SCHEDULED_TOOLS = listOf(
+        "scheduled_tasks",
+        "scheduled_task_update_memo",
+        "scheduled_task_report",
+    )
+
     /** 依赖无障碍服务的工具。 */
     private val ACCESSIBILITY_TOOLS = GESTURE_TOOLS + LEGACY_TEXT_TOOLS + listOf(
         "observe_screen",
@@ -270,7 +277,7 @@ internal object AgentToolRequirementDefinitions {
             root = RootRequirement.NONE,
             names = SCREEN_TOOLS + GESTURE_TOOLS + TEXT_SYSTEM_TOOLS + LEGACY_TEXT_TOOLS +
                 DEVICE_DIRECT_TOOLS + DEVICE_READ_TOOLS + WEB_TOOLS + BROWSER_TOOLS + FILE_TOOLS +
-                PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS,
+                PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS + SCHEDULED_TOOLS,
         )
         register(
             root = RootRequirement.PARTIAL,

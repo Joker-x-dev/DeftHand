@@ -168,4 +168,28 @@ object AiRoutes {
      */
     @Serializable
     data object Debug : NavKey
+
+    /** 定时任务列表页：健康状态、快速开始模板与全部任务。 */
+    @Serializable
+    data object ScheduledTasks : NavKey
+
+    /**
+     * 定时任务编辑页。
+     *
+     * @property taskId 待编辑任务标识，空字符串表示新建
+     * @property presetId 新建时套用的模板标识，空字符串表示空白任务
+     */
+    @Serializable
+    data class ScheduledTaskEditor(
+        val taskId: String = "",
+        val presetId: String = "",
+    ) : NavKey
+
+    /**
+     * 定时任务详情页。
+     *
+     * @property taskId 任务标识
+     */
+    @Serializable
+    data class ScheduledTaskDetail(val taskId: String) : NavKey
 }

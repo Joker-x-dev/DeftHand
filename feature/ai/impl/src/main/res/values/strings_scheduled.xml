@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 定时任务通知与操作 -->
+    <string name="ai_scheduled_title">Scheduled tasks</string>
+    <string name="ai_scheduled_notification_channel_results">Scheduled task results</string>
+    <string name="ai_scheduled_notification_channel_results_desc">Completion summaries from scheduled tasks</string>
+    <string name="ai_scheduled_notification_channel_alerts">Scheduled task alerts</string>
+    <string name="ai_scheduled_notification_channel_alerts_desc">Failures, auto-pause and reminders that need your action</string>
+    <string name="ai_scheduled_notification_channel_progress">Scheduled task progress</string>
+    <string name="ai_scheduled_notification_channel_progress_desc">Ongoing progress while a scheduled task runs</string>
+    <string name="ai_scheduled_notification_completed_fallback">Execution completed</string>
+    <string name="ai_scheduled_notification_auto_disabled_title">%1$s was paused automatically</string>
+    <string name="ai_scheduled_notification_failed_title">%1$s failed</string>
+    <string name="ai_scheduled_notification_failed_fallback">The scheduled task did not finish this time</string>
+    <string name="ai_scheduled_notification_gui_ready_title">%1$s is waiting for you to unlock the device</string>
+    <string name="ai_scheduled_notification_running_text">Running the scheduled task…</string>
+    <string name="ai_scheduled_action_run_now">Run now</string>
+    <string name="ai_scheduled_action_stop">Stop</string>
+</resources>

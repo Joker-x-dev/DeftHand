@@ -41,5 +41,6 @@ internal object BootstrapModule {
         overlay: OverlayBootstrapper,
         record: RecordBootstrapper,
         ai: AiBootstrapper,
-    ): List<AppBootstrapper> = listOf(platform, network, session, rule, overlay, record, ai)
+        scheduledTasks: ScheduledTaskAppBootstrapper,
+    ): List<AppBootstrapper> = listOf(platform, network, session, rule, overlay, record, ai, scheduledTasks)
 }

@@ -11,6 +11,7 @@ import com.joker.defthand.feature.ai.api.database.dao.AiLocalModelDao
 import com.joker.defthand.feature.ai.api.database.dao.AiMessageDao
 import com.joker.defthand.feature.ai.api.database.dao.AiSettingsDao
 import com.joker.defthand.feature.ai.api.database.dao.AiStepDao
+import com.joker.defthand.feature.ai.api.database.dao.ScheduledTaskDao
 import com.joker.defthand.feature.demo.api.database.dao.DemoDao
 import com.joker.defthand.feature.rule.api.database.dao.RuleA11yEventLogDao
 import com.joker.defthand.feature.rule.api.database.dao.RuleActionLogDao
@@ -281,5 +282,17 @@ object DatabaseModule {
     @Singleton
     fun provideAiMessageDao(database: AppDatabase): AiMessageDao {
         return database.aiMessageDao()
+    }
+
+    /**
+     * 提供定时任务 DAO
+     *
+     * @param database Room 数据库
+     * @return 定时任务 DAO
+     */
+    @Provides
+    @Singleton
+    fun provideScheduledTaskDao(database: AppDatabase): ScheduledTaskDao {
+        return database.scheduledTaskDao()
     }
 }

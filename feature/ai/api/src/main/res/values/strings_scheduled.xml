@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scheduled task presets and action summaries -->
+    <string name="ai_scheduled_preset_evening_briefing_title">Evening briefing</string>
+    <string name="ai_scheduled_preset_evening_briefing_subtitle">Summarize important missed notifications, app usage and tomorrow\'s schedule</string>
+    <string name="ai_scheduled_preset_evening_briefing_name">Evening briefing</string>
+    <string name="ai_scheduled_preset_evening_briefing_prompt">Prepare a concise evening briefing for today:\n1. Review important notifications from today and pick out items I may have missed or need to follow up (ignore promotions and irrelevant system alerts);\n2. Check tomorrow\'s calendar and list key times and anything to prepare;\n3. Briefly comment on today\'s app usage distribution (when permission allows).\nKeep it readable in one screen and lead with the key points.</string>
+    <string name="ai_scheduled_preset_morning_digest_title">Weekday morning digest</string>
+    <string name="ai_scheduled_preset_morning_digest_subtitle">Combine today\'s schedule, local weather and topics of interest into a morning digest</string>
+    <string name="ai_scheduled_preset_morning_digest_name">Weekday morning digest</string>
+    <string name="ai_scheduled_preset_morning_digest_prompt">Prepare my morning digest for today:\n1. Check today\'s calendar events and reminders;\n2. Use my current location or usual city to look up today\'s weather and what to wear or bring;\n3. If long-term memory contains projects or topics I keep following, mention key progress.\nKeep the tone natural and concise, lead with the key points.</string>
+    <string name="ai_scheduled_preset_web_watcher_title">Web change radar</string>
+    <string name="ai_scheduled_preset_web_watcher_subtitle">Check a web page on a schedule and notify only when it changes</string>
+    <string name="ai_scheduled_preset_web_watcher_name">Web change radar</string>
+    <string name="ai_scheduled_preset_web_watcher_prompt">Watch a target web page for the latest updates (replace this with the URL or topic you want to track):\n- Read the current page content and compare it with the previous state stored in the task memo;\n- If there is no substantive update, call scheduled_task_report with outcome no_change to stay silent;\n- If there are new announcements, price changes or state changes, update the memo and report what changed in a brief conclusion.</string>
+    <string name="ai_scheduled_preset_weekly_review_title">Weekly phone and habits review</string>
+    <string name="ai_scheduled_preset_weekly_review_subtitle">Sunday evening review of app usage, storage and memory curation</string>
+    <string name="ai_scheduled_preset_weekly_review_name">Weekly phone review</string>
+    <string name="ai_scheduled_preset_weekly_review_prompt">Give me a lightweight review of this week:\n1. Summarize changes in app usage time and the main time-consuming apps;\n2. Check device storage and obviously large files or abnormal usage (when permission allows);\n3. Give 3 concrete next-week suggestions instead of vague ones.\nState observed facts objectively without over-speculating.</string>
+
+    <!-- Schedule descriptions -->
+    <string name="ai_scheduled_schedule_once_unset">One-time task</string>
+    <string name="ai_scheduled_schedule_daily">Every day %1$s</string>
+    <string name="ai_scheduled_schedule_weekdays">Weekdays %1$s</string>
+    <string name="ai_scheduled_schedule_weekends">Weekends %1$s</string>
+    <string name="ai_scheduled_schedule_weekly_generic">Every week %1$s</string>
+    <string name="ai_scheduled_schedule_weekly_days">Every %1$s %2$s</string>
+    <string name="ai_scheduled_day_list_separator">, </string>
+    <string name="ai_scheduled_schedule_cron">Cron · %1$s</string>
+    <string name="ai_scheduled_cron_unset">Not configured</string>
+    <string name="ai_scheduled_weekday_short_mon">Mon</string>
+    <string name="ai_scheduled_weekday_short_tue">Tue</string>
+    <string name="ai_scheduled_weekday_short_wed">Wed</string>
+    <string name="ai_scheduled_weekday_short_thu">Thu</string>
+    <string name="ai_scheduled_weekday_short_fri">Fri</string>
+    <string name="ai_scheduled_weekday_short_sat">Sat</string>
+    <string name="ai_scheduled_weekday_short_sun">Sun</string>
+    <string name="ai_scheduled_next_run_unscheduled">Unscheduled</string>
+    <string name="ai_scheduled_next_run_soon">About to run</string>
+    <plurals name="ai_scheduled_next_run_in_minutes">
+        <item quantity="one">In %1$d minute (%2$s)</item>
+        <item quantity="other">In %1$d minutes (%2$s)</item>
+    </plurals>
+    <string name="ai_scheduled_next_run_today">Today %1$s</string>
+    <string name="ai_scheduled_next_run_tomorrow">Tomorrow %1$s</string>
+    <string name="ai_scheduled_next_run_day_after_tomorrow">Day after tomorrow %1$s</string>
+    <string name="ai_scheduled_date_time_short">%1$d/%2$d %3$s</string>
+    <plurals name="ai_scheduled_interval_days">
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <plurals name="ai_scheduled_interval_hours">
+        <item quantity="one">Every %1$d hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <string name="ai_scheduled_interval_hours_minutes">Every %1$d h %2$d min</string>
+    <plurals name="ai_scheduled_interval_minutes">
+        <item quantity="one">Every %1$d minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+
+    <!-- Validation and skip reasons -->
+    <string name="ai_scheduled_error_invalid_timezone">Invalid time zone: %1$s</string>
+    <string name="ai_scheduled_error_once_time_required">Set a trigger time for a one-time task</string>
+    <string name="ai_scheduled_error_once_time_in_past">The trigger time of a one-time task must be later than now</string>
+    <string name="ai_scheduled_error_time_out_of_range">Time is out of range</string>
+    <string name="ai_scheduled_error_weekly_days_required">Pick at least one weekday</string>
+    <string name="ai_scheduled_error_interval_out_of_range">Interval must be between %1$d minutes and 7 days</string>
+    <string name="ai_scheduled_error_cron_invalid">Invalid Cron expression; use 5 fields (minute hour day month weekday), e.g. 0 9 * * 1-5</string>
+    <string name="ai_scheduled_error_cron_no_future_run">This Cron expression has no trigger time in the next 4 years</string>
+    <string name="ai_scheduled_skip_quiet_hours">Skipped because the current time is inside quiet hours</string>
+    <string name="ai_scheduled_skip_misfire_policy">Skipped because the scheduled time was missed and the policy is skip</string>
+    <string name="ai_scheduled_skip_misfire_window_expired">Skipped because the missed time is beyond the catch-up window</string>
+    <string name="ai_scheduled_run_interrupted_process_exit">Execution was interrupted because the app process exited</string>
+    <string name="ai_scheduled_skip_overlap_running">The previous run is still active; this overlapping trigger was skipped</string>
+    <string name="ai_scheduled_skip_locked_gui_deferred">The device is locked; a reminder was sent and the task runs when you tap the notification after unlocking</string>
+    <string name="ai_scheduled_skip_fgs_denied">The system denied starting the foreground execution service; check exact alarm and unrestricted battery permissions</string>
+    <string name="ai_scheduled_error_no_model_configured">No usable model is configured; add a model configuration in model management and try again</string>
+    <string name="ai_scheduled_run_timeout_summary">Execution exceeded the %1$d second limit and was stopped automatically</string>
+    <string name="ai_scheduled_run_cancelled_summary">Stopped manually</string>
+    <string name="ai_scheduled_run_no_change_summary">Checked; no notable changes</string>
+    <string name="ai_scheduled_run_completed_summary">Execution completed</string>
+    <plurals name="ai_scheduled_auto_disabled_consecutive_failures">
+        <item quantity="other">Failed %1$d times in a row; paused automatically to avoid repeated battery drain and retries</item>
+    </plurals>
+    <string name="ai_scheduled_run_skipped_summary">Skipped</string>
+    <string name="ai_scheduled_status_running">Running</string>
+    <string name="ai_scheduled_status_delivered">Delivered</string>
+    <string name="ai_scheduled_status_no_change">No change</string>
+    <string name="ai_scheduled_status_skipped">Skipped</string>
+    <string name="ai_scheduled_status_failed">Failed</string>
+    <string name="ai_scheduled_status_timeout">Timed out</string>
+    <string name="ai_scheduled_status_cancelled">Stopped</string>
+    <string name="ai_scheduled_status_never_run">Not run yet</string>
+    <string name="ai_scheduled_trigger_source_schedule">Scheduled</string>
+    <string name="ai_scheduled_trigger_source_manual">Manual test run</string>
+    <string name="ai_scheduled_trigger_source_misfire_catchup">Delayed catch-up</string>
+    <string name="ai_scheduled_delivery_badge_always">Notify every run</string>
+    <string name="ai_scheduled_delivery_badge_on_change">Notify on change</string>
+    <string name="ai_scheduled_delivery_badge_silent">Silent archive</string>
+    <string name="ai_scheduled_session_mode_isolated_label">Isolated archive per run (main chat stays clean)</string>
+    <string name="ai_scheduled_session_mode_dedicated_label">Fixed dedicated conversation channel</string>
+    <string name="ai_scheduled_timestamp_today">Today %1$s</string>
+    <string name="ai_scheduled_timestamp_yesterday">Yesterday %1$s</string>
+    <string name="ai_scheduled_duration_under_1s">&lt;1 s</string>
+    <string name="ai_scheduled_duration_seconds">%1$d s</string>
+    <string name="ai_scheduled_duration_minutes_seconds">%1$d min %2$d s</string>
+</resources>

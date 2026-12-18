@@ -9,6 +9,7 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonArray
 import com.joker.defthand.feature.ai.impl.component.subagentProfileSummary
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskSelfToolCatalog
 
 /**
  * 工具目录组装器。
@@ -55,23 +56,38 @@ internal class DefaultAgentToolCatalog(
         options: AgentToolCatalogOptions = AgentToolCatalogOptions(),
     ): List<AgentToolDescriptor> {
         val declaredNames = LinkedHashSet<String>()
-        val builtInDescriptors = sections
-            .flatMap { section ->
-                section.descriptors(options, capabilities).map { descriptor ->
-                    // 分区类别即工具分组，目录索引按分组展示
-                    descriptor.copy(group = section.category.label)
+        val builtInDescriptors = mutableListOf<AgentToolDescriptor>()
+        sections.forEach { section ->
+                if (section.category == AgentToolCategory.SCHEDULED && !options.scheduledTaskManage) return@forEach
+                section.descriptors(options, capabilities).forEach { descriptor ->
+                    val requirement = registry.find(descriptor.name) ?: return@forEach
+                    check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
+                    val allowedByPolicy = options.isToolEnabled(descriptor.name) &&
+                        (options.guiTools || !(requirement.gui || requirement.accessibility))
+                    builtInDescriptors.add(
+                        descriptor.copy(
+                            group = section.category.label,
+                            requirement = requirement,
+                            sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
+                            enabled = allowedByPolicy &&
+                                capabilities.unavailableCode(descriptor.name, registry) == null,
+                        ),
+                    )
                 }
             }
-            .mapNotNull { descriptor ->
-                val requirement = registry.find(descriptor.name) ?: return@mapNotNull null
-                check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
-                descriptor.copy(
-                    requirement = requirement,
-                    sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
-                    enabled = options.isToolEnabled(descriptor.name) &&
-                        capabilities.unavailableCode(descriptor.name, registry) == null,
+        if (options.scheduledTaskSelfRun) {
+            ScheduledTaskSelfToolCatalog.descriptors().forEach { descriptor ->
+                val requirement = registry.find(descriptor.name) ?: return@forEach
+                builtInDescriptors.add(
+                    descriptor.copy(
+                        group = AgentToolCategory.SCHEDULED.label,
+                        requirement = requirement,
+                        sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
+                        enabled = options.isToolEnabled(descriptor.name),
+                    ),
                 )
             }
+        }
         return builtInDescriptors + dynamicDescriptors(declaredNames, capabilities, options)
     }
 
@@ -120,6 +136,7 @@ internal class DefaultAgentToolCatalog(
         // 未登记执行条件的外部工具与内置工具一致地不发布。
         val requirement = registry.find(name) ?: return@mapNotNull null
         if (!registration.attached) return@mapNotNull null
+        if (!options.mcpTools) return@mapNotNull null
         AgentToolDescriptor(
             name = name,
             description = registration.description,
@@ -172,6 +189,7 @@ internal class DefaultAgentToolCatalog(
             AgentAutomationToolCatalog(),
             AgentSubagentToolCatalog(subagentProfileSummary),
             AgentNotificationToolCatalog(),
+            AgentScheduledToolCatalog(),
         )
     }
 }

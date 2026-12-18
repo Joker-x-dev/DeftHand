@@ -54,6 +54,9 @@ internal enum class AgentToolCategory {
 
     /** 子代理派发与档案管理。 */
     SUBAGENT,
+
+    /** 定时任务的查看、创建与管理。 */
+    SCHEDULED,
     ;
 
     /** 工具目录索引展示的分组名称。 */
@@ -74,5 +77,6 @@ internal enum class AgentToolCategory {
             SKILL -> "技能"
             NOTIFICATION -> "通知"
             SUBAGENT -> "子代理"
+            SCHEDULED -> "定时任务"
         }
 }

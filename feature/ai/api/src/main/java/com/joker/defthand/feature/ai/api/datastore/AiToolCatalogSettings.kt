@@ -45,6 +45,8 @@ data class AiToolCatalogSettings(
     val subagentTools: Boolean = true,
     val compactMode: Boolean = false,
     val disabledTools: List<String> = emptyList(),
+    /** 是否允许主对话调用定时任务管理工具。 */
+    val scheduledTasks: Boolean = true,
 ) {
 
     /**
@@ -87,6 +89,7 @@ fun AiToolCatalogSettings.toCatalogOptions(): AgentToolCatalogOptions = AgentToo
     subagentTools = subagentTools,
     compactMode = compactMode,
     disabledTools = disabledTools.toSet(),
+    scheduledTaskManage = scheduledTasks,
 )
 
 /**
@@ -111,6 +114,7 @@ fun AgentToolCatalogOptions.toCatalogSettings(): AiToolCatalogSettings = AiToolC
     subagentTools = subagentTools,
     compactMode = compactMode,
     disabledTools = disabledTools.sorted(),
+    scheduledTasks = scheduledTaskManage,
 )
 
 /**

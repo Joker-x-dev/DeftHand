@@ -54,7 +54,9 @@ object AiConversationState {
             repository.observeConversations().collect { _conversations.value = it }
         }
         appScope.launch {
-            _currentConversationId.value = repository.ensureConversation()
+            val ensured = repository.ensureConversation()
+            // 启动恢复期间已指向指定会话时保留该选择，避免恢复值覆盖外部跳转目标
+            if (_currentConversationId.value == null) _currentConversationId.value = ensured
         }
     }
 
