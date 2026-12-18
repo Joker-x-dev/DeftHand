@@ -18,7 +18,7 @@
     <string name="imagegen_resolution_2k">2K HD</string>
     <string name="imagegen_resolution_4k">4K Ultra HD</string>
     <string name="imagegen_preset_custom_model">Custom model ID</string>
-    <string name="imagegen_settings_title">AI image generation</string>
+    <string name="imagegen_settings_title">AI images</string>
     <string name="imagegen_settings_entry">AI image generation</string>
     <string name="imagegen_settings_summary">Models, credential sources and generated images</string>
     <string name="imagegen_enable_title">Enable AI image generation</string>
@@ -42,7 +42,7 @@
     <string name="imagegen_field_api_key">API key</string>
     <string name="imagegen_section_defaults">Default generation preferences</string>
     <string name="imagegen_default_aspect_ratio">Aspect ratio</string>
-    <string name="imagegen_default_quality_tier">Quality</string>
+    <string name="imagegen_default_quality_tier">Default resolution</string>
     <string name="imagegen_default_resolution">Resolution</string>
     <string name="imagegen_quality_standard_auto">Standard (auto)</string>
     <string name="imagegen_quality_high">High</string>
@@ -116,7 +116,11 @@
     <string name="image_gallery_title">Generated images</string>
     <string name="action_delete">Delete</string>
     <string name="ai_tools_group_image_gen">AI image generation</string>
-    <string name="imagegen_field_openai_quality">Quality</string>
+    <string name="imagegen_field_openai_quality">Image quality</string>
+    <string name="imagegen_quality_option_auto">Auto</string>
+    <string name="imagegen_quality_option_low">Low</string>
+    <string name="imagegen_quality_option_medium">Medium</string>
+    <string name="imagegen_quality_option_high">High</string>
     <string name="imagegen_section_general">General</string>
     <string name="imagegen_section_trial">Test and save</string>
     <string name="imagegen_current_value">Current: %1$s</string>
@@ -147,8 +151,6 @@
     <string name="imagegen_field_vertex_project_hint">Leave blank to use Express mode</string>
     <string name="imagegen_field_vertex_location">Vertex location</string>
     <string name="imagegen_field_vertex_location_hint">Leave blank to use global</string>
-    <string name="imagegen_field_openai_quality_hint">Auto, low, medium or high; leave blank for auto</string>
-    <string name="imagegen_field_openai_quality_placeholder">auto</string>
     <string name="imagegen_gemini_endpoint_ai_studio_summary">Gemini API key from Google AI Studio</string>
     <string name="imagegen_gemini_endpoint_vertex_summary">Google Cloud Vertex AI with project and location</string>
     <string name="imagegen_status_testing">Generating a test image. This may take a moment…</string>

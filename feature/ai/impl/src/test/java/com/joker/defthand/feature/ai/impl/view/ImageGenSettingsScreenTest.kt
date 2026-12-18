@@ -60,6 +60,24 @@ class ImageGenSettingsScreenTest {
     }
 
     @Test
+    fun qualityOptionsStayAlignedWithRequestValues() {
+        assertEquals(listOf("auto", "low", "medium", "high"), imageGenOpenAiQualityOptions)
+        assertEquals("auto", normalizeImageGenOpenAiQuality("auto"))
+        assertEquals("high", normalizeImageGenOpenAiQuality(" HIGH "))
+        assertEquals("low", normalizeImageGenOpenAiQuality("low"))
+        assertEquals("medium", normalizeImageGenOpenAiQuality("medium"))
+    }
+
+    @Test
+    fun legacyQualityValueFallsBackToAutoSafely() {
+        assertEquals("auto", normalizeImageGenOpenAiQuality(""))
+        assertEquals("auto", normalizeImageGenOpenAiQuality("ultra"))
+        assertEquals("auto", normalizeImageGenOpenAiQuality("   "))
+        assertEquals("auto", normalizeImageGenOpenAiQuality("high-ish"))
+        assertEquals("auto", normalizeImageGenOpenAiQuality("AUTO"))
+    }
+
+    @Test
     fun storageSizeFormattingStaysStable() {
         assertEquals("0 B", formatImageStorageSize(0L))
         assertEquals("512 B", formatImageStorageSize(512L))
@@ -84,6 +102,10 @@ class ImageGenSettingsScreenTest {
             "imagegen_field_api_key",
             "imagegen_field_api_key_hint",
             "imagegen_field_openai_quality",
+            "imagegen_quality_option_auto",
+            "imagegen_quality_option_low",
+            "imagegen_quality_option_medium",
+            "imagegen_quality_option_high",
             "imagegen_field_vertex_project",
             "imagegen_field_vertex_location",
             "imagegen_default_aspect_ratio",
@@ -100,6 +122,10 @@ class ImageGenSettingsScreenTest {
         assertTrue("中文表单主标签应使用中文", chinese.getValue("imagegen_field_base_url").isNotBlank())
         assertEquals("Base URL", english.getValue("imagegen_field_base_url"))
         assertEquals("接口地址", chinese.getValue("imagegen_field_base_url"))
+        assertEquals("Image quality", english.getValue("imagegen_field_openai_quality"))
+        assertEquals("生成质量", chinese.getValue("imagegen_field_openai_quality"))
+        assertEquals("Auto", english.getValue("imagegen_quality_option_auto"))
+        assertEquals("自动", chinese.getValue("imagegen_quality_option_auto"))
     }
 
     @Test
@@ -122,6 +148,8 @@ class ImageGenSettingsScreenTest {
             "接口地址使用常驻字段标题，不依赖仅空值时可见的占位标签",
             "imagegen_field_base_url_optional" in ids,
         )
+        assertFalse("质量字段改为下拉选择后不再保留手输占位", "imagegen_field_openai_quality_placeholder" in ids)
+        assertFalse("质量字段改为下拉选择后不再保留手输说明", "imagegen_field_openai_quality_hint" in ids)
     }
 
     /**

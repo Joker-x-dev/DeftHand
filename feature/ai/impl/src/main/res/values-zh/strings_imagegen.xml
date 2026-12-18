@@ -42,7 +42,7 @@
     <string name="imagegen_field_api_key">API Key</string>
     <string name="imagegen_section_defaults">生成默认偏好</string>
     <string name="imagegen_default_aspect_ratio">画面比例</string>
-    <string name="imagegen_default_quality_tier">画质</string>
+    <string name="imagegen_default_quality_tier">默认清晰度</string>
     <string name="imagegen_default_resolution">清晰度</string>
     <string name="imagegen_quality_standard_auto">标准画质（自动）</string>
     <string name="imagegen_quality_high">高清画质</string>
@@ -116,7 +116,11 @@
     <string name="image_gallery_title">已生成图片</string>
     <string name="action_delete">删除</string>
     <string name="ai_tools_group_image_gen">AI 生图</string>
-    <string name="imagegen_field_openai_quality">画质</string>
+    <string name="imagegen_field_openai_quality">生成质量</string>
+    <string name="imagegen_quality_option_auto">自动</string>
+    <string name="imagegen_quality_option_low">低</string>
+    <string name="imagegen_quality_option_medium">中</string>
+    <string name="imagegen_quality_option_high">高</string>
     <string name="imagegen_section_general">常规</string>
     <string name="imagegen_section_trial">试画与保存</string>
     <string name="imagegen_current_value">当前：%1$s</string>
@@ -147,8 +151,6 @@
     <string name="imagegen_field_vertex_project_hint">留空使用 Express 模式</string>
     <string name="imagegen_field_vertex_location">Vertex 地域</string>
     <string name="imagegen_field_vertex_location_hint">留空使用 global</string>
-    <string name="imagegen_field_openai_quality_hint">自动（auto）、低（low）、中（medium）或高（high），留空按 auto 处理</string>
-    <string name="imagegen_field_openai_quality_placeholder">auto</string>
     <string name="imagegen_gemini_endpoint_ai_studio_summary">使用 Google AI Studio 的 Gemini API Key</string>
     <string name="imagegen_gemini_endpoint_vertex_summary">使用 Google Cloud Vertex AI，需要项目与地域</string>
     <string name="imagegen_status_testing">正在生成试画图片，请稍候…</string>

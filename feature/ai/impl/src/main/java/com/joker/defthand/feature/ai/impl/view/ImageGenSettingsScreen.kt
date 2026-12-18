@@ -21,11 +21,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.component.AppBox
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.navigation.navigateBack
@@ -39,6 +41,11 @@ import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
+import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
+import com.joker.defthand.core.ui.component.menu.AppDropdownItem
+import com.joker.defthand.core.ui.component.menu.AppListPopup
+import com.joker.defthand.core.ui.component.menu.AppPopupAlignment
+import com.joker.defthand.core.ui.component.menu.AppPopupPosition
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
@@ -678,22 +685,21 @@ private fun ImageGenSettingsContent(
             }
             if (backend == ImageGenBackend.OPENAI_COMPATIBLE) {
                 item(key = "imagegen-openai-quality") {
-                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                        AppInputView(
-                            value = settings.openAi.quality,
-                            onValueChange = { value ->
-                                onEditSettings { it.copy(openAi = it.openAi.copy(quality = value)) }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
+                    val currentQuality = normalizeImageGenOpenAiQuality(settings.openAi.quality)
+                    val qualityLabels = imageGenOpenAiQualityOptions.map { quality -> imageGenOpenAiQualityLabel(quality) }
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppDropdownPreference(
                             title = stringResource(ImplRes.string.imagegen_field_openai_quality),
-                            label = stringResource(ImplRes.string.imagegen_field_openai_quality_placeholder),
-                            showClearButton = true,
-                        )
-                        AppText(
-                            text = stringResource(ImplRes.string.imagegen_field_openai_quality_hint),
-                            level = AppTextLevel.LABEL,
-                            color = AppColors.onSurfaceSecondary,
-                            modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                            summary = currentValueText(imageGenOpenAiQualityLabel(currentQuality)),
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
+                            items = qualityLabels,
+                            selectedIndex = imageGenOpenAiQualityOptions.indexOf(currentQuality).coerceAtLeast(0),
+                            showValue = false,
+                            onSelectedIndexChange = { index ->
+                                imageGenOpenAiQualityOptions.getOrNull(index)?.let { quality ->
+                                    onEditSettings { it.copy(openAi = it.openAi.copy(quality = quality)) }
+                                }
+                            },
                         )
                     }
                 }
@@ -878,6 +884,40 @@ private fun ImageGenSettingsContent(
 @Composable
 private fun currentValueText(value: String): String =
     stringResource(ImplRes.string.imagegen_current_value, value)
+
+/** OpenAI 兼容 quality 请求参数的界面选项，取值与协议请求语义一致。 */
+internal val imageGenOpenAiQualityOptions: List<String> = listOf("auto", "low", "medium", "high")
+
+/**
+ * 将持久化的 quality 取值映射为界面可选项。
+ *
+ * 空白、大小写差异或未知旧值均收敛到协议接受的四个选项，异常值安全回退 auto。
+ *
+ * @param value 持久化的 quality 字符串
+ * @return 可选项之一
+ * @author Joker.X
+ */
+internal fun normalizeImageGenOpenAiQuality(value: String): String =
+    value.trim().lowercase().takeIf { it in imageGenOpenAiQualityOptions } ?: "auto"
+
+/**
+ * 将协议 quality 取值映射为本地化展示文案。
+ *
+ * 仅改变界面显示，保存与请求仍使用协议取值。
+ *
+ * @param value 归一化后的 quality 取值
+ * @return 当前语言对应的展示文案
+ * @author Joker.X
+ */
+@Composable
+private fun imageGenOpenAiQualityLabel(value: String): String = stringResource(
+    when (value) {
+        "low" -> ImplRes.string.imagegen_quality_option_low
+        "medium" -> ImplRes.string.imagegen_quality_option_medium
+        "high" -> ImplRes.string.imagegen_quality_option_high
+        else -> ImplRes.string.imagegen_quality_option_auto
+    },
+)
 
 /**
  * 解析关联服务商在界面上展示的接口地址。
@@ -1391,6 +1431,98 @@ private fun ImageGenSettingsChinesePreview() {
         ),
         gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
     )
+}
+
+/**
+ * 生图质量参数下拉菜单预览宿主。
+ *
+ * @param dark 是否使用深色主题
+ * @param selected 当前选中的参数值
+ * @author Joker.X
+ */
+@Composable
+private fun ImageGenQualityMenuPreviewContent(dark: Boolean, selected: String) {
+    AppTheme(darkTheme = dark) {
+        AppScaffold(
+            titleText = stringResource(ImplRes.string.imagegen_settings_title),
+            showBackIcon = false,
+        ) { paddingValues ->
+            AppColumn(
+                modifier = Modifier.padding(paddingValues).padding(horizontal = SpacePaddingLarge),
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            ) {
+                AppBox {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppDropdownPreference(
+                            title = stringResource(ImplRes.string.imagegen_field_openai_quality),
+                            summary = currentValueText(imageGenOpenAiQualityLabel(selected)),
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
+                            items = imageGenOpenAiQualityOptions.map { quality -> imageGenOpenAiQualityLabel(quality) },
+                            selectedIndex = imageGenOpenAiQualityOptions.indexOf(selected).coerceAtLeast(0),
+                            showValue = false,
+                            onSelectedIndexChange = {},
+                        )
+                    }
+                    // 展开态使用与设置行同源的选项模型，菜单宿主负责渲染全部 quality 协议取值。
+                    AppListPopup(
+                        show = true,
+                        onDismissRequest = {},
+                        groups = listOf(
+                            AppDropdownGroup(
+                                items = imageGenOpenAiQualityOptions.map { quality ->
+                                    AppDropdownItem(
+                                        text = imageGenOpenAiQualityLabel(quality),
+                                        selected = quality == selected,
+                                    )
+                                },
+                            ),
+                        ),
+                        position = AppPopupPosition.DROPDOWN,
+                        alignment = AppPopupAlignment.START,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 英文生成质量参数下拉展开预览。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Quality menu EN", showBackground = true, widthDp = 360, heightDp = 560)
+@Composable
+private fun ImageGenQualityMenuPreview() {
+    ImageGenQualityMenuPreviewContent(dark = false, selected = "auto")
+}
+
+/**
+ * 中文生成质量参数下拉展开预览。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Quality menu ZH", showBackground = true, widthDp = 360, heightDp = 560, locale = "zh-rCN")
+@Composable
+private fun ImageGenQualityMenuChinesePreview() {
+    ImageGenQualityMenuPreviewContent(dark = false, selected = "auto")
+}
+
+/**
+ * 深色生成质量参数下拉展开预览。
+ *
+ * @author Joker.X
+ */
+@Preview(
+    name = "Quality menu dark",
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 560,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ImageGenQualityMenuDarkPreview() {
+    ImageGenQualityMenuPreviewContent(dark = true, selected = "medium")
 }
 
 /**
