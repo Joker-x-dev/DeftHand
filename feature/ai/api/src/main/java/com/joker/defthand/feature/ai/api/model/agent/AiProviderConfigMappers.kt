@@ -29,6 +29,7 @@ fun AiProviderConfig.toModelConfig(
     val effectiveMaxOutput = model?.effectiveMaxOutputTokens ?: maxOutputTokens
     return ModelConfig(
         providerId = providerId,
+        configId = configId,
         providerName = providerName,
         providerType = effectiveProviderTypeFor(model),
         providerSourceType = providerSourceType,

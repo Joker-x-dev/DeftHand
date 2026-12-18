@@ -17,6 +17,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -152,9 +153,9 @@ internal class ProviderModelsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _isPulling.value = true
             _notice.value = null
-            runCatching { withContext(Dispatchers.IO) { remoteCatalogRepository.fetchModels(config) } }
-                .onSuccess { result ->
-                    result.onSuccess { fetched ->
+            try {
+                withContext(Dispatchers.IO) { remoteCatalogRepository.fetchModels(config) }
+                    .onSuccess { fetched ->
                         val existingIds = config.models.map { it.modelId.lowercase() }.toSet()
                         val candidates = fetched.filter { it.modelId.lowercase() !in existingIds }
                         if (candidates.isEmpty()) {
@@ -165,14 +166,15 @@ internal class ProviderModelsViewModel @AssistedInject constructor(
                             _selectedModelIds.value = emptySet()
                             _importQuery.value = ""
                         }
-                    }.onFailure { error ->
+                    }
+                    .onFailure { error ->
                         _notice.value = string(AiImplRes.string.ai_provider_model_fetch_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown))
                     }
-                }
-                .onFailure { error ->
-                    _notice.value = string(AiImplRes.string.ai_provider_model_fetch_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown))
-                }
-            _isPulling.value = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                _isPulling.value = false
+            }
         }
     }
 

@@ -104,7 +104,7 @@ internal class OpenAiResponsesProvider @Inject constructor(
         onEvent(ProviderEvent.RequestStarted)
         val client = agentHttpClient.modelClient(request.purpose)
         return authorizer.execute(
-            providerId = config.providerId, authMode = config.authMode, request = httpRequest,
+            providerId = config.credentialKey, authMode = config.authMode, request = httpRequest,
             controller = runControl, client = client,
         ) { response ->
             onEvent(ProviderEvent.ResponseHeaders(response.code))

@@ -16,6 +16,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import okhttp3.Headers
@@ -69,7 +71,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param preferredModel 连接当前模型，用于 Vertex AI 探测模型选择
      * @return 模型条目列表
      */
-    suspend fun fetchModels(config: AiProviderConfig, preferredModel: String? = null): Result<List<ProviderModel>> = runCatching {
+    suspend fun fetchModels(config: AiProviderConfig, preferredModel: String? = null): Result<List<ProviderModel>> = runCancellable {
         val protocol = config.effectiveProtocol
         when (protocol) {
             ApiProtocol.OPENAI_RESPONSES, ApiProtocol.OPENAI_CHAT_COMPLETIONS -> fetchOpenAi(config)
@@ -90,7 +92,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param preferredModel 连接当前模型标识
      * @return 成功说明或失败异常
      */
-    suspend fun testConnection(config: AiProviderConfig, preferredModel: String? = null): Result<String> = runCatching {
+    suspend fun testConnection(config: AiProviderConfig, preferredModel: String? = null): Result<String> = runCancellable {
         when (config.effectiveProtocol) {
             ApiProtocol.GEMINI_VERTEX_AI -> "Connected · " + probeVertex(config, preferredModel)
             ApiProtocol.GEMINI_INTERACTIONS, ApiProtocol.GEMINI_GENERATE_CONTENT -> "Connected · " + probeGemini(config, preferredModel)
@@ -99,9 +101,22 @@ class RemoteModelCatalogRepository @Inject constructor(
                 "Connected · " + models.size + " models"
             }
         }
-    }.recoverCatching { error ->
-        if (error is java.util.concurrent.CancellationException) throw error
-        throw error
+    }
+
+    /**
+     * 执行可取消的目录或探测操作。
+     *
+     * 普通失败收进 [Result] 供页面展示；协程取消继续抛出，保证页面取消后不会误报网络失败或回写状态。
+     *
+     * @param block 阻塞请求块
+     * @return 成功结果或失败异常
+     */
+    private inline fun <T> runCancellable(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Throwable) {
+        Result.failure(error)
     }
 
     /**
@@ -144,9 +159,12 @@ class RemoteModelCatalogRepository @Inject constructor(
             .header("x-goog-api-key", config.apiKey.trim())
             .post("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"ping\"}]}]}".toRequestBody(JSON_PROBE_MEDIA_TYPE))
             .build()
-        val body = execute(request, config, config.baseUrl, config.customHeaders + config.models.firstOrNull { it.modelId == modelId }?.customHeaders.orEmpty(), config.apiKey, config.anthropicVersion, config.providerId)
+        val body = execute(request, config, config.baseUrl, config.customHeaders + config.models.firstOrNull { it.modelId == modelId }?.customHeaders.orEmpty(), config.apiKey, config.anthropicVersion, config.credentialSessionKey())
         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-        require(root?.containsKey("totalTokens") == true) { "Vertex AI 返回了无效的 token 计数响应。" }
+        val totalTokens = root?.get("totalTokens") as? JsonPrimitive
+        if (totalTokens == null || totalTokens.isString || totalTokens.doubleOrNull == null) {
+            throw AgentModelFailure("VERTEX_INVALID_TOKEN_COUNT", false, "Vertex AI 返回了无效的 token 计数响应。")
+        }
         return GeminiReasoningCapabilities.normalize(modelId)
     }
 
@@ -176,7 +194,7 @@ class RemoteModelCatalogRepository @Inject constructor(
             .header("x-goog-api-key", config.apiKey.trim())
             .post(buildProbeBody(config.effectiveProtocol, modelId))
             .build()
-        execute(request, config, config.baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.providerId)
+        execute(request, config, config.baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.credentialSessionKey())
         return GeminiReasoningCapabilities.normalize(modelId)
     }
 
@@ -214,7 +232,7 @@ class RemoteModelCatalogRepository @Inject constructor(
         val builder = Request.Builder().url(url).header("Accept", "application/json").get()
         if (profile == null && config.apiKey.isNotBlank()) builder.header("Authorization", "Bearer ${config.apiKey.trim()}")
         val request = builder.build()
-        val body = execute(request, config, baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.providerId)
+        val body = execute(request, config, baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.credentialSessionKey())
         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
             ?: error("服务商模型目录格式无效")
         require(root["error"] == null || root["error"] is JsonNull) { "服务商返回了模型目录错误" }
@@ -334,7 +352,7 @@ class RemoteModelCatalogRepository @Inject constructor(
         val url = ProviderUrls.anthropicModelsUrl(base)
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
         val body = try {
-            execute(request, config, base, config.customHeaders, config.apiKey, config.anthropicVersion, config.providerId)
+            execute(request, config, base, config.customHeaders, config.apiKey, config.anthropicVersion, config.credentialSessionKey())
         } catch (failure: AgentModelFailure) {
             val fallback = BuiltinProviders.openAiModelsFallbackBaseUrl(config)
             if (failure.code != "HTTP_404" || fallback == null) throw failure
@@ -342,7 +360,7 @@ class RemoteModelCatalogRepository @Inject constructor(
                 .header("Accept", "application/json").get().apply {
                     if (config.apiKey.isNotBlank()) header("Authorization", "Bearer ${config.apiKey.trim()}")
                 }.build()
-            val fallbackBody = execute(fallbackRequest, config, fallback, config.customHeaders, "", config.anthropicVersion, config.providerId)
+            val fallbackBody = execute(fallbackRequest, config, fallback, config.customHeaders, "", config.anthropicVersion, config.credentialSessionKey())
             val root = runCatching { json.parseToJsonElement(fallbackBody) as? JsonObject }.getOrNull()
                 ?: error("服务商模型目录格式无效")
             val rows = root["data"] as? JsonArray ?: error("服务商模型目录缺少列表")
@@ -389,7 +407,7 @@ class RemoteModelCatalogRepository @Inject constructor(
             val url = ProviderUrls.geminiModelsUrl(config.baseUrl) + "/?pageSize=1000" +
                 (pageToken?.let { "&pageToken=${java.net.URLEncoder.encode(it, "UTF-8")}" } ?: "")
             val request = Request.Builder().url(url.replace("/?pageSize", "?pageSize")).header("Accept", "application/json").get().build()
-            val body = execute(request, config, config.baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.providerId)
+            val body = execute(request, config, config.baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.credentialSessionKey())
             val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
                 ?: error("Gemini 模型目录格式无效")
             require(root["error"] == null || root["error"] is JsonNull) { "Gemini 返回了模型目录错误" }
@@ -461,13 +479,16 @@ class RemoteModelCatalogRepository @Inject constructor(
         val authorized = request.newBuilder().headers(merged).build()
         return authorizer.execute(providerId, config.authMode, authorized, NoopRunControl, probeClient) { response ->
             if (!response.isSuccessful) {
-                throw AgentModelFailure.http(response.code, response.peekBody(16_384).string())
+                throw AgentModelFailure.http(response.code, response.peekBody(16_384).string(), includeParameterDetails = true)
             }
             val bytes = response.peekBody(MAX_CATALOG_BYTES + 1).bytes()
             require(bytes.size <= MAX_CATALOG_BYTES) { "服务商模型目录超过大小限制" }
             bytes.toString(Charsets.UTF_8)
         }
     }
+
+    /** 订阅凭据会话键：与编辑页登录写入保持一致，按连接配置隔离账号。 */
+    private fun AiProviderConfig.credentialSessionKey(): String = configId.ifBlank { providerId }
 
     /**
      * 读取域 JSON 对象字段。

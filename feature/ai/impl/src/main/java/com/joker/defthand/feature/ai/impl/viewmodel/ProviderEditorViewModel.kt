@@ -318,7 +318,6 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 打开订阅账号的用量管理页面，地址由服务商官方网页决定。 */
     fun onManageUsage() {
-        val url = _draft.value.withAuthMode(_draft.value.authMode).baseUrl
         val target = if (_draft.value.authMode == ProviderAuthModes.XAI_GROK) "https://accounts.x.ai" else "https://chatgpt.com"
         openProviderAccountLink(target)?.let { _loginMessage.value = it }
     }
@@ -333,8 +332,8 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     fun onTestConnection() {
         if (_isTesting.value) return
         val draft = _draft.value
-        val optimistic = draft.copy(configId = "test-" + providerId)
-        val config = when (val parsed = optimistic.toConfig(baseConfig())) {
+        // 测试沿用当前连接标识，使已登录的订阅账号能读取绑定在此连接上的凭据。
+        val config = when (val parsed = draft.toConfig(baseConfig())) {
             is ProviderConfigParseResult.Failure -> {
                 applyValidationFailure(parsed)
                 return
@@ -344,24 +343,18 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _isTesting.value = true
             _notice.value = null
-            runCatching { withContext(Dispatchers.IO) { remoteCatalogRepository.testConnection(config) } }
-                .onSuccess { tested ->
-                    tested.onSuccess { summary ->
-                        AppSnackbar.show(summary)
-                    }.onFailure { error ->
+            try {
+                withContext(Dispatchers.IO) { remoteCatalogRepository.testConnection(config) }
+                    .onSuccess { summary -> AppSnackbar.show(summary) }
+                    .onFailure { error ->
                         _notice.value = ProviderFormNotice(
                             string(AiImplRes.string.ai_provider_test_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown)),
                             success = false,
                         )
                     }
-                }
-                .onFailure { error ->
-                    _notice.value = ProviderFormNotice(
-                        string(AiImplRes.string.ai_provider_test_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown)),
-                        success = false,
-                    )
-                }
-            _isTesting.value = false
+            } finally {
+                _isTesting.value = false
+            }
         }
     }
 

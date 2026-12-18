@@ -25,21 +25,21 @@ class ProviderCredentialRepository @Inject constructor(
     /**
      * 读取账号摘要。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      * @param authMode 认证方式
      * @return 账号摘要
      */
-    fun account(providerId: String, authMode: String): ProviderAccountSummary? =
-        sessions.account(providerId, authMode)
+    fun account(configId: String, authMode: String): ProviderAccountSummary? =
+        sessions.account(configId, authMode)
 
     /**
      * 读取凭据绑定。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      * @param authMode 认证方式
      * @return 凭据绑定
      */
-    fun binding(providerId: String, authMode: String): ProviderCredentialBinding = sessions.binding(providerId, authMode)
+    fun binding(configId: String, authMode: String): ProviderCredentialBinding = sessions.binding(configId, authMode)
 
     /**
      * 判断绑定是否仍有效。
@@ -52,50 +52,50 @@ class ProviderCredentialRepository @Inject constructor(
     /**
      * 发起账号登录。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      * @param authMode 认证方式
      * @param controller 取消入口
      * @param onPrompt 授权提示回调
      * @return 账号摘要
      */
     fun login(
-        providerId: String,
+        configId: String,
         authMode: String,
         controller: AgentRunControl,
         onPrompt: (ProviderLoginPrompt) -> Unit,
-    ): ProviderAccountSummary = sessions.login(providerId, authMode, controller, onPrompt)
+    ): ProviderAccountSummary = sessions.login(configId, authMode, controller, onPrompt)
 
     /**
      * 解析可用访问令牌。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      * @param authMode 认证方式
      * @param controller 取消入口
      * @param rejectedAccessToken 被拒绝的访问令牌
      * @return 有效访问令牌
      */
     fun accessToken(
-        providerId: String,
+        configId: String,
         authMode: String,
         controller: AgentRunControl,
         rejectedAccessToken: String? = null,
-    ): String = sessions.accessToken(providerId, authMode, controller, rejectedAccessToken)
+    ): String = sessions.accessToken(configId, authMode, controller, rejectedAccessToken)
 
     /**
      * 断开账号登录。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      * @param authMode 认证方式
      * @param controller 取消入口
      * @return 远端撤销结果
      */
-    fun disconnect(providerId: String, authMode: String, controller: AgentRunControl): Boolean? =
-        sessions.disconnect(providerId, authMode, controller)
+    fun disconnect(configId: String, authMode: String, controller: AgentRunControl): Boolean? =
+        sessions.disconnect(configId, authMode, controller)
 
     /**
      * 删除连接凭据。
      *
-     * @param providerId 连接标识
+     * @param configId 供应商连接标识
      */
-    fun forget(providerId: String) = sessions.forget(providerId)
+    fun forget(configId: String) = sessions.forget(configId)
 }

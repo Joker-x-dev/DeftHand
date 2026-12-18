@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * 用于驱动思考开关、思考深度与服务商能力约束。
  *
  * @param providerId 服务商标识，内置服务商使用固定 ID
+ * @param configId 所属供应商连接标识，用于绑定订阅凭据会话
  * @param providerName 服务商显示名称
  * @param providerType 服务商协议类型，取值见 [ProviderTypes]
  * @param providerSourceType 服务商来源类型，取值见 [ProviderSourceTypes]，空字符串表示待解析
@@ -50,6 +51,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ModelConfig(
     val providerId: String = "",
+    val configId: String = "",
     val providerName: String = "",
     val providerType: String = ProviderTypes.OPENAI_COMPATIBLE,
     val providerSourceType: String = "",
@@ -91,6 +93,10 @@ data class ModelConfig(
      */
     val effectiveReasoningEffort: ReasoningEffort
         get() = reasoningEffort ?: ReasoningEffort.fromLegacy(thinkingEnabled)
+
+    /** 订阅凭据会话键：按连接配置隔离账号，无配置实例的调用回落到服务商标识。 */
+    val credentialKey: String
+        get() = configId.ifBlank { providerId }
 
     /**
      * 实际生效的线协议。

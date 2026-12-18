@@ -101,13 +101,21 @@ class AiProviderConfigMappersTest {
         assertEquals(fullConfig, roundTrip)
     }
 
-    /** 转换到运行期配置不携带配置标识，多条配置共用同一运行期契约。 */
+    /** 转换到运行期配置保留连接标识，订阅请求按连接绑定登录凭据。 */
     @Test
-    fun `转换到运行期配置忽略配置标识`() {
+    fun `转换到运行期配置保留连接凭据会话键`() {
         val other = fullConfig.copy(configId = "cfg-other")
+        assertEquals("cfg-deepseek", fullConfig.toModelConfig("默认提示").credentialKey)
+        assertEquals("cfg-other", other.toModelConfig("默认提示").credentialKey)
         assertEquals(
-            fullConfig.toModelConfig("默认提示"),
-            other.toModelConfig("默认提示"),
+            "builtin-fallback",
+            ModelConfig(
+                baseUrl = "https://example.test",
+                apiKey = "",
+                model = "m",
+                systemPrompt = "",
+                providerId = "builtin-fallback",
+            ).credentialKey,
         )
     }
 

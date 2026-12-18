@@ -113,6 +113,14 @@ class RemoteModelProbeTest {
         val invalid = badBody.testConnection(vertexConfig(models = emptyList(), model = ""))
         assertTrue(invalid.isFailure)
         assertTrue(invalid.exceptionOrNull()!!.message!!.contains("token"))
+
+        val nonNumeric = repository(body = """{"totalTokens":"8"}""")
+        val wrongType = nonNumeric.testConnection(vertexConfig(models = emptyList(), model = ""))
+        assertTrue(wrongType.isFailure)
+        assertEquals("VERTEX_INVALID_TOKEN_COUNT", (wrongType.exceptionOrNull() as? AgentModelFailure)?.code)
+
+        val nullTokens = repository(body = """{"totalTokens":null}""")
+        assertEquals("VERTEX_INVALID_TOKEN_COUNT", (nullTokens.testConnection(vertexConfig(models = emptyList(), model = "")).exceptionOrNull() as? AgentModelFailure)?.code)
     }
 
     /** Vertex 服务端返回错误状态时把 HTTP 状态转为失败。 */
