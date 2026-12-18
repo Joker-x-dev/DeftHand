@@ -11,6 +11,29 @@ import com.joker.defthand.feature.ai.api.model.AiBrowserSessionKeys
 object AiNavigator {
 
     /**
+     * 打开归档会话的宿主回调。
+     *
+     * 由装配层在应用启动时注册：把目标会话设为当前对话并返回主聊天界面。
+     * 未注册时只切换当前会话，不改变页面栈。
+     */
+    @Volatile
+    var archivedConversationOpener: ((String) -> Unit)? = null
+
+    /**
+     * 打开定时任务归档会话。
+     *
+     * @param conversationKey 归档会话标识
+     */
+    fun openArchivedConversation(conversationKey: String) {
+        val opener = archivedConversationOpener
+        if (opener != null) {
+            opener(conversationKey)
+        } else {
+            com.joker.defthand.feature.ai.api.state.AiConversationState.selectConversation(conversationKey)
+        }
+    }
+
+    /**
      * 打开本地模型管理页。
      *
      * @author Joker.X
@@ -177,4 +200,22 @@ object AiNavigator {
      * @author Joker.X
      */
     fun toImageGenGallery() = navigate(AiRoutes.ImageGenGallery)
+    /** 打开定时任务列表页。 */
+    fun toScheduledTasks() = navigate(AiRoutes.ScheduledTasks)
+
+    /**
+     * 打开定时任务编辑页。
+     *
+     * @param taskId 待编辑任务标识，空字符串表示新建
+     * @param presetId 新建时套用的模板标识，空字符串表示空白任务
+     */
+    fun toScheduledTaskEditor(taskId: String = "", presetId: String = "") =
+        navigate(AiRoutes.ScheduledTaskEditor(taskId = taskId, presetId = presetId))
+
+    /**
+     * 打开定时任务详情页。
+     *
+     * @param taskId 任务标识
+     */
+    fun toScheduledTaskDetail(taskId: String) = navigate(AiRoutes.ScheduledTaskDetail(taskId = taskId))
 }

@@ -30,6 +30,7 @@ internal fun toolGroupTitle(category: AgentToolCategory): Int = when (category) 
     AgentToolCategory.NOTIFICATION -> AiImplRes.string.ai_tools_group_notification
     AgentToolCategory.SUBAGENT -> AiImplRes.string.ai_tools_group_subagent
     AgentToolCategory.IMAGE_GEN -> AiImplRes.string.ai_tools_group_image_gen
+    AgentToolCategory.SCHEDULED -> AiImplRes.string.ai_scheduled_title
 }
 
 /**

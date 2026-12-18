@@ -30,6 +30,7 @@ internal class DefaultAgentToolRequirementRegistry @Inject constructor() : Agent
     /** 运行期登记的工具名到权限声明的映射。 */
     private val dynamicRequirements = ConcurrentHashMap<String, LocalToolRequirement>()
 
+
     /** 已登记的工具名集合，返回静态与运行期登记的当前快照。 */
     override val toolNames: Set<String>
         get() = staticRequirements.keys + dynamicRequirements.keys

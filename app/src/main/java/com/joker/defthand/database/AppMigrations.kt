@@ -159,6 +159,75 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+
+
+/**
+ * 9 → 10：定时任务与运行记录表。
+ *
+ * 新增任务配置表与运行时间线表，运行记录按任务外键级联删除；历史 AI 会话与设置数据保持不变。
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS scheduled_tasks (" +
+                "id TEXT NOT NULL PRIMARY KEY, " +
+                "name TEXT NOT NULL, " +
+                "prompt TEXT NOT NULL, " +
+                "enabled INTEGER NOT NULL, " +
+                "trigger_kind TEXT NOT NULL, " +
+                "schedule_json TEXT NOT NULL, " +
+                "misfire_policy TEXT NOT NULL, " +
+                "misfire_window_minutes INTEGER NOT NULL, " +
+                "quiet_hours_json TEXT NOT NULL, " +
+                "delivery_mode TEXT NOT NULL, " +
+                "show_running_notification INTEGER NOT NULL DEFAULT 0, " +
+                "session_mode TEXT NOT NULL, " +
+                "dedicated_conversation_key TEXT, " +
+                "model_id TEXT, " +
+                "reasoning_effort TEXT, " +
+                "capabilities_json TEXT NOT NULL, " +
+                "timeout_seconds INTEGER NOT NULL, " +
+                "memo TEXT NOT NULL, " +
+                "memo_updated_at INTEGER NOT NULL, " +
+                "next_run_at INTEGER, " +
+                "last_run_at INTEGER, " +
+                "last_status TEXT, " +
+                "last_summary TEXT NOT NULL, " +
+                "consecutive_failures INTEGER NOT NULL, " +
+                "auto_disabled_reason TEXT, " +
+                "created_at INTEGER NOT NULL, " +
+                "updated_at INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_scheduled_tasks_enabled_next_run_at " +
+                "ON scheduled_tasks (enabled, next_run_at)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS scheduled_task_runs (" +
+                "id TEXT NOT NULL PRIMARY KEY, " +
+                "task_id TEXT NOT NULL, " +
+                "trigger_source TEXT NOT NULL, " +
+                "scheduled_for_at INTEGER, " +
+                "started_at INTEGER NOT NULL, " +
+                "finished_at INTEGER, " +
+                "status TEXT NOT NULL, " +
+                "summary TEXT NOT NULL, " +
+                "notified INTEGER NOT NULL, " +
+                "archive_conversation_key TEXT, " +
+                "model_label TEXT NOT NULL, " +
+                "FOREIGN KEY(task_id) REFERENCES scheduled_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_scheduled_task_runs_task_id_started_at " +
+                "ON scheduled_task_runs (task_id, started_at)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_scheduled_task_runs_status " +
+                "ON scheduled_task_runs (status)"
+        )
+    }
+}
+
 /** 全部迁移，供数据库构建时注册。 */
 val AppDatabaseMigrations =
-    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9)
+    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10)

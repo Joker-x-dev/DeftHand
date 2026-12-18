@@ -29,6 +29,10 @@ import com.joker.defthand.core.sdk.auth.QqAuthClient
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.resolveDarkTheme
 import com.joker.defthand.navigation.AppNavHost
+import com.joker.defthand.navigation.ScheduledTaskDeepLink
+import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.api.state.AiConversationState
+import com.joker.defthand.feature.main.api.navigation.MainRoutes
 import com.joker.defthand.bootstrap.ResumeServiceSync
 import com.joker.defthand.core.navigation.AppNavigator
 import com.joker.defthand.core.data.state.AppSettingsState
@@ -205,6 +209,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // 归档会话入口由主界面接管：切换当前会话并回到主聊天界面
+        com.joker.defthand.feature.ai.api.navigation.AiNavigator.archivedConversationOpener = { key ->
+            AiConversationState.selectConversation(key)
+            navigator.navigateBackTo(MainRoutes.Main)
+        }
+        // 通知点击进入时按动作打开归档会话或任务详情
+        handleScheduledIntent(intent)
+
         // 启动页停留时长与动图总时长对齐，动画播完立即进入应用
         splashScreen.setKeepOnScreenCondition {
             splashAnimationRunning
@@ -214,6 +226,50 @@ class MainActivity : ComponentActivity() {
             splashAnimationRunning = false
         }
 
+    }
+
+    /**
+     * 处理通知携带的页面跳转。
+     *
+     * 冷启动时导航命令进入队列，由导航宿主挂载后执行；运行中直接生效。
+     *
+     * @param intent 启动或新到达的意图
+     */
+    private fun handleScheduledIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        when (action) {
+            ScheduledTaskDeepLink.ACTION_OPEN_RUN -> {
+                val conversationKey = intent.getStringExtra(ScheduledTaskDeepLink.EXTRA_CONVERSATION_KEY)
+                if (conversationKey.isNullOrBlank()) {
+                    handleOpenTask(intent)
+                } else {
+                    AiConversationState.selectConversation(conversationKey)
+                    navigator.navigateBackTo(MainRoutes.Main)
+                }
+            }
+            ScheduledTaskDeepLink.ACTION_OPEN_TASK -> handleOpenTask(intent)
+            else -> Unit
+        }
+        intent.action = null
+        intent.removeExtra(ScheduledTaskDeepLink.EXTRA_TASK_ID)
+        intent.removeExtra(ScheduledTaskDeepLink.EXTRA_CONVERSATION_KEY)
+    }
+
+    /** 打开定时任务详情页，缺少任务标识时忽略。 */
+    private fun handleOpenTask(intent: Intent) {
+        val taskId = intent.getStringExtra(ScheduledTaskDeepLink.EXTRA_TASK_ID)
+        if (!taskId.isNullOrBlank()) navigator.navigateTo(AiRoutes.ScheduledTaskDetail(taskId))
+    }
+
+    /**
+     * 接收运行中通知点击的新意图并导航到对应任务或归档会话。
+     *
+     * @param intent 新到达的意图
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleScheduledIntent(intent)
     }
 
     override fun onResume() {

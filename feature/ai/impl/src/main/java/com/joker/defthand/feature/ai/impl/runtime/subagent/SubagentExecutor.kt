@@ -149,6 +149,9 @@ internal class SubagentExecutor @Inject constructor(
         val nestedOptions = context.catalogOptions.copy(
             // 子代理不再发布子代理工具，嵌套深度固定为 1 层。
             subagentTools = false,
+            // 定时任务管理工具与任务自作用域工具不向子代理开放。
+            scheduledTaskManage = false,
+            scheduledTaskSelfRun = false,
             disabledTools = SubagentToolPolicy.disabledTools(publishedNames, allowedNames),
         )
         val childConfig = childConfig(profile, context.config)

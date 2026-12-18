@@ -21,8 +21,8 @@ import com.joker.defthand.core.ui.component.card.AppCard
 /**
  * 抽屉内的功能入口卡片。
  *
- * 模型管理、记忆、技能与浏览器直接进入对应页面；定时任务尚无页面，右侧展示「规划中」标签。
- * 五个入口统一取自本模块资源，图标尺寸与「规划中」标签样式保持一致。
+ * 模型管理、记忆、技能、浏览器与定时任务均直接进入对应页面。
+ * 各入口统一取自本模块资源，图标尺寸保持一致。
  * 搜索期间由抽屉骨架整块收起，因此卡片自身不持有可见状态。
  *
  * 浏览器入口按当前对话取会话：同一对话内 Agent 已打开的网页，用户从侧边栏进入即可看到；
@@ -65,12 +65,11 @@ fun AiSidebarFeatureCard(conversationId: String? = null) {
                     onClick = { AiNavigator.toBrowser(sidebarBrowserSessionKey(conversationId)) },
                 )
             }
-            // 定时任务没有对应页面，保持「规划中」并给出统一提示。
             item(key = MainRes.string.workspace_sidebar_schedule) {
                 AiSidebarEntry(
                     iconRes = MainRes.drawable.ic_tabler_clock,
                     label = MainRes.string.workspace_sidebar_schedule,
-                    planned = true,
+                    onClick = { AiNavigator.toScheduledTasks() },
                 )
             }
         }

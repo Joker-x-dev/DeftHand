@@ -39,6 +39,33 @@
         <receiver
             android:name="com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerActionReceiver"
             android:exported="false" />
+        <!-- 定时任务运行期间的前台执行服务 -->
+        <service
+            android:name="com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskExecutionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Execute user scheduled AI tasks in the background" />
+        </service>
+
+        <!-- 定时任务闹钟与通知操作 -->
+        <receiver
+            android:name="com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskActionReceiver"
+            android:exported="false" />
+
+        <!-- 系统开机、时间与时区变化、精确闹钟授权变化时对账定时任务 -->
+        <receiver
+            android:name="com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskSystemReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

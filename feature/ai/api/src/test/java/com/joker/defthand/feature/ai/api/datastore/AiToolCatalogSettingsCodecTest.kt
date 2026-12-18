@@ -22,7 +22,8 @@ class AiToolCatalogSettingsCodecTest {
     @Test
     fun `默认设置与运行期默认值一致`() {
         val options = AiToolCatalogSettings().toCatalogOptions()
-        assertEquals(AgentToolCatalogOptions(), options)
+        // 主对话默认可管理定时任务，其余工具分组沿用运行期默认值
+        assertEquals(AgentToolCatalogOptions(scheduledTaskManage = true), options)
         assertNull(AiToolCatalogSettingsCodec.decodeOrNull(null))
         assertNull(AiToolCatalogSettingsCodec.decodeOrNull("  "))
     }

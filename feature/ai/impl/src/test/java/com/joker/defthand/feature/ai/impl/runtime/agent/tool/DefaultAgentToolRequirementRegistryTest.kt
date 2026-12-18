@@ -41,9 +41,12 @@ class DefaultAgentToolRequirementRegistryTest {
 
         assertEquals(PARTIAL_TOOLS, partial.toSet())
         assertEquals(REQUIRED_TOOLS, required.toSet())
-        // 生图工具不依赖 Root，计入 NONE 分组。
-        assertEquals(59, none.size, "不需要 Root 的工具数量与清单不一致")
+        // 生图与定时任务管理工具均不依赖 Root，计入 NONE 分组。
+        assertEquals(62, none.size, "不需要 Root 的工具数量与清单不一致")
         assertTrue("generate_image" in none)
+        assertTrue("scheduled_tasks" in none)
+        assertTrue("scheduled_task_update_memo" in none)
+        assertTrue("scheduled_task_report" in none)
         assertEquals(PARTIAL_TOOLS.size + REQUIRED_TOOLS.size + none.size, registry.toolNames.size)
     }
 

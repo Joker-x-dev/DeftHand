@@ -26,6 +26,9 @@ import com.joker.defthand.feature.ai.impl.view.ModelRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderEditorRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderModelsRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderModelEditRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTaskDetailRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTaskEditorRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTasksRoute
 
 /**
  * AI 功能域导航图。
@@ -101,5 +104,14 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.ImageGenGallery> {
         ImageGenGalleryRoute()
+    }
+    entry<AiRoutes.ScheduledTasks> {
+        ScheduledTasksRoute()
+    }
+    entry<AiRoutes.ScheduledTaskEditor> { key ->
+        ScheduledTaskEditorRoute(navKey = key)
+    }
+    entry<AiRoutes.ScheduledTaskDetail> { key ->
+        ScheduledTaskDetailRoute(navKey = key)
     }
 }

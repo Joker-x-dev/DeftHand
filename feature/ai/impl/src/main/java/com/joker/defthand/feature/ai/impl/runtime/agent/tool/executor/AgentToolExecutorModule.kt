@@ -330,6 +330,8 @@ internal object AgentToolExecutorModule {
         subscriptionRepository: com.joker.defthand.feature.rule.api.repository.SubscriptionRepository,
         generateImage: GenerateImageToolHandler,
         exclusiveGate: AgentToolExclusiveGate,
+        scheduledTaskRepository: com.joker.defthand.feature.ai.api.repository.ScheduledTaskRepository,
+        scheduledTaskRunner: com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskRunner,
     ): AgentToolDispatcher {
         val coordinates = AgentCoordinateResolver(gateway, observations)
         val targets = AgentNodeTargetResolver(gateway, observations)
@@ -398,6 +400,10 @@ internal object AgentToolExecutorModule {
                 ListAlarmsToolHandler(clock),
                 ListActiveTimersToolHandler(clock),
                 ManageAutomationToolHandler(subscriptionRepository),
+                // 定时任务管理与本任务自作用域工具
+                ScheduledTasksToolHandler(scheduledTaskRepository, scheduledTaskRunner),
+                ScheduledTaskUpdateMemoToolHandler(scheduledTaskRepository),
+                ScheduledTaskReportToolHandler(),
                 SkillsListToolHandler(skills),
                 SkillsReadToolHandler(skills),
                 SkillsReadResourceToolHandler(skills),

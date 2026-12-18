@@ -57,6 +57,8 @@ internal enum class AgentToolCategory {
 
     /** AI 生图与图像编辑。 */
     IMAGE_GEN,
+    /** 定时任务的查看、创建与管理。 */
+    SCHEDULED,
     ;
 
     /** 工具目录索引展示的分组名称。 */
@@ -78,5 +80,6 @@ internal enum class AgentToolCategory {
             NOTIFICATION -> "通知"
             SUBAGENT -> "子代理"
             IMAGE_GEN -> "AI 生图"
+            SCHEDULED -> "定时任务"
         }
 }

@@ -40,7 +40,10 @@ internal enum class AiToolOption {
     MEMORY_WRITABLE,
 
     /** 本地网页搜索开关。 */
-    LOCAL_WEB_SEARCH;
+    LOCAL_WEB_SEARCH,
+
+    /** 定时任务管理工具开关。 */
+    SCHEDULED_TASKS;
 
     /**
      * 判断分组开关是否开启。
@@ -60,6 +63,7 @@ internal enum class AiToolOption {
         MEMORY_TOOLS -> settings.memoryTools
         MEMORY_WRITABLE -> settings.memoryWritable
         LOCAL_WEB_SEARCH -> settings.localWebSearch
+        SCHEDULED_TASKS -> settings.scheduledTasks
     }
 
     /**
@@ -80,6 +84,7 @@ internal enum class AiToolOption {
         MEMORY_TOOLS -> settings.copy(memoryTools = true)
         MEMORY_WRITABLE -> settings.copy(memoryWritable = true)
         LOCAL_WEB_SEARCH -> settings.copy(localWebSearch = true)
+        SCHEDULED_TASKS -> settings.copy(scheduledTasks = true)
     }
 
     /**
@@ -100,5 +105,6 @@ internal enum class AiToolOption {
         MEMORY_TOOLS -> settings.copy(memoryTools = false)
         MEMORY_WRITABLE -> settings.copy(memoryWritable = false)
         LOCAL_WEB_SEARCH -> settings.copy(localWebSearch = false)
+        SCHEDULED_TASKS -> settings.copy(scheduledTasks = false)
     }
 }

@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.state
 
 import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogSettings
+import com.joker.defthand.feature.ai.api.datastore.toCatalogOptions
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolRequirementRegistry
@@ -35,12 +36,16 @@ class AiToolCatalogLayoutTest {
     fun `枚举全部分区与工具`() {
         val groups = layout.groups(AiToolCatalogSettings())
         // 工具总数与工具目录组装器发布的条目保持一致。
-        assertEquals(83, layout.totalToolCount)
-        assertEquals(83, groups.sumOf { group -> group.tools.size })
-        assertEquals(83, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
-        assertEquals(15, groups.size)
+        // 含定时任务管理分组的 3 个工具
+        assertEquals(84, layout.totalToolCount)
+        assertEquals(84, groups.sumOf { group -> group.tools.size })
+        assertEquals(84, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
+        assertEquals(16, groups.size)
         assertEquals(AgentToolCategory.SCREEN, groups.first().category)
-        assertEquals(AgentToolCategory.NOTIFICATION, groups.last().category)
+        assertEquals(AgentToolCategory.SCHEDULED, groups.last().category)
+        // 主对话只发布定时任务管理入口；记事本与交付上报工具仅在任务运行内发布
+        assertEquals(1, groups.last().tools.size)
+        assertEquals("scheduled_tasks", groups.last().tools.single().name)
     }
 
     /** 默认设置下的启用集合与工具目录组装器的默认发布集合一致。 */
@@ -50,7 +55,10 @@ class AiToolCatalogLayoutTest {
             registry = registry,
             sections = DefaultAgentToolCatalog.defaultSections(),
         )
-        val published = catalog.descriptors(AgentToolCapabilities(rootAvailable = true))
+        val published = catalog.descriptors(
+            capabilities = AgentToolCapabilities(rootAvailable = true),
+            options = AiToolCatalogSettings().toCatalogOptions(),
+        )
             .filter { descriptor -> descriptor.enabled }
             .map { descriptor -> descriptor.name }
             .toSet()
@@ -88,6 +96,10 @@ class AiToolCatalogLayoutTest {
             setOf(AiToolOption.DEVICE_SENSITIVE_READ_TOOLS),
             layout.requiredOptions("recent_notifications"),
         )
+        assertEquals(
+            setOf(AiToolOption.SCHEDULED_TASKS),
+            layout.requiredOptions("scheduled_tasks"),
+        )
     }
 
     /** 分区关闭后组内工具全部不参与发布。 */
@@ -102,6 +114,12 @@ class AiToolCatalogLayoutTest {
             .first { group -> group.category == AgentToolCategory.FILE }
         assertTrue(disabledGroup.tools.none { tool -> tool.enabled })
         assertFalse(disabledGroup.allEnabled)
+
+        // 定时任务分组关闭后组内管理工具全部停用
+        val scheduledGroup = layout.groups(AiToolCatalogSettings(scheduledTasks = false))
+            .first { group -> group.category == AgentToolCategory.SCHEDULED }
+        assertTrue(scheduledGroup.tools.none { tool -> tool.enabled })
+        assertFalse(scheduledGroup.allEnabled)
     }
 
     /** 单项禁用只影响目标工具。 */

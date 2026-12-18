@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 定时任务通知与操作 -->
+    <string name="ai_scheduled_title">定时任务</string>
+    <string name="ai_scheduled_notification_channel_results">定时任务结果</string>
+    <string name="ai_scheduled_notification_channel_results_desc">定时任务完成后的结果摘要</string>
+    <string name="ai_scheduled_notification_channel_alerts">定时任务告警</string>
+    <string name="ai_scheduled_notification_channel_alerts_desc">任务失败、自动暂停与需要你处理的提醒</string>
+    <string name="ai_scheduled_notification_channel_progress">定时任务进度</string>
+    <string name="ai_scheduled_notification_channel_progress_desc">定时任务运行期间的进行中进度</string>
+    <string name="ai_scheduled_notification_completed_fallback">已完成执行</string>
+    <string name="ai_scheduled_notification_auto_disabled_title">%1$s 已自动暂停</string>
+    <string name="ai_scheduled_notification_failed_title">%1$s 运行失败</string>
+    <string name="ai_scheduled_notification_failed_fallback">定时任务本次未能完成</string>
+    <string name="ai_scheduled_notification_gui_ready_title">%1$s 等待你解锁后执行</string>
+    <string name="ai_scheduled_notification_running_text">正在执行定时任务…</string>
+    <string name="ai_scheduled_action_run_now">立即执行</string>
+    <string name="ai_scheduled_action_stop">停止</string>
+</resources>
