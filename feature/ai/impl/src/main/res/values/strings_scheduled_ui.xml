@@ -34,7 +34,7 @@
     <string name="ai_scheduled_ui_presets_hint">Pick a template to prefill the editor; review and adjust it before saving</string>
     <string name="ai_scheduled_ui_section_tasks">All tasks · %1$d enabled / %2$d total</string>
     <string name="ai_scheduled_ui_empty_title">No scheduled tasks yet</string>
-    <string name="ai_scheduled_ui_empty_summary">Ask the AI in chat to schedule something, or start from a template below. Results arrive as notifications and are archived without flooding the main chat.</string>
+    <string name="ai_scheduled_ui_empty_summary">Ask the AI in chat to schedule a task, or pick a template below. Results arrive as notifications in a separate archive.</string>
     <string name="ai_scheduled_ui_task_next">Next: %1$s</string>
     <string name="ai_scheduled_ui_task_enabled">Enable this task</string>
     <string name="ai_scheduled_ui_task_paused">Paused</string>

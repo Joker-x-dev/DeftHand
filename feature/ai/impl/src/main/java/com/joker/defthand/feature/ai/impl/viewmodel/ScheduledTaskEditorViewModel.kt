@@ -19,6 +19,7 @@ import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftMapper
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftMessages
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftResult
 import com.joker.defthand.feature.ai.impl.model.scheduledTaskDraftMessages
+import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorMode
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorUiState
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskModelOption
 import dagger.assisted.Assisted
@@ -77,8 +78,11 @@ internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
     /** 原任务，新建时为空任务。 */
     private var baseTask: ScheduledTask = ScheduledTask(id = "", name = "", prompt = "", enabled = true)
 
+    /** 当前编辑模式，由导航参数解析，与页面标题共用同一判断。 */
+    val mode: ScheduledTaskEditorMode = ScheduledTaskEditorMode.fromTaskId(navKey.taskId)
+
     /** 是否为编辑已有任务。 */
-    val isEditing: Boolean get() = navKey.taskId.isNotBlank()
+    val isEditing: Boolean get() = mode.isEditing
 
     /** 模型下拉项，首项为跟随全局默认。 */
     private val _modelOptions = MutableStateFlow<List<ScheduledTaskModelOption>>(emptyList())
@@ -112,7 +116,7 @@ internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
                         ))
                 }
             _modelOptions.value = options
-            if (navKey.taskId.isNotBlank()) {
+            if (mode.isEditing) {
                 val task = repository.getTask(navKey.taskId)
                 if (task == null) {
                     _uiState.value = ScheduledTaskEditorUiState.NotFound
@@ -182,6 +186,23 @@ internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
         }
     }
 
+    companion object {
+        /** 思考强度跟随全局的占位值。 */
+        private const val REASONING_FOLLOW = ""
+
+        /**
+         * 编辑器 ViewModel 的稳定键。
+         *
+         * 键由导航参数派生，使空白新建、模板新建与各任务编辑在同一个 ViewModelStoreOwner 内
+         * 也各自拥有独立实例，避免不同任务标识之间复用旧 ViewModel。
+         *
+         * @param navKey 编辑页导航参数
+         * @return 包含任务标识与模板标识的 ViewModel 键
+         */
+        fun viewModelKey(navKey: AiRoutes.ScheduledTaskEditor): String =
+            "ScheduledTaskEditor:" + navKey.taskId + ":" + navKey.presetId
+    }
+
     /** 编辑器 ViewModel 工厂。 */
     @AssistedFactory
     interface Factory {
@@ -189,8 +210,4 @@ internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
         fun create(navKey: AiRoutes.ScheduledTaskEditor): ScheduledTaskEditorViewModel
     }
 
-    private companion object {
-        /** 思考强度跟随全局的占位值。 */
-        const val REASONING_FOLLOW = ""
-    }
 }

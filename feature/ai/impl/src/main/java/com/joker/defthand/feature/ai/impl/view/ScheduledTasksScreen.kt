@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +36,7 @@ import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
@@ -303,6 +305,8 @@ private fun ScheduledTasksContent(
             item(key = "tasks_empty") {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     EmptyData(
+                        // 与 MCP 服务列表空态一致：有界高度让插画、标题与副标题整体居中并保留上下留白
+                        modifier = Modifier.height(EmptyCardHeight),
                         message = AiImplRes.string.ai_scheduled_ui_empty_title,
                         subtitle = AiImplRes.string.ai_scheduled_ui_empty_summary,
                     )

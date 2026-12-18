@@ -51,6 +51,7 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraft
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftMapper
 import com.joker.defthand.feature.ai.impl.model.scheduledTaskDraftMessages
+import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorMode
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorUiState
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskModelOption
 import com.joker.defthand.feature.ai.impl.viewmodel.ScheduledTaskEditorViewModel
@@ -65,9 +66,12 @@ import java.time.ZoneId
 internal fun ScheduledTaskEditorRoute(
     navKey: AiRoutes.ScheduledTaskEditor,
     viewModel: ScheduledTaskEditorViewModel = hiltViewModel<ScheduledTaskEditorViewModel, ScheduledTaskEditorViewModel.Factory>(
+        key = ScheduledTaskEditorViewModel.viewModelKey(navKey),
         creationCallback = { factory -> factory.create(navKey) },
     ),
 ) {
+    // 编辑模式只依据当前路由参数解析，避免标题与本次导航目标脱节
+    val editorMode = ScheduledTaskEditorMode.fromTaskId(navKey.taskId)
     // 收集页面加载阶段
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 收集编辑草稿
@@ -83,7 +87,7 @@ internal fun ScheduledTaskEditorRoute(
         draft = draft,
         saving = saving,
         notice = notice,
-        isEditing = viewModel.isEditing,
+        isEditing = editorMode.isEditing,
         modelOptions = modelOptions,
         reasoningOptions = viewModel.reasoningOptions,
         onDraftChange = viewModel::updateDraft,

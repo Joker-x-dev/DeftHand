@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
@@ -40,6 +41,40 @@ private fun ScheduledTasksScreenPreview() {
 @Composable
 private fun ScheduledTasksScreenEmptyDarkPreview() {
     AppTheme(darkTheme = true) {
+        ScheduledTasksScreen(
+            uiState = ScheduledTasksUiState.Success,
+            tasks = emptyList(),
+            activeTaskIds = emptySet(),
+            health = ScheduledTaskPreviewData.healthOk,
+            nowMs = ScheduledTaskPreviewData.NOW,
+        )
+    }
+}
+
+/**
+ * 定时任务列表页浅色预览：空任务列表，核对空态卡片与相邻区块标题间距。
+ */
+@ScreenPreview
+@Composable
+private fun ScheduledTasksScreenEmptyPreview() {
+    AppTheme {
+        ScheduledTasksScreen(
+            uiState = ScheduledTasksUiState.Success,
+            tasks = emptyList(),
+            activeTaskIds = emptySet(),
+            health = ScheduledTaskPreviewData.healthOk,
+            nowMs = ScheduledTaskPreviewData.NOW,
+        )
+    }
+}
+
+/**
+ * 定时任务列表页窄屏预览：空态长说明在 320dp 宽度下的换行与卡片留白。
+ */
+@Preview(name = "Empty Narrow", showBackground = true, widthDp = 320, heightDp = 720)
+@Composable
+private fun ScheduledTasksScreenEmptyNarrowPreview() {
+    AppTheme {
         ScheduledTasksScreen(
             uiState = ScheduledTasksUiState.Success,
             tasks = emptyList(),
@@ -248,6 +283,22 @@ private fun ScheduledTaskEditorScreenPhoneAndTabletPreview() {
         ScheduledTaskEditorScreen(
             uiState = ScheduledTaskEditorUiState.Ready,
             draft = ScheduledTaskPreviewData.watcherDraft,
+            nowMs = ScheduledTaskPreviewData.NOW,
+        )
+    }
+}
+
+/**
+ * 定时任务编辑页浅色预览：编辑已有任务时的标题与回填草稿。
+ */
+@ScreenPreview
+@Composable
+private fun ScheduledTaskEditorScreenEditPreview() {
+    AppTheme {
+        ScheduledTaskEditorScreen(
+            uiState = ScheduledTaskEditorUiState.Ready,
+            draft = ScheduledTaskPreviewData.watcherDraft,
+            isEditing = true,
             nowMs = ScheduledTaskPreviewData.NOW,
         )
     }
