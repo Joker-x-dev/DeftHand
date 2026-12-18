@@ -136,10 +136,7 @@ internal fun AiSpeechAccountVoicesPanel(
                 )
             }
             when {
-                loading && voices.isEmpty() -> Unit
-                failure != null && voices.isEmpty() -> AiSpeechNote(
-                    stringResource(AiImplRes.string.ai_speech_account_voices_failed),
-                )
+                voices.isEmpty() && (loading || failure != null) -> Unit
                 voices.isEmpty() -> AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_empty))
                 filtered.isEmpty() -> AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_no_match))
                 else -> {

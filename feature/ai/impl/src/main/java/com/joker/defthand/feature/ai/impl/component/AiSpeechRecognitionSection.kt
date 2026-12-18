@@ -163,16 +163,13 @@ internal fun AiSpeechRecognitionSection(
             onUpdateSettings = onUpdateSettings,
         )
         if (caps.requiresOss) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-                AppCard {
-                    AppArrowPreference(
-                        title = stringResource(AiImplRes.string.ai_speech_oss_title),
-                        summary = settings.oss.bucket.ifBlank { stringResource(AiImplRes.string.ai_speech_oss_not_configured) },
-                        startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cloud_upload) },
-                        onClick = onOpenOss,
-                    )
-                }
-                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_oss_note))
+            AppCard {
+                AppArrowPreference(
+                    title = stringResource(AiImplRes.string.ai_speech_oss_title),
+                    summary = settings.oss.bucket.ifBlank { stringResource(AiImplRes.string.ai_speech_oss_not_configured) },
+                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cloud_upload) },
+                    onClick = onOpenOss,
+                )
             }
         }
     }
@@ -212,8 +209,7 @@ private fun AiSpeechAsrModelRow(
     }
     val items = presets.map { preset -> preset.name } +
         stringResource(AiImplRes.string.ai_speech_model_custom)
-    val itemSummaries = presets.map { preset -> preset.summary } +
-        stringResource(AiImplRes.string.ai_speech_model_custom_summary)
+    val itemSummaries = presets.map { preset -> preset.summary } + null
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
         AppCard {
             AiSpeechDropdown(
@@ -222,11 +218,7 @@ private fun AiSpeechAsrModelRow(
                 items = items,
                 itemSummaries = itemSummaries,
                 selectedIndex = if (custom) presets.size else presetIndex,
-                summary = if (custom) {
-                    stringResource(AiImplRes.string.ai_speech_model_custom_summary)
-                } else {
-                    presets.getOrNull(presetIndex)?.summary ?: resolved.modelId
-                },
+                summary = if (custom) null else presets.getOrNull(presetIndex)?.summary ?: resolved.modelId,
                 onSelectedIndexChange = { index ->
                     val preset = presets.getOrNull(index)
                     editingCustom = preset == null
@@ -355,7 +347,7 @@ private fun AiSpeechAsrConnectionSection(
                     if (hasProviderDeepSeekKey) {
                         AiImplRes.string.ai_speech_deepseek_key_present
                     } else {
-                        AiImplRes.string.ai_speech_deepseek_asr_reuse_note
+                        AiImplRes.string.ai_speech_deepseek_reuse_note
                     },
                 ),
             )
@@ -374,7 +366,6 @@ private fun AiSpeechAsrConnectionSection(
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
             )
-            AiSpeechNote(stringResource(AiImplRes.string.ai_speech_openai_asr_url_note))
             AiSpeechNote(stringResource(AiImplRes.string.ai_speech_openai_asr_note))
         }
         AiAsrProvider.SYSTEM -> Unit

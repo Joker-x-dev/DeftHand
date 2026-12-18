@@ -374,5 +374,50 @@ private fun AiSpeechInputSettingsScreenDisabledPreview() {
     }
 }
 
+/**
+ * DeepSeek 语音输入设置浅色预览。
+ *
+ * 覆盖独立密钥、模型提供商凭据复用提示与识别测试入口。
+ *
+ * @author Joker.X
+ */
+@ScreenPreview
+@Composable
+private fun AiSpeechInputDeepSeekScreenPreview() {
+    AppTheme {
+        AiSpeechInputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(
+                recognitionEnabled = true,
+                asrProvider = AiAsrProvider.DEEPSEEK,
+            ),
+            credentials = AiSpeechCredentials(deepseekAsr = PreviewSpeechSecret),
+            hasProviderDeepSeekKey = true,
+        )
+    }
+}
+
+/**
+ * DeepSeek 语音输入设置深色预览。
+ *
+ * 覆盖仅使用模型提供商复用凭据的状态。
+ *
+ * @author Joker.X
+ */
+@ScreenPreviewDark
+@Composable
+private fun AiSpeechInputDeepSeekScreenPreviewDark() {
+    AppTheme(darkTheme = true) {
+        AiSpeechInputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(
+                recognitionEnabled = true,
+                asrProvider = AiAsrProvider.DEEPSEEK,
+            ),
+            hasProviderDeepSeekKey = true,
+        )
+    }
+}
+
 /** 预览用密钥。 */
 private const val PreviewSpeechSecret = "sk-preview-key"

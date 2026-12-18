@@ -13,7 +13,6 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndD
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.ui.component.input.AppInputView
@@ -97,30 +96,16 @@ internal fun AiSpeechSecretField(
     onValueChange: (AiSpeechCredentialField, String) -> Unit,
 ) {
     val value = credentials.value(field)
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-        AppInputView(
-            value = value,
-            onValueChange = { text -> onValueChange(field, text) },
-            title = stringResource(AiImplRes.string.ai_speech_api_key),
-            showClearButton = true,
-            showPasswordToggle = true,
-            initialPasswordVisible = false,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
-        // 凭据状态行：仅说明密钥保存在本机或尚未配置，不重复提供输入框已有的清除操作。
-        AppText(
-            text = stringResource(
-                if (value.isBlank()) {
-                    AiImplRes.string.ai_speech_key_missing
-                } else {
-                    AiImplRes.string.ai_speech_key_configured
-                },
-            ),
-            level = AppTextLevel.LABEL,
-            color = AppColors.onSurfaceSecondary,
-            modifier = Modifier.padding(start = SpaceHorizontalMedium),
-        )
-    }
+    AppInputView(
+        value = value,
+        onValueChange = { text -> onValueChange(field, text) },
+        modifier = Modifier.fillMaxWidth(),
+        title = stringResource(AiImplRes.string.ai_speech_api_key),
+        showClearButton = true,
+        showPasswordToggle = true,
+        initialPasswordVisible = false,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
 }
 
 /**
@@ -191,7 +176,8 @@ internal fun AiSpeechDropdown(
     AppDropdownPreference(
         items = items,
         selectedIndex = selectedIndex.coerceAtLeast(0),
-        itemSummaries = itemSummaries,
+        // 未提供摘要的选项不显示占位副标题。
+        itemSummaries = itemSummaries.map { it?.takeIf(String::isNotBlank) },
         title = stringResource(titleRes),
         summary = summary,
         startAction = iconRes?.let { res -> { AppPreferenceIcon(res) } },

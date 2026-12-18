@@ -1,17 +1,14 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
@@ -21,9 +18,6 @@ import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSliderPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
@@ -100,7 +94,6 @@ internal fun AiSpeechSynthesisVoiceSection(
                     item {
                         AppArrowPreference(
                             title = stringResource(AiImplRes.string.ai_speech_account_voices_action),
-                            summary = stringResource(AiImplRes.string.ai_speech_account_voices_summary),
                             startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_refresh) },
                             onClick = onOpenAccountVoices,
                         )
@@ -119,15 +112,6 @@ internal fun AiSpeechSynthesisVoiceSection(
                 },
                 labelRes = AiImplRes.string.ai_speech_voice_id,
                 label = stringResource(AiImplRes.string.ai_speech_voice_custom),
-            )
-        }
-        val voiceNote = voiceNoteRes(settings.ttsProvider)
-        if (voiceNote != null) {
-            AppText(
-                text = stringResource(voiceNote),
-                level = AppTextLevel.LABEL,
-                color = AppColors.onSurfaceSecondary,
-                modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
             )
         }
         AiSpeechTtsVoiceParameters(settings, onUpdateSettings, resolved.capabilities)
@@ -290,23 +274,6 @@ private fun AiSpeechTtsVoiceParameters(
     }
 }
 
-/**
- * 播报音色说明资源。
- *
- * @param provider 播报服务商
- * @return 说明资源 id；无说明时为 null
- * @author Joker.X
- */
-private fun voiceNoteRes(provider: AiTtsProvider): Int? = when (provider) {
-    AiTtsProvider.QWEN -> AiImplRes.string.ai_speech_voice_note_qwen
-    AiTtsProvider.DOUBAO -> AiImplRes.string.ai_speech_voice_note_doubao
-    AiTtsProvider.GEMINI -> AiImplRes.string.ai_speech_voice_note_gemini
-    AiTtsProvider.MINIMAX -> AiImplRes.string.ai_speech_voice_note_minimax
-    AiTtsProvider.MIMO -> AiImplRes.string.ai_speech_voice_note_mimo
-    AiTtsProvider.DEEPSEEK -> AiImplRes.string.ai_speech_voice_note_deepseek
-    AiTtsProvider.OPENAI_COMPATIBLE -> AiImplRes.string.ai_speech_voice_note_openai
-    AiTtsProvider.NONE, AiTtsProvider.SYSTEM -> null
-}
 
 /** MiniMax 可选语速。 */
 private val MINIMAX_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

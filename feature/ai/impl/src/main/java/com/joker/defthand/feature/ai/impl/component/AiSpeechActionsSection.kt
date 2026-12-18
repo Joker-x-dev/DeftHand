@@ -138,7 +138,7 @@ internal fun AiSpeechRecognitionTestSection(
                 },
             )
         }
-        AiSpeechNote(stringResource(AiImplRes.string.ai_speech_test_note))
+        AiSpeechNote(stringResource(AiImplRes.string.ai_speech_action_note))
     }
 }
 

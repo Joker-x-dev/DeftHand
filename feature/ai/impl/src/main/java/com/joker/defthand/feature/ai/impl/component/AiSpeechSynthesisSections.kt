@@ -63,8 +63,7 @@ internal fun AiSpeechTtsModelRow(
     }
     val items = presets.map { preset -> preset.name } +
         stringResource(AiImplRes.string.ai_speech_model_custom)
-    val itemSummaries = presets.map { preset -> preset.summary } +
-        stringResource(AiImplRes.string.ai_speech_model_custom_summary)
+    val itemSummaries = presets.map { preset -> preset.summary } + null
     val customLabel = stringResource(AiImplRes.string.ai_speech_model_custom)
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
         AppCard {
@@ -74,11 +73,7 @@ internal fun AiSpeechTtsModelRow(
                 items = items,
                 itemSummaries = itemSummaries,
                 selectedIndex = if (custom) presets.size else presetIndex,
-                summary = if (custom) {
-                    stringResource(AiImplRes.string.ai_speech_model_custom_summary)
-                } else {
-                    presets.getOrNull(presetIndex)?.summary ?: resolved.modelId
-                },
+                summary = if (custom) null else presets.getOrNull(presetIndex)?.summary ?: resolved.modelId,
                 onSelectedIndexChange = { index ->
                     val preset = presets.getOrNull(index)
                     editingCustom = preset == null
@@ -302,7 +297,7 @@ internal fun AiSpeechSynthesisConnectionSection(
                         if (hasProviderDeepSeekKey) {
                             AiImplRes.string.ai_speech_deepseek_key_present
                         } else {
-                            AiImplRes.string.ai_speech_deepseek_tts_reuse_note
+                            AiImplRes.string.ai_speech_deepseek_reuse_note
                         },
                     ),
                 )

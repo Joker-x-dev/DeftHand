@@ -254,7 +254,7 @@ private fun AiSpeechOutputSettingsContent(
                 )
             }
             item(key = "speech-output-preview-note") {
-                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_preview_note))
+                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_action_note))
             }
         }
         item(key = "speech-output-assistant-heading") {
@@ -265,7 +265,6 @@ private fun AiSpeechOutputSettingsContent(
                 // 播报关闭时自动朗读没有作用对象，直接禁用开关。
                 AppSwitchPreference(
                     title = stringResource(AiImplRes.string.ai_speech_auto_speak),
-                    summary = stringResource(AiImplRes.string.ai_speech_auto_speak_summary),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_volume) },
                     checked = settings.autoSpeak && settings.ttsProvider != AiTtsProvider.NONE,
                     enabled = settings.ttsProvider != AiTtsProvider.NONE,
@@ -274,7 +273,6 @@ private fun AiSpeechOutputSettingsContent(
                 // 聊天页自动朗读与助手浮窗自动朗读分开配置。
                 AppSwitchPreference(
                     title = stringResource(AiImplRes.string.ai_speech_chat_auto_speak),
-                    summary = stringResource(AiImplRes.string.ai_speech_chat_auto_speak_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_message_circle) },
                     checked = settings.chatAutoSpeak && settings.ttsProvider != AiTtsProvider.NONE,
                     enabled = settings.ttsProvider != AiTtsProvider.NONE,
@@ -366,6 +364,49 @@ private fun AiSpeechOutputOpenAiScreenPreview() {
             ),
             credentials = AiSpeechCredentials(openaiTts = PreviewSpeechSecret),
             hasPendingChanges = true,
+        )
+    }
+}
+
+/**
+ * DeepSeek 语音朗读设置浅色预览。
+ *
+ * 覆盖独立密钥、模型提供商凭据复用提示与自动朗读开关。
+ *
+ * @author Joker.X
+ */
+@ScreenPreview
+@Composable
+private fun AiSpeechOutputDeepSeekScreenPreview() {
+    AppTheme {
+        AiSpeechOutputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(
+                ttsProvider = AiTtsProvider.DEEPSEEK,
+                autoSpeak = true,
+                chatAutoSpeak = true,
+            ),
+            credentials = AiSpeechCredentials(deepseekTts = PreviewSpeechSecret),
+            hasProviderDeepSeekKey = true,
+        )
+    }
+}
+
+/**
+ * DeepSeek 语音朗读设置深色预览。
+ *
+ * 覆盖仅使用模型提供商复用凭据的状态。
+ *
+ * @author Joker.X
+ */
+@ScreenPreviewDark
+@Composable
+private fun AiSpeechOutputDeepSeekScreenPreviewDark() {
+    AppTheme(darkTheme = true) {
+        AiSpeechOutputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(ttsProvider = AiTtsProvider.DEEPSEEK),
+            hasProviderDeepSeekKey = true,
         )
     }
 }
