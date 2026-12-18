@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
@@ -27,7 +26,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
-import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.ui.adaptive.bp
@@ -97,7 +95,6 @@ internal fun ProviderConfigTabRoute(
                 onDismissRequest = { AppBottomSheetState.hide() },
             )
         },
-        onDeleteConfig = viewModel::onDeleteConfig,
         // 编辑跳转由页面数据直接构造参数，不经过 ViewModel。
         onEditConfig = { configId -> AiNavigator.toProviderEditor(configId = configId) },
         onModelsConfig = { configId -> AiNavigator.toProviderModels(configId = configId) },
@@ -115,7 +112,6 @@ internal fun ProviderConfigTabRoute(
  * @param configs 已保存的配置列表
  * @param onRetry 读取失败后的重试回调
  * @param onAddClick 打开供应商选择弹层回调
- * @param onDeleteConfig 删除配置回调（保留公开入参，删除入口位于编辑页）
  * @param onEditConfig 编辑配置回调
  * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
@@ -127,7 +123,6 @@ internal fun ProviderConfigTabScreen(
     configs: List<AiProviderConfig> = emptyList(),
     onRetry: () -> Unit = {},
     onAddClick: () -> Unit = {},
-    onDeleteConfig: (String) -> Unit = {},
     onEditConfig: (String) -> Unit = {},
     onModelsConfig: (String) -> Unit = {},
 ) {
@@ -151,7 +146,6 @@ internal fun ProviderConfigTabScreen(
                 contentPadding = contentPadding,
                 configs = configs,
                 onAddClick = onAddClick,
-                onDeleteConfig = onDeleteConfig,
                 onEditConfig = onEditConfig,
                 onModelsConfig = onModelsConfig,
             )
@@ -166,7 +160,6 @@ internal fun ProviderConfigTabScreen(
  *
  * @param contentPadding 页面安全区边距
  * @param configs 已保存的配置列表
- * @param onDeleteConfig 删除配置回调（保留公开入参，删除入口位于编辑页）
  * @param onEditConfig 编辑配置回调
  * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
@@ -176,7 +169,6 @@ private fun ProviderConfigListContent(
     contentPadding: PaddingValues,
     configs: List<AiProviderConfig>,
     onAddClick: () -> Unit,
-    onDeleteConfig: (String) -> Unit,
     onEditConfig: (String) -> Unit,
     onModelsConfig: (String) -> Unit,
 ) {

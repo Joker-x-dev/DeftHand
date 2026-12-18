@@ -526,4 +526,11 @@
     <string name="ai_provider_models_max_budget">Thinking budget tokens limit</string>
     <string name="ai_provider_models_request_overrides">Request overrides</string>
     <string name="ai_provider_login_unavailable">Account sign-in is unavailable for this provider because its authorization configuration is incomplete.</string>
+    <string name="ai_provider_models_summary_vision">vision</string>
+    <string name="ai_provider_models_summary_text">text</string>
+    <string name="ai_provider_models_summary_tools">tools</string>
+    <string name="ai_provider_models_summary_no_tools">no tools</string>
+    <string name="ai_provider_models_summary_reasoning">reasoning</string>
+    <string name="ai_provider_models_summary_no_reasoning">no reasoning</string>
+    <string name="ai_provider_models_summary_context">ctx %1$d</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
@@ -736,7 +737,7 @@ private fun ProviderAccountSummaryCard(
                 }
             }
             item {
-                androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall)) {
+                AppRow(modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall)) {
                     if (busy) {
                         if (loginPrompt != null) {
                             AppTextButton(

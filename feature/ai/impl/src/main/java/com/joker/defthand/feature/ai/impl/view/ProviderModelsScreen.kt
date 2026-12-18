@@ -4,13 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +23,13 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreview
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppBottomSheetState
@@ -36,6 +39,7 @@ import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.chip.AppChip
 import com.joker.defthand.core.ui.component.empty.EmptyData
+import com.joker.defthand.core.designsystem.component.AppLazyColumn
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.input.AppTextField
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
@@ -90,15 +94,20 @@ internal fun ProviderModelsRoute(
     // 导入面板搜索关键词。
     val importQuery by viewModel.importQuery.collectAsState()
 
-    // 拉取结果到达后打开多选导入面板，面板内容跟随候选变化。
-    if (importCandidates != null) {
+    // 拉取结果到达后打开多选导入面板，面板内通过最新状态槽读取搜索、勾选与候选变化。
+    val importCandidatesState = rememberUpdatedState(importCandidates.orEmpty())
+    val importQueryState = rememberUpdatedState(importQuery)
+    val selectedIdsState = rememberUpdatedState(selectedIds)
+    val importVisible = importCandidates != null
+    LaunchedEffect(importVisible) {
+        if (!importVisible) return@LaunchedEffect
         AppBottomSheetState.showContent(
             title = AppBottomSheetState.resolveString(AiImplRes.string.ai_provider_models_import_title),
             content = {
                 RemoteModelImportContent(
-                    candidates = importCandidates.orEmpty(),
-                    query = importQuery,
-                    selectedIds = selectedIds,
+                    candidates = importCandidatesState.value,
+                    query = importQueryState.value,
+                    selectedIds = selectedIdsState.value,
                     onQueryChange = viewModel::onImportQueryChange,
                     onToggleCandidate = viewModel::onToggleImportCandidate,
                     onToggleAll = viewModel::onToggleImportAll,
@@ -336,12 +345,18 @@ private fun ModelRow(
     onDelete: () -> Unit,
 ) {
     val title = model.displayName.ifBlank { model.modelId }
+    val visionLabel = stringResource(AiImplRes.string.ai_provider_models_summary_vision)
+    val textLabel = stringResource(AiImplRes.string.ai_provider_models_summary_text)
+    val toolsLabel = stringResource(AiImplRes.string.ai_provider_models_summary_tools)
+    val noToolsLabel = stringResource(AiImplRes.string.ai_provider_models_summary_no_tools)
+    val reasoningLabel = stringResource(AiImplRes.string.ai_provider_models_summary_reasoning)
+    val noReasoningLabel = stringResource(AiImplRes.string.ai_provider_models_summary_no_reasoning)
     val summary = buildList {
         add(model.modelId)
-        add(if (model.supportsVision) "vision" else "text")
-        add(if (model.supportsTools) "tools" else "no tools")
-        add(if (model.effectiveReasoning == true) "reasoning" else "no reasoning")
-        model.effectiveContextWindow?.let { add("ctx " + it) }
+        add(if (model.supportsVision) visionLabel else textLabel)
+        add(if (model.supportsTools) toolsLabel else noToolsLabel)
+        add(if (model.effectiveReasoning == true) reasoningLabel else noReasoningLabel)
+        model.effectiveContextWindow?.let { add(stringResource(AiImplRes.string.ai_provider_models_summary_context, it)) }
     }.joinToString(" · ")
     AppCard(modifier = Modifier.fillMaxWidth()) {
         AppListGroup {
@@ -353,20 +368,23 @@ private fun ModelRow(
                     onCheckedChange = onToggleEnabled,
                 )
             }
+            if (isCurrent) {
+                item {
+                    AppText(
+                        text = stringResource(AiImplRes.string.ai_provider_models_current, model.modelId),
+                        level = AppTextLevel.CAPTION,
+                        color = AppColors.primary,
+                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                    )
+                }
+            }
             item {
-                androidx.compose.foundation.layout.Row(
+                AppRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                    horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall, Alignment.End),
                 ) {
-                    if (isCurrent) {
-                        AppText(
-                            text = stringResource(AiImplRes.string.ai_provider_models_current, model.modelId),
-                            level = AppTextLevel.CAPTION,
-                            color = AppColors.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
+                    if (!isCurrent) {
                         AppTextButton(
                             text = stringResource(AiImplRes.string.ai_provider_models_select),
                             onClick = onSelect,
@@ -411,7 +429,11 @@ internal fun RemoteModelImportContent(
     }
     val visibleIds = visible.mapTo(mutableSetOf()) { it.modelId }
     val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedIds }
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+    AppLazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = sheetBottomSpace() + SpaceVerticalMedium),
+        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+    ) {
         item {
             AppTextField(
                 value = query,
@@ -422,7 +444,7 @@ internal fun RemoteModelImportContent(
             )
         }
         item {
-            androidx.compose.foundation.layout.Row(
+            AppRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
@@ -454,7 +476,7 @@ internal fun RemoteModelImportContent(
             )
         }
         item {
-            androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth().padding(SpacePaddingLarge)) {
+            AppColumn(modifier = Modifier.fillMaxWidth().padding(SpacePaddingLarge)) {
                 AppButton(
                     text = if (selectedIds.isEmpty()) {
                         stringResource(AiImplRes.string.ai_provider_models_import_pick)
@@ -467,9 +489,6 @@ internal fun RemoteModelImportContent(
                     style = AppButtonStyle.FILLED,
                 )
             }
-        }
-        item {
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(bottom = sheetBottomSpace()))
         }
     }
 }
@@ -553,7 +572,7 @@ private fun ProviderModelsScreenPreviewDark(
 @Composable
 private fun RemoteModelImportContentPreview() {
     AppTheme {
-        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(SpacePaddingLarge)) {
+        AppColumn(padding = SpacePaddingLarge) {
             RemoteModelImportContent(
                 candidates = previewProviderModels,
                 query = "",
@@ -574,7 +593,7 @@ private fun RemoteModelImportContentPreview() {
 @Composable
 private fun RemoteModelImportContentPreviewDark() {
     AppTheme(darkTheme = true) {
-        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(SpacePaddingLarge)) {
+        AppColumn(padding = SpacePaddingLarge) {
             RemoteModelImportContent(
                 candidates = previewProviderModels,
                 query = "",

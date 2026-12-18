@@ -4,8 +4,6 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
-import com.joker.defthand.core.state.AppDialogState
-import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
 import com.joker.defthand.feature.ai.impl.model.configDisplayName
@@ -18,18 +16,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.ProviderProfile
-import com.joker.defthand.feature.ai.impl.model.providerProfiles
 import com.joker.defthand.feature.ai.impl.model.providerProfiles
 
 /**
  * 云端模型标签页 ViewModel。
  *
  * 数据来源统一为 [AiProviderConfigRepository]：页面只订阅本 ViewModel 暴露的状态流并回传事件，
- * 不直接读写键值存储。标签页承担列表层与选择弹层：展示已配置的多条供应商、切换当前选中项、
- * 删除配置，新增与编辑交由独立的供应商表单页完成。
+ * 不直接读写键值存储。标签页承担列表层与选择弹层：展示已配置的多条供应商、切换当前选中项与
+ * 进入模型管理，新增、编辑与删除交由独立的供应商表单页完成。
  *
  * 页面阶段由 [uiState] 承载；配置列表、当前选中项与选择弹层可见性都是独立业务状态。
  *
@@ -74,30 +70,6 @@ internal class ProviderConfigViewModel @Inject constructor(
     /** 重新读取已保存配置，用于首次进入与读取失败后的重试。 */
     fun onRetry() {
         loadConfig()
-    }
-
-    /**
-     * 删除配置，删除前由全局确认弹窗二次确认。
-     *
-     * @param configId 待删除配置标识
-     * @author Joker.X
-     */
-    fun onDeleteConfig(configId: String) {
-        val config = configs.value.firstOrNull { it.configId == configId } ?: return
-        val customName = string(AiImplRes.string.ai_provider_custom)
-        AppDialogState.confirm(
-            title = string(AiImplRes.string.ai_provider_delete_title),
-            summary = string(AiImplRes.string.ai_provider_delete_summary, config.configDisplayName(customName)),
-            confirmText = string(AiImplRes.string.ai_provider_delete),
-            cancelText = string(AiRes.string.ai_action_cancel),
-            onConfirm = {
-                viewModelScope.launch {
-                    providerConfigRepository.deleteConfig(configId)
-                        .onSuccess { AppSnackbar.show(AiImplRes.string.ai_provider_deleted) }
-                        .onFailure { AppSnackbar.show(AiImplRes.string.ai_provider_delete_failed) }
-                }
-            },
-        )
     }
 
     /** 读取已保存配置并进入对应页面阶段。 */
