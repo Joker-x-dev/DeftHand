@@ -205,6 +205,7 @@ class AgentToolExecutorAssemblyTest {
             indexDataSource = FakeSubscriptionIndexDataSource(),
             fileDataSource = FakeSubscriptionFileDataSource(),
         ),
+        exclusiveGate = AgentToolExclusiveGate(),
     )
     }
 

@@ -10,12 +10,15 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunStre
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentRunRequest
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentToolApprovalPolicy
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentSuspendingToolExecutor
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.joker.defthand.feature.ai.impl.component.message
@@ -235,22 +238,44 @@ internal class SubagentExecutor @Inject constructor(
      * @return 受限工具执行入口
      * @author Joker.X
      */
-    private fun childToolExecutor(allowedNames: Set<String>): ToolExecutor = ToolExecutor { call ->
-        when {
-            call.name in SubagentToolNames.ALL -> rejectedToolResult(
-                code = SubagentErrorCodes.RECURSION_DENIED,
-                message = "子代理内不能再次发起子代理；直接使用当前可用工具完成任务。",
-            )
+    private fun childToolExecutor(allowedNames: Set<String>): ToolExecutor =
+        object : ToolExecutor, AgentSuspendingToolExecutor {
+            override fun execute(call: ToolCall): ToolResult = rejection(call) ?: baseToolExecutor.get().execute(call)
 
-            call.name !in allowedNames -> rejectedToolResult(
-                code = SubagentErrorCodes.TOOL_FORBIDDEN,
-                message = "当前子代理档案不允许调用工具 " + call.name + "；" +
-                    "改用可用工具，或在最终回复中说明需要主 Agent 完成的部分。",
-            )
+            override suspend fun runTool(call: ToolCall): ToolResult {
+                rejection(call)?.let { result -> return result }
+                val base = baseToolExecutor.get()
+                // 主执行层支持协程入口时直接挂起调用，使子代理内部也响应取消与共享闸门等待
+                return if (base is AgentSuspendingToolExecutor) {
+                    base.runTool(call)
+                } else {
+                    withContext(Dispatchers.IO) { base.execute(call) }
+                }
+            }
 
-            else -> baseToolExecutor.get().execute(call)
+            /**
+             * 校验工具是否被子代理规则拒绝。
+             *
+             * @param call 工具调用
+             * @return 拒绝结果；允许调用时为 null
+             * @author Joker.X
+             */
+            private fun rejection(call: ToolCall): ToolResult? =
+                when {
+                    call.name in SubagentToolNames.ALL -> rejectedToolResult(
+                        code = SubagentErrorCodes.RECURSION_DENIED,
+                        message = "子代理内不能再次发起子代理；直接使用当前可用工具完成任务。",
+                    )
+
+                    call.name !in allowedNames -> rejectedToolResult(
+                        code = SubagentErrorCodes.TOOL_FORBIDDEN,
+                        message = "当前子代理档案不允许调用工具 " + call.name + "；" +
+                            "改用可用工具，或在最终回复中说明需要主 Agent 完成的部分。",
+                    )
+
+                    else -> null
+                }
         }
-    }
 
     /**
      * 构造被拒绝的工具结果。

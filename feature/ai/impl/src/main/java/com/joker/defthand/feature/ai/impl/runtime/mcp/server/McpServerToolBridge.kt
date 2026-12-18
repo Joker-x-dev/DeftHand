@@ -113,7 +113,7 @@ internal class McpServerToolBridge(
             content = result.content
             toCallToolResult(result)
         } catch (_: McpServerStoppedException) {
-            errorResult("CANCELLED", "DeftHand MCP 服务已停止，本次调用被取消")
+            errorResult("CANCELLED", "DeftHand MCP 调用已取消：服务已停止或访问令牌已更新")
         } catch (failure: Exception) {
             AppLogger.d("本地 MCP 工具调用异常", "name=" + descriptor.name + ", type=" + failure.javaClass.simpleName)
             errorResult("TOOL_EXECUTION_FAILED", "工具执行异常：" + failure.javaClass.simpleName)

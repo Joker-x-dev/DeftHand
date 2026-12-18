@@ -161,8 +161,12 @@ object McpServerHost {
      */
     @Synchronized
     fun regenerateToken(context: Context): String {
+        val deps = dependencies(context)
+        val token = deps.settingsRepository.regenerateToken()
+        // 令牌切换后立即撤销等待中的授权确认，并取消旧令牌下已经开始的调用
         McpServerConfirmation.reset()
-        return dependencies(context).settingsRepository.regenerateToken()
+        running?.session?.cancelInFlight()
+        return token
     }
 
     /**

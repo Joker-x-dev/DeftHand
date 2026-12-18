@@ -2,8 +2,8 @@ package com.joker.defthand.feature.ai.impl.runtime.mcp.server
 
 import android.content.Context
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
-import com.joker.defthand.feature.ai.api.model.agent.ToolExecutor
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentSuspendingToolExecutor
 import com.joker.defthand.feature.ai.impl.state.AgentToolCapabilityState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import dagger.hilt.EntryPoint
@@ -21,7 +21,7 @@ import javax.inject.Singleton
  *
  * @param context 应用上下文
  * @param settingsRepository 服务配置与令牌仓库
- * @param toolExecutor 工具执行入口
+ * @param toolExecutor 可在协程中取消的工具执行入口
  * @param toolCatalog 工具目录组装器
  * @param requirementRegistry 工具需求注册表
  * @param catalogState 工具目录开关状态
@@ -32,7 +32,7 @@ import javax.inject.Singleton
 internal class McpServerHostDependencies @Inject constructor(
     @param:ApplicationContext val context: Context,
     val settingsRepository: McpServerHostSettingsRepository,
-    val toolExecutor: ToolExecutor,
+    val toolExecutor: AgentSuspendingToolExecutor,
     val toolCatalog: DefaultAgentToolCatalog,
     val requirementRegistry: AgentToolRequirementRegistry,
     val catalogState: AiToolCatalogState,

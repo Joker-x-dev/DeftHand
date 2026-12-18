@@ -3,6 +3,7 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 import com.joker.defthand.core.automation.privilege.privilegeContextFlow
 import com.joker.defthand.core.automation.privilege.shellCommand
 import java.nio.charset.StandardCharsets
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import priv.kit.core.Privilege
@@ -70,6 +71,9 @@ internal class PrivilegeCommandRunner : AgentPrivilegeCommandRunner {
                     stderr = result.error.orEmpty(),
                 ),
             )
+        } catch (cancel: CancellationException) {
+            // 调用协程取消时传播取消，由上层按运行取消处理
+            throw cancel
         } catch (failure: Throwable) {
             AgentPrivilegeResult.Failed(classify(failure))
         }
@@ -108,6 +112,9 @@ internal class PrivilegeCommandRunner : AgentPrivilegeCommandRunner {
             )
         } catch (_: PrivilegeCommandTimeoutException) {
             AgentPrivilegeResult.Failed(AgentPrivilegeFailure.TIMEOUT)
+        } catch (cancel: CancellationException) {
+            // 进程随 awaitResult 的 finally 关闭，取消信号继续向上传播
+            throw cancel
         } catch (failure: Throwable) {
             AgentPrivilegeResult.Failed(classify(failure))
         } finally {

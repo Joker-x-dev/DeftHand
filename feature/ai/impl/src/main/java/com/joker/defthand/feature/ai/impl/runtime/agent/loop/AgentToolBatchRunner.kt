@@ -11,13 +11,16 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.provider.throwIfCancelle
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolSummary
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolScreenshotRecorder
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentSuspendingToolExecutor
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugPayloads
 import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 import java.util.UUID
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -435,11 +438,17 @@ internal class AgentToolBatchRunner(
      * @throws CancellationException 运行已取消时
      * @author Joker.X
      */
-    internal fun executeToolSafely(
+    internal suspend fun executeToolSafely(
         state: AgentRunState,
         call: ToolCall,
     ): ToolResult = try {
-        state.request.toolExecutor.execute(call)
+        val executor = state.request.toolExecutor
+        if (executor is AgentSuspendingToolExecutor) {
+            // 协程入口让等待共享闸门与工具挂起操作都响应运行取消
+            executor.runTool(call)
+        } else {
+            withContext(Dispatchers.IO) { executor.execute(call) }
+        }
     } catch (cancel: CancellationException) {
         throw cancel
     } catch (failure: Exception) {
