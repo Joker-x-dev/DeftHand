@@ -215,6 +215,26 @@ sealed interface AgentEvent {
     ) : AgentEvent
 
     /**
+     * 子智能体进度快照刷新。
+     *
+     * 父运行执行 subagent 工具期间按节流频率发布，进度只更新对应工具调用的子智能体快照，
+     * 不进入父模型上下文；快照正文为受预算约束的合法 JSON。
+     *
+     * @param round 发起调用的父轮次
+     * @param toolCallId 父工具调用标识
+     * @param subagentId 子智能体标识
+     * @param subagentType 展示模式标签
+     * @param snapshotJson 子智能体活动快照 JSON
+     */
+    data class SubagentProgress(
+        val round: Int,
+        val toolCallId: String,
+        val subagentId: String,
+        val subagentType: String,
+        val snapshotJson: String,
+    ) : AgentEvent
+
+    /**
      * 工具调用需要用户审批。
      *
      * @param round 轮次序号

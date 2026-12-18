@@ -226,6 +226,20 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
     )
 
+    /** 子智能体设置状态。 */
+    private val subagentSettingsState = com.joker.defthand.feature.ai.impl.runtime.subagent.newSubagentSettingsState(
+        scope,
+        com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSettingsDataSource(),
+    )
+
+    /** 子智能体模型目录。 */
+    private val subagentModelCatalog = com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentModelCatalog(
+        providerConfigRepository = FakeProviderConfigRepository(),
+        localModelRepository = localModelRepository,
+        localModelConfigStore = localModelConfigStore,
+        agentDefaultsState = agentDefaultsState,
+    )
+
     /** 被测对话接入层。 */
     private val controller = AiAgentChatController(
         coordinator = coordinator,
@@ -245,6 +259,8 @@ class AiAgentChatHistoryTest {
             applicationScope = scope,
         ),
         subagentRunContext = SubagentRunContextHolder(),
+        subagentSettingsState = subagentSettingsState,
+        subagentModelCatalog = subagentModelCatalog,
         memoryRepository = com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository(
             com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.FakeAgentMemoryStore(),
         ),

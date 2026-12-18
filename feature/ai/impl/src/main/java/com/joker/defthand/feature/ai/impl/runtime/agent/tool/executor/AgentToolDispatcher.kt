@@ -66,6 +66,14 @@ internal class AgentToolDispatcher(
     override fun execute(toolCall: ToolCall): ToolResult = runBlocking { dispatch(toolCall) }
 
     /**
+     * 在调用方协程内执行一次工具调用，不创建额外的阻塞事件循环。
+     *
+     * @param toolCall 工具调用请求
+     * @return 工具执行结果
+     */
+    override suspend fun executeSuspend(toolCall: ToolCall): ToolResult = dispatch(toolCall)
+
+    /**
      * 在协程中执行一次工具调用。
      *
      * @param toolCall 工具调用请求

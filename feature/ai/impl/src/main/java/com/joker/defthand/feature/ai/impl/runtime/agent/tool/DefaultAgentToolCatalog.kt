@@ -8,7 +8,6 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistr
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonArray
-import com.joker.defthand.feature.ai.impl.component.subagentProfileSummary
 
 /**
  * 工具目录组装器。
@@ -145,16 +144,12 @@ internal class DefaultAgentToolCatalog(
         /**
          * 构造默认参与的目录分区。
          *
-         * 子代理分区的说明需要列出当前可用档案，因此由调用方传入渲染入口；工具列表页等只做静态
-         * 枚举的场景省略该入口，分区仍会声明工具条目，只是说明里不含档案清单。
+         * 子智能体分区只声明唯一委派工具及其参数约束，工具列表与模型目录共用同一份声明。
          *
-         * @param subagentProfileSummary 可用子代理档案清单渲染入口
          * @return 按发布顺序排列的分区列表
          * @author Joker.X
          */
-        fun defaultSections(
-            subagentProfileSummary: () -> String = { "" },
-        ): List<AgentToolCatalogSection> = listOf(
+        fun defaultSections(): List<AgentToolCatalogSection> = listOf(
             AgentScreenToolCatalog(),
             AgentGestureToolCatalog(),
             AgentTextSystemToolCatalog(),
@@ -170,7 +165,7 @@ internal class DefaultAgentToolCatalog(
             AgentMemoryToolCatalog(),
             AgentSkillToolCatalog(),
             AgentAutomationToolCatalog(),
-            AgentSubagentToolCatalog(subagentProfileSummary),
+            AgentSubagentToolCatalog(),
             AgentNotificationToolCatalog(),
         )
     }

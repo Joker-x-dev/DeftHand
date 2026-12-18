@@ -368,8 +368,8 @@ class DefaultAgentToolCatalogTest {
         /** 基础技能工具。 */
         val BASE_SKILL_TOOLS = setOf("skills_list", "skills_read", "skills_read_resource")
 
-        /** 子代理工具。 */
-        val SUBAGENT_TOOLS = setOf("subagent_run", "subagent_profile")
+        /** 子智能体工具。 */
+        val SUBAGENT_TOOLS = setOf("subagent")
 
         /** 录制与规则管理工具。 */
         val AUTOMATION_TOOLS = setOf("manage_automation")

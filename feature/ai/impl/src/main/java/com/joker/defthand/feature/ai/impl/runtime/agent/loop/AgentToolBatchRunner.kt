@@ -18,6 +18,8 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentToolNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -84,8 +86,11 @@ internal class AgentToolBatchRunner(
         val availableNames = state.availableToolNames()
         val parallel = !state.compactMode &&
             state.request.parallelToolCalls &&
-            state.provider.capabilities.parallelToolCalls &&
             toolCalls.size > 1 &&
+            (
+                state.provider.capabilities.parallelToolCalls ||
+                    toolCalls.all { call -> call.name == SubagentToolNames.SUBAGENT }
+                ) &&
             toolCalls.all { call -> call.name in availableNames } &&
             toolCalls.none { call ->
                 call.name !in state.approvedTools &&
@@ -395,7 +400,16 @@ internal class AgentToolBatchRunner(
         recordTool(state, "调用 " + call.name, call.argumentsJson)
         val startedAtMillis = System.currentTimeMillis()
         val startedNanos = System.nanoTime()
-        val result = executeToolSafely(state, call)
+        val result = withContext(
+            ToolInvocationScope(
+                round = call.round,
+                toolCallId = call.id,
+                toolName = call.name,
+                emit = state.emit,
+            ),
+        ) {
+            executeToolSafely(state, call)
+        }
         val elapsedMs = ((System.nanoTime() - startedNanos) / NANOS_PER_MILLI).coerceAtLeast(0L)
         val screenshotPath = if (state.request.recordScreenshots) {
             screenshots.capture(
@@ -435,11 +449,11 @@ internal class AgentToolBatchRunner(
      * @throws CancellationException 运行已取消时
      * @author Joker.X
      */
-    internal fun executeToolSafely(
+    internal suspend fun executeToolSafely(
         state: AgentRunState,
         call: ToolCall,
     ): ToolResult = try {
-        state.request.toolExecutor.execute(call)
+        state.request.toolExecutor.executeSuspend(call)
     } catch (cancel: CancellationException) {
         throw cancel
     } catch (failure: Exception) {

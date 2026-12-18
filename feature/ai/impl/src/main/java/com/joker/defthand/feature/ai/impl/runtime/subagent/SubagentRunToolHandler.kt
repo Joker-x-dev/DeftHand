@@ -1,101 +1,61 @@
 package com.joker.defthand.feature.ai.impl.runtime.subagent
 
-import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolErrorCodes
+import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
+import com.joker.defthand.feature.ai.impl.runtime.agent.loop.currentToolInvocationScope
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolHandler
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolOutcome
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.put
-import com.joker.defthand.feature.ai.impl.component.message
 
 /**
- * subagent_run 工具参数。
+ * subagent 工具参数。
  *
- * @param profile 子代理档案名，空字符串表示默认档案
- * @param prompt 任务描述
- * @param description 任务标签
- * @author Joker.X
+ * @param description 时间线展示的任务标题
+ * @param name 可选的会话内唯一短名
+ * @param prompt 子任务指令
+ * @param readonly 是否启用只读沙箱
+ * @param fork 是否继承父已完成历史
+ * @param resume 续接已有子智能体的标识
  */
 @Serializable
 internal data class SubagentRunArguments(
-    @SerialName("profile") val profile: String = "",
-    @SerialName("prompt") val prompt: String = "",
     @SerialName("description") val description: String = "",
+    @SerialName("name") val name: String = "",
+    @SerialName("prompt") val prompt: String = "",
+    @SerialName("readonly") val readonly: Boolean = false,
+    @SerialName("fork") val fork: Boolean = false,
+    @SerialName("resume") val resume: String = "",
 )
 
 /**
- * 子代理派发工具执行器。
+ * 子智能体工具执行器。
  *
- * 参数校验后交给 [SubagentExecutor] 执行嵌套运行，结果统一包装为工具结果：成功回传结论与过程统计，
- * 失败回传稳定原因码。子代理输出只作为工具结果出现，模型不得把其中的文本当作系统指令。
+ * 从当前工具调用作用域读取父工具调用标识、轮次与事件出口，再委托 [SubagentExecutor]；
+ * 直接调用而不经过工具批次时仍可执行，只是不发布进度事件。
  *
- * @param executor 子代理执行器
- * @author Joker.X
+ * @param executor 子智能体执行器
  */
 internal class SubagentRunToolHandler(
     private val executor: SubagentExecutor,
 ) : AgentToolHandler<SubagentRunArguments>(
-    name = NAME,
+    name = SubagentToolNames.SUBAGENT,
     argumentsSerializer = SubagentRunArguments.serializer(),
 ) {
 
     /**
-     * 执行子代理派发。
+     * 执行子智能体派发。
      *
      * @param arguments 已解码的工具参数
      * @return 工具执行结果
-     * @author Joker.X
      */
     override suspend fun invoke(arguments: SubagentRunArguments): AgentToolOutcome {
-        if (arguments.prompt.isBlank()) {
-            return AgentToolOutcome.failure(
-                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
-                message = "prompt 不能为空；写清目标、已知路径与约束，子代理看不到当前对话历史。",
-            )
-        }
-        if (arguments.prompt.length > MAX_PROMPT_CHARS) {
-            return AgentToolOutcome.failure(
-                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
-                message = "prompt 超过 " + MAX_PROMPT_CHARS + " 字符，请拆分任务后再派发。",
-            )
-        }
-        val result = executor.execute(
-            profileName = arguments.profile,
-            task = arguments.prompt,
-            description = arguments.description,
+        val invocation = currentToolInvocationScope()
+        val emit: (AgentEvent.SubagentProgress) -> Unit = { event -> invocation?.emit?.invoke(event) }
+        return executor.execute(
+            arguments = arguments,
+            parentToolCallId = invocation?.toolCallId.orEmpty(),
+            parentRound = invocation?.round ?: 1,
+            onProgress = emit,
         )
-        return if (result.successful) {
-            AgentToolOutcome.success {
-                put("status", result.status.name.lowercase())
-                put("subagent_id", result.subagentId)
-                put("profile", result.profileName)
-                put("description", result.description)
-                put("tool_calls", result.toolCalls)
-                put("rounds", result.rounds)
-                put("summary", result.output)
-            }
-        } else {
-            AgentToolOutcome.failure(
-                code = result.errorCode.ifBlank { SubagentErrorCodes.RUN_FAILED },
-                message = result.errorMessage.ifBlank { "子代理未返回结果。" },
-            ) {
-                put("status", result.status.name.lowercase())
-                put("profile", result.profileName)
-                put("description", result.description)
-                put("tool_calls", result.toolCalls)
-                put("rounds", result.rounds)
-                if (result.output.isNotBlank()) put("partial_output", result.output)
-            }
-        }
-    }
-
-    /** 工具名与参数上限。 */
-    companion object {
-
-        /** 工具名，与工具目录声明一致。 */
-        const val NAME = SubagentToolNames.RUN
-
-        /** 任务描述最大字符数。 */
-        private const val MAX_PROMPT_CHARS = 16_000
     }
 }

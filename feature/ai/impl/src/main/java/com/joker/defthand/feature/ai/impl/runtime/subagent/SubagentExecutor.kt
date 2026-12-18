@@ -1,283 +1,798 @@
 package com.joker.defthand.feature.ai.impl.runtime.subagent
 
 import com.joker.defthand.core.foundation.util.log.AppLogger
-import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
+import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
+import com.joker.defthand.feature.ai.api.model.agent.AgentMessageRoles
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
+import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
 import com.joker.defthand.feature.ai.api.model.agent.ToolCall
 import com.joker.defthand.feature.ai.api.model.agent.ToolExecutor
 import com.joker.defthand.feature.ai.api.model.agent.ToolResult
-import com.joker.defthand.feature.ai.api.model.subagent.SubagentProfile
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentStepSnapshot
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentUsageSnapshot
+import com.joker.defthand.feature.ai.api.model.subagent.takeUtf16Safe
+import com.joker.defthand.feature.ai.api.model.subagent.truncateWithEllipsis
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunStream
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentRunRequest
 import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentToolApprovalPolicy
-import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
-import java.util.UUID
-import java.util.concurrent.CancellationException
+import com.joker.defthand.feature.ai.impl.runtime.agent.loop.CODE_CONTENT_FILTER
+import com.joker.defthand.feature.ai.impl.runtime.agent.loop.CODE_OUTPUT_LIMIT
+import com.joker.defthand.feature.ai.impl.runtime.agent.loop.CODE_ROUND_LIMIT
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolOutcome
+import com.joker.defthand.feature.ai.impl.state.SubagentSettingsState
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.joker.defthand.feature.ai.impl.component.message
-import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
+import kotlinx.serialization.json.putJsonArray
 
 /**
- * 子代理执行器。
+ * 子智能体执行器。
  *
- * 把一次派发转换为受限的嵌套运行：工具目录按档案裁剪、子代理工具与前台交互工具永久剔除、
- * 继承主运行的设备能力与目录开关但只能收窄，系统提示替换为子代理身份与档案角色指令。
- * 嵌套运行复用同一套 [AgentRunStream] 与工具执行层，不修改主循环实现。
- *
- * 失败隔离：嵌套运行的异常、模型失败与工具失败都转换为结构化结果，不向上抛出；
- * 只有协程取消（主运行被取消）继续向上传播，使主链路保持正确的取消语义。
- *
- * 嵌套深度上限为 1 层：[AgentToolCatalogOptions.subagentTools] 关闭，工具目录因此不发布
- * 子代理工具；受限执行入口再拒绝同名调用，两层保证子代理无法再发起子代理。
+ * 把一次 subagent 工具调用转换为同构的子运行：请求的系统提示与工具声明与父运行一致以复用前缀缓存，
+ * 边界经执行器级护栏收窄；独立模型用于干净上下文任务，继承上下文始终沿用父模型；续接从会话存储恢复
+ * 完整历史，单实例停止与父取消都转换为终态快照与结构化结果。并发由全局公平队列控制，离屏浏览器与
+ * 屏幕 GUI 经资源作用域隔离，结束时统一回收。
  *
  * @param runStream 运行事件流入口
- * @param toolCatalog 工具目录组装器，用于计算主运行已发布的工具
- * @param profileCatalog 档案目录
- * @param runContextHolder 主运行继承上下文
- * @param activities 子代理活动登记表
- * @param concurrencyGate 并发闸门
- * @param baseToolExecutor 主运行的工具执行入口，延迟获取以打破装配环
- * @author Joker.X
+ * @param sessionStore 子智能体会话存储与活跃句柄登记
+ * @param concurrencyPool 进程级公平并发池
+ * @param runContextHolder 主运行上下文持有者
+ * @param settingsState 子智能体设置状态
+ * @param requirementRegistry 工具需求注册表
+ * @param baseToolExecutor 主运行工具执行入口，延迟获取以打破装配环
  */
 @Singleton
 internal class SubagentExecutor @Inject constructor(
     private val runStream: AgentRunStream,
-    private val toolCatalog: DefaultAgentToolCatalog,
-    private val profileCatalog: SubagentProfileCatalog,
+    private val sessionStore: SubagentSessionStore,
+    private val concurrencyPool: SubagentConcurrencyPool,
     private val runContextHolder: SubagentRunContextHolder,
-    private val activities: SubagentActivityRegistry,
-    private val concurrencyGate: SubagentConcurrencyGate,
+    private val settingsState: SubagentSettingsState,
+    private val requirementRegistry: AgentToolRequirementRegistry,
     private val baseToolExecutor: Provider<ToolExecutor>,
 ) {
 
     /**
-     * 执行一次子任务。
+     * 执行一次子智能体调用。
      *
-     * @param profileName 档案名，空字符串表示默认档案
-     * @param task 任务描述
-     * @param description 任务标签
-     * @return 子代理运行结果
-     * @author Joker.X
+     * @param arguments 已解码的工具参数
+     * @param parentToolCallId 父工具调用标识
+     * @param parentRound 发起调用的父轮次
+     * @param onProgress 父运行进度事件回调
+     * @return 面向模型的工具结果，command 字段携带终态活动快照
      */
     suspend fun execute(
-        profileName: String,
-        task: String,
-        description: String,
-    ): SubagentRunResult {
-        val label = description.trim().replace(WHITESPACE, " ").take(DESCRIPTION_CHARS)
-        if (task.isBlank()) {
-            return SubagentRunResult.rejected(
-                profileName = profileName,
-                description = label,
-                code = SubagentErrorCodes.PROFILE_INVALID,
-                message = "子任务描述为空，无法派发。",
-            )
-        }
+        arguments: SubagentRunArguments,
+        parentToolCallId: String,
+        parentRound: Int,
+        onProgress: (AgentEvent.SubagentProgress) -> Unit = {},
+    ): AgentToolOutcome {
         val context = runContextHolder.current.value
-        if (context == null) {
-            return SubagentRunResult.rejected(
-                profileName = profileName,
-                description = label,
-                code = SubagentErrorCodes.CONTEXT_UNAVAILABLE,
-                message = "主运行尚未建立继承上下文，当前不能派发子代理。",
+            ?: return errorOutcome(
+                SubagentErrorCodes.SUBAGENT_CONFIG_ERROR,
+                "主运行上下文不可用，当前不能派发子智能体。",
+            )
+        if (context.parentControl.isCancelled) throw CancellationException("父运行已取消")
+        val rawPrompt = arguments.prompt.trim()
+        val description = arguments.description.trim().replace(WHITESPACE, " ").takeUtf16Safe(DESCRIPTION_CHARS)
+        if (rawPrompt.isEmpty()) return errorOutcome(SubagentErrorCodes.INVALID_ARGUMENTS, "prompt 不能为空")
+        if (rawPrompt.length > MAX_PROMPT_CHARS) {
+            return errorOutcome(
+                SubagentErrorCodes.INVALID_ARGUMENTS,
+                "prompt 超过 " + MAX_PROMPT_CHARS + " 字符；请拆分任务后再派发。",
             )
         }
-        val profile = profileCatalog.resolve(profileName)
-        if (profile == null) {
-            val target = profileName.trim().ifEmpty { SubagentBuiltinProfiles.DEFAULT_NAME }
-            return SubagentRunResult.rejected(
-                profileName = target,
-                description = label,
-                code = SubagentErrorCodes.PROFILE_UNAVAILABLE,
-                message = "子代理档案 " + target + " 不存在或已停用；先调用 " +
-                    SubagentToolNames.PROFILE + " 查看可用档案。",
+        if (description.isEmpty()) return errorOutcome(SubagentErrorCodes.INVALID_ARGUMENTS, "description 不能为空")
+        val resumeId = arguments.resume.trim()
+        val requestedName = arguments.name.trim()
+        val requestedFork = arguments.fork
+        val requestedReadonly = arguments.readonly
+        val isResume = resumeId.isNotEmpty()
+        if (isResume && requestedFork) {
+            return errorOutcome(
+                SubagentErrorCodes.RESUME_WITH_FORK_UNAVAILABLE,
+                "resume 续接已有子智能体时不得同时设置 fork=true；该子智能体已保留自身历史。",
             )
         }
-        if (!concurrencyGate.tryAcquire()) {
-            return SubagentRunResult.rejected(
-                profileName = profile.name,
-                description = label,
-                code = SubagentErrorCodes.CONCURRENCY_LIMIT,
-                message = "同时运行的子代理已达上限 " + SubagentConcurrencyGate.MAX_CONCURRENT +
-                    "，等已有子代理返回后再派发，或减少并行数量。",
+        if (isResume && requestedName.isNotEmpty() && requestedName != resumeId) {
+            return errorOutcome(
+                SubagentErrorCodes.RESUME_WITH_RENAME_UNAVAILABLE,
+                "resume 续接已有子智能体（" + resumeId + "）时不可更改其名称（收到 name=\"" + requestedName + "\"）；请省略 name 或保持一致。",
             )
         }
-        return try {
-            runNested(profile, task.trim(), label, context)
-        } finally {
-            // 成功、失败与取消都归还名额，避免单次异常永久占用并发。
-            concurrencyGate.release()
-        }
-    }
 
-    /**
-     * 构造并执行嵌套运行。
-     *
-     * @param profile 子代理档案
-     * @param task 任务描述
-     * @param description 任务标签
-     * @param context 继承上下文
-     * @return 子代理运行结果
-     * @author Joker.X
-     */
-    private suspend fun runNested(
-        profile: SubagentProfile,
-        task: String,
-        description: String,
-        context: SubagentRunContext,
-    ): SubagentRunResult {
-        val subagentId = UUID.randomUUID().toString()
-        val tracker = SubagentStepTracker(
-            subagentId = subagentId,
-            profileName = profile.name,
-            description = description,
-            task = task,
-        )
-        activities.publish(tracker.snapshot())
-        val publishedNames = toolCatalog
-            .descriptors(context.capabilities, context.catalogOptions)
-            .filter { descriptor -> descriptor.enabled }
-            .map { descriptor -> descriptor.name }
-        val allowedNames = SubagentToolPolicy.allowedTools(profile, publishedNames)
-        val nestedOptions = context.catalogOptions.copy(
-            // 子代理不再发布子代理工具，嵌套深度固定为 1 层。
-            subagentTools = false,
-            disabledTools = SubagentToolPolicy.disabledTools(publishedNames, allowedNames),
-        )
-        val childConfig = childConfig(profile, context.config)
-        val childTools = childToolExecutor(allowedNames)
-        val control = SubagentRunControl()
-        var finalContent = ""
-        val request = AgentRunRequest(
-            config = childConfig,
-            prompt = task,
-            capabilities = context.capabilities,
-            toolExecutor = childTools,
-            runControl = control,
-            catalogOptions = nestedOptions,
-            approvalPolicy = AgentToolApprovalPolicy.NO_APPROVAL,
-            operationId = subagentId,
-            sessionId = SESSION_PREFIX + subagentId,
-            maxRounds = MAX_SUBTASK_ROUNDS,
-            onCompleted = { response -> finalContent = response.content },
-        )
+        val childControl = SubagentRunControl()
+        val parentCancelBinding = context.parentControl.addCancelListener { childControl.cancel() }
+        val record: SubagentSessionStore.SessionRecord
+        val activeHandle: SubagentSessionStore.ActiveHandle
         try {
-            runStream.run(request).collect { event ->
-                if (tracker.onEvent(event)) {
-                    activities.publish(tracker.snapshot())
+            if (isResume) {
+                when (
+                    val outcome = sessionStore.acquireForResume(
+                        sessionScopeKey = context.sessionScopeKey,
+                        subagentId = resumeId,
+                        parentRunId = context.parentRunId,
+                        parentToolCallId = parentToolCallId,
+                        controller = childControl,
+                    )
+                ) {
+                    is SubagentSessionStore.AcquireResumeOutcome.Ready -> {
+                        record = outcome.record
+                        activeHandle = outcome.handle
+                    }
+
+                    SubagentSessionStore.AcquireResumeOutcome.AlreadyRunning -> {
+                        parentCancelBinding.close()
+                        return errorOutcome(
+                            SubagentErrorCodes.SUBAGENT_ALREADY_RUNNING,
+                            "子智能体 " + resumeId + " 当前正在运行中，无法并发重入续接",
+                        )
+                    }
+
+                    SubagentSessionStore.AcquireResumeOutcome.NotFound -> {
+                        parentCancelBinding.close()
+                        return errorOutcome(
+                            SubagentErrorCodes.SUBAGENT_NOT_FOUND,
+                            "未找到可续接的子智能体：" + resumeId + "（不存在或不属于当前会话）",
+                        )
+                    }
+                }
+            } else {
+                val seedHistory = if (requestedFork) context.forkHistoryProvider() else emptyList()
+                when (
+                    val created = sessionStore.createNew(
+                        sessionScopeKey = context.sessionScopeKey,
+                        conversationId = context.conversationId,
+                        parentRunId = context.parentRunId,
+                        parentToolCallId = parentToolCallId,
+                        requestedName = requestedName.ifEmpty { null },
+                        description = description,
+                        prompt = rawPrompt,
+                        readonly = requestedReadonly,
+                        forked = requestedFork,
+                        initialHistory = seedHistory,
+                        controller = childControl,
+                    )
+                ) {
+                    is SubagentSessionStore.CreateOutcome.Created -> {
+                        record = created.record
+                        activeHandle = created.handle
+                    }
+
+                    is SubagentSessionStore.CreateOutcome.InvalidName -> {
+                        parentCancelBinding.close()
+                        return errorOutcome(
+                            SubagentErrorCodes.INVALID_SUBAGENT_NAME,
+                            "子智能体名称 \"" + created.requestedName + "\" 无效：请使用 1~32 位小写字母、数字或连字符（-），以小写字母开头，且不能使用保留名 \"lead\"。",
+                        )
+                    }
+
+                    is SubagentSessionStore.CreateOutcome.DuplicateName -> {
+                        parentCancelBinding.close()
+                        val hint = if (created.currentlyRunning) {
+                            "名称为 \"" + created.requestedName + "\" 的子智能体当前正在运行中；如需并行启动新子任务请换用不同的 name。"
+                        } else {
+                            "当前会话已存在名为 \"" + created.requestedName + "\" 的子智能体；若要在此前上下文基础上继续推进请改传 resume=\"" + created.requestedName + "\"，若要开启全新独立子智能体请换用不同的 name。"
+                        }
+                        return errorOutcome(SubagentErrorCodes.DUPLICATE_SUBAGENT_NAME, hint)
+                    }
                 }
             }
         } catch (cancel: CancellationException) {
-            tracker.markCancelled()
-            activities.publish(tracker.snapshot())
+            parentCancelBinding.close()
             throw cancel
-        } catch (failure: Exception) {
-            // 子代理失败不污染主链路：异常收敛为结果，由工具处理器回传失败原因。
-            AppLogger.e("子代理运行失败", profile.name, failure)
-            tracker.markFailed(failure.message ?: failure.javaClass.simpleName)
+        } catch (throwable: Throwable) {
+            parentCancelBinding.close()
+            throw throwable
         }
-        if (tracker.status() == SubagentStatus.COMPLETED) {
-            tracker.markCompleted(finalContent)
-        } else if (tracker.status() == SubagentStatus.RUNNING) {
-            tracker.markFailed("子代理运行未返回结果，请减少任务范围后重试。")
+
+        val subagentId = record.subagentId
+        val effectiveReadonly = record.readonly || requestedReadonly
+        val effectiveForked = record.forked
+        val modeLabel = SubagentActivitySnapshot.modeLabel(readonly = effectiveReadonly, forked = effectiveForked)
+        settingsState.awaitLoaded()
+        val settings = settingsState.settings.value
+        val resolvedConfig = try {
+            context.resolveConfig(settings, effectiveForked)
+        } catch (throwable: Throwable) {
+            // 新建任务尚未运行即配置失败时撤回占位记录，避免同名任务被无效记录占用；续接任务保留已有记录。
+            if (isResume) {
+                sessionStore.releaseActive(context.sessionScopeKey, subagentId)
+            } else {
+                sessionStore.discardCreated(context.sessionScopeKey, subagentId)
+            }
+            parentCancelBinding.close()
+            return errorOutcome(
+                SubagentErrorCodes.SUBAGENT_CONFIG_ERROR,
+                throwable.message ?: "无法加载子智能体模型配置",
+            )
         }
-        val snapshot = tracker.snapshot()
-        activities.publish(snapshot)
-        return SubagentRunResult(
+        val modelLabel = resolvedConfig.modelDisplayName.ifBlank { resolvedConfig.model }
+        val tracker = SubagentStepTracker(
             subagentId = subagentId,
-            profileName = profile.name,
+            modeLabel = modeLabel,
             description = description,
-            status = snapshot.status,
-            output = snapshot.output,
-            errorCode = when (snapshot.status) {
-                SubagentStatus.CANCELLED -> SubagentErrorCodes.CANCELLED
-                SubagentStatus.FAILED -> SubagentErrorCodes.RUN_FAILED
-                SubagentStatus.RUNNING, SubagentStatus.COMPLETED -> ""
-            },
-            errorMessage = snapshot.error.orEmpty(),
-            toolCalls = snapshot.toolCalls,
-            rounds = snapshot.rounds,
-            currentAction = snapshot.currentAction,
+            prompt = rawPrompt.truncateWithEllipsis(MAX_SNAPSHOT_PROMPT_CHARS),
+            model = modelLabel,
+            resumed = isResume,
+            readonly = effectiveReadonly,
+            forked = effectiveForked,
+            parentRunId = context.parentRunId,
+            parentToolCallId = parentToolCallId,
+            sessionScopeKey = context.sessionScopeKey,
+        )
+        var lastEmitNanos = 0L
+        var lastEmittedJson: String? = null
+        val publishSnapshot: (Boolean) -> String = { force ->
+            if (!force && lastEmittedJson != null && System.nanoTime() - lastEmitNanos < PROGRESS_THROTTLE_NANOS) {
+                lastEmittedJson!!
+            } else {
+                val encoded = tracker.wireSnapshot().encodeForWire()
+                if (!force && encoded == lastEmittedJson) {
+                    encoded
+                } else {
+                    lastEmitNanos = System.nanoTime()
+                    lastEmittedJson = encoded
+                    runCatching {
+                        onProgress(
+                            AgentEvent.SubagentProgress(
+                                round = parentRound,
+                                toolCallId = parentToolCallId,
+                                subagentId = subagentId,
+                                subagentType = modeLabel,
+                                snapshotJson = encoded,
+                            ),
+                        )
+                    }.onFailure { error -> AppLogger.d("子智能体进度发布失败", error.javaClass.simpleName) }
+                    encoded
+                }
+            }
+        }
+        publishSnapshot(true)
+        val resourceScope = SubagentResourceScope(
+            parentBrowserKey = context.sessionScopeKey,
+            parentRunId = context.parentRunId,
+            subagentId = subagentId,
+            isCancelled = { childControl.isCancelled || context.parentControl.isCancelled },
+        )
+        val resourceCancelBinding = childControl.addCancelListener { resourceScope.close() }
+        var permit: SubagentConcurrencyPool.Permit? = null
+        try {
+            permit = concurrencyPool.acquire(
+                limitProvider = { settingsState.settings.value.effectiveMaxConcurrent },
+                isCancelled = { childControl.isCancelled || context.parentControl.isCancelled },
+                onQueued = {
+                    tracker.markQueued()
+                    publishSnapshot(true)
+                },
+            )
+            tracker.markRunning()
+            publishSnapshot(true)
+            val effectiveUserPrompt = if (isResume) {
+                rawPrompt
+            } else {
+                SubagentContextEnvelope.wrapInitialPrompt(
+                    subagentId = subagentId,
+                    description = description,
+                    prompt = rawPrompt,
+                    readonly = effectiveReadonly,
+                    forked = effectiveForked,
+                )
+            }
+            val childCapabilities = context.capabilities.copy(visionAvailable = resolvedConfig.supportsVision)
+            val guardedExecutor = scopedToolExecutor(
+                readonly = effectiveReadonly,
+                childControl = childControl,
+                parentControl = context.parentControl,
+                resourceScope = resourceScope,
+            )
+            var finalContent = ""
+            var completedTranscript: List<ConversationMessage>? = null
+            var latestTranscript: List<ConversationMessage>? = null
+            var failureCode = ""
+            var failureMessage = ""
+            var cancelledEvent = false
+            val childRequest = AgentRunRequest(
+                config = resolvedConfig,
+                prompt = effectiveUserPrompt,
+                capabilities = childCapabilities,
+                toolExecutor = guardedExecutor,
+                runControl = childControl,
+                history = record.history,
+                catalogOptions = context.catalogOptions,
+                extensions = context.extensions,
+                approvalPolicy = AgentToolApprovalPolicy.NO_APPROVAL,
+                capabilitiesProvider = context.capabilitiesProvider?.let { provider ->
+                    {
+                        provider().copy(visionAvailable = resolvedConfig.supportsVision)
+                    }
+                },
+                operationId = (parentToolCallId.ifBlank { context.parentRunId }) + "-" + subagentId,
+                sessionId = if (effectiveForked) {
+                    context.sessionId
+                } else {
+                    context.sessionId + "-" + subagentId
+                },
+                maxRounds = settings.effectiveMaxSteps,
+                recordScreenshots = false,
+                onCompleted = { response ->
+                    finalContent = response.content
+                    completedTranscript = response.transcript
+                },
+                onTranscriptChanged = { transcript -> latestTranscript = transcript },
+            )
+            var thrown: Throwable? = null
+            var thrownCancellation = false
+            try {
+                // 事件流由协程作用域内的子任务承载：外层取消可传播，单实例取消只结束该子任务，正常结束后自动回收。
+                coroutineScope {
+                    val collector = launch(SubagentToolScope(resourceScope)) {
+                        runStream.run(childRequest).collect { event ->
+                            when (event) {
+                                is AgentEvent.RunFailed -> {
+                                    failureCode = event.code
+                                    failureMessage = event.message
+                                }
+
+                                is AgentEvent.Cancelled -> cancelledEvent = true
+                                else -> Unit
+                            }
+                            val force = tracker.onEvent(event)
+                            publishSnapshot(force)
+                        }
+                    }
+                    val jobBinding = childControl.addCancelListener { collector.cancel() }
+                    try {
+                        collector.join()
+                    } finally {
+                        jobBinding.close()
+                    }
+                }
+            } catch (cancel: CancellationException) {
+                // 外层协程被取消时继续传播；仅子控制取消时在下方按失败结果收敛。
+                if (!currentCoroutineIsActive()) throw cancel
+                thrownCancellation = true
+            } catch (throwable: Throwable) {
+                thrown = throwable
+            }
+            val parentCancelled = context.parentControl.isCancelled
+            val userStoppedSingle = activeHandle.userCancelled.get() && !parentCancelled
+            val cancelled = parentCancelled || userStoppedSingle || childControl.isCancelled ||
+                cancelledEvent || thrownCancellation || thrown is CancellationException
+            val transcriptForHistory = latestTranscript
+                ?: completedTranscript?.let { transcript ->
+                    if (transcript.firstOrNull()?.role == AgentMessageRoles.USER) {
+                        transcript
+                    } else {
+                        listOf(ConversationMessage(role = AgentMessageRoles.USER, content = effectiveUserPrompt)) + transcript
+                    }
+                }
+            val maxStepsReached = !cancelled && failureCode == CODE_ROUND_LIMIT
+            val completed = !cancelled && thrown == null && (failureCode.isEmpty() || maxStepsReached)
+            if (completed) {
+                val stopReason = if (maxStepsReached) {
+                    SubagentActivitySnapshot.STOP_MAX_STEPS
+                } else {
+                    SubagentActivitySnapshot.STOP_COMPLETED
+                }
+                val content = finalContent.ifBlank { tracker.partialOutput() }
+                tracker.markCompleted(content, stopReason)
+                val updatedHistory = record.history + transcriptForHistory.orEmpty()
+                sessionStore.settle(
+                    record = record.copy(readonly = effectiveReadonly),
+                    parentToolCallId = parentToolCallId,
+                    description = description,
+                    prompt = rawPrompt,
+                    modelId = resolvedConfig.model,
+                    modelDisplayName = modelLabel,
+                    status = SubagentActivitySnapshot.STATUS_COMPLETED,
+                    stopReason = stopReason,
+                    updatedHistory = updatedHistory,
+                    fullSteps = tracker.fullSteps(),
+                    outputText = content,
+                    errorText = null,
+                    usage = tracker.currentUsage(),
+                    totalToolSteps = tracker.toolCount(),
+                    hasSensitiveReads = false,
+                )
+                val terminalSnapshot = publishSnapshot(true)
+                return AgentToolOutcome(
+                    payload = buildCompletedResult(
+                        subagentId = subagentId,
+                        modeLabel = modeLabel,
+                        resumed = isResume,
+                        readonly = effectiveReadonly,
+                        forked = effectiveForked,
+                        description = description,
+                        modelLabel = modelLabel,
+                        stopReason = stopReason,
+                        toolCalls = tracker.toolCount(),
+                        summary = content,
+                    ),
+                    command = terminalSnapshot,
+                )
+            }
+            val partialText = tracker.partialOutput()
+            val stopReason = classifyFailureStopReason(
+                failureCode = failureCode,
+                userStoppedSingle = userStoppedSingle,
+                parentCancelled = parentCancelled || cancelled,
+                cancelled = cancelled,
+            )
+            val errorMessage = when {
+                userStoppedSingle || cancelled -> "已停止"
+                failureMessage.isNotBlank() -> failureMessage
+                thrown != null -> thrown?.message ?: thrown?.javaClass?.simpleName ?: "子智能体执行失败"
+                else -> "子智能体执行失败"
+            }
+            if (cancelled) {
+                tracker.markCancelled(partialText, stopReason)
+            } else {
+                tracker.markFailed(errorMessage, partialText, stopReason)
+            }
+            val updatedHistory = record.history + transcriptForHistory.orEmpty()
+            sessionStore.settle(
+                record = record.copy(readonly = effectiveReadonly),
+                parentToolCallId = parentToolCallId,
+                description = description,
+                prompt = rawPrompt,
+                modelId = resolvedConfig.model,
+                modelDisplayName = modelLabel,
+                status = if (cancelled) {
+                    SubagentActivitySnapshot.STATUS_CANCELLED
+                } else {
+                    SubagentActivitySnapshot.STATUS_FAILED
+                },
+                stopReason = stopReason,
+                updatedHistory = updatedHistory,
+                fullSteps = tracker.fullSteps(),
+                outputText = partialText,
+                errorText = errorMessage,
+                usage = tracker.currentUsage(),
+                totalToolSteps = tracker.toolCount(),
+                hasSensitiveReads = false,
+            )
+            val terminalSnapshot = publishSnapshot(true)
+            if (parentCancelled) throw CancellationException("父运行取消，子智能体已停止")
+            return AgentToolOutcome(
+                payload = buildFailedResult(
+                    subagentId = subagentId,
+                    modeLabel = modeLabel,
+                    resumed = isResume,
+                    readonly = effectiveReadonly,
+                    forked = effectiveForked,
+                    description = description,
+                    modelLabel = modelLabel,
+                    cancelled = cancelled,
+                    userStoppedSingle = userStoppedSingle,
+                    stopReason = stopReason,
+                    errorMessage = errorMessage,
+                    partialOutput = partialText,
+                    toolCalls = tracker.toolCount(),
+                ),
+                command = terminalSnapshot,
+            )
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (throwable: Throwable) {
+            AppLogger.e("子智能体运行失败", subagentId, throwable)
+            val errorMessage = throwable.message ?: throwable.javaClass.simpleName
+            tracker.markFailed(errorMessage, tracker.partialOutput(), SubagentActivitySnapshot.STOP_PROVIDER_ERROR)
+            val terminalSnapshot = publishSnapshot(true)
+            sessionStore.settle(
+                record = record.copy(readonly = effectiveReadonly),
+                parentToolCallId = parentToolCallId,
+                description = description,
+                prompt = rawPrompt,
+                modelId = resolvedConfig.model,
+                modelDisplayName = modelLabel,
+                status = SubagentActivitySnapshot.STATUS_FAILED,
+                stopReason = SubagentActivitySnapshot.STOP_PROVIDER_ERROR,
+                updatedHistory = record.history,
+                fullSteps = tracker.fullSteps(),
+                outputText = tracker.partialOutput(),
+                errorText = errorMessage,
+                usage = tracker.currentUsage(),
+                totalToolSteps = tracker.toolCount(),
+                hasSensitiveReads = false,
+            )
+            return AgentToolOutcome(
+                payload = buildFailedResult(
+                    subagentId = subagentId,
+                    modeLabel = modeLabel,
+                    resumed = isResume,
+                    readonly = effectiveReadonly,
+                    forked = effectiveForked,
+                    description = description,
+                    modelLabel = modelLabel,
+                    cancelled = false,
+                    userStoppedSingle = false,
+                    stopReason = SubagentActivitySnapshot.STOP_PROVIDER_ERROR,
+                    errorMessage = errorMessage,
+                    partialOutput = tracker.partialOutput(),
+                    toolCalls = tracker.toolCount(),
+                ),
+                command = terminalSnapshot,
+            )
+        } finally {
+            closeQuietly("permit") { permit?.close() }
+            closeQuietly("resource_cancel_binding") { resourceCancelBinding.close() }
+            closeQuietly("resource_scope") { resourceScope.close() }
+            closeQuietly("parent_cancel_binding") { parentCancelBinding.close() }
+            runCatching { sessionStore.releaseActive(context.sessionScopeKey, subagentId) }
+        }
+    }
+
+    /**
+     * 构造子智能体作用域的工具执行器。
+     *
+     * 执行器入口先做能力护栏，再经资源作用域串行化 GUI 或限流浏览器；被拒绝的调用返回结构化失败结果，
+     * 不转发到底层执行层。
+     *
+     * @param readonly 是否只读
+     * @param childControl 子运行控制
+     * @param parentControl 父运行控制
+     * @param resourceScope 资源作用域
+     * @return 受限工具执行入口
+     */
+    private fun scopedToolExecutor(
+        readonly: Boolean,
+        childControl: SubagentRunControl,
+        parentControl: com.joker.defthand.feature.ai.api.model.agent.AgentRunControl,
+        resourceScope: SubagentResourceScope,
+    ): ToolExecutor = object : ToolExecutor {
+
+        /** 阻塞执行入口，供不使用挂起通道的旧调用方复用。 */
+        override fun execute(toolCall: ToolCall): ToolResult = kotlinx.coroutines.runBlocking {
+            executeSuspend(toolCall)
+        }
+
+        /** 在子运行协程内执行工具调用。 */
+        override suspend fun executeSuspend(toolCall: ToolCall): ToolResult {
+            if (childControl.isCancelled || parentControl.isCancelled) {
+                throw CancellationException("子智能体已取消")
+            }
+            val decision = SubagentToolGuard.evaluate(
+                toolName = toolCall.name,
+                argumentsJson = toolCall.argumentsJson,
+                readonly = readonly,
+                registry = requirementRegistry,
+            )
+            return when (decision) {
+                SubagentToolDecision.Allow -> resourceScope.executeGuarded(
+                    toolName = toolCall.name,
+                    isGuiTool = SubagentToolGuard.isGuiTool(toolCall.name, requirementRegistry),
+                ) {
+                    baseToolExecutor.get().executeSuspend(toolCall)
+                }
+
+                is SubagentToolDecision.Reject -> ToolResult(
+                    content = buildJsonObject {
+                        put("ok", false)
+                        put("code", decision.code)
+                        put("message", decision.message)
+                    }.toString(),
+                )
+            }
+        }
+    }
+
+    /**
+     * 判断当前执行是否仍处于活动外层协程。
+     *
+     * @return 外层协程未取消时为 true
+     */
+    private suspend fun currentCoroutineIsActive(): Boolean =
+        kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive ?: true
+
+    /**
+     * 构造已完成结果载荷。
+     *
+     * @param subagentId 子智能体标识
+     * @param modeLabel 模式标签
+     * @param resumed 是否续接
+     * @param readonly 是否只读
+     * @param forked 是否继承历史
+     * @param description 任务标题
+     * @param modelLabel 模型展示名
+     * @param stopReason 结束原因
+     * @param toolCalls 工具调用次数
+     * @param summary 最终汇报
+     * @return 成功工具结果载荷
+     */
+    private fun buildCompletedResult(
+        subagentId: String,
+        modeLabel: String,
+        resumed: Boolean,
+        readonly: Boolean,
+        forked: Boolean,
+        description: String,
+        modelLabel: String,
+        stopReason: String,
+        toolCalls: Int,
+        summary: String,
+    ): JsonObject = buildJsonObject {
+        put("ok", true)
+        put("subagent_id", subagentId)
+        put("subagent_type", modeLabel)
+        put("resumed", resumed)
+        put("readonly", readonly)
+        put("forked", forked)
+        put("description", description)
+        put("model", modelLabel)
+        put("status", SubagentActivitySnapshot.STATUS_COMPLETED)
+        put("stop_reason", stopReason)
+        put("tool_calls", toolCalls)
+        put("summary", summary)
+        if (stopReason == SubagentActivitySnapshot.STOP_MAX_STEPS) {
+            put(
+                "notice",
+                "该子智能体已触达单次步数上限（max_steps）并输出阶段交接；若仍有关键步骤未完成，可通过 resume 续接继续推进。",
+            )
+        }
+        put(
+            "resume_hint",
+            "如需在此子智能体已有上下文基础上继续追问或推进，可调用 subagent(resume=\"" + subagentId + "\", description=\"...\", prompt=\"...\")。",
         )
     }
 
     /**
-     * 构造子代理的模型配置。
+     * 构造失败或停止结果载荷。
      *
-     * 继承主运行的模型、上下文窗口与推理参数，只替换系统提示并关闭子代理工具分组；
-     * 不提升任何工具分组开关，写入能力由工具筛选单独控制。
-     *
-     * @param profile 子代理档案
-     * @param inherited 主运行模型配置
-     * @return 子代理模型配置
-     * @author Joker.X
+     * @param subagentId 子智能体标识
+     * @param modeLabel 模式标签
+     * @param resumed 是否续接
+     * @param readonly 是否只读
+     * @param forked 是否继承历史
+     * @param description 任务标题
+     * @param modelLabel 模型展示名
+     * @param cancelled 是否取消类失败
+     * @param userStoppedSingle 是否由用户单独停止
+     * @param stopReason 结束原因
+     * @param errorMessage 失败说明
+     * @param partialOutput 部分输出
+     * @param toolCalls 工具调用次数
+     * @return 失败工具结果载荷
      */
-    private fun childConfig(
-        profile: SubagentProfile,
-        inherited: ModelConfig,
-    ): ModelConfig = inherited.copy(
-        systemPrompt = SubagentPrompts.systemPrompt(profile),
-        subagentTools = false,
-        supportsSearchSuggestions = false,
-    )
-
-    /**
-     * 构造子代理的工具执行入口。
-     *
-     * 在分派到主执行层之前先复核工具名：子代理工具直接拒绝（递归禁止），未被档案允许的工具
-     * 返回结构化失败，使模型能区分「能力被裁剪」与「工具不存在」。
-     *
-     * @param allowedNames 允许调用的工具名
-     * @return 受限工具执行入口
-     * @author Joker.X
-     */
-    private fun childToolExecutor(allowedNames: Set<String>): ToolExecutor = ToolExecutor { call ->
-        when {
-            call.name in SubagentToolNames.ALL -> rejectedToolResult(
-                code = SubagentErrorCodes.RECURSION_DENIED,
-                message = "子代理内不能再次发起子代理；直接使用当前可用工具完成任务。",
+    private fun buildFailedResult(
+        subagentId: String,
+        modeLabel: String,
+        resumed: Boolean,
+        readonly: Boolean,
+        forked: Boolean,
+        description: String,
+        modelLabel: String,
+        cancelled: Boolean,
+        userStoppedSingle: Boolean,
+        stopReason: String,
+        errorMessage: String,
+        partialOutput: String,
+        toolCalls: Int,
+    ): JsonObject = buildJsonObject {
+        put("ok", false)
+        put(
+            "code",
+            when {
+                userStoppedSingle -> SubagentErrorCodes.STOPPED_BY_USER
+                cancelled -> SubagentErrorCodes.CANCELLED
+                else -> SubagentErrorCodes.RUN_FAILED
+            },
+        )
+        put("subagent_id", subagentId)
+        put("subagent_type", modeLabel)
+        put("resumed", resumed)
+        put("readonly", readonly)
+        put("forked", forked)
+        put("description", description)
+        put("model", modelLabel)
+        put(
+            "status",
+            if (cancelled) SubagentActivitySnapshot.STATUS_CANCELLED else SubagentActivitySnapshot.STATUS_FAILED,
+        )
+        put("stop_reason", stopReason)
+        put("tool_calls", toolCalls)
+        put("message", errorMessage)
+        if (partialOutput.isNotBlank()) put("partial_output", partialOutput)
+        if (userStoppedSingle) {
+            // 用户主动停止单实例时不提供续接提示，避免主模型违背用户意图自动重启子任务。
+            put(
+                "next_step",
+                "用户已手动停止该子智能体（" + subagentId + "）。请尊重用户意图，结合现有信息直接回复，除非用户再次要求，否则不要重启或重试该子任务。",
             )
+        } else if (!cancelled) {
+            val guidance = when (stopReason) {
+                SubagentActivitySnapshot.STOP_CONTENT_FILTER ->
+                    "上游服务商内容审核拦截了该子任务输出；请勿原样 resume，建议改写拆分任务或由主 Agent 直接处理。"
 
-            call.name !in allowedNames -> rejectedToolResult(
-                code = SubagentErrorCodes.TOOL_FORBIDDEN,
-                message = "当前子代理档案不允许调用工具 " + call.name + "；" +
-                    "改用可用工具，或在最终回复中说明需要主 Agent 完成的部分。",
-            )
+                SubagentActivitySnapshot.STOP_MAX_TOKENS ->
+                    "子任务单轮输出达到长度上限；可调用 subagent(resume=\"" + subagentId + "\", description=\"" + description + "\", prompt=\"请精简输出未完结论\") 续接。"
 
-            else -> baseToolExecutor.get().execute(call)
+                else ->
+                    "可调用 subagent(resume=\"" + subagentId + "\", description=\"" + description + "\", prompt=\"继续完成未完部分\") 恢复执行，或由主 Agent 直接接手。"
+            }
+            put("next_step", guidance)
+            if (stopReason != SubagentActivitySnapshot.STOP_CONTENT_FILTER) {
+                put(
+                    "resume_hint",
+                    "subagent(resume=\"" + subagentId + "\", description=\"" + description + "\", prompt=\"继续完成未完部分\")",
+                )
+            }
         }
     }
 
     /**
-     * 构造被拒绝的工具结果。
+     * 按失败码与取消来源分类结束原因。
+     *
+     * @param failureCode 子运行失败码
+     * @param userStoppedSingle 是否用户单独停止
+     * @param parentCancelled 是否父运行暂停或取消
+     * @param cancelled 是否处于取消类终态
+     * @return 活动快照结束原因
+     */
+    private fun classifyFailureStopReason(
+        failureCode: String,
+        userStoppedSingle: Boolean,
+        parentCancelled: Boolean,
+        cancelled: Boolean,
+    ): String = when {
+        userStoppedSingle -> SubagentActivitySnapshot.STOP_USER_CANCELLED
+        parentCancelled || cancelled -> SubagentActivitySnapshot.STOP_PARENT_CANCELLED
+        failureCode == CODE_OUTPUT_LIMIT -> SubagentActivitySnapshot.STOP_MAX_TOKENS
+        failureCode == CODE_CONTENT_FILTER -> SubagentActivitySnapshot.STOP_CONTENT_FILTER
+        else -> SubagentActivitySnapshot.STOP_PROVIDER_ERROR
+    }
+
+    /**
+     * 构造提前返回的失败结果。
      *
      * @param code 失败原因码
      * @param message 失败说明
-     * @return 工具结果
-     * @author Joker.X
+     * @return 失败工具结果
      */
-    private fun rejectedToolResult(code: String, message: String): ToolResult = ToolResult(
-        content = buildJsonObject {
+    private fun errorOutcome(code: String, message: String): AgentToolOutcome = AgentToolOutcome(
+        payload = buildJsonObject {
             put("ok", false)
             put("code", code)
             put("message", message)
-        }.toString(),
+        },
     )
+
+    /**
+     * 安静执行资源清理。
+     *
+     * @param tag 资源标签
+     * @param block 清理动作
+     */
+    private inline fun closeQuietly(tag: String, block: () -> Unit) {
+        runCatching(block).onFailure { error ->
+            AppLogger.d("子智能体资源清理失败", tag, error.javaClass.simpleName)
+        }
+    }
 
     private companion object {
 
-        /** 单次子任务的模型轮次上限。 */
-        const val MAX_SUBTASK_ROUNDS = 24
+        /** 单次任务指令最大字符数。 */
+        const val MAX_PROMPT_CHARS = 24_000
 
-        /** 子代理会话标识前缀。 */
-        const val SESSION_PREFIX = "subagent-"
-
-        /** 任务标签最大字符数。 */
+        /** 任务标题最大字符数。 */
         const val DESCRIPTION_CHARS = 120
+
+        /** 进度快照的节流间隔纳秒数。 */
+        const val PROGRESS_THROTTLE_NANOS = 200_000_000L
+
+        /** 快照中任务指令的最大字符数。 */
+        const val MAX_SNAPSHOT_PROMPT_CHARS = 4_000
 
         /** 空白字符匹配。 */
         val WHITESPACE = Regex("\\s+")

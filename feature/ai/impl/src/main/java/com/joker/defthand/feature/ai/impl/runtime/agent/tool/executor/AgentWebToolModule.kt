@@ -4,6 +4,7 @@ import android.content.Context
 import com.joker.defthand.feature.ai.api.repository.AiWebToolSettingsRepository
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserRunSession
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserSessionRegistry
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentResourceScope
 import com.joker.defthand.feature.ai.impl.runtime.web.AgentWebRuntime
 import dagger.Module
 import dagger.Provides
@@ -81,6 +82,12 @@ internal object AgentWebToolModule {
         // 会话键在每次调用时解析：运行中指向当前对话，空闲时指向手动浏览会话。
         sessionProvider = { BrowserSessionRegistry.session(context, BrowserRunSession.current()) },
         sessionKeyProvider = { BrowserRunSession.current() },
+        subagentSessionProvider = { scope -> BrowserSessionRegistry.session(context, scope.browserKey) },
         settingsRepository = settingsRepository,
-    )
+    ).also {
+        // 子智能体资源作用域释放时关闭其专属浏览器会话，避免离屏 WebView 长期驻留。
+        SubagentResourceScope.BrowserCleanup.close = { key ->
+            BrowserSessionRegistry.closeSession(key)
+        }
+    }
 }

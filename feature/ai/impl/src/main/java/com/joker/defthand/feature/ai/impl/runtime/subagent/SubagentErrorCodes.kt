@@ -1,57 +1,54 @@
 package com.joker.defthand.feature.ai.impl.runtime.subagent
 
 /**
- * 子代理失败原因码。
+ * 子智能体失败原因码。
  *
- * 原因码写入回传主 Agent 的工具结果，供模型区分「档案不存在」「并发已满」「工具被裁剪」
- * 等不同处置；取值稳定，不承载异常文本与实现细节。
- *
- * @author Joker.X
+ * 原因码写入回传主 Agent 的工具结果，取值稳定，不承载异常文本与实现细节。
  */
 internal object SubagentErrorCodes {
 
-    /** 主运行尚未发布继承上下文，子代理无法构造嵌套运行。 */
-    const val CONTEXT_UNAVAILABLE = "SUBAGENT_CONTEXT_UNAVAILABLE"
+    /** 工具参数不是合法 JSON 对象或必填项为空。 */
+    const val INVALID_ARGUMENTS = "INVALID_ARGUMENTS"
 
-    /** 档案不存在或已停用。 */
-    const val PROFILE_UNAVAILABLE = "SUBAGENT_PROFILE_UNAVAILABLE"
+    /** 续接已有子智能体时同时设置 fork。 */
+    const val RESUME_WITH_FORK_UNAVAILABLE = "RESUME_WITH_FORK_UNAVAILABLE"
 
-    /** 并发名额已满。 */
-    const val CONCURRENCY_LIMIT = "SUBAGENT_CONCURRENCY_LIMIT"
+    /** 续接已有子智能体时更改名称。 */
+    const val RESUME_WITH_RENAME_UNAVAILABLE = "RESUME_WITH_RENAME_UNAVAILABLE"
 
-    /** 子代理不允许调用该工具。 */
-    const val TOOL_FORBIDDEN = "SUBAGENT_TOOL_FORBIDDEN"
+    /** 目标子智能体正在运行，禁止并发重入续接。 */
+    const val SUBAGENT_ALREADY_RUNNING = "SUBAGENT_ALREADY_RUNNING"
 
-    /** 子代理内禁止再次发起子代理。 */
-    const val RECURSION_DENIED = "SUBAGENT_RECURSION_DENIED"
+    /** 目标子智能体不存在或不属于当前会话。 */
+    const val SUBAGENT_NOT_FOUND = "SUBAGENT_NOT_FOUND"
 
-    /** 子代理执行失败。 */
-    const val RUN_FAILED = "SUBAGENT_FAILED"
+    /** 显式名称不符合命名约束或使用保留名。 */
+    const val INVALID_SUBAGENT_NAME = "INVALID_SUBAGENT_NAME"
 
-    /** 子代理运行被取消。 */
+    /** 显式名称在当前会话已存在。 */
+    const val DUPLICATE_SUBAGENT_NAME = "DUPLICATE_SUBAGENT_NAME"
+
+    /** 无法解析子智能体模型配置。 */
+    const val SUBAGENT_CONFIG_ERROR = "SUBAGENT_CONFIG_ERROR"
+
+    /** 子智能体层再次调用 subagent 工具。 */
+    const val DEPTH_EXCEEDED = "SUBAGENT_DEPTH_EXCEEDED"
+
+    /** 子智能体调用仅主会话可用的全局能力。 */
+    const val MAIN_AGENT_ONLY = "MAIN_AGENT_ONLY"
+
+    /** 只读沙箱拒绝有副作用的工具调用。 */
+    const val READONLY_LOCKED = "SUBAGENT_READONLY_LOCKED"
+
+    /** 工具名为空。 */
+    const val UNKNOWN_TOOL = "UNKNOWN_TOOL"
+
+    /** 子智能体运行被父运行取消。 */
     const val CANCELLED = "SUBAGENT_CANCELLED"
 
-    /** 子代理未返回结果。 */
-    const val EMPTY_RESULT = "SUBAGENT_EMPTY_RESULT"
+    /** 用户单独停止子智能体。 */
+    const val STOPPED_BY_USER = "SUBAGENT_STOPPED_BY_USER"
 
-    /** 内置档案不可修改。 */
-    const val BUILTIN_IMMUTABLE = "SUBAGENT_BUILTIN_IMMUTABLE"
-
-    /** 档案参数不完整。 */
-    const val PROFILE_INVALID = "SUBAGENT_PROFILE_INVALID"
-
-    /** 档案名已存在。 */
-    const val PROFILE_EXISTS = "SUBAGENT_PROFILE_EXISTS"
-
-    /** 档案不存在。 */
-    const val PROFILE_MISSING = "SUBAGENT_PROFILE_MISSING"
-
-    /** 档案保存失败。 */
-    const val PROFILE_SAVE_FAILED = "SUBAGENT_PROFILE_SAVE_FAILED"
-
-    /** 档案删除失败。 */
-    const val PROFILE_DELETE_FAILED = "SUBAGENT_PROFILE_DELETE_FAILED"
-
-    /** 未知的档案管理动作。 */
-    const val UNKNOWN_ACTION = "SUBAGENT_UNKNOWN_ACTION"
+    /** 子智能体执行失败。 */
+    const val RUN_FAILED = "SUBAGENT_FAILED"
 }

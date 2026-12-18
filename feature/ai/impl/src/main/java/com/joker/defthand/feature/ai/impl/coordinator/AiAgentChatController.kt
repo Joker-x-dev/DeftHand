@@ -32,7 +32,9 @@ import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserRunSession
 import com.joker.defthand.feature.ai.impl.runtime.display.AiRunScreenSession
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContext
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentModelCatalog
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
+import com.joker.defthand.feature.ai.impl.state.SubagentSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
 import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentMemoryPromptSection
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.joker.defthand.feature.ai.impl.component.providerName
 import com.joker.defthand.feature.ai.impl.markdown.text
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 对话运行接入层。
@@ -70,6 +73,8 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param transcriptRecorder 对话消息落库器
  * @param mcpServerManager MCP 服务器连接与外部工具登记
  * @param subagentRunContext 子代理继承上下文，受理运行时发布
+ * @param subagentSettingsState 子智能体设置状态，用于控制工具发布与模型解析
+ * @param subagentModelCatalog 子智能体可选模型与配置解析
  * @param memoryRepository 全局记忆仓库，用于注入记忆上下文段落
  * @param skillRegistry 技能仓库，用于注入技能目录段落
  * @param screenSession 本轮屏幕目标会话，按小窗开关决定在主屏或虚拟屏执行
@@ -90,6 +95,8 @@ internal class AiAgentChatController @Inject constructor(
     private val transcriptRecorder: AiChatTranscriptRecorder,
     private val mcpServerManager: McpServerManager,
     private val subagentRunContext: SubagentRunContextHolder,
+    private val subagentSettingsState: SubagentSettingsState,
+    private val subagentModelCatalog: SubagentModelCatalog,
     private val memoryRepository: AgentMemoryRepository,
     private val skillRegistry: SkillRegistry,
     private val screenSession: AiRunScreenSession,
@@ -170,18 +177,38 @@ internal class AiAgentChatController @Inject constructor(
             providerConfigRepository.config.value.toModelConfig(defaultSystemPrompt = "")
         }
         lastRunConfig = modelConfig
-        // 运行输入在受理时冻结一次，子代理派发沿用同一份配置、能力快照与目录开关。
+        // 运行输入在受理时冻结一次，子智能体派发沿用同一份配置、能力快照与目录开关。
         val capabilities = capabilities(modelConfig)
         val catalogOptions = toolOptions(modelConfig, capabilities)
-        // 子代理执行器在工具层拿不到运行输入，继承上下文在受理时发布到进程级持有者。
-        subagentRunContext.publish(
-            SubagentRunContext(
-                config = modelConfig,
-                capabilities = capabilities,
-                catalogOptions = catalogOptions,
+        val operationId = UUID.randomUUID().toString()
+        val extensions = AgentPromptExtensions(
+            memory = AgentMemoryPromptSection(
+                memoryRepository = memoryRepository,
+                contextWindow = contextWindow.value,
             ),
+            skill = AgentSkillPromptSection(skillRegistry = skillRegistry),
         )
+        val forkHistoryRef = AtomicReference<() -> List<ConversationMessage>>({ emptyList() })
         val accepted = coordinator.start { control, steering ->
+            // 子智能体执行器在工具层拿不到运行输入，运行上下文在主循环启动前发布到进程级持有者。
+            subagentRunContext.publish(
+                SubagentRunContext(
+                    parentRunId = operationId,
+                    parentControl = control,
+                    sessionScopeKey = BrowserRunSession.current(),
+                    conversationId = conversationId,
+                    sessionId = conversationId?.takeIf { it.isNotBlank() } ?: operationId,
+                    config = modelConfig,
+                    capabilities = capabilities,
+                    catalogOptions = catalogOptions,
+                    extensions = extensions,
+                    capabilitiesProvider = { capabilities(modelConfig) },
+                    resolveConfig = { subagentSettings, forked ->
+                        subagentModelCatalog.resolve(modelConfig, subagentSettings, forked)
+                    },
+                    forkHistoryProvider = { forkHistoryRef.get().invoke() },
+                ),
+            )
             AgentRunRequest(
                 config = modelConfig,
                 prompt = text,
@@ -197,17 +224,13 @@ internal class AiAgentChatController @Inject constructor(
                 displayImages = attachments.filterIsInstance<AiComposerAttachment.Image>()
                     .map { image -> image.dataUrl },
                 capabilitiesProvider = { capabilities(modelConfig) },
-                operationId = UUID.randomUUID().toString(),
+                operationId = operationId,
                 sessionId = conversationId.orEmpty(),
                 taskVerifyEnabled = settingsState.uiState.value.taskVerifyEnabled,
-                extensions = AgentPromptExtensions(
-                    memory = AgentMemoryPromptSection(
-                        memoryRepository = memoryRepository,
-                        contextWindow = contextWindow.value,
-                    ),
-                    skill = AgentSkillPromptSection(skillRegistry = skillRegistry),
-                ),
+                extensions = extensions,
                 recordScreenshots = agentDefaultsState.recordScreenshots.value,
+                parallelToolCalls = true,
+                onForkHistoryProviderReady = { provider -> forkHistoryRef.set(provider) },
             )
         }
         // 受理后立即开始落库：用户输入与每轮消息都写入当前会话。
@@ -262,7 +285,10 @@ internal class AiAgentChatController @Inject constructor(
         coordinator.reject(toolCallId, reason)
 
     /** 结束会话并清理运行态。 */
-    fun finish() = coordinator.finish()
+    fun finish() {
+        coordinator.finish()
+        subagentRunContext.publish(null)
+    }
 
     /**
      * 启动一次纯压缩运行。
@@ -289,14 +315,26 @@ internal class AiAgentChatController @Inject constructor(
         lastRunConfig = modelConfig
         val capabilities = capabilities(modelConfig)
         val catalogOptions = toolOptions(modelConfig, capabilities)
-        subagentRunContext.publish(
-            SubagentRunContext(
-                config = modelConfig,
-                capabilities = capabilities,
-                catalogOptions = catalogOptions,
-            ),
-        )
+        val operationId = UUID.randomUUID().toString()
         val accepted = coordinator.start { control, steering ->
+            subagentRunContext.publish(
+                SubagentRunContext(
+                    parentRunId = operationId,
+                    parentControl = control,
+                    sessionScopeKey = BrowserRunSession.current(),
+                    conversationId = conversationId,
+                    sessionId = conversationId?.takeIf { it.isNotBlank() } ?: operationId,
+                    config = modelConfig,
+                    capabilities = capabilities,
+                    catalogOptions = catalogOptions,
+                    extensions = AgentPromptExtensions.EMPTY,
+                    capabilitiesProvider = { capabilities(modelConfig) },
+                    resolveConfig = { subagentSettings, forked ->
+                        subagentModelCatalog.resolve(modelConfig, subagentSettings, forked)
+                    },
+                    forkHistoryProvider = { emptyList() },
+                ),
+            )
             AgentRunRequest(
                 config = modelConfig,
                 prompt = "",
@@ -308,7 +346,7 @@ internal class AiAgentChatController @Inject constructor(
                 approvalPolicy = approvalPolicy(),
                 steering = steering,
                 compactOnly = true,
-                operationId = UUID.randomUUID().toString(),
+                operationId = operationId,
                 sessionId = conversationId.orEmpty(),
                 taskVerifyEnabled = settingsState.uiState.value.taskVerifyEnabled,
             )
@@ -381,7 +419,7 @@ internal class AiAgentChatController @Inject constructor(
             deviceDirectTools = supportsAgent && toolSettings.deviceDirectTools,
             deviceSensitiveReadTools = supportsAgent && toolSettings.deviceSensitiveReadTools,
             deviceSensitiveActionTools = supportsAgent && toolSettings.deviceSensitiveActionTools,
-            subagentTools = supportsAgent && toolSettings.subagentTools,
+            subagentTools = supportsAgent && toolSettings.subagentTools && subagentSettingsState.settings.value.enabled,
         )
     }
 
@@ -400,7 +438,9 @@ internal class AiAgentChatController @Inject constructor(
         modelConfig: ModelConfig,
         capabilities: AgentToolCapabilities,
     ): AgentToolCatalogOptions {
-        val userOptions = aiToolCatalogState.get().catalogOptions.value
+        val userOptions = aiToolCatalogState.get().catalogOptions.value.let { options ->
+            options.copy(subagentTools = options.subagentTools && subagentSettingsState.settings.value.enabled)
+        }
         if (modelConfig.providerType != ProviderTypes.LOCAL) {
             return userOptions
         }

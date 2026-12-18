@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileCatalog
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,7 +24,6 @@ internal object AgentToolCatalogModule {
      *
      * @param registry 工具需求注册表
      * @param dynamicTools 动态工具注册表，提供运行期登记的外部工具
-     * @param profiles 子代理档案目录，用于在子代理工具说明中列出可用档案
      * @return 使用默认分区与运行期动态工具的目录组装器
      * @author Joker.X
      */
@@ -34,11 +32,9 @@ internal object AgentToolCatalogModule {
     fun provideAgentToolCatalog(
         registry: AgentToolRequirementRegistry,
         dynamicTools: AgentDynamicToolRegistry,
-        profiles: SubagentProfileCatalog,
     ): DefaultAgentToolCatalog = DefaultAgentToolCatalog(
         registry = registry,
-        // 档案清单随设置页变化，按渲染入口延迟到每次组装时读取。
-        sections = DefaultAgentToolCatalog.defaultSections(profiles::describeForModel),
+        sections = DefaultAgentToolCatalog.defaultSections(),
         dynamicTools = dynamicTools,
     )
 }

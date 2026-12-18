@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.coordinator
 
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentTokenUsage
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.impl.component.message
 import com.joker.defthand.feature.ai.impl.markdown.text
@@ -64,6 +65,7 @@ enum class AgentRunPhase {
  * @param compaction 最近一次上下文压缩状态，无压缩时为 null
  * @param error 失败状态，非失败阶段为 null
  * @param userImages 本轮用户消息展示用的图片 data URL，属于本次运行快照
+ * @param subagents 按工具调用标识索引的最新子智能体活动快照，仅覆盖当前轮次及历史运行内的对应调用
  * @author Joker.X
  */
 data class AgentRunSnapshot(
@@ -81,6 +83,7 @@ data class AgentRunSnapshot(
     val isCompactRun: Boolean = false,
     /** 本轮用户消息展示用的图片 data URL，连续运行之间不继承。 */
     val userImages: List<String> = emptyList(),
+    val subagents: Map<String, SubagentActivitySnapshot> = emptyMap(),
 )
 
 /**

@@ -177,10 +177,9 @@ internal object AgentToolRequirementDefinitions {
         "search_notification_history",
     )
 
-    /** 子代理派发与档案管理工具。 */
+    /** 子智能体委派工具。 */
     private val SUBAGENT_TOOLS = listOf(
-        "subagent_run",
-        "subagent_profile",
+        "subagent",
     )
 
     /** 依赖无障碍服务的工具。 */

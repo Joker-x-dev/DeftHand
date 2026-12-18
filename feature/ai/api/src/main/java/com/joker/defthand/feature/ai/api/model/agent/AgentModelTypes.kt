@@ -333,4 +333,14 @@ fun interface ToolExecutor {
      * @author Joker.X
      */
     fun execute(toolCall: ToolCall): ToolResult
+
+    /**
+     * 在调用方协程内执行一次工具调用。
+     *
+     * 需要协程上下文的执行器覆盖本方法以避免阻塞式桥接；默认实现直接委托 [execute]。
+     *
+     * @param toolCall 工具调用请求
+     * @return 工具执行结果
+     */
+    suspend fun executeSuspend(toolCall: ToolCall): ToolResult = execute(toolCall)
 }

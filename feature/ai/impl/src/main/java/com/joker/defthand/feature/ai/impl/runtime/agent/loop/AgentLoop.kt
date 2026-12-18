@@ -175,8 +175,10 @@ internal class AgentLoop(
             val initialMessage = promptBuilder.userMessage(request.prompt, request.images)
             state.session.append(initialMessage)
             state.transcript += initialMessage
+            request.onTranscriptChanged?.invoke(state.transcript.toList())
         }
         state.observeTranscriptSize()
+        request.onForkHistoryProviderReady?.invoke { state.forkHistory }
         emit(
             AgentEvent.RunStarted(
                 initialImages = request.images.size,
@@ -217,6 +219,8 @@ internal class AgentLoop(
                 if (appendSteering(state)) {
                     state.observeTranscriptSize()
                 }
+                // 记录本轮请求发出前的已完成历史，作为继承上下文子智能体的种子。
+                state.forkHistory = state.session.messages()
                 val reasoningLengthBeforeRound = state.reasoning.length
                 val completed = modelRetry.complete(
                     initialRound = state.round,
@@ -284,6 +288,7 @@ internal class AgentLoop(
                 }
                 state.session.appendNormalizedMessage(assistant)
                 state.transcript += AgentConversationCodec.fromProviderMessage(assistant)
+                request.onTranscriptChanged?.invoke(state.transcript.toList())
                 // 原始 tool_calls 非空但解析不出任何调用，视为非法返回；连续三次终止。
                 if (!rawToolCalls.isNullOrEmpty() && toolCalls.isEmpty()) {
                     invalidResponseCount += 1
@@ -320,6 +325,7 @@ internal class AgentLoop(
                         state.session.append(toolMessage)
                         state.transcript += toolMessage
                     }
+                    request.onTranscriptChanged?.invoke(state.transcript.toList())
                     toolRunner.appendToolImages(state, outcomes)
                     appendIneffectiveFeedback(state, outcomes)
                     // 连续观察同一界面视为无进展；三次后终止，避免模型重复观察/空转。
