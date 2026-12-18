@@ -26,11 +26,13 @@ internal class AiImageGenSettingsState @Inject constructor(
     private val repository: ImageGenSettingsRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
+    /** 进程内生效设置的可变状态源。 */
     private val _settings = MutableStateFlow(ImageGenSettings())
 
     /** 对外暴露的只读生图设置。 */
     val settings: StateFlow<ImageGenSettings> = _settings.asStateFlow()
 
+    /** 首次设置水合完成信号。 */
     private val loadedSignal = CompletableDeferred<Unit>()
 
     init {
@@ -41,12 +43,20 @@ internal class AiImageGenSettingsState @Inject constructor(
         }
     }
 
-    /** 等待首次水合完成。 */
+    /**
+     * 等待首次水合完成。
+     *
+     * @author Joker.X
+     */
     suspend fun awaitLoaded() {
         loadedSignal.await()
     }
 
-    /** 重新读取已保存设置并发布到内存状态。 */
+    /**
+     * 重新读取已保存设置并发布到内存状态。
+     *
+     * @author Joker.X
+     */
     suspend fun reload() {
         runCatching { repository.settings() }.onSuccess { settings -> _settings.value = settings.normalized() }
     }

@@ -7,7 +7,6 @@ import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRepository
 import com.joker.defthand.feature.ai.impl.state.ImageGenGalleryUiState
-import com.joker.defthand.feature.ai.impl.markdown.text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -33,21 +32,25 @@ internal class ImageGenGalleryViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : BaseViewModel() {
 
+    /** 图库页阶段可变状态源。 */
     private val _uiState = MutableStateFlow<ImageGenGalleryUiState>(ImageGenGalleryUiState.Loading)
 
     /** 页面阶段。 */
     val uiState: StateFlow<ImageGenGalleryUiState> = _uiState.asStateFlow()
 
+    /** 生成图片记录可变状态源。 */
     private val _records = MutableStateFlow<List<GeneratedImageRecord>>(emptyList())
 
     /** 已生成图片记录，按创建时间倒序。 */
     val records: StateFlow<List<GeneratedImageRecord>> = _records.asStateFlow()
 
+    /** 本地图片占用字节数可变状态源。 */
     private val _totalBytes = MutableStateFlow(0L)
 
     /** 本地图片占用字节数。 */
     val totalBytes: StateFlow<Long> = _totalBytes.asStateFlow()
 
+    /** 一次性提示可变状态源。 */
     private val _message = MutableStateFlow<String?>(null)
 
     /** 一次性操作提示。 */
@@ -57,7 +60,11 @@ internal class ImageGenGalleryViewModel @Inject constructor(
         refresh()
     }
 
-    /** 重新读取图库记录与容量。 */
+    /**
+     * 重新读取图库记录与容量。
+     *
+     * @author Joker.X
+     */
     fun refresh() {
         viewModelScope.launch {
             runCatching {
@@ -90,7 +97,11 @@ internal class ImageGenGalleryViewModel @Inject constructor(
         }
     }
 
-    /** 清空全部本地生成图片。 */
+    /**
+     * 清空全部本地生成图片。
+     *
+     * @author Joker.X
+     */
     fun clearAll() {
         viewModelScope.launch {
             val count = withContext(Dispatchers.IO) { generatedImageRepository.clearAll() }
@@ -133,7 +144,11 @@ internal class ImageGenGalleryViewModel @Inject constructor(
         }
     }
 
-    /** 消费一次性提示。 */
+    /**
+     * 消费一次性提示。
+     *
+     * @author Joker.X
+     */
     fun consumeMessage() {
         _message.value = null
     }

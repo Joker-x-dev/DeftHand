@@ -13,12 +13,10 @@ import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
 import com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository
 import com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption
 import com.joker.defthand.feature.ai.impl.R as ImplRes
-import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRepository
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenCancelledException
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenException
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenTrialRunner
-import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.state.AiImageGenSettingsState
 import com.joker.defthand.feature.ai.impl.state.ImageGenSettingsFeedback
 import com.joker.defthand.feature.ai.impl.state.ImageGenSettingsUiState
@@ -28,7 +26,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +57,7 @@ internal data class ImageGenGallerySummary(
  * @param settingsState 生图设置全局状态
  * @param providerConfigRepository 模型供应商配置仓库
  * @param generatedImageRepository 受管生成图片仓库
- * @param httpClients 生图 HTTP 客户端
+ * @param trialRunner 试画执行器
  * @param context 应用上下文
  * @author Joker.X
  */
@@ -74,26 +71,31 @@ internal class ImageGenSettingsViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : BaseViewModel() {
 
+    /** 设置页阶段可变状态源。 */
     private val _uiState = MutableStateFlow<ImageGenSettingsUiState>(ImageGenSettingsUiState.Loading)
 
     /** 页面阶段。 */
     val uiState: StateFlow<ImageGenSettingsUiState> = _uiState.asStateFlow()
 
+    /** 草稿设置可变状态源。 */
     private val _settings = MutableStateFlow(ImageGenSettings())
 
     /** 草稿生图设置。 */
     val settings: StateFlow<ImageGenSettings> = _settings.asStateFlow()
 
+    /** 草稿独立凭据可变状态源。 */
     private val _credentials = MutableStateFlow(ImageGenCredentials())
 
     /** 草稿独立凭据，输出已脱敏。 */
     val credentials: StateFlow<ImageGenCredentials> = _credentials.asStateFlow()
 
+    /** 保存与试画反馈可变状态源。 */
     private val _feedback = MutableStateFlow(ImageGenSettingsFeedback())
 
     /** 保存与试画反馈。 */
     val feedback: StateFlow<ImageGenSettingsFeedback> = _feedback.asStateFlow()
 
+    /** 图库容量摘要可变状态源。 */
     private val _gallerySummary = MutableStateFlow(ImageGenGallerySummary())
 
     /** 本地图库容量摘要。 */
@@ -112,8 +114,11 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         )
 
     /** 试画取消标记与进行中的任务。 */
+    /** 最近一次试画是否收到取消请求。 */
     @Volatile
     private var activeTestCancelled: Boolean = false
+
+    /** 当前进行中的试画任务。 */
     private var activeTestJob: Job? = null
 
     init {
@@ -149,16 +154,17 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         }
     }
 
-    /** 刷新本地图库容量摘要。 */
+    /** 刷新本地图库容量摘要；读取失败时保留上次摘要。 */
     fun refreshGallerySummary() {
         viewModelScope.launch {
-            val summary = withContext(Dispatchers.IO) {
-                ImageGenGallerySummary(
-                    count = generatedImageRepository.listRecords().size,
-                    totalBytes = generatedImageRepository.totalStorageBytes(),
-                )
-            }
-            _gallerySummary.value = summary
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ImageGenGallerySummary(
+                        count = generatedImageRepository.listRecords().size,
+                        totalBytes = generatedImageRepository.totalStorageBytes(),
+                    )
+                }
+            }.onSuccess { summary -> _gallerySummary.value = summary }
         }
     }
 
@@ -256,6 +262,7 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         val draftCredentials = _credentials.value
         viewModelScope.launch {
             _feedback.value = _feedback.value.copy(saving = true, statusMessage = null, errorMessage = null)
+            val previousCredentials = runCatching { settingsRepository.credentials() }.getOrNull()
             try {
                 val resolved = settingsRepository.resolveRuntimeConfig(
                     settingsOverride = draftSettings,
@@ -270,7 +277,11 @@ internal class ImageGenSettingsViewModel @Inject constructor(
                     }
                 }
                 settingsRepository.saveCredentials(draftCredentials).getOrThrow()
-                settingsState.save(normalizedSettings).getOrThrow()
+                runCatching { settingsState.save(normalizedSettings).getOrThrow() }.onFailure {
+                    // 设置写入失败时还原独立凭据，避免页面草稿与持久化配置不一致。
+                    if (previousCredentials != null) settingsRepository.saveCredentials(previousCredentials)
+                    throw it
+                }
                 _settings.value = normalizedSettings
                 _feedback.value = _feedback.value.copy(
                     statusMessage = context.getString(
@@ -340,12 +351,20 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 校验即将生效的运行时配置。
+     *
+     * @param resolved 解析后的运行时配置
+     * @return 首个校验失败的提示文案，通过时为 null
+     * @author Joker.X
+     */
     private fun validate(resolved: com.joker.defthand.feature.ai.api.model.imagegen.ImageGenRuntimeConfig): String? = when {
         resolved.apiKey.isBlank() -> context.getString(ImplRes.string.imagegen_error_enable_requires_api_key)
         resolved.model.isBlank() -> context.getString(ImplRes.string.imagegen_error_model_id_empty)
         else -> ImageGenSettingsRepository.validateEndpointUrl(resolved.baseUrl)
     }
 
+    /** 清理页面时终止试画任务，避免离开页面后继续消耗额度。 */
     override fun onCleared() {
         activeTestCancelled = true
         activeTestJob?.cancel()

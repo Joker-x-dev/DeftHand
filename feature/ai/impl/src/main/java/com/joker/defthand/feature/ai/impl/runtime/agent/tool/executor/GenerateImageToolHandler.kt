@@ -7,7 +7,6 @@ import com.joker.defthand.feature.ai.api.datastore.ImageGenResolution
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenRuntimeConfig
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenConversationHistory
 import com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository
-import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.model.AiChatImageJson
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.AndroidImageGenReferencePreparer
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageActivityPayload
@@ -38,7 +37,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

@@ -82,9 +82,9 @@ internal fun ImageGenSettingsRoute(
     val linkedProviders by viewModel.linkedProviders.collectAsStateWithLifecycle()
     // 本地图库容量摘要。
     val gallerySummary by viewModel.gallerySummary.collectAsStateWithLifecycle()
-    // 试画进行中离开页面时取消请求。
+    // 离开页面时终止进行中的试画；空闲状态下取消为无副作用操作。
     DisposableEffect(viewModel) {
-        onDispose { if (feedback.testing) viewModel.cancelTest() }
+        onDispose { viewModel.cancelTest() }
     }
     ImageGenSettingsScreen(
         uiState = uiState,

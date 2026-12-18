@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.imagegen
 
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenRuntimeConfig
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**

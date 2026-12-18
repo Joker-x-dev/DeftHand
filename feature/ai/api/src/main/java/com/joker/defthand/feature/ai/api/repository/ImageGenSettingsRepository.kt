@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.api.repository
 
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechRegion
 import com.joker.defthand.feature.ai.api.datastore.DoubaoImageConfig
 import com.joker.defthand.feature.ai.api.datastore.GeminiImageConfig
 import com.joker.defthand.feature.ai.api.datastore.ImageGenBackend
