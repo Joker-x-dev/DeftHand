@@ -17,6 +17,7 @@ import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.model.McpServersNotice
 import com.joker.defthand.feature.ai.impl.model.validateMcpEditorDraft
+import com.joker.defthand.feature.ai.impl.model.withEditedOAuthOverrides
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthCancellation
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClientOverrides
@@ -205,7 +206,12 @@ internal class McpServersViewModel @Inject constructor(
         _testState.value = McpServerTestState.Idle
         _oauthFlow.value = McpOAuthFlowState.Idle
         _oauthAdvancedExpanded.value = false
-        _editor.value = McpServerEditorDraft.from(config)
+        // OAuth 高级覆盖项由摘要回填，表单保存时保留未修改的选项。
+        val summary = credentialSummaries.value[config.id]
+        _editor.value = McpServerEditorDraft.from(config).copy(
+            oauthClientId = if (config.authorizationType == McpAuthorizationType.OAUTH) summary?.customClientId.orEmpty() else "",
+            oauthScope = if (config.authorizationType == McpAuthorizationType.OAUTH) summary?.customScope.orEmpty() else "",
+        )
     }
 
     /** 关闭编辑弹层并取消进行中的授权。 */
@@ -387,7 +393,11 @@ internal class McpServersViewModel @Inject constructor(
         viewModelScope.launch {
             _testState.value = McpServerTestState.Running
             val result = when (draft.authorizationType) {
-                McpAuthorizationType.BEARER -> manager.testConnection(config, draftBearerToken = draft.token)
+                // 编辑已保存令牌的 Bearer 服务器时令牌框留空，测试沿用安全存储中的既有令牌。
+                McpAuthorizationType.BEARER -> manager.testConnection(
+                    config,
+                    draftBearerToken = draft.token.trim().takeIf(String::isNotEmpty),
+                )
                 else -> manager.testConnection(config)
             }
             _testState.value = when (result) {
@@ -398,11 +408,22 @@ internal class McpServersViewModel @Inject constructor(
                     truncated = result.truncated,
                 )
 
-                is McpConnectionTest.Failure -> McpServerTestState.Failure(
-                    code = result.code,
-                    detail = result.detail,
-                    oauthDetected = result.oauthChallenge != null,
-                )
+                is McpConnectionTest.Failure -> {
+                    // 只有无认证草稿收到 Bearer 挑战才视为需要 OAuth；Bearer 令牌被拒属于普通认证失败。
+                    val detected = result.oauthChallenge != null && draft.authorizationType == McpAuthorizationType.NONE
+                    val current = _editor.value
+                    if (detected && current != null && current.serverId == draft.serverId &&
+                        current.authorizationType == McpAuthorizationType.NONE
+                    ) {
+                        onAuthorizationTypeChange(McpAuthorizationType.OAUTH)
+                        _notice.value = McpServersNotice.OAUTH_DETECTED
+                    }
+                    McpServerTestState.Failure(
+                        code = result.code,
+                        detail = result.detail,
+                        oauthDetected = detected,
+                    )
+                }
             }
         }
     }
@@ -446,14 +467,30 @@ internal class McpServersViewModel @Inject constructor(
             val credential = authorizeDraft(draft, config.url) ?: return
             val saved = manager.addServer(config, oauthCredential = credential)
             onEditorSaved(saved, config)
-        } else if (base?.authorizationType == McpAuthorizationType.OAUTH &&
-            repository.oauthCredential(config.id)?.isAuthorized == true
-        ) {
-            // 已授权服务器仅修改名称、地址或协议时沿用既有凭据刷新目录，不强制重新授权。
-            onEditorSaved(manager.refreshWithCredentials(config), config)
+        } else if (base?.authorizationType == McpAuthorizationType.OAUTH && base.url == config.url) {
+            val existing = repository.oauthCredential(config.id)
+            if (existing != null && existing.isAuthorized) {
+                // 已授权服务器沿用既有令牌刷新目录，只更新用户填写的高级覆盖项；Secret 留空保留原值。
+                val updatedCredential = existing.withEditedOAuthOverrides(
+                    clientId = draft.oauthClientId,
+                    clientSecret = draft.oauthClientSecret,
+                    scope = draft.oauthScope,
+                )
+                if (updatedCredential != existing) {
+                    repository.saveOAuthCredential(config.id, updatedCredential).getOrThrow()
+                }
+                onEditorSaved(manager.refreshWithCredentials(config), config)
+            } else {
+                val credential = authorizeDraft(draft, config.url) ?: return
+                val result = manager.completeOAuthAuthorization(config, credential)
+                onEditorSaved(result, config)
+            }
         } else {
+            val previousOAuth = repository.oauthCredential(config.id)
             val credential = authorizeDraft(draft, config.url) ?: return
             val result = manager.completeOAuthAuthorization(config, credential)
+            // 重新授权后旧令牌已被替换，尽力撤销旧刷新令牌与访问令牌。
+            if (result.isSuccess) oauthManager.revokeBestEffort(previousOAuth)
             onEditorSaved(result, config)
         }
     }
@@ -468,6 +505,11 @@ internal class McpServersViewModel @Inject constructor(
      */
     private suspend fun saveBearer(draft: McpServerEditorDraft, config: McpServerConfig, base: McpServerConfig?) {
         val token = draft.token.trim()
+        val previousOAuth = if (base?.authorizationType == McpAuthorizationType.OAUTH) {
+            repository.oauthCredential(base.id)
+        } else {
+            null
+        }
         if (base == null) {
             val result = manager.addServer(
                 config.copy(authorizationType = if (token.isBlank()) McpAuthorizationType.NONE else McpAuthorizationType.BEARER),
@@ -480,6 +522,8 @@ internal class McpServersViewModel @Inject constructor(
                 config = config,
                 bearerToken = if (keepStoredToken) null else token,
             )
+            // 从 OAuth 切换到其他认证成功后，旧授权令牌已被清理，尽力撤销旧令牌。
+            if (result.isSuccess) oauthManager.revokeBestEffort(previousOAuth)
             onEditorSaved(result, config)
         }
     }
@@ -495,6 +539,7 @@ internal class McpServersViewModel @Inject constructor(
         if (base == null) {
             onEditorSaved(manager.addServer(config), config)
         } else {
+            val endpointChanged = base.url != config.url
             val changed = base.copy(
                 name = config.name,
                 url = config.url,
@@ -502,9 +547,24 @@ internal class McpServersViewModel @Inject constructor(
                 authorizationType = config.authorizationType,
                 enabled = config.enabled,
                 customHeaders = config.customHeaders,
+                // 地址变化后旧目录不再属于该端点，清空工具与发现元数据等待新端点重新发现。
+                tools = if (endpointChanged) emptyList() else base.tools,
+                enabledToolNames = if (endpointChanged) emptySet() else base.enabledToolNames,
+                lastRefreshedAt = if (endpointChanged) null else base.lastRefreshedAt,
+                lastProtocolVersion = if (endpointChanged) null else base.lastProtocolVersion,
+                toolsExpireAt = if (endpointChanged) null else base.toolsExpireAt,
+                toolsTruncationReason = if (endpointChanged) null else base.toolsTruncationReason,
             )
+            val previousOAuth = if (base.authorizationType == McpAuthorizationType.OAUTH) {
+                repository.oauthCredential(base.id)
+            } else {
+                null
+            }
             val saved = repository.updateServer(changed)
             if (saved.isSuccess) {
+                if (config.authorizationType != McpAuthorizationType.OAUTH) {
+                    oauthManager.revokeBestEffort(previousOAuth)
+                }
                 onEditorSaved(manager.refreshWithCredentials(changed), config)
             } else {
                 _testState.value = McpServerTestState.Idle
@@ -572,11 +632,17 @@ internal class McpServersViewModel @Inject constructor(
         authCancellation = cancellation
         _oauthFlow.value = McpOAuthFlowState.Discovering
         return try {
+            // 编辑既有 OAuth 服务器时密码框留空，重新授权沿用安全存储中的 Client Secret。
+            val storedSecret = if (draft.oauthClientSecret.isBlank() && draft.serverId.isNotEmpty()) {
+                withContext(Dispatchers.IO) { repository.oauthCredential(draft.serverId)?.customClientSecret.orEmpty() }
+            } else {
+                ""
+            }
             val credential = oauthManager.authorize(
                 serverUrl = serverUrl,
                 overrides = McpOAuthClientOverrides(
                     clientId = draft.oauthClientId,
-                    clientSecret = draft.oauthClientSecret,
+                    clientSecret = draft.oauthClientSecret.ifBlank { storedSecret },
                     scope = draft.oauthScope,
                 ),
                 cancellation = cancellation,
@@ -752,19 +818,45 @@ internal class McpServersViewModel @Inject constructor(
         val current = detail.value?.config ?: return
         val trimmedName = name.trim()
         val trimmedUrl = url.trim()
-        if (trimmedName.isEmpty() || !McpServerConfig.isValidHttpEndpoint(trimmedUrl)) return
+        if (trimmedName.isEmpty() || !McpServerConfig.isValidHttpEndpoint(trimmedUrl)) {
+            _notice.value = McpServersNotice.INVALID_PROFILE
+            return
+        }
         if (trimmedName == current.name && trimmedUrl == current.url) return
         viewModelScope.launch {
             val urlChanged = trimmedUrl != current.url
             val updated = if (urlChanged) {
-                current.copy(name = trimmedName, url = trimmedUrl, lastProtocolVersion = null, toolsExpireAt = null)
+                // 地址变化后旧工具目录属于原端点，清空目录与发现元数据，避免刷新失败时继续展示或执行旧工具。
+                current.copy(
+                    name = trimmedName,
+                    url = trimmedUrl,
+                    tools = emptyList(),
+                    enabledToolNames = emptySet(),
+                    lastRefreshedAt = null,
+                    lastProtocolVersion = null,
+                    toolsExpireAt = null,
+                    toolsTruncationReason = null,
+                )
             } else {
                 current.copy(name = trimmedName)
             }
+            val revokeOAuth = urlChanged && current.authorizationType == McpAuthorizationType.OAUTH
+            val previousOAuth = if (revokeOAuth) repository.oauthCredential(current.id) else null
             repository.updateServer(updated)
                 .onSuccess {
                     _notice.value = McpServersNotice.PROFILE_SAVED
-                    if (urlChanged && updated.enabled) manager.scheduleRefresh(current.id)
+                    if (revokeOAuth) {
+                        // 地址变更后 OAuth 令牌失效，保留客户端覆盖项摘要并撤销旧令牌，释放连接状态等待重新授权。
+                        credentialSummaries.value = if (previousOAuth != null) {
+                            credentialSummaries.value + (current.id to summaryOf(previousOAuth.withoutTokens(needsReauth = true)))
+                        } else {
+                            credentialSummaries.value - current.id
+                        }
+                        oauthManager.revokeBestEffort(previousOAuth)
+                        manager.scheduleRelease(current.id)
+                    } else if (urlChanged && updated.enabled) {
+                        manager.scheduleRefresh(current.id)
+                    }
                 }
                 .onFailure { _notice.value = McpServersNotice.SAVE_FAILED }
         }
@@ -848,6 +940,7 @@ internal class McpServersViewModel @Inject constructor(
         if (_saving.value || _oauthFlow.value is McpOAuthFlowState.WaitingForBrowser || _oauthFlow.value is McpOAuthFlowState.Discovering) return
         viewModelScope.launch {
             _saving.value = true
+            val previousOAuth = repository.oauthCredential(current.id)
             try {
                 val cancellation = McpOAuthCancellation()
                 authCancellation = cancellation
@@ -889,6 +982,8 @@ internal class McpServersViewModel @Inject constructor(
                 if (cancellation.isCancelled) return@launch
                 val result = manager.completeOAuthAuthorization(current, credential)
                 result.onSuccess {
+                    // 重新授权已替换旧凭据，尽力撤销旧访问令牌与刷新令牌。
+                    oauthManager.revokeBestEffort(previousOAuth)
                     _oauthFlow.value = McpOAuthFlowState.Idle
                     _notice.value = McpServersNotice.OAUTH_AUTHORIZED
                     refreshCredentialSummary(current.id)
@@ -910,14 +1005,16 @@ internal class McpServersViewModel @Inject constructor(
             val keepOverrides = cleared != null && (
                 cleared.customClientId.isNotBlank() || cleared.customClientSecret.isNotBlank() || cleared.customScope.isNotBlank()
                 )
-            if (keepOverrides) {
+            val saved = if (keepOverrides) {
                 repository.saveOAuthCredential(current.id, cleared!!)
             } else {
                 repository.clearOAuthCredential(current.id)
             }
-            oauthManager.revokeBestEffort(existing)
-            credentialSummaries.value = credentialSummaries.value + (current.id to summaryOf(if (keepOverrides) cleared else null))
-            _notice.value = McpServersNotice.OAUTH_CLEARED
+            saved.onSuccess {
+                oauthManager.revokeBestEffort(existing)
+                credentialSummaries.value = credentialSummaries.value + (current.id to summaryOf(if (keepOverrides) cleared else null))
+                _notice.value = McpServersNotice.OAUTH_CLEARED
+            }.onFailure { _notice.value = McpServersNotice.SAVE_FAILED }
         }
     }
 
@@ -933,10 +1030,10 @@ internal class McpServersViewModel @Inject constructor(
         val current = detail.value?.config ?: return
         viewModelScope.launch {
             val previous = withContext(Dispatchers.IO) { repository.oauthCredential(current.id) }
-            val updated = (previous ?: McpOAuthCredential()).copy(
-                customClientId = clientId.trim(),
-                customClientSecret = clientSecret.trim(),
-                customScope = scope.trim(),
+            val updated = (previous ?: McpOAuthCredential()).withEditedOAuthOverrides(
+                clientId = clientId,
+                clientSecret = clientSecret,
+                scope = scope,
             )
             repository.saveOAuthCredential(current.id, updated).onSuccess {
                 refreshCredentialSummary(current.id)
@@ -1000,11 +1097,11 @@ internal class McpServersViewModel @Inject constructor(
             manager.start()
             val result = repository.reload()
             if (result.isSuccess) {
-                _uiState.value = McpServersUiState.Success
-                // 读取完成后补全 OAuth 授权摘要，摘要只包含状态与高级选项。
+                // 先补全 OAuth 授权摘要再进入就绪阶段，摘要只包含状态与高级选项，列表与编辑回填即可读取。
                 result.getOrDefault(emptyList()).forEach { server ->
                     if (server.authorizationType == McpAuthorizationType.OAUTH) refreshCredentialSummary(server.id)
                 }
+                _uiState.value = McpServersUiState.Success
             } else {
                 _uiState.value = McpServersUiState.Error
             }

@@ -69,6 +69,7 @@
     <string name="ai_mcp_oauth_advanced_summary">Enter a pre-registered Client ID to skip dynamic client registration, and optionally override Client Secret or Scope.</string>
     <string name="ai_mcp_oauth_client_id">Pre-registered Client ID (optional)</string>
     <string name="ai_mcp_oauth_client_secret">Pre-registered Client Secret (optional)</string>
+    <string name="ai_mcp_oauth_client_secret_saved">Pre-registered Client Secret (leave blank to keep saved)</string>
     <string name="ai_mcp_oauth_scope">Scope override (optional)</string>
     <string name="ai_mcp_oauth_add_hint">Authorize in the browser to obtain tokens for this server.</string>
     <string name="ai_mcp_oauth_discovering">Discovering authorization server…</string>
@@ -123,6 +124,7 @@
     <string name="ai_mcp_notice_token_required">Enter a Bearer token to continue</string>
     <string name="ai_mcp_notice_oauth_options_saved">OAuth options saved</string>
     <string name="ai_mcp_notice_profile_saved">Server settings saved</string>
+    <string name="ai_mcp_notice_invalid_profile">Enter a name and a valid http(s) endpoint</string>
     <string name="ai_mcp_profile_save">Save changes</string>
     <string name="ai_mcp_tool_count_total">%1$d tools</string>
     <string name="ai_mcp_last_refreshed">Last refreshed: %1$s</string>

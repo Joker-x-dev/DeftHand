@@ -291,6 +291,9 @@ internal enum class McpServersNotice {
 
     /** 服务器元数据已保存。 */
     PROFILE_SAVED,
+
+    /** 详情页名称或地址不能保存。 */
+    INVALID_PROFILE,
 }
 
 /**

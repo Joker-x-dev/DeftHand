@@ -69,6 +69,7 @@
     <string name="ai_mcp_oauth_advanced_summary">填写预注册的 Client ID 可跳过动态客户端注册，也可覆盖 Client Secret 与 Scope。</string>
     <string name="ai_mcp_oauth_client_id">预注册 Client ID（可选）</string>
     <string name="ai_mcp_oauth_client_secret">预注册 Client Secret（可选）</string>
+    <string name="ai_mcp_oauth_client_secret_saved">预注册 Client Secret（留空保留已保存值）</string>
     <string name="ai_mcp_oauth_scope">Scope 覆盖（可选）</string>
     <string name="ai_mcp_oauth_add_hint">将通过浏览器授权获取此服务器的访问令牌。</string>
     <string name="ai_mcp_oauth_discovering">正在发现授权服务…</string>
@@ -123,6 +124,7 @@
     <string name="ai_mcp_notice_token_required">请输入 Bearer 令牌</string>
     <string name="ai_mcp_notice_oauth_options_saved">OAuth 选项已保存</string>
     <string name="ai_mcp_notice_profile_saved">服务器设置已保存</string>
+    <string name="ai_mcp_notice_invalid_profile">请输入名称和合法的 http(s) 地址</string>
     <string name="ai_mcp_profile_save">保存修改</string>
     <string name="ai_mcp_tool_count_total">%1$d 个工具</string>
     <string name="ai_mcp_last_refreshed">上次刷新：%1$s</string>

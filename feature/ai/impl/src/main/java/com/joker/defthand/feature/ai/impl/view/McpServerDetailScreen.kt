@@ -32,7 +32,6 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
@@ -104,8 +103,9 @@ internal fun McpServerDetailContent(
     onDeleteRequest: () -> Unit,
 ) {
     val config = detail.config
-    var name by remember(config.id) { mutableStateOf(config.name) }
-    var url by remember(config.id) { mutableStateOf(config.url) }
+    // 输入草稿随所属条目与已保存取值重置，编辑弹层或外部保存更新配置后显示最新值。
+    var name by remember(config.id, config.name) { mutableStateOf(config.name) }
+    var url by remember(config.id, config.url) { mutableStateOf(config.url) }
     var showTokenDialog by remember(config.id) { mutableStateOf(false) }
     var tokenInput by remember(config.id) { mutableStateOf("") }
     var showOAuthDialog by remember(config.id) { mutableStateOf(false) }
@@ -143,7 +143,7 @@ internal fun McpServerDetailContent(
                         text = stringResource(AiImplRes.string.ai_mcp_profile_save),
                         onClick = { onProfileChange(name, url) },
                         enabled = !saving && name.isNotBlank() && url.isNotBlank() &&
-                            (name != config.name || url != config.url),
+                            (name.trim() != config.name || url.trim() != config.url),
                         modifier = Modifier.fillMaxWidth(),
                         tone = AppTextButtonTone.PRIMARY,
                     )
@@ -397,7 +397,13 @@ internal fun McpServerDetailContent(
                 AppInputView(
                     value = oauthClientSecret,
                     onValueChange = { oauthClientSecret = it },
-                    title = stringResource(AiImplRes.string.ai_mcp_oauth_client_secret),
+                    title = stringResource(
+                        if (detail.oauth?.hasCustomClientSecret == true) {
+                            AiImplRes.string.ai_mcp_oauth_client_secret_saved
+                        } else {
+                            AiImplRes.string.ai_mcp_oauth_client_secret
+                        },
+                    ),
                     showClearButton = true,
                     showPasswordToggle = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),

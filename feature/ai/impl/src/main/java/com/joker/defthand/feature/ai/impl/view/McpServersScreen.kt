@@ -14,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTablet
@@ -48,7 +47,6 @@ import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * MCP 服务器页路由入口。
@@ -184,6 +182,7 @@ internal fun McpServersRoute(
  * @param onDetailProtocolModeChange 详情页协议模式变化回调
  * @param onDetailProfileChange 详情页名称与地址保存回调
  * @param onDetailAuthorizationTypeChange 详情页认证方式变化回调
+ * @param onEditClick 详情页打开编辑弹层回调
  * @param onDetailRefresh 详情页刷新工具回调
  * @param onDetailToolEnabledChange 详情页单个工具启停回调
  * @param onDetailAllToolsEnabledChange 详情页全部工具启停回调
@@ -264,6 +263,7 @@ internal fun McpServersScreen(
         McpServersNotice.TOKEN_UPDATE_REQUIRED -> stringResource(AiImplRes.string.ai_mcp_notice_token_required)
         McpServersNotice.OAUTH_OPTIONS_SAVED -> stringResource(AiImplRes.string.ai_mcp_notice_oauth_options_saved)
         McpServersNotice.PROFILE_SAVED -> stringResource(AiImplRes.string.ai_mcp_notice_profile_saved)
+        McpServersNotice.INVALID_PROFILE -> stringResource(AiImplRes.string.ai_mcp_notice_invalid_profile)
     }
     LaunchedEffect(notice, noticeMessage) {
         if (notice != null && noticeMessage != null) {
@@ -274,8 +274,10 @@ internal fun McpServersScreen(
 
     BackHandler(enabled = detail != null) { onDetailBack() }
     val authorizing = oauthFlow is McpOAuthFlowState.Discovering || oauthFlow is McpOAuthFlowState.WaitingForBrowser
-    // 列表读取成功后新增与详情刷新入口才可用，读取失败或加载中保持禁用。
+    // 列表读取成功后新增入口可用，读取失败或加载中保持禁用。
     val canAdd = uiState == McpServersUiState.Success && detail == null && !saving
+    // 详情页的编辑入口在保存或授权期间禁用，避免并发修改同一配置；刷新还要求服务器已启用。
+    val canEdit = uiState == McpServersUiState.Success && detail != null && !saving && !authorizing
     val canRefresh = uiState == McpServersUiState.Success && detail != null && !saving && !authorizing &&
         detail?.config?.enabled == true
     AppScaffold(
@@ -283,6 +285,17 @@ internal fun McpServersScreen(
         onBackClick = { if (detail != null) onDetailBack() else navigateBack() },
         topBarActions = {
             if (detail != null) {
+                // 编辑入口打开完整表单，可修改自定义请求头与 OAuth 高级选项。
+                AppIconButton(
+                    onClick = { detailCard(detail, servers).let(onEditClick) },
+                    enabled = canEdit,
+                ) {
+                    CommonIcon(
+                        painter = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                        contentDescription = stringResource(AiImplRes.string.ai_mcp_edit_title),
+                        tint = if (canEdit) AppColors.onSurface else AppColors.disabledOnSurface,
+                    )
+                }
                 AppIconButton(onClick = onDetailRefresh, enabled = canRefresh) {
                     CommonIcon(
                         painter = painterResource(AiImplRes.drawable.ic_tabler_refresh),
