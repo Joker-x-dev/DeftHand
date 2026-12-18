@@ -35,6 +35,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param registry 工具需求注册表，用于区分未登记工具与未接入工具，并复核无障碍依赖
  * @param gateway 动作执行接口，用于执行前的无障碍通道复核
  * @param dynamicTools 运行期登记的外部工具来源，默认不含外部工具
+ * @param exclusiveGate 屏幕与设备修改操作的共享独占闸门
  * @throws IllegalStateException 多个执行器声明同名工具时
  * @author Joker.X
  */
@@ -43,7 +44,8 @@ internal class AgentToolDispatcher(
     private val registry: AgentToolRequirementRegistry,
     private val gateway: AgentToolActionGateway,
     private val dynamicTools: AgentDynamicToolSource = AgentDynamicToolSource.NONE,
-) : ToolExecutor {
+    private val exclusiveGate: AgentToolExclusiveGate = AgentToolExclusiveGate(),
+) : ToolExecutor, AgentSuspendingToolExecutor {
 
     /** 工具名到执行器的映射。 */
     private val handlersByName: Map<String, AgentToolHandler<*>> = handlers.associateBy { it.name }
@@ -64,6 +66,15 @@ internal class AgentToolDispatcher(
      * @author Joker.X
      */
     override fun execute(toolCall: ToolCall): ToolResult = runBlocking { dispatch(toolCall) }
+
+    /**
+     * 在协程中执行一次工具调用，供主循环与外部会话共享取消语义。
+     *
+     * @param toolCall 工具调用请求
+     * @return 工具执行结果
+     * @author Joker.X
+     */
+    override suspend fun runTool(toolCall: ToolCall): ToolResult = dispatch(toolCall)
 
     /**
      * 在协程中执行一次工具调用。
@@ -108,7 +119,11 @@ internal class AgentToolDispatcher(
                 code = AgentToolErrorCodes.INVALID_ARGUMENTS,
                 message = "工具参数不是合法的 JSON 对象。",
             )
-        return handler.execute(arguments)
+        return if (AgentToolExclusivePolicy.requiresExclusiveAccess(handler.name)) {
+            exclusiveGate.withExclusive { handler.execute(arguments) }
+        } else {
+            handler.execute(arguments)
+        }
     }
 
     /**

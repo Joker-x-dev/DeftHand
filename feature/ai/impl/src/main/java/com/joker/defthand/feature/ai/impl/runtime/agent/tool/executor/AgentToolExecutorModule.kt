@@ -329,6 +329,7 @@ internal object AgentToolExecutorModule {
         displayHandover: AgentDisplayHandover,
         subscriptionRepository: com.joker.defthand.feature.rule.api.repository.SubscriptionRepository,
         generateImage: GenerateImageToolHandler,
+        exclusiveGate: AgentToolExclusiveGate,
     ): AgentToolDispatcher {
         val coordinates = AgentCoordinateResolver(gateway, observations)
         val targets = AgentNodeTargetResolver(gateway, observations)
@@ -440,6 +441,7 @@ internal object AgentToolExecutorModule {
             registry = registry,
             gateway = gateway,
             dynamicTools = dynamicTools,
+            exclusiveGate = exclusiveGate,
         )
     }
 
@@ -453,4 +455,15 @@ internal object AgentToolExecutorModule {
     @Provides
     @Singleton
     fun provideToolExecutor(dispatcher: AgentToolDispatcher): ToolExecutor = dispatcher
+
+    /**
+     * 把聚合器绑定为可在协程中取消的工具执行入口。
+     *
+     * @param dispatcher 工具执行聚合器
+     * @return 可在协程中取消的工具执行入口
+     * @author Joker.X
+     */
+    @Provides
+    @Singleton
+    fun provideAgentSuspendingToolExecutor(dispatcher: AgentToolDispatcher): AgentSuspendingToolExecutor = dispatcher
 }

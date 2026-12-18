@@ -114,6 +114,20 @@ object AiNavigator {
     fun toMcpServers() = navigate(AiRoutes.McpServers)
 
     /**
+     * 打开本地 MCP 服务设置页。
+     *
+     * @author Joker.X
+     */
+    fun toMcpServerHost() = navigate(AiRoutes.McpServerHost)
+
+    /**
+     * 打开本地 MCP 服务调用记录页。
+     *
+     * @author Joker.X
+     */
+    fun toMcpServerCalls() = navigate(AiRoutes.McpServerCalls)
+
+    /**
      * 打开技能列表页。
      *
      * @author Joker.X

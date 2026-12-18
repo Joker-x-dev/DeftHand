@@ -220,6 +220,7 @@ class AgentToolExecutorAssemblyTest {
             runContextHolder = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder(),
             httpClients = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenHttpClients(okhttp3.OkHttpClient()),
         ),
+        exclusiveGate = AgentToolExclusiveGate(),
     )
     }
 

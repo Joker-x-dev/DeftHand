@@ -41,6 +41,9 @@ internal class FakeAgentToolActionGateway : AgentToolActionGateway {
     /** 点击派发结果。 */
     var tapResult: Boolean = true
 
+    /** 点击派发前的挂起回调，供并发与取消测试控制执行时机。 */
+    var onTap: suspend (AgentToolPoint) -> Unit = {}
+
     /** 长按记录。 */
     val longPresses: MutableList<Pair<AgentToolPoint, Long>> = mutableListOf()
 
@@ -108,6 +111,7 @@ internal class FakeAgentToolActionGateway : AgentToolActionGateway {
         if (signatures.size > 1) signatures.removeAt(0) else signatures.firstOrNull()
 
     override suspend fun tap(point: AgentToolPoint): Boolean {
+        onTap(point)
         taps += point
         return tapResult
     }

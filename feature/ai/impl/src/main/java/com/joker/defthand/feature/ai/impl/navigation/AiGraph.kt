@@ -17,6 +17,8 @@ import com.joker.defthand.feature.ai.impl.view.AiSpeechOssSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSpeechOutputSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.WebToolsSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.BrowserRoute
+import com.joker.defthand.feature.ai.impl.view.McpServerCallsRoute
+import com.joker.defthand.feature.ai.impl.view.McpServerHostRoute
 import com.joker.defthand.feature.ai.impl.view.McpServersRoute
 import com.joker.defthand.feature.ai.impl.view.SubagentProfilesRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
@@ -60,6 +62,12 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.McpServers> {
         McpServersRoute()
+    }
+    entry<AiRoutes.McpServerHost> {
+        McpServerHostRoute()
+    }
+    entry<AiRoutes.McpServerCalls> {
+        McpServerCallsRoute()
     }
     entry<AiRoutes.Skills> {
         AiSkillsRoute()

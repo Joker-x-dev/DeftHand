@@ -3,6 +3,10 @@
 
     <!-- 语音输入：麦克风采集用于语音识别 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 本地 MCP 服务：开启局域网访问时请求本地网络权限 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- 本地 MCP 服务：读取蜂窝网络与局域网接口信息，用于展示可访问地址 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <!-- 端侧推理（LiteRT-LM）：Android 12+ 需声明才能 dlopen 非 NDK 原生库。
@@ -20,6 +24,21 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Show the task result screen of the target app in a floating window" />
         </service>
+
+        <!-- 本地 MCP 服务：用户主动开启后以常驻通知保持 HTTP 监听 -->
+        <service
+            android:name="com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled local HTTP MCP server for authenticated developer tools access" />
+        </service>
+
+        <!-- 本地 MCP 服务通知的确认决定与停止动作接收端，仅接受本应用的 PendingIntent -->
+        <receiver
+            android:name="com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

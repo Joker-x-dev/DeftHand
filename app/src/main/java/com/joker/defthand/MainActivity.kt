@@ -40,8 +40,10 @@ import com.joker.defthand.core.ui.component.scaffold.ProvidePageMaterial
 import com.joker.defthand.core.ui.component.sheet.AppBottomSheetHost
 import com.joker.defthand.core.ui.component.fps.FpsMonitor
 import com.joker.defthand.core.ui.component.snackbar.AppSnackbarHost
+import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.suqi8.coui.kmp.basic.Scaffold
@@ -220,6 +222,10 @@ class MainActivity : ComponentActivity() {
         umengAnalytics.onResume(this)
         // 前台服务不允许在后台启动，回到前台时按当前设置补一次同步
         ResumeServiceSync.sync()
+        // 已开启的本地 MCP 服务在进程重建或返回前台时恢复监听
+        lifecycleScope.launch(Dispatchers.IO) {
+            McpServerHost.applySettings(applicationContext)
+        }
     }
 
     /**

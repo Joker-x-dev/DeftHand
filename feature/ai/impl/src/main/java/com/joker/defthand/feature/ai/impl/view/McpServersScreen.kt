@@ -18,6 +18,9 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTablet
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTabletDark
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
+import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
@@ -43,6 +46,7 @@ import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.model.McpServersNotice
 import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
+import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
@@ -80,6 +84,8 @@ internal fun McpServersRoute(
     val pendingDelete by viewModel.pendingDelete.collectAsState()
     // 最近一次操作结果提示。
     val notice by viewModel.notice.collectAsState()
+    // 本地 MCP 服务是否正在监听，用于顶部入口的状态摘要。
+    val localHostStatus by McpServerHost.status.collectAsState()
 
     McpServersScreen(
         uiState = uiState,
@@ -93,6 +99,7 @@ internal fun McpServersRoute(
         oauthAdvancedExpanded = oauthAdvancedExpanded,
         pendingDelete = pendingDelete,
         notice = notice,
+        localHostRunning = localHostStatus.running,
         onRetry = viewModel::onRetry,
         onAddClick = viewModel::onAddClick,
         onServerSelected = viewModel::onServerSelected,
@@ -151,6 +158,7 @@ internal fun McpServersRoute(
  * @param oauthAdvancedExpanded OAuth 高级选项区是否展开
  * @param pendingDelete 待确认删除的服务器
  * @param notice 操作提示
+ * @param localHostRunning 本地 MCP 服务是否正在监听
  * @param onRetry 读取失败后的重试回调
  * @param onAddClick 打开新增弹层回调
  * @param onServerSelected 进入服务器详情回调
@@ -205,6 +213,7 @@ internal fun McpServersScreen(
     oauthAdvancedExpanded: Boolean = false,
     pendingDelete: McpServerCard? = null,
     notice: McpServersNotice? = null,
+    localHostRunning: Boolean = false,
     onRetry: () -> Unit = {},
     onAddClick: () -> Unit = {},
     onServerSelected: (McpServerCard) -> Unit = {},
@@ -347,6 +356,7 @@ internal fun McpServersScreen(
                 McpServersContent(
                     contentPadding = paddingValues,
                     servers = servers,
+                    localHostRunning = localHostRunning,
                     onAdd = onAddClick,
                     onServerSelected = onServerSelected,
                     onEnabledChange = onEnabledChange,
@@ -399,6 +409,8 @@ internal fun McpServersScreen(
  * @param servers 服务器列表
  * @param onAdd 打开新增弹层回调
  * @param onServerSelected 点击条目进入详情回调
+ * @param localHostRunning 本地 MCP 服务是否正在监听
+ * @param onEditClick 打开编辑弹层回调
  * @param onEnabledChange 启停回调
  * @author Joker.X
  */
@@ -406,11 +418,16 @@ internal fun McpServersScreen(
 private fun McpServersContent(
     contentPadding: PaddingValues,
     servers: List<McpServerCard>,
+    localHostRunning: Boolean,
     onAdd: () -> Unit,
     onServerSelected: (McpServerCard) -> Unit,
     onEnabledChange: (McpServerCard, Boolean) -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
+        item(key = "mcp-server-host-entry") {
+            // 本地 MCP 服务入口：开放本机工具给外部客户端，与外部服务器配置同页展示。
+            McpServerHostEntryCard(running = localHostRunning)
+        }
         item(key = "mcp-servers-heading") {
             SectionHeading(
                 titleResId = AiImplRes.string.ai_mcp_section_servers,
@@ -477,7 +494,7 @@ private fun toCard(draft: McpServerEditorDraft): McpServerCard = McpServerCard(
  *
  * @author Joker.X
  */
-@ScreenPreviewPhoneAndTablet
+@ScreenPreviewMultiDevice
 @Composable
 private fun McpServersScreenPreview() {
     AppTheme {
@@ -493,7 +510,7 @@ private fun McpServersScreenPreview() {
  *
  * @author Joker.X
  */
-@ScreenPreviewPhoneAndTabletDark
+@ScreenPreviewMultiDeviceDark
 @Composable
 private fun McpServersScreenPreviewDark() {
     AppTheme(darkTheme = true) {
