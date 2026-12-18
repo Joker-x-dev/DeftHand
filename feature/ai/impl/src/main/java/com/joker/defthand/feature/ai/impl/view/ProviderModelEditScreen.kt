@@ -36,10 +36,10 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
 import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.state.ProviderModelEditUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderModelDraft
@@ -66,8 +66,6 @@ internal fun ProviderModelEditRoute(
     val errors by viewModel.errors.collectAsState()
     // 是否允许协议与地址覆写。
     val supportsProtocolOverride by viewModel.supportsProtocolOverride.collectAsState()
-    // 当前连接配置。
-    val provider by viewModel.provider.collectAsState()
     // 保存进行中标记。
     val isSaving by viewModel.isSaving.collectAsState()
 
@@ -76,7 +74,6 @@ internal fun ProviderModelEditRoute(
         draft = draft,
         errors = errors,
         isNew = viewModel.isNewModel,
-        provider = provider,
         supportsProtocolOverride = supportsProtocolOverride,
         isSaving = isSaving,
         onModelIdChange = viewModel::onModelIdChange,
@@ -108,7 +105,6 @@ internal fun ProviderModelEditRoute(
  * @param draft 模型草稿
  * @param errors 字段错误
  * @param isNew 是否新增
- * @param provider 所属连接
  * @param supportsProtocolOverride 是否允许协议与地址覆写
  * @param isSaving 保存进行中
  * @param onModelIdChange 模型标识变化
@@ -137,7 +133,6 @@ internal fun ProviderModelEditScreen(
     draft: ProviderModelDraft = ProviderModelDraft.empty(),
     errors: Map<String, String> = emptyMap(),
     isNew: Boolean = true,
-    provider: AiProviderConfig? = null,
     supportsProtocolOverride: Boolean = false,
     isSaving: Boolean = false,
     onModelIdChange: (String) -> Unit = {},
@@ -178,7 +173,7 @@ internal fun ProviderModelEditScreen(
                 contentPadding = paddingValues,
                 draft = draft,
                 errors = errors,
-                provider = provider,
+                isNew = isNew,
                 supportsProtocolOverride = supportsProtocolOverride,
                 isSaving = isSaving,
                 onModelIdChange = onModelIdChange,
@@ -215,7 +210,7 @@ private fun ProviderModelEditContent(
     contentPadding: PaddingValues,
     draft: ProviderModelDraft,
     errors: Map<String, String>,
-    provider: AiProviderConfig?,
+    isNew: Boolean,
     supportsProtocolOverride: Boolean,
     isSaving: Boolean,
     onModelIdChange: (String) -> Unit,
@@ -427,7 +422,11 @@ private fun ProviderModelEditContent(
         item {
             AppButton(
                 text = stringResource(
-                    if (isSaving) AiImplRes.string.ai_provider_saving else AiImplRes.string.ai_provider_models_add,
+                    when {
+                        isSaving -> AiImplRes.string.ai_provider_saving
+                        isNew -> AiImplRes.string.ai_provider_models_add
+                        else -> AiRes.string.ai_action_save
+                    },
                 ),
                 onClick = onSave,
                 enabled = !isSaving,
@@ -439,43 +438,80 @@ private fun ProviderModelEditContent(
 }
 
 /**
+ * 模型编辑页预览场景。
+ *
+ * @property draft 预览草稿
+ * @property supportsProtocolOverride 是否允许协议与地址覆写
+ */
+internal data class ModelEditPreviewScenario(
+    val draft: ProviderModelDraft,
+    val supportsProtocolOverride: Boolean,
+)
+
+/**
  * 模型编辑页预览参数提供者。
  */
-internal class ProviderModelEditPreviewParameterProvider : PreviewParameterProvider<ProviderModelDraft> {
+internal class ProviderModelEditPreviewParameterProvider : PreviewParameterProvider<ModelEditPreviewScenario> {
     /** 覆盖可覆写连接与不支持覆写的 Gemini 连接。 */
-    override val values: Sequence<ProviderModelDraft>
+    override val values: Sequence<ModelEditPreviewScenario>
         get() = sequenceOf(
-            ProviderModelDraft.empty().copy(modelId = "gpt-6.1-sol", displayName = "GPT-6.1 Sol", supportsReasoning = true, reasoningEfforts = setOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), reasoningMandatory = true),
-            ProviderModelDraft.empty().copy(modelId = "gemini-4-neon", displayName = "Gemini 4 Neon", supportsReasoning = true),
+            ModelEditPreviewScenario(
+                draft = ProviderModelDraft.empty().copy(
+                    modelId = "gpt-6.1-sol",
+                    displayName = "GPT-6.1 Sol",
+                    supportsReasoning = true,
+                    reasoningEfforts = setOf(ReasoningEffort.LOW, ReasoningEffort.HIGH),
+                    reasoningMandatory = true,
+                ),
+                supportsProtocolOverride = true,
+            ),
+            ModelEditPreviewScenario(
+                draft = ProviderModelDraft.empty().copy(
+                    modelId = "gemini-4-neon",
+                    displayName = "Gemini 4 Neon",
+                    supportsReasoning = true,
+                ),
+                supportsProtocolOverride = false,
+            ),
         )
 }
 
 /**
  * 模型编辑页浅色预览。
  *
- * @param draft 预览草稿
+ * @param scenario 预览场景
  */
 @ScreenPreview
 @Composable
 private fun ProviderModelEditScreenPreview(
-    @PreviewParameter(ProviderModelEditPreviewParameterProvider::class) draft: ProviderModelDraft,
+    @PreviewParameter(ProviderModelEditPreviewParameterProvider::class) scenario: ModelEditPreviewScenario,
 ) {
     AppTheme {
-        ProviderModelEditScreen(uiState = ProviderModelEditUiState.Success, draft = draft, supportsProtocolOverride = true)
+        ProviderModelEditScreen(
+            uiState = ProviderModelEditUiState.Success,
+            draft = scenario.draft,
+            isNew = false,
+            supportsProtocolOverride = scenario.supportsProtocolOverride,
+        )
     }
 }
 
 /**
  * 模型编辑页深色预览。
  *
- * @param draft 预览草稿
+ * @param scenario 预览场景
  */
 @ScreenPreviewDark
 @Composable
 private fun ProviderModelEditScreenPreviewDark(
-    @PreviewParameter(ProviderModelEditPreviewParameterProvider::class) draft: ProviderModelDraft,
+    @PreviewParameter(ProviderModelEditPreviewParameterProvider::class) scenario: ModelEditPreviewScenario,
 ) {
     AppTheme(darkTheme = true) {
-        ProviderModelEditScreen(uiState = ProviderModelEditUiState.Success, draft = draft, supportsProtocolOverride = false)
+        ProviderModelEditScreen(
+            uiState = ProviderModelEditUiState.Success,
+            draft = scenario.draft,
+            isNew = false,
+            supportsProtocolOverride = scenario.supportsProtocolOverride,
+        )
     }
 }

@@ -97,7 +97,7 @@ internal data class ProviderModelDraft(
                 contextWindowOverride = model.contextWindowOverride?.toString().orEmpty(),
                 maxOutputTokensOverride = model.maxOutputTokensOverride?.toString().orEmpty(),
                 reasoningOverride = model.reasoningOverride,
-                supportsReasoning = model.reasoning == true || model.reasoningOverride == true,
+                supportsReasoning = model.effectiveReasoning == true,
                 reasoningEfforts = capabilities?.supportedEfforts?.toSet().orEmpty(),
                 reasoningDefault = capabilities?.defaultEffort ?: ReasoningEffort.DEFAULT,
                 reasoningMandatory = capabilities?.mandatory == true,
@@ -196,9 +196,7 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
                     return@launch
                 }
                 original = stored
-                _draft.value = ProviderModelDraft.fromModel(stored).let { draft ->
-                    if (draft.supportsReasoning && draft.reasoningEfforts.isEmpty() && draft.reasoningOverride == null) draft else draft
-                }
+                _draft.value = ProviderModelDraft.fromModel(stored).withDefaultReasoningEffort()
             }
             _uiState.value = ProviderModelEditUiState.Success
         }
@@ -216,32 +214,32 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
     /** 更新最大输出覆写。 */
     fun onMaxOutputTokensOverrideChange(value: String) = update { it.copy(maxOutputTokensOverride = value.filter { c -> c.isDigit() }) }
 
-    /** 更新思考开关覆写。 */
-    fun onReasoningOverrideChange(value: Boolean?) = update { it.copy(reasoningOverride = value, supportsReasoning = if (value != null) value else it.supportsReasoning) }
+    /** 更新思考开关覆写；继承时恢复模型元数据的思考开关。 */
+    fun onReasoningOverrideChange(value: Boolean?) = update { it.withReasoningOverride(value, original?.reasoning == true) }
 
-    /** 更新模型是否具备思考能力。 */
-    fun onSupportsReasoningChange(value: Boolean) = update { it.copy(supportsReasoning = value) }
+    /** 更新模型是否具备思考能力；显式开关会激活对应的思考覆写。 */
+    fun onSupportsReasoningChange(value: Boolean) = update { it.withSupportsReasoning(value) }
 
-    /** 切换某个支持的思考强度。 */
+    /** 切换某个支持的思考强度；修改能力约束时显式激活思考覆写。 */
     fun onToggleReasoningEffort(effort: ReasoningEffort) = update { draft ->
         val efforts = if (effort in draft.reasoningEfforts) draft.reasoningEfforts - effort else draft.reasoningEfforts + effort
-        draft.copy(reasoningEfforts = efforts)
+        draft.copy(reasoningEfforts = efforts).activateReasoningOverride()
     }
 
     /** 更新默认思考强度。 */
-    fun onReasoningDefaultChange(effort: ReasoningEffort) = update { it.copy(reasoningDefault = effort) }
+    fun onReasoningDefaultChange(effort: ReasoningEffort) = update { it.copy(reasoningDefault = effort).activateReasoningOverride() }
 
     /** 更新是否强制思考。 */
-    fun onReasoningMandatoryChange(value: Boolean) = update { it.copy(reasoningMandatory = value) }
+    fun onReasoningMandatoryChange(value: Boolean) = update { it.copy(reasoningMandatory = value).activateReasoningOverride() }
 
     /** 更新是否允许关闭思考。 */
-    fun onReasoningCanDisableChange(value: Boolean) = update { it.copy(reasoningCanDisable = value) }
+    fun onReasoningCanDisableChange(value: Boolean) = update { it.copy(reasoningCanDisable = value).activateReasoningOverride() }
 
     /** 更新是否支持思考预算。 */
-    fun onReasoningBudgetChange(value: Boolean) = update { it.copy(reasoningSupportsBudget = value) }
+    fun onReasoningBudgetChange(value: Boolean) = update { it.copy(reasoningSupportsBudget = value).activateReasoningOverride() }
 
     /** 更新思考预算上限。 */
-    fun onMaxBudgetTokensChange(value: String) = update { it.copy(maxBudgetTokens = value.filter { c -> c.isDigit() }) }
+    fun onMaxBudgetTokensChange(value: String) = update { it.copy(maxBudgetTokens = value.filter { c -> c.isDigit() }).activateReasoningOverride() }
 
     /** 更新工具调用能力。 */
     fun onSupportsToolsChange(value: Boolean) = update { it.copy(supportsTools = value) }
@@ -284,16 +282,11 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
         val base = original
         val preset = modelCatalog.modelsForProvider(config).firstOrNull { it.modelId.equals(draft.modelId.trim(), ignoreCase = true) }
         val protocolAllowed = config.supportsModelProtocolOverride
-        val capabilitiesOverride = if (!draft.supportsReasoning) null else ModelReasoningCapabilities(
-            supportedEfforts = draft.reasoningEfforts.filter { it != ReasoningEffort.OFF && it != ReasoningEffort.DEFAULT }.sortedBy { it.ordinal },
-            defaultEffort = draft.reasoningDefault.takeIf { it != ReasoningEffort.OFF },
-            defaultEnabled = true,
-            mandatory = draft.reasoningMandatory,
-            canDisable = draft.reasoningCanDisable && !draft.reasoningMandatory,
-            supportsBudget = draft.reasoningSupportsBudget,
-            maxBudgetTokens = budget,
-            supportsMaxTokens = null,
-        )
+        val baseCapabilities = base?.reasoningCapabilities ?: preset?.reasoningCapabilities
+        val capabilitiesOverride = draft.toCapabilitiesOverride(budget)
+        // 思考开关或能力约束被修改时激活显式覆写，使保存的约束参与实际请求。
+        val effectiveReasoningOverride = draft.resolveReasoningOverride(baseCapabilities, budget)
+        val sameModelId = base != null && base.modelId.trim().equals(draft.modelId.trim(), ignoreCase = true)
         val model = ProviderModel(
             modelKey = base?.modelKey ?: "model-" + UUID.randomUUID().toString(),
             modelId = draft.modelId.trim(),
@@ -302,7 +295,7 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
             enabled = base?.enabled ?: true,
             isBuiltIn = base?.isBuiltIn ?: false,
             sortOrder = base?.sortOrder ?: ((config.models.maxOfOrNull { it.sortOrder } ?: -1) + 1),
-            contextWindow = base?.contextWindow ?: preset?.contextWindow,
+            contextWindow = if (sameModelId) base?.contextWindow ?: preset?.contextWindow else preset?.contextWindow ?: base?.contextWindow,
             contextWindowOverride = contextOverride,
             maxOutputTokens = base?.maxOutputTokens ?: preset?.maxOutputTokens,
             maxOutputTokensOverride = maxOutputOverride,
@@ -311,8 +304,8 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
             attachment = draft.supportsVision,
             toolCall = draft.supportsTools,
             reasoning = draft.supportsReasoning,
-            reasoningCapabilities = base?.reasoningCapabilities ?: preset?.reasoningCapabilities,
-            reasoningOverride = draft.reasoningOverride,
+            reasoningCapabilities = if (sameModelId) base?.reasoningCapabilities ?: preset?.reasoningCapabilities else preset?.reasoningCapabilities,
+            reasoningOverride = effectiveReasoningOverride,
             reasoningCapabilitiesOverride = capabilitiesOverride,
             structuredOutput = draft.supportsStructuredOutput,
             supportsTemperature = draft.supportsTemperature,
@@ -381,4 +374,105 @@ internal class ProviderModelEditViewModel @AssistedInject constructor(
          */
         fun create(navKey: AiRoutes.ProviderModelEdit): ProviderModelEditViewModel
     }
+}
+
+
+/**
+ * 填充默认思考强度到支持列表。
+ *
+ * @return 保证默认强度被支持的草稿
+ */
+internal fun ProviderModelDraft.withDefaultReasoningEffort(): ProviderModelDraft {
+    if (!supportsReasoning) return this
+    val efforts = if (reasoningDefault != ReasoningEffort.OFF && reasoningDefault != ReasoningEffort.DEFAULT) reasoningEfforts + reasoningDefault else reasoningEfforts
+    return copy(reasoningEfforts = efforts)
+}
+
+/**
+ * 应用思考开关覆写。
+ *
+ * @param value 覆写值：null 继承，true 强制开启，false 强制关闭
+ * @param inheritedReasoning 模型元数据声明的思考开关
+ * @return 更新后的草稿
+ */
+internal fun ProviderModelDraft.withReasoningOverride(value: Boolean?, inheritedReasoning: Boolean): ProviderModelDraft = copy(
+    reasoningOverride = value,
+    supportsReasoning = value ?: inheritedReasoning,
+)
+
+/**
+ * 应用显式思考能力开关。
+ *
+ * @param value 是否具备思考能力
+ * @return 更新后的草稿
+ */
+internal fun ProviderModelDraft.withSupportsReasoning(value: Boolean): ProviderModelDraft = copy(
+    supportsReasoning = value,
+    reasoningOverride = value,
+)
+
+/**
+ * 编辑思考能力约束时激活显式覆写，避免修改保留在未生效的继承分支。
+ *
+ * @return 激活覆写后的草稿
+ */
+internal fun ProviderModelDraft.activateReasoningOverride(): ProviderModelDraft = if (supportsReasoning) {
+    copy(reasoningOverride = true)
+} else this
+
+/**
+ * 将草稿思考配置折算为模型能力覆写。
+ *
+ * @param budget 已校验的预算上限
+ * @return 支持思考时的能力覆写，关闭思考时为 null
+ */
+internal fun ProviderModelDraft.toCapabilitiesOverride(budget: Int?): ModelReasoningCapabilities? {
+    if (!supportsReasoning) return null
+    val efforts = reasoningEfforts.filter { it != ReasoningEffort.OFF && it != ReasoningEffort.DEFAULT }.distinct().sortedBy { it.ordinal }
+    val default = reasoningDefault.takeIf { it != ReasoningEffort.OFF && it != ReasoningEffort.DEFAULT && it in efforts } ?: ReasoningEffort.DEFAULT
+    return ModelReasoningCapabilities(
+        supportedEfforts = efforts,
+        defaultEffort = default,
+        defaultEnabled = true,
+        mandatory = reasoningMandatory,
+        canDisable = reasoningCanDisable && !reasoningMandatory,
+        supportsBudget = reasoningSupportsBudget,
+        maxBudgetTokens = budget,
+        supportsMaxTokens = null,
+    )
+}
+
+/**
+ * 解析最终保存的思考开关覆写。
+ *
+ * 显式覆写优先；继承状态下能力约束相对所属模型元数据发生变化时激活显式开启，保证保存的能力约束生效。
+ *
+ * @param baseCapabilities 所属模型元数据的思考能力
+ * @param budget 已校验的预算上限
+ * @return 保存的思考开关覆写
+ */
+internal fun ProviderModelDraft.resolveReasoningOverride(baseCapabilities: ModelReasoningCapabilities?, budget: Int?): Boolean? = when {
+    reasoningOverride != null -> reasoningOverride
+    supportsReasoning -> {
+        val built = toCapabilitiesOverride(budget)
+        if (built != null && baseCapabilities != null && built.sameEditableConstraints(baseCapabilities)) null else true
+    }
+    else -> null
+}
+
+/**
+ * 比较两份思考能力约束的界面可编辑字段，忽略元数据独有的默认开关与最大输出标记。
+ *
+ * @param other 另一份能力约束
+ * @return 可编辑字段全部一致时为 true
+ */
+private fun ModelReasoningCapabilities.sameEditableConstraints(other: ModelReasoningCapabilities): Boolean {
+    val ownEfforts = supportedEfforts.filter { it != ReasoningEffort.OFF && it != ReasoningEffort.DEFAULT }.toSet()
+    val otherEfforts = other.supportedEfforts.filter { it != ReasoningEffort.OFF && it != ReasoningEffort.DEFAULT }.toSet()
+    return ownEfforts == otherEfforts &&
+        (defaultEffort ?: ReasoningEffort.DEFAULT) == (other.defaultEffort ?: ReasoningEffort.DEFAULT) &&
+        mandatory == other.mandatory &&
+        canDisable == other.canDisable &&
+        supportsBudget == other.supportsBudget &&
+        (if (supportsBudget) maxBudgetTokens else null) == (if (other.supportsBudget) other.maxBudgetTokens else null)
 }
