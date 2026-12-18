@@ -266,6 +266,7 @@ internal class AgentContextSession @Inject constructor(
      * @param runControl 运行控制入口
      * @param force 是否跳过阈值判断
      * @param onEvent 压缩事件回调
+     * @param subagentsDigest 可续接子智能体索引，非空时附在摘要正文之后
      * @return 压缩结果
      * @throws CancellationException 运行已取消时
      * @author Joker.X
@@ -276,6 +277,7 @@ internal class AgentContextSession @Inject constructor(
         runControl: AgentRunControl,
         force: Boolean = false,
         onEvent: (AgentEvent) -> Unit = {},
+        subagentsDigest: String = "",
     ): AgentContextCompactionResult {
         if (!force && !needsCompaction(config)) {
             return AgentContextCompactionResult.Unchanged(REASON_BELOW_THRESHOLD)
@@ -297,6 +299,7 @@ internal class AgentContextSession @Inject constructor(
                 sessionId = sessionId,
                 runControl = runControl,
                 allowAggressive = force,
+                subagentsDigest = subagentsDigest,
             )
         } catch (cancel: CancellationException) {
             throw cancel

@@ -97,6 +97,7 @@ internal class AgentContextCompactor @Inject constructor(
      * @param sessionId Provider 会话标识
      * @param runControl 运行控制入口
      * @param allowAggressive 是否允许在保留轮次不足时退化为只保留最新用户请求
+     * @param subagentsDigest 可续接子智能体索引，非空时附在摘要正文之后
      * @return 压缩结果，任何失败分支都不改动入参消息
      * @throws CancellationException 运行已取消时
      * @author Joker.X
@@ -108,6 +109,7 @@ internal class AgentContextCompactor @Inject constructor(
         sessionId: String,
         runControl: AgentRunControl,
         allowAggressive: Boolean = false,
+        subagentsDigest: String = "",
     ): AgentContextCompactionResult {
         if (runControl.isCancelled) throw CancellationException("上下文压缩已取消")
         if (conversation.isEmpty()) return AgentContextCompactionResult.Unchanged(REASON_NOT_COMPACTABLE)
@@ -146,7 +148,15 @@ internal class AgentContextCompactor @Inject constructor(
         }
         val summaryMessage = ConversationMessage(
             role = AgentMessageRoles.ASSISTANT,
-            content = archiveHeader(archiveId, covered, previousCovered) + summary.summary,
+            content = buildString {
+                append(archiveHeader(archiveId, covered, previousCovered))
+                append(summary.summary)
+                val digest = subagentsDigest.trim()
+                if (digest.isNotEmpty()) {
+                    append("\n\n[当前会话已持久化的子智能体索引（可通过 subagent 的 resume 参数按 ID 续接）：]\n")
+                    append(digest)
+                }
+            },
             contextSummary = true,
             compactedUserTurns = covered,
             summaryThroughUserTurn = covered + (if (protectedUserIndex != null) 1 else 0),

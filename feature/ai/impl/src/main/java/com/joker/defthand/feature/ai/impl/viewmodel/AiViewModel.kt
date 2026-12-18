@@ -99,7 +99,13 @@ internal class AiViewModel @Inject constructor(
 ) : BaseViewModel() {
 
     /** 会话与消息状态。 */
-    private val session = AiChatSessionCoordinator(viewModelScope, chatController, transcriptRecorder, imageRepository)
+    private val session = AiChatSessionCoordinator(
+        viewModelScope,
+        chatController,
+        transcriptRecorder,
+        imageRepository,
+        subagentSessionStore,
+    )
 
     /** 轮次提交与消息动作。 */
     private val turns = AiChatTurnCoordinator(viewModelScope, session, chatController, transcriptRecorder, turnStarter)
@@ -362,7 +368,6 @@ internal class AiViewModel @Inject constructor(
         return subagentSessionStore.loadFullSnapshot(
             sessionScopeKey = snapshot.sessionScopeKey,
             subagentId = snapshot.subagentId,
-            parentToolCallId = snapshot.parentToolCallId,
         )
     }
 

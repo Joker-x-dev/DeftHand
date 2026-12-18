@@ -472,19 +472,14 @@ internal class SubagentSessionStore @Inject constructor(
      *
      * @param sessionScopeKey 会话作用域键
      * @param subagentId 子智能体标识
-     * @param parentToolCallId 期望匹配的父工具调用标识，空表示不限
-     * @return 完整快照，记录不存在或属于其他调用时为 null
+     * @return 完整快照，记录不存在时为 null
      */
     suspend fun loadFullSnapshot(
         sessionScopeKey: String,
         subagentId: String,
-        parentToolCallId: String = "",
     ): SubagentActivitySnapshot? {
         if (sessionScopeKey.isBlank() || subagentId.isBlank()) return null
         val row = runCatching { repository.findSession(sessionScopeKey, subagentId) }.getOrNull() ?: return null
-        if (parentToolCallId.isNotBlank() && row.parentToolCallId.isNotBlank() && row.parentToolCallId != parentToolCallId) {
-            return null
-        }
         val steps = SubagentActivitySnapshot.decodeSteps(row.stepsJson)
         return SubagentActivitySnapshot(
             subagentId = row.subagentId,

@@ -33,6 +33,7 @@ import com.joker.defthand.feature.ai.impl.runtime.display.AiRunScreenSession
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContext
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentModelCatalog
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
 import com.joker.defthand.feature.ai.impl.state.SubagentSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
@@ -75,6 +76,7 @@ import java.util.concurrent.atomic.AtomicReference
  * @param subagentRunContext 子代理继承上下文，受理运行时发布
  * @param subagentSettingsState 子智能体设置状态，用于控制工具发布与模型解析
  * @param subagentModelCatalog 子智能体可选模型与配置解析
+ * @param subagentSessionStore 子智能体会话仓库，用于压缩时附带可续接实例索引
  * @param memoryRepository 全局记忆仓库，用于注入记忆上下文段落
  * @param skillRegistry 技能仓库，用于注入技能目录段落
  * @param screenSession 本轮屏幕目标会话，按小窗开关决定在主屏或虚拟屏执行
@@ -97,6 +99,7 @@ internal class AiAgentChatController @Inject constructor(
     private val subagentRunContext: SubagentRunContextHolder,
     private val subagentSettingsState: SubagentSettingsState,
     private val subagentModelCatalog: SubagentModelCatalog,
+    private val subagentSessionStore: SubagentSessionStore,
     private val memoryRepository: AgentMemoryRepository,
     private val skillRegistry: SkillRegistry,
     private val screenSession: AiRunScreenSession,
@@ -189,13 +192,15 @@ internal class AiAgentChatController @Inject constructor(
             skill = AgentSkillPromptSection(skillRegistry = skillRegistry),
         )
         val forkHistoryRef = AtomicReference<() -> List<ConversationMessage>>({ emptyList() })
+        // 未落库的会话按本次运行隔离作用域，避免多次新对话共享同一个子智能体存储空间。
+        val sessionScopeKey = conversationId?.trim()?.takeIf { it.isNotEmpty() } ?: operationId
         val accepted = coordinator.start { control, steering ->
             // 子智能体执行器在工具层拿不到运行输入，运行上下文在主循环启动前发布到进程级持有者。
             subagentRunContext.publish(
                 SubagentRunContext(
                     parentRunId = operationId,
                     parentControl = control,
-                    sessionScopeKey = BrowserRunSession.current(),
+                    sessionScopeKey = sessionScopeKey,
                     conversationId = conversationId,
                     sessionId = conversationId?.takeIf { it.isNotBlank() } ?: operationId,
                     config = modelConfig,
@@ -231,6 +236,7 @@ internal class AiAgentChatController @Inject constructor(
                 recordScreenshots = agentDefaultsState.recordScreenshots.value,
                 parallelToolCalls = true,
                 onForkHistoryProviderReady = { provider -> forkHistoryRef.set(provider) },
+                subagentsDigestProvider = { subagentSessionStore.formatCompactionDigest(sessionScopeKey) },
             )
         }
         // 受理后立即开始落库：用户输入与每轮消息都写入当前会话。
@@ -316,12 +322,14 @@ internal class AiAgentChatController @Inject constructor(
         val capabilities = capabilities(modelConfig)
         val catalogOptions = toolOptions(modelConfig, capabilities)
         val operationId = UUID.randomUUID().toString()
+        // 纯压缩运行与所属对话共用作用域，压缩摘要可列出该会话已持久化的子智能体。
+        val sessionScopeKey = conversationId?.trim()?.takeIf { it.isNotEmpty() } ?: operationId
         val accepted = coordinator.start { control, steering ->
             subagentRunContext.publish(
                 SubagentRunContext(
                     parentRunId = operationId,
                     parentControl = control,
-                    sessionScopeKey = BrowserRunSession.current(),
+                    sessionScopeKey = sessionScopeKey,
                     conversationId = conversationId,
                     sessionId = conversationId?.takeIf { it.isNotBlank() } ?: operationId,
                     config = modelConfig,
@@ -349,6 +357,7 @@ internal class AiAgentChatController @Inject constructor(
                 operationId = operationId,
                 sessionId = conversationId.orEmpty(),
                 taskVerifyEnabled = settingsState.uiState.value.taskVerifyEnabled,
+                subagentsDigestProvider = { subagentSessionStore.formatCompactionDigest(sessionScopeKey) },
             )
         }
         if (accepted) {

@@ -143,4 +143,29 @@ class AgentContextCompactorTest {
         )
         assertEquals(before, session.messages())
     }
+
+    /** 真正确认压缩后把可续接子智能体索引附在摘要正文末尾。 */
+    @Test
+    fun `压缩摘要附带子智能体索引`() {
+        val session = newContextSession()
+        session.begin("op-1")
+        repeat(4) { index ->
+            session.append(contextUser(contextLongText("用户 $index ")))
+            session.append(contextAssistant(contextLongText("回答 $index ")))
+        }
+        val digest = "<subagents>\n- build-fix (full, completed, tools=3): 修复构建\n</subagents>"
+        val result = session.compact(
+            contextConfig(contextWindow = null),
+            "session-1",
+            FakeAgentRunControl(),
+            force = true,
+            subagentsDigest = digest,
+        )
+        assertTrue(result is AgentContextCompactionResult.Compacted)
+        val content = session.messages().first().content
+        assertTrue(content.contains("摘要正文"))
+        assertTrue(content.contains("resume"))
+        assertTrue(content.contains(digest))
+        assertTrue(content.indexOf("摘要正文") < content.indexOf(digest))
+    }
 }

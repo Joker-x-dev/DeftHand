@@ -783,15 +783,27 @@ internal class AgentLoop(
      * @throws CancellationException 运行已取消时
      * @author Joker.X
      */
-    private fun compact(state: AgentRunState, force: Boolean = false) {
+    private suspend fun compact(state: AgentRunState, force: Boolean = false) {
         // 压缩事件即时下发：开始事件必须立刻可见，否则界面在摘要请求期间没有任何进行态。
         try {
+            // 仅在确认触发压缩后读取子智能体索引，避免每轮阈值判断都查询会话存储。
+            val subagentsDigest = if (force || state.session.needsCompaction(state.request.config)) {
+                runCatching { state.request.subagentsDigestProvider?.invoke().orEmpty() }
+                    .getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        ""
+                    }
+                    .trim()
+            } else {
+                ""
+            }
             state.session.compact(
                 config = state.request.config,
                 sessionId = state.sessionId,
                 runControl = state.control,
                 force = force,
                 onEvent = state.emit,
+                subagentsDigest = subagentsDigest,
             )
         } catch (cancel: CancellationException) {
             throw cancel

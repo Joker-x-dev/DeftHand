@@ -144,12 +144,14 @@ class SubagentSessionStoreTest {
             totalToolSteps = 2,
             hasSensitiveReads = false,
         )
-        val loaded = assertNotNull(restarted.loadFullSnapshot("scope-1", "crash-log", "call-2"))
+        val loaded = assertNotNull(restarted.loadFullSnapshot("scope-1", "crash-log"))
         assertEquals("补充结果", loaded.output)
         assertEquals(2, loaded.totalToolSteps)
         assertEquals(SubagentActivitySnapshot.STATUS_COMPLETED, loaded.status)
         assertEquals(SubagentActivitySnapshot.DEFAULT_MODE_LABEL, loaded.subagentType)
-        assertNull(restarted.loadFullSnapshot("scope-1", "crash-log", "other-call"))
+        // 续接后会话记录只保留最近一次父调用标识，历史卡片仍可回看同一实例的完整详情。
+        assertNotNull(restarted.loadFullSnapshot("scope-1", "crash-log"))
+        assertNull(restarted.loadFullSnapshot("scope-1", "missing"))
     }
 
     @Test
@@ -230,5 +232,22 @@ class SubagentSessionStoreTest {
         assertTrue(digest.contains("digest-target"))
         assertTrue(digest.contains("tools=1"))
         assertTrue(store.formatCompactionDigest("scope-other").isEmpty())
+    }
+
+    @Test
+    fun `清理会话作用域停止本作用域实例并保留其他会话记录`() = runBlocking {
+        val active = assertIs<SubagentSessionStore.CreateOutcome.Created>(create("active", scope = "scope-1"))
+        val settled = assertIs<SubagentSessionStore.CreateOutcome.Created>(create("settled", scope = "scope-1"))
+        settleRecord(settled.record, controller = settled.handle.controller)
+        val other = assertIs<SubagentSessionStore.CreateOutcome.Created>(create("other", scope = "scope-2"))
+
+        store.clearConversation("scope-1")
+
+        assertTrue(active.handle.controller.isCancelled)
+        assertFalse(other.handle.controller.isCancelled)
+        assertNull(store.inMemoryRecord("scope-1", "settled"))
+        assertTrue(repository.rows.keys.none { key -> key.startsWith("scope-1::") })
+        assertTrue(repository.rows.containsKey("scope-2::other"))
+        assertTrue(store.formatCompactionDigest("scope-1").isEmpty())
     }
 }

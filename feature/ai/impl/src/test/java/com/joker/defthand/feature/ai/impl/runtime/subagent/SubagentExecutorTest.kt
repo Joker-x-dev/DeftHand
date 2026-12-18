@@ -491,7 +491,7 @@ class SubagentExecutorTest {
         assertTrue(saved.transcriptJson.contains("检查项目配置"))
         assertTrue(saved.transcriptJson.contains("第二轮结论"))
         assertTrue(saved.transcriptJson.contains("继续读取剩余配置"))
-        val full = assertNotNull(sessionStore.loadFullSnapshot("scope-1", "reader", "call-2"))
+        val full = assertNotNull(sessionStore.loadFullSnapshot("scope-1", "reader"))
         assertEquals("第二轮结论", full.output)
 
         // 续接后的干净上下文任务仍按设置解析独立模型（fork=false）。

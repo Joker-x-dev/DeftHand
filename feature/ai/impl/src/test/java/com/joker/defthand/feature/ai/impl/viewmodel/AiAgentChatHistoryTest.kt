@@ -261,6 +261,9 @@ class AiAgentChatHistoryTest {
         subagentRunContext = SubagentRunContextHolder(),
         subagentSettingsState = subagentSettingsState,
         subagentModelCatalog = subagentModelCatalog,
+        subagentSessionStore = com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore(
+            com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSessionRepository(),
+        ),
         memoryRepository = com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository(
             com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.FakeAgentMemoryStore(),
         ),
