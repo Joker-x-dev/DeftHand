@@ -24,8 +24,6 @@ import com.joker.defthand.feature.ai.impl.view.SubagentSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
 import com.joker.defthand.feature.ai.impl.view.ModelRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderEditorRoute
-import com.joker.defthand.feature.ai.impl.view.ProviderModelsRoute
-import com.joker.defthand.feature.ai.impl.view.ProviderModelEditRoute
 import com.joker.defthand.feature.ai.impl.view.ScheduledTaskDetailRoute
 import com.joker.defthand.feature.ai.impl.view.ScheduledTaskEditorRoute
 import com.joker.defthand.feature.ai.impl.view.ScheduledTasksRoute
@@ -44,12 +42,6 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.ProviderEditor> { key ->
         ProviderEditorRoute(navKey = key)
-    }
-    entry<AiRoutes.ProviderModels> { key ->
-        ProviderModelsRoute(navKey = key)
-    }
-    entry<AiRoutes.ProviderModelEdit> { key ->
-        ProviderModelEditRoute(navKey = key)
     }
     entry<AiRoutes.Settings> {
         AiSettingsRoute()

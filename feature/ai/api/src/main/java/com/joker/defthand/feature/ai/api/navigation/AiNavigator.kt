@@ -58,22 +58,6 @@ object AiNavigator {
         navigate(AiRoutes.ProviderEditor(configId = configId, providerId = providerId))
 
     /**
-     * 打开供应商模型管理页。
-     *
-     * @param configId 所属供应商连接标识
-     */
-    fun toProviderModels(configId: String) = navigate(AiRoutes.ProviderModels(configId = configId))
-
-    /**
-     * 打开模型编辑页。
-     *
-     * @param configId 所属供应商连接标识
-     * @param modelKey 待编辑模型条目标识，空字符串表示新增
-     */
-    fun toProviderModelEdit(configId: String, modelKey: String = "") =
-        navigate(AiRoutes.ProviderModelEdit(configId = configId, modelKey = modelKey))
-
-    /**
      * 打开 AI 设置页。
      *
      * @author Joker.X

@@ -44,28 +44,6 @@ object AiRoutes {
     ) : NavKey
 
     /**
-     * 供应商模型管理页路由。
-     *
-     * @property configId 所属供应商连接标识
-     */
-    @Serializable
-    data class ProviderModels(
-        val configId: String,
-    ) : NavKey
-
-    /**
-     * 模型编辑页路由。
-     *
-     * @property configId 所属供应商连接标识
-     * @property modelKey 待编辑模型条目标识，空字符串表示新增
-     */
-    @Serializable
-    data class ProviderModelEdit(
-        val configId: String,
-        val modelKey: String = "",
-    ) : NavKey
-
-    /**
      * AI 设置页路由。
      *
      * @author Joker.X

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,16 +13,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
@@ -48,32 +48,36 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
+import com.joker.defthand.feature.ai.api.model.agent.ModelReasoningCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAccountSummary
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderLoginPrompt
+import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
-import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.ProviderCustomBodySection
 import com.joker.defthand.feature.ai.impl.component.ProviderHeadersSection
+import com.joker.defthand.feature.ai.impl.component.ProviderModelField
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
 import com.joker.defthand.feature.ai.impl.model.ProviderFormNotice
-import com.joker.defthand.feature.ai.impl.model.providerProfiles
 import com.joker.defthand.feature.ai.impl.state.ProviderEditorUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderEditorViewModel
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderLoginPhase
+import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
- * 供应商连接表单路由入口。
+ * 供应商表单页路由入口。
  *
- * 逐项收集页面阶段、表单草稿、保存与测试状态、字段错误、账号登录状态，再将事件绑定到 ViewModel。
+ * 页面自行托管 [ProviderEditorViewModel]，按导航参数加载草稿后逐项收集页面阶段、表单业务状态、
+ * 模型候选与账号登录状态，再把事件回传到 ViewModel；保存成功后由 ViewModel 返回列表。
  *
  * @param navKey 导航参数，携带待编辑配置标识或新增时的服务商标识
  * @param viewModel 表单页 ViewModel
+ * @author Joker.X
  */
 @Composable
 internal fun ProviderEditorRoute(
@@ -84,16 +88,20 @@ internal fun ProviderEditorRoute(
 ) {
     // 页面阶段：草稿准备中 / 已就绪 / 配置已不存在。
     val uiState by viewModel.uiState.collectAsState()
-    // 连接表单草稿。
+    // 表单草稿：连接、当前模型、请求头与偏好策略的全部输入。
     val draft by viewModel.draft.collectAsState()
     // 保存是否进行中。
     val isSaving by viewModel.isSaving.collectAsState()
     // 连接测试是否进行中。
     val isTesting by viewModel.isTesting.collectAsState()
-    // 表单内提示。
+    // 表单内提示：校验失败原因或连接测试结果。
     val notice by viewModel.notice.collectAsState()
     // 字段级校验错误。
     val fieldErrors by viewModel.fieldErrors.collectAsState()
+    // 已拉取或已保存的模型标识候选。
+    val models by viewModel.models.collectAsState()
+    // 模型候选拉取是否进行中。
+    val fetchingModels by viewModel.isFetchingModels.collectAsState()
     // 订阅账号摘要。
     val account by viewModel.account.collectAsState()
     // 账号登录阶段。
@@ -102,8 +110,6 @@ internal fun ProviderEditorRoute(
     val loginPrompt by viewModel.loginPrompt.collectAsState()
     // 账号状态说明。
     val loginMessage by viewModel.loginMessage.collectAsState()
-    // 当前连接的模型计数：已启用数量与总数。
-    val modelCounts by viewModel.modelCounts.collectAsState()
 
     ProviderEditorScreen(
         uiState = uiState,
@@ -113,12 +119,12 @@ internal fun ProviderEditorRoute(
         isTesting = isTesting,
         notice = notice,
         fieldErrors = fieldErrors,
+        models = models,
+        fetchingModels = fetchingModels,
         account = account,
         loginPhase = loginPhase,
         loginPrompt = loginPrompt,
         loginMessage = loginMessage,
-        enabledModels = modelCounts.first,
-        totalModels = modelCounts.second,
         onRetry = viewModel::onRetry,
         onNameChange = viewModel::onNameChange,
         onProtocolChange = viewModel::onProtocolChange,
@@ -135,11 +141,19 @@ internal fun ProviderEditorRoute(
         onHeaderValueChange = viewModel::onHeaderValueChange,
         onCustomBodyChange = viewModel::onCustomBodyChange,
         onFormatCustomBody = viewModel::onFormatCustomBody,
+        onSelectModel = viewModel::onSelectModel,
+        onFetchModels = viewModel::onFetchModels,
+        onContextWindowChange = viewModel::onContextWindowChange,
+        onMaxOutputTokensChange = viewModel::onMaxOutputTokensChange,
+        onSupportsVisionChange = viewModel::onSupportsVisionChange,
+        onThinkingChange = viewModel::onThinkingChange,
+        onReasoningEffortChange = viewModel::onReasoningEffortChange,
+        onModelProtocolOverrideChange = viewModel::onModelProtocolOverrideChange,
+        onModelBaseUrlOverrideChange = viewModel::onModelBaseUrlOverrideChange,
         onSystemPromptChange = viewModel::onSystemPromptChange,
         onEnabledChange = viewModel::onEnabledChange,
         onTestConnection = viewModel::onTestConnection,
         onSave = viewModel::onSave,
-        onDelete = viewModel::onDelete,
         onLogin = viewModel::onLogin,
         onCancelLogin = viewModel::onCancelLogin,
         onDisconnect = viewModel::onDisconnect,
@@ -149,7 +163,10 @@ internal fun ProviderEditorRoute(
 }
 
 /**
- * 供应商连接表单页面骨架。
+ * 供应商表单页骨架。
+ *
+ * 负责页面框架与阶段分支：加载中、配置已不存在与成功布局；成功布局交给
+ * [ProviderEditorContent]。
  *
  * @param uiState 页面阶段
  * @param draft 表单草稿
@@ -158,36 +175,47 @@ internal fun ProviderEditorRoute(
  * @param isTesting 连接测试是否进行中
  * @param notice 表单内提示
  * @param fieldErrors 字段级校验错误
+ * @param models 模型标识候选
+ * @param fetchingModels 模型候选拉取是否进行中
  * @param account 订阅账号摘要
  * @param loginPhase 账号登录阶段
  * @param loginPrompt 待完成的授权提示
  * @param loginMessage 账号状态说明
- * @param onRetry 读取失败重试
- * @param onNameChange 名称变化
- * @param onProtocolChange 协议变化
- * @param onAuthModeChange 认证方式变化
- * @param onBaseUrlChange 地址变化
- * @param onApiKeyChange API Key 变化
- * @param onAnthropicVersionChange Anthropic 版本变化
- * @param onWebSearchChange 联网搜索开关变化
- * @param onVertexProjectChange 项目标识变化
- * @param onVertexLocationChange 地域变化
- * @param onAddHeader 添加请求头
- * @param onRemoveHeader 删除请求头
- * @param onHeaderNameChange 请求头名称变化
- * @param onHeaderValueChange 请求头取值变化
- * @param onCustomBodyChange 自定义请求体变化
- * @param onFormatCustomBody 格式化自定义请求体
- * @param onSystemPromptChange 系统提示变化
- * @param onEnabledChange 启用开关变化
- * @param onTestConnection 测试连接
- * @param onSave 保存
- * @param onDelete 删除
- * @param onLogin 发起登录
- * @param onCancelLogin 取消登录
- * @param onDisconnect 断开登录
- * @param onOpenBrowser 打开浏览器授权
- * @param onManageUsage 管理订阅用量
+ * @param onRetry 读取失败后的重试回调
+ * @param onNameChange 名称变化回调
+ * @param onProtocolChange 线协议变化回调
+ * @param onAuthModeChange 认证方式变化回调
+ * @param onBaseUrlChange 接口地址变化回调
+ * @param onApiKeyChange API Key 变化回调
+ * @param onAnthropicVersionChange Anthropic 版本变化回调
+ * @param onWebSearchChange 托管联网搜索开关回调
+ * @param onVertexProjectChange Vertex AI 项目标识变化回调
+ * @param onVertexLocationChange Vertex AI 地域变化回调
+ * @param onAddHeader 添加请求头回调
+ * @param onRemoveHeader 删除请求头回调
+ * @param onHeaderNameChange 请求头名称变化回调
+ * @param onHeaderValueChange 请求头取值变化回调
+ * @param onCustomBodyChange 自定义请求体变化回调
+ * @param onFormatCustomBody 格式化自定义请求体回调
+ * @param onSelectModel 模型选择回调
+ * @param onFetchModels 拉取模型列表回调
+ * @param onContextWindowChange 上下文窗口变化回调
+ * @param onMaxOutputTokensChange 最大输出变化回调
+ * @param onSupportsVisionChange 图片输入开关回调
+ * @param onThinkingChange 思考开关回调
+ * @param onReasoningEffortChange 思考强度回调
+ * @param onModelProtocolOverrideChange 模型级协议覆写回调
+ * @param onModelBaseUrlOverrideChange 模型级接口地址覆写回调
+ * @param onSystemPromptChange 系统提示变化回调
+ * @param onEnabledChange 启用开关回调
+ * @param onTestConnection 测试连接回调
+ * @param onSave 保存回调
+ * @param onLogin 发起登录回调
+ * @param onCancelLogin 取消登录回调
+ * @param onDisconnect 断开登录回调
+ * @param onOpenBrowser 打开浏览器授权回调
+ * @param onManageUsage 管理订阅用量回调
+ * @author Joker.X
  */
 @Composable
 internal fun ProviderEditorScreen(
@@ -198,15 +226,14 @@ internal fun ProviderEditorScreen(
     isTesting: Boolean = false,
     notice: ProviderFormNotice? = null,
     fieldErrors: Map<String, String> = emptyMap(),
+    models: List<String> = emptyList(),
+    fetchingModels: Boolean = false,
     account: ProviderAccountSummary? = null,
     loginPhase: ProviderLoginPhase = ProviderLoginPhase.IDLE,
     loginPrompt: ProviderLoginPrompt? = null,
     loginMessage: String? = null,
-    enabledModels: Int = 0,
-    totalModels: Int = 0,
     initialHeadersExpanded: Boolean = false,
     initialBodyExpanded: Boolean = false,
-    previewScrollIndex: Int = 0,
     onRetry: () -> Unit = {},
     onNameChange: (String) -> Unit = {},
     onProtocolChange: (ApiProtocol) -> Unit = {},
@@ -223,11 +250,19 @@ internal fun ProviderEditorScreen(
     onHeaderValueChange: (Int, String) -> Unit = { _, _ -> },
     onCustomBodyChange: (String) -> Unit = {},
     onFormatCustomBody: () -> Unit = {},
+    onSelectModel: (String) -> Unit = {},
+    onFetchModels: () -> Unit = {},
+    onContextWindowChange: (String) -> Unit = {},
+    onMaxOutputTokensChange: (String) -> Unit = {},
+    onSupportsVisionChange: (Boolean) -> Unit = {},
+    onThinkingChange: (Boolean) -> Unit = {},
+    onReasoningEffortChange: (ReasoningEffort) -> Unit = {},
+    onModelProtocolOverrideChange: (String) -> Unit = {},
+    onModelBaseUrlOverrideChange: (String) -> Unit = {},
     onSystemPromptChange: (String) -> Unit = {},
     onEnabledChange: (Boolean) -> Unit = {},
     onTestConnection: () -> Unit = {},
     onSave: () -> Unit = {},
-    onDelete: () -> Unit = {},
     onLogin: () -> Unit = {},
     onCancelLogin: () -> Unit = {},
     onDisconnect: () -> Unit = {},
@@ -236,11 +271,14 @@ internal fun ProviderEditorScreen(
 ) {
     AppScaffold(
         titleText = stringResource(
-            if (isNew) AiImplRes.string.ai_provider_form_new else AiImplRes.string.ai_provider_form_edit,
+            if (isNew) {
+                AiImplRes.string.ai_provider_form_new
+            } else {
+                AiImplRes.string.ai_provider_form_edit
+            },
         ),
         onBackClick = { navigateBack() },
-        useLargeTopBar = previewScrollIndex == 0,
-        // 表单列表自行消费 Scaffold 内边距。
+        // 表单列表自行消费 Scaffold 内边距，大标题随列表滚动折叠。
         contentShouldConsumePadding = true,
     ) { paddingValues ->
         when (uiState) {
@@ -250,6 +288,7 @@ internal fun ProviderEditorScreen(
                 subtitle = null,
                 onRetryClick = onRetry,
             )
+
             ProviderEditorUiState.Success -> ProviderEditorContent(
                 contentPadding = paddingValues,
                 draft = draft,
@@ -257,15 +296,14 @@ internal fun ProviderEditorScreen(
                 isTesting = isTesting,
                 notice = notice,
                 fieldErrors = fieldErrors,
+                models = models,
+                fetchingModels = fetchingModels,
                 account = account,
                 loginPhase = loginPhase,
                 loginPrompt = loginPrompt,
                 loginMessage = loginMessage,
-                enabledModels = enabledModels,
-                totalModels = totalModels,
                 initialHeadersExpanded = initialHeadersExpanded,
                 initialBodyExpanded = initialBodyExpanded,
-                previewScrollIndex = previewScrollIndex,
                 onNameChange = onNameChange,
                 onProtocolChange = onProtocolChange,
                 onAuthModeChange = onAuthModeChange,
@@ -281,11 +319,19 @@ internal fun ProviderEditorScreen(
                 onHeaderValueChange = onHeaderValueChange,
                 onCustomBodyChange = onCustomBodyChange,
                 onFormatCustomBody = onFormatCustomBody,
+                onSelectModel = onSelectModel,
+                onFetchModels = onFetchModels,
+                onContextWindowChange = onContextWindowChange,
+                onMaxOutputTokensChange = onMaxOutputTokensChange,
+                onSupportsVisionChange = onSupportsVisionChange,
+                onThinkingChange = onThinkingChange,
+                onReasoningEffortChange = onReasoningEffortChange,
+                onModelProtocolOverrideChange = onModelProtocolOverrideChange,
+                onModelBaseUrlOverrideChange = onModelBaseUrlOverrideChange,
                 onSystemPromptChange = onSystemPromptChange,
                 onEnabledChange = onEnabledChange,
                 onTestConnection = onTestConnection,
                 onSave = onSave,
-                onDelete = onDelete,
                 onLogin = onLogin,
                 onCancelLogin = onCancelLogin,
                 onDisconnect = onDisconnect,
@@ -297,45 +343,59 @@ internal fun ProviderEditorScreen(
 }
 
 /**
- * 供应商连接表单内容。
+ * 供应商表单页成功内容。
  *
- * 按连接配置、认证、模型管理入口、请求扩展与偏好分组；协议相关字段由草稿能力决定显隐。
+ * 单页平铺承载全部字段，自上而下为连接配置、自定义请求头与请求体、模型配置、模型级覆盖、
+ * 偏好与策略以及保存区。连接协议、认证方式、账号登录、Vertex AI、联网搜索与模型级覆盖都按
+ * 当前连接与认证的真实能力显隐。
  *
- * @param contentPadding 页面安全区内边距
+ * @param contentPadding 页面安全区边距
  * @param draft 表单草稿
  * @param isSaving 保存是否进行中
  * @param isTesting 连接测试是否进行中
  * @param notice 表单内提示
  * @param fieldErrors 字段级校验错误
+ * @param models 模型标识候选
+ * @param fetchingModels 模型候选拉取是否进行中
  * @param account 订阅账号摘要
  * @param loginPhase 账号登录阶段
  * @param loginPrompt 待完成的授权提示
  * @param loginMessage 账号状态说明
- * @param onNameChange 名称变化
- * @param onProtocolChange 协议变化
- * @param onAuthModeChange 认证方式变化
- * @param onBaseUrlChange 地址变化
- * @param onApiKeyChange API Key 变化
- * @param onAnthropicVersionChange Anthropic 版本变化
- * @param onWebSearchChange 联网搜索开关变化
- * @param onVertexProjectChange 项目标识变化
- * @param onVertexLocationChange 地域变化
- * @param onAddHeader 添加请求头
- * @param onRemoveHeader 删除请求头
- * @param onHeaderNameChange 请求头名称变化
- * @param onHeaderValueChange 请求头取值变化
- * @param onCustomBodyChange 自定义请求体变化
- * @param onFormatCustomBody 格式化自定义请求体
- * @param onSystemPromptChange 系统提示变化
- * @param onEnabledChange 启用开关变化
- * @param onTestConnection 测试连接
- * @param onSave 保存
- * @param onDelete 删除
- * @param onLogin 发起登录
- * @param onCancelLogin 取消登录
- * @param onDisconnect 断开登录
- * @param onOpenBrowser 打开浏览器授权
- * @param onManageUsage 管理订阅用量
+ * @param initialHeadersExpanded 请求头区初始展开状态
+ * @param initialBodyExpanded 请求体区初始展开状态
+ * @param onNameChange 名称变化回调
+ * @param onProtocolChange 线协议变化回调
+ * @param onAuthModeChange 认证方式变化回调
+ * @param onBaseUrlChange 接口地址变化回调
+ * @param onApiKeyChange API Key 变化回调
+ * @param onAnthropicVersionChange Anthropic 版本变化回调
+ * @param onWebSearchChange 托管联网搜索开关回调
+ * @param onVertexProjectChange Vertex AI 项目标识变化回调
+ * @param onVertexLocationChange Vertex AI 地域变化回调
+ * @param onAddHeader 添加请求头回调
+ * @param onRemoveHeader 删除请求头回调
+ * @param onHeaderNameChange 请求头名称变化回调
+ * @param onHeaderValueChange 请求头取值变化回调
+ * @param onCustomBodyChange 自定义请求体变化回调
+ * @param onFormatCustomBody 格式化自定义请求体回调
+ * @param onSelectModel 模型选择回调
+ * @param onFetchModels 拉取模型列表回调
+ * @param onContextWindowChange 上下文窗口变化回调
+ * @param onMaxOutputTokensChange 最大输出变化回调
+ * @param onSupportsVisionChange 图片输入开关回调
+ * @param onThinkingChange 思考开关回调
+ * @param onReasoningEffortChange 思考强度回调
+ * @param onModelProtocolOverrideChange 模型级协议覆写回调
+ * @param onModelBaseUrlOverrideChange 模型级接口地址覆写回调
+ * @param onSystemPromptChange 系统提示变化回调
+ * @param onEnabledChange 启用开关回调
+ * @param onTestConnection 测试连接回调
+ * @param onSave 保存回调
+ * @param onLogin 发起登录回调
+ * @param onCancelLogin 取消登录回调
+ * @param onDisconnect 断开登录回调
+ * @param onOpenBrowser 打开浏览器授权回调
+ * @param onManageUsage 管理订阅用量回调
  */
 @Composable
 private fun ProviderEditorContent(
@@ -345,15 +405,14 @@ private fun ProviderEditorContent(
     isTesting: Boolean,
     notice: ProviderFormNotice?,
     fieldErrors: Map<String, String>,
+    models: List<String>,
+    fetchingModels: Boolean,
     account: ProviderAccountSummary?,
     loginPhase: ProviderLoginPhase,
     loginPrompt: ProviderLoginPrompt?,
     loginMessage: String?,
-    enabledModels: Int,
-    totalModels: Int,
     initialHeadersExpanded: Boolean,
     initialBodyExpanded: Boolean,
-    previewScrollIndex: Int,
     onNameChange: (String) -> Unit,
     onProtocolChange: (ApiProtocol) -> Unit,
     onAuthModeChange: (String) -> Unit,
@@ -369,11 +428,19 @@ private fun ProviderEditorContent(
     onHeaderValueChange: (Int, String) -> Unit,
     onCustomBodyChange: (String) -> Unit,
     onFormatCustomBody: () -> Unit,
+    onSelectModel: (String) -> Unit,
+    onFetchModels: () -> Unit,
+    onContextWindowChange: (String) -> Unit,
+    onMaxOutputTokensChange: (String) -> Unit,
+    onSupportsVisionChange: (Boolean) -> Unit,
+    onThinkingChange: (Boolean) -> Unit,
+    onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    onModelProtocolOverrideChange: (String) -> Unit,
+    onModelBaseUrlOverrideChange: (String) -> Unit,
     onSystemPromptChange: (String) -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onTestConnection: () -> Unit,
     onSave: () -> Unit,
-    onDelete: () -> Unit,
     onLogin: () -> Unit,
     onCancelLogin: () -> Unit,
     onDisconnect: () -> Unit,
@@ -384,18 +451,25 @@ private fun ProviderEditorContent(
     val protocols = draft.allowedProtocols
     val protocolIndex = protocols.indexOf(draft.protocol).coerceAtLeast(0)
     val protocolLabels = protocols.map { apiProtocolLabel(it) }
-    // 认证方式仅在服务商提供账号通道时展示，选项固定为 API Key 与对应订阅登录。
+    // 认证方式仅在服务商具备真实账号登录配置时展示，选项固定为 API Key 与对应订阅登录。
     val accountMode = draft.accountAuthMode?.takeIf { draft.accountLoginSupported }
     val authModes = listOf(ProviderAuthModes.API_KEY) + listOfNotNull(accountMode)
     val authLabels = listOf(
         stringResource(AiImplRes.string.ai_provider_auth_api_key),
         stringResource(AiImplRes.string.ai_provider_auth_account),
     )
+    // 可选思考强度按当前模型能力生成，选中下标由当前草稿反查。
+    val reasoningOptions = draft.selectableReasoningEfforts
+    val effortLabels = reasoningOptions.map { effort -> reasoningEffortLabel(effort) }
+    val effortIndex = reasoningOptions.indexOf(draft.reasoningEffort).coerceAtLeast(0)
+    // 模型级协议覆写包含沿用连接协议与连接允许覆写的标准协议。
+    val modelProtocolValues = listOf("") + ApiProtocol.MODEL_OVERRIDABLE.map { it.wireId }
+    val modelProtocolLabels = listOf(stringResource(AiImplRes.string.ai_provider_model_protocol_inherit)) +
+        ApiProtocol.MODEL_OVERRIDABLE.map { apiProtocolLabel(it) }
+    val modelProtocolIndex = modelProtocolValues.indexOf(draft.modelProtocolOverride).coerceAtLeast(0)
     // 请求头与请求体展开状态由页面持有，切换协议保留编辑区展开状态。
     var headersExpanded by remember { mutableStateOf(initialHeadersExpanded) }
     var bodyExpanded by remember { mutableStateOf(initialBodyExpanded) }
-    // 预览定位状态：正式页面从顶部开始，预览可定位到请求扩展区并结合小标题栏展示。
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewScrollIndex)
     // 宽窗口加宽左右内边距，避免输入卡片横向过长。
     val horizontalPadding = bp(
         xs = SpaceHorizontalMedium,
@@ -404,27 +478,22 @@ private fun ProviderEditorContent(
         lg = SpaceHorizontalXLarge,
     )
     MiuixPageLazyColumn(
-        state = listState,
         contentPadding = contentPadding,
         horizontalPadding = horizontalPadding,
         bottomSafeArea = false,
     ) {
         item {
-            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_connection, topSpacing = 0.dp)
-        }
-        item {
-            AppInputView(
-                value = draft.providerName,
-                onValueChange = onNameChange,
-                title = stringResource(AiImplRes.string.ai_provider_name),
-                showClearButton = true,
+            SectionHeading(
+                titleResId = AiImplRes.string.ai_provider_section_connection,
+                topSpacing = 0.dp,
             )
         }
-        if (!draft.isOAuth && protocols.size > 1) {
+        if (!draft.isOAuth) {
             item {
+                // 接口格式是连接配置区的首要选项，决定请求编解码实现与后续字段的显隐。
                 AppCard {
                     AppDropdownPreference(
-                        title = stringResource(AiImplRes.string.ai_provider_protocol),
+                        title = stringResource(AiImplRes.string.ai_provider_format),
                         items = protocolLabels,
                         selectedIndex = protocolIndex,
                         onSelectedIndexChange = { index ->
@@ -433,6 +502,15 @@ private fun ProviderEditorContent(
                     )
                 }
             }
+        }
+        item {
+            // 配置名称：列表与输入栏模型标签都读取该名称。
+            AppInputView(
+                value = draft.providerName,
+                onValueChange = onNameChange,
+                title = stringResource(AiImplRes.string.ai_provider_name),
+                showClearButton = true,
+            )
         }
         if (accountMode != null) {
             item {
@@ -474,6 +552,7 @@ private fun ProviderEditorContent(
             }
         } else {
             item {
+                // 接口地址：预置服务商已自动预填官方地址，自定义配置由用户填写。
                 AppInputView(
                     value = draft.baseUrl,
                     onValueChange = onBaseUrlChange,
@@ -494,6 +573,7 @@ private fun ProviderEditorContent(
                 }
             }
             item {
+                // API Key 的明文查看由输入卡片自带的密码显隐负责。
                 AppInputView(
                     value = draft.apiKey,
                     onValueChange = onApiKeyChange,
@@ -509,6 +589,7 @@ private fun ProviderEditorContent(
                         value = draft.vertexProject,
                         onValueChange = onVertexProjectChange,
                         title = stringResource(AiImplRes.string.ai_provider_vertex_project),
+                        showClearButton = true,
                     )
                 }
                 item {
@@ -516,6 +597,7 @@ private fun ProviderEditorContent(
                         value = draft.vertexLocation,
                         onValueChange = onVertexLocationChange,
                         title = stringResource(AiImplRes.string.ai_provider_vertex_location),
+                        showClearButton = true,
                     )
                 }
                 item {
@@ -533,52 +615,44 @@ private fun ProviderEditorContent(
             }
             if (draft.supportsAnthropicVersion) {
                 item {
+                    // Anthropic 协议版本作为请求头发送，Messages 协议下可单独调整。
                     AppInputView(
                         value = draft.anthropicVersion,
                         onValueChange = onAnthropicVersionChange,
-                        title = "anthropic-version",
+                        title = stringResource(AiImplRes.string.ai_provider_anthropic_version),
                         showClearButton = true,
                     )
                 }
             }
-        }
-        if (draft.supportsHostedWebSearch && !draft.isOAuth) {
-            item {
-                AppCard {
-                    AppSwitchPreference(
-                        title = stringResource(
-                            if (draft.protocol.isGemini) AiImplRes.string.ai_provider_google_search else AiImplRes.string.ai_provider_web_search,
-                        ),
-                        checked = draft.hostedWebSearchEnabled,
-                        onCheckedChange = onWebSearchChange,
-                    )
+            if (draft.supportsHostedWebSearch) {
+                item {
+                    // 托管联网搜索按当前协议能力展示，不支持该能力的协议不保留隐藏取值。
+                    AppCard {
+                        AppSwitchPreference(
+                            title = stringResource(
+                                if (draft.protocol.isGemini) AiImplRes.string.ai_provider_google_search else AiImplRes.string.ai_provider_web_search,
+                            ),
+                            checked = draft.hostedWebSearchEnabled,
+                            onCheckedChange = onWebSearchChange,
+                        )
+                    }
                 }
             }
         }
         item {
+            // 测试连接：只探测接口与密钥，不写入配置。
             AppCard {
                 AppBasicComponent(
                     title = stringResource(
-                        if (isTesting) AiImplRes.string.ai_provider_testing else AiImplRes.string.ai_provider_test,
+                        if (isTesting) {
+                            AiImplRes.string.ai_provider_testing
+                        } else {
+                            AiImplRes.string.ai_provider_test
+                        },
                     ),
                     enabled = !isTesting,
                     onClick = onTestConnection,
                 )
-            }
-        }
-        if (!draft.isNew) {
-            item {
-                AppCard {
-                    AppBasicComponent(
-                        title = stringResource(AiImplRes.string.ai_provider_models_title),
-                        summary = stringResource(
-                            AiImplRes.string.ai_provider_models_summary,
-                            enabledModels,
-                            totalModels,
-                        ),
-                        onClick = { AiNavigator.toProviderModels(configId = draft.configId) },
-                    )
-                }
             }
         }
         item {
@@ -588,7 +662,7 @@ private fun ProviderEditorContent(
             ProviderHeadersSection(
                 headers = draft.customHeaders,
                 expanded = headersExpanded,
-                onExpandedChange = { headersExpanded = it },
+                onExpandedChange = { expanded -> headersExpanded = expanded },
                 onAdd = onAddHeader,
                 onRemove = onRemoveHeader,
                 onNameChange = onHeaderNameChange,
@@ -600,7 +674,7 @@ private fun ProviderEditorContent(
             ProviderCustomBodySection(
                 customBodyJson = draft.customBodyJson,
                 expanded = bodyExpanded,
-                onExpandedChange = { bodyExpanded = it },
+                onExpandedChange = { expanded -> bodyExpanded = expanded },
                 onValueChange = onCustomBodyChange,
                 onFormat = onFormatCustomBody,
             )
@@ -616,9 +690,127 @@ private fun ProviderEditorContent(
             }
         }
         item {
+            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model)
+        }
+        item {
+            // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
+            ProviderModelField(
+                value = draft.model,
+                models = models,
+                fetching = fetchingModels,
+                onModelChange = onSelectModel,
+                onFetchModels = onFetchModels,
+            )
+        }
+        if (fieldErrors["model"] != null) {
+            item {
+                AppText(
+                    text = fieldErrors["model"].orEmpty(),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.error,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
+            }
+        }
+        item {
+            // 上下文窗口按 Token 计，留空表示沿用模型元数据。
+            AppInputView(
+                value = draft.contextWindow,
+                onValueChange = onContextWindowChange,
+                title = stringResource(AiImplRes.string.ai_provider_context_window),
+                label = stringResource(AiImplRes.string.ai_provider_context_window_hint),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                errorMessage = fieldErrors["contextWindow"].orEmpty(),
+            )
+        }
+        item {
+            // 最大输出按 Token 计，留空表示沿用模型元数据。
+            AppInputView(
+                value = draft.maxOutputTokens,
+                onValueChange = onMaxOutputTokensChange,
+                title = stringResource(AiImplRes.string.ai_provider_max_output),
+                label = stringResource(AiImplRes.string.ai_provider_max_output_hint),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                errorMessage = fieldErrors["maxOutputTokens"].orEmpty(),
+            )
+        }
+        item {
+            // 图片能力默认开启；关闭后请求与观察都不再携带图片。
+            AppCard {
+                AppSwitchPreference(
+                    title = stringResource(AiImplRes.string.ai_provider_support_vision),
+                    summary = stringResource(AiImplRes.string.ai_provider_support_vision_summary),
+                    checked = draft.supportsVision,
+                    onCheckedChange = onSupportsVisionChange,
+                )
+            }
+        }
+        item {
+            // 思考开关与强度受当前模型能力约束：强制思考的模型不能关闭开关。
+            AppCard {
+                AppListGroup {
+                    item {
+                        AppSwitchPreference(
+                            title = stringResource(AiImplRes.string.ai_provider_thinking),
+                            summary = if (draft.thinkingLocked) {
+                                stringResource(AiImplRes.string.ai_provider_thinking_mandatory)
+                            } else {
+                                null
+                            },
+                            checked = draft.thinkingLocked || draft.thinkingEnabled,
+                            onCheckedChange = onThinkingChange,
+                            enabled = !draft.thinkingLocked,
+                        )
+                    }
+                    item {
+                        AppDropdownPreference(
+                            title = stringResource(AiImplRes.string.ai_provider_effort),
+                            items = effortLabels,
+                            selectedIndex = effortIndex,
+                            enabled = draft.thinkingEnabled || draft.thinkingLocked,
+                            onSelectedIndexChange = { index ->
+                                reasoningOptions.getOrNull(index)?.let(onReasoningEffortChange)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (draft.supportsModelProtocolOverride) {
+            item {
+                SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model_override)
+            }
+            item {
+                AppCard {
+                    AppDropdownPreference(
+                        title = stringResource(AiImplRes.string.ai_provider_model_protocol_override),
+                        items = modelProtocolLabels,
+                        selectedIndex = modelProtocolIndex,
+                        onSelectedIndexChange = { index ->
+                            modelProtocolValues.getOrNull(index)?.let(onModelProtocolOverrideChange)
+                        },
+                    )
+                }
+            }
+            item {
+                AppInputView(
+                    value = draft.modelBaseUrlOverride,
+                    onValueChange = onModelBaseUrlOverrideChange,
+                    title = stringResource(AiImplRes.string.ai_provider_model_base_url_override),
+                    label = stringResource(AiImplRes.string.ai_provider_model_base_url_hint),
+                    showClearButton = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    errorMessage = fieldErrors["modelBaseUrlOverride"].orEmpty(),
+                )
+            }
+        }
+        item {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_policy)
         }
         item {
+            // 启用开关：停用后该配置不再出现在对话页模型菜单，也不参与运行期配置选择。
             AppCard {
                 AppSwitchPreference(
                     title = stringResource(AiImplRes.string.ai_provider_enabled),
@@ -629,6 +821,7 @@ private fun ProviderEditorContent(
             }
         }
         item {
+            // 系统提示留空时使用 Agent 层默认提示，多行卡片固定高度并随列表滚动。
             AppInputView(
                 value = draft.systemPrompt,
                 onValueChange = onSystemPromptChange,
@@ -639,6 +832,7 @@ private fun ProviderEditorContent(
         }
         if (notice != null) {
             item {
+                // 表单内提示：成功使用主色，失败使用错误色。
                 AppText(
                     text = notice.message,
                     level = AppTextLevel.SECONDARY,
@@ -648,9 +842,14 @@ private fun ProviderEditorContent(
             }
         }
         item {
+            // 保存入口：校验与持久化由 ViewModel 完成，保存过程中禁用避免重复提交。
             AppButton(
                 text = stringResource(
-                    if (isSaving) AiImplRes.string.ai_provider_saving else AiImplRes.string.ai_provider_save,
+                    if (isSaving) {
+                        AiImplRes.string.ai_provider_saving
+                    } else {
+                        AiImplRes.string.ai_provider_save
+                    },
                 ),
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth(),
@@ -658,32 +857,25 @@ private fun ProviderEditorContent(
                 style = AppButtonStyle.FILLED,
             )
         }
-        if (!draft.isNew) {
-            item {
-                AppButton(
-                    text = stringResource(AiImplRes.string.ai_provider_delete),
-                    onClick = onDelete,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = AppButtonStyle.OUTLINED,
-                )
-            }
-        }
     }
 }
 
 /**
  * 订阅账号摘要卡片。
  *
+ * 采用设置页的卡片分组样式展示账号名称、登录状态与说明；等待浏览器授权时展示授权码与操作入口，
+ * 已登录时可管理用量或退出，未登录、登录失效与订阅不可用使用不同状态文案。
+ *
  * @param draft 当前草稿
  * @param account 账号摘要
  * @param loginPhase 登录阶段
  * @param loginPrompt 待完成授权提示
  * @param message 账号状态说明
- * @param onOpenBrowser 打开浏览器
- * @param onManageUsage 管理用量
- * @param onLogin 发起登录
- * @param onCancelLogin 取消登录
- * @param onDisconnect 断开登录
+ * @param onOpenBrowser 打开浏览器回调
+ * @param onManageUsage 管理用量回调
+ * @param onLogin 发起登录回调
+ * @param onCancelLogin 取消登录回调
+ * @param onDisconnect 断开登录回调
  */
 @Composable
 private fun ProviderAccountSummaryCard(
@@ -701,39 +893,84 @@ private fun ProviderAccountSummaryCard(
     val grok = draft.authMode == ProviderAuthModes.XAI_GROK
     val loggedIn = account != null && !account.needsReauthentication
     val needsLogin = !loggedIn || !account.planEnabled
-    val brand = if (grok) "Grok" else "Codex"
-    val title = account?.email ?: account?.displayName ?: stringResource(
+    val brandTitle = account?.email ?: account?.displayName ?: stringResource(
         if (grok) AiImplRes.string.ai_provider_account_grok else AiImplRes.string.ai_provider_account_codex,
     )
-    val summary = message ?: when (loginPhase) {
+    val status = when (loginPhase) {
         ProviderLoginPhase.SAVING -> stringResource(AiImplRes.string.ai_provider_login_saving)
         ProviderLoginPhase.AUTHORIZING -> stringResource(
-            if (loginPrompt == null) AiImplRes.string.ai_provider_login_preparing else AiImplRes.string.ai_provider_login_prompt,
+            if (loginPrompt == null) AiImplRes.string.ai_provider_login_preparing else AiImplRes.string.ai_provider_login_waiting,
         )
         ProviderLoginPhase.SYNCING -> stringResource(AiImplRes.string.ai_provider_login_syncing)
-        ProviderLoginPhase.DISCONNECTING -> stringResource(AiImplRes.string.ai_provider_logout_done)
+        ProviderLoginPhase.DISCONNECTING -> stringResource(AiImplRes.string.ai_provider_login_logging_out)
         ProviderLoginPhase.IDLE -> when {
-            account == null -> stringResource(
-                if (grok) AiImplRes.string.ai_provider_login_hint_grok else AiImplRes.string.ai_provider_login_hint_codex,
-            )
-            account.needsReauthentication -> stringResource(AiImplRes.string.ai_provider_login_reauth)
-            !account.planEnabled -> stringResource(AiImplRes.string.ai_provider_login_plan_disabled)
+            account == null -> stringResource(AiImplRes.string.ai_provider_login_status_signed_out)
+            account.needsReauthentication -> stringResource(AiImplRes.string.ai_provider_login_status_expired)
+            !account.planEnabled -> stringResource(AiImplRes.string.ai_provider_login_status_unavailable)
             else -> stringResource(AiImplRes.string.ai_provider_logged_in)
         }
     }
+    val detail = message ?: when (loginPhase) {
+        ProviderLoginPhase.SAVING, ProviderLoginPhase.AUTHORIZING, ProviderLoginPhase.SYNCING, ProviderLoginPhase.DISCONNECTING -> null
+        ProviderLoginPhase.IDLE -> when {
+            account == null -> stringResource(if (grok) AiImplRes.string.ai_provider_login_hint_grok else AiImplRes.string.ai_provider_login_hint_codex)
+            account.needsReauthentication -> stringResource(AiImplRes.string.ai_provider_login_reauth)
+            !account.planEnabled -> stringResource(AiImplRes.string.ai_provider_login_plan_disabled)
+            else -> null
+        }
+    }
     val busy = loginPhase != ProviderLoginPhase.IDLE
-    AppCard {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         AppListGroup {
             item {
-                AppBasicComponent(title = title, summary = summary)
+                AppBasicComponent(title = brandTitle, summary = status)
             }
-            loginPrompt?.userCode?.let { code ->
+            if (detail != null) {
                 item {
                     AppText(
-                        text = code,
-                        level = AppTextLevel.TITLE,
+                        text = detail,
+                        level = AppTextLevel.CAPTION,
+                        color = AppColors.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
                     )
+                }
+            }
+            if (loginPhase == ProviderLoginPhase.AUTHORIZING && loginPrompt != null) {
+                if (loginPrompt.userCode != null) {
+                    item {
+                        AppBasicComponent {
+                            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                                AppText(
+                                    text = stringResource(AiImplRes.string.ai_provider_auth_code),
+                                    level = AppTextLevel.CAPTION,
+                                    color = AppColors.onSurfaceVariantSummary,
+                                )
+                                AppText(
+                                    text = loginPrompt.userCode.orEmpty(),
+                                    level = AppTextLevel.TITLE,
+                                    color = AppColors.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    AppText(
+                        text = stringResource(AiImplRes.string.ai_provider_login_prompt),
+                        level = AppTextLevel.CAPTION,
+                        color = AppColors.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                    )
+                }
+                if (loginPrompt.userCode != null) {
+                    item {
+                        AppText(
+                            text = stringResource(AiImplRes.string.ai_provider_auth_code_hint),
+                            level = AppTextLevel.CAPTION,
+                            color = AppColors.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                        )
+                    }
                 }
             }
             item {
@@ -749,7 +986,7 @@ private fun ProviderAccountSummaryCard(
                         }
                         if (loginPhase in setOf(ProviderLoginPhase.SAVING, ProviderLoginPhase.AUTHORIZING, ProviderLoginPhase.SYNCING)) {
                             AppTextButton(
-                                text = stringResource(com.joker.defthand.feature.ai.api.R.string.ai_action_cancel),
+                                text = stringResource(AiRes.string.ai_action_cancel),
                                 onClick = onCancelLogin,
                                 modifier = Modifier.weight(1f),
                             )
@@ -784,7 +1021,29 @@ private fun ProviderAccountSummaryCard(
 }
 
 /**
- * 协议展示文案。
+ * 思考强度的展示文案。
+ *
+ * 关闭、默认与全部强度均使用本地化文案，避免同一表单混杂未翻译的英文选项。
+ *
+ * @param effort 思考强度
+ * @return 展示文案
+ */
+@Composable
+private fun reasoningEffortLabel(effort: ReasoningEffort): String = stringResource(
+    when (effort) {
+        ReasoningEffort.OFF -> AiImplRes.string.ai_provider_effort_off
+        ReasoningEffort.DEFAULT -> AiImplRes.string.ai_provider_effort_default
+        ReasoningEffort.MINIMAL -> AiImplRes.string.ai_provider_effort_minimal
+        ReasoningEffort.LOW -> AiImplRes.string.ai_provider_effort_low
+        ReasoningEffort.MEDIUM -> AiImplRes.string.ai_provider_effort_medium
+        ReasoningEffort.HIGH -> AiImplRes.string.ai_provider_effort_high
+        ReasoningEffort.XHIGH -> AiImplRes.string.ai_provider_effort_xhigh
+        ReasoningEffort.MAX -> AiImplRes.string.ai_provider_effort_max
+    },
+)
+
+/**
+ * 线协议展示文案。
  *
  * @param protocol 线协议
  * @return 本地化协议名称
@@ -801,163 +1060,156 @@ internal fun apiProtocolLabel(protocol: ApiProtocol): String = stringResource(
     },
 )
 
-internal class ProviderEditorPreviewParameterProvider : PreviewParameterProvider<ProviderEditorDraftScenario> {
-    /** 覆盖 OpenAI Responses 与 Vertex AI 两种连接。 */
-    override val values: Sequence<ProviderEditorDraftScenario>
-        get() = sequenceOf(
-            ProviderEditorDraftScenario(
-                draft = openAiKeyDraft(),
-                enabledModels = 2,
-                totalModels = 3,
-            ),
-            ProviderEditorDraftScenario(
-                draft = vertexDraft(),
-                fieldErrors = mapOf("vertex" to "Vertex AI endpoint, project or location is invalid"),
-            ),
-            ProviderEditorDraftScenario(
-                draft = anthropicDraft(),
-                initialHeadersExpanded = true,
-                initialBodyExpanded = true,
-                previewScrollIndex = 9,
-            ),
-        )
-}
-
-/** 预览场景：一份连接草稿及可选的校验与展开状态。 */
-internal data class ProviderEditorDraftScenario(
-    val draft: ProviderConfigDraft,
-    val enabledModels: Int = 0,
-    val totalModels: Int = 0,
-    val fieldErrors: Map<String, String> = emptyMap(),
-    val account: ProviderAccountSummary? = null,
-    val loginPhase: ProviderLoginPhase = ProviderLoginPhase.IDLE,
-    val loginPrompt: ProviderLoginPrompt? = null,
-    val initialHeadersExpanded: Boolean = false,
-    val initialBodyExpanded: Boolean = false,
-    val previewScrollIndex: Int = 0,
-)
-
-/** 预览用 OpenAI Responses 连接。 */
+/**
+ * 预览用 OpenAI Responses 连接，带模型级参数与思考能力。
+ *
+ * @return 表单草稿
+ */
 internal fun openAiKeyDraft(): ProviderConfigDraft = ProviderConfigDraft(
     configId = "preview-openai",
     providerId = "builtin-openai",
-    providerName = "OpenAI · API Key",
+    providerName = "OpenAI",
     providerType = ProviderTypes.OPENAI_COMPATIBLE,
-    providerSourceType = "openai",
+    providerSourceType = ProviderSourceTypes.OPENAI,
     protocol = ApiProtocol.OPENAI_RESPONSES,
     baseUrl = "https://api.openai.com/v1",
     apiKey = "sk-preview-secret",
+    modelKey = "preview-model",
+    model = "gpt-5.5",
+    contextWindow = "400000",
+    maxOutputTokens = "128000",
+    thinkingEnabled = true,
+    reasoningEffort = ReasoningEffort.HIGH,
+    reasoningCapabilities = ModelReasoningCapabilities(
+        supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH),
+        defaultEffort = ReasoningEffort.MEDIUM,
+        canDisable = true,
+    ),
     enabled = true,
 )
-
-/** 预览用 Vertex AI 连接。 */
-internal fun vertexDraft(): ProviderConfigDraft = ProviderConfigDraft(
-    configId = "preview-vertex",
-    providerId = "builtin-gemini",
-    providerName = "Gemini · Vertex AI",
-    providerType = ProviderTypes.GEMINI,
-    providerSourceType = "gemini",
-    protocol = ApiProtocol.GEMINI_VERTEX_AI,
-    baseUrl = "https://aiplatform.googleapis.com/v1beta1",
-    apiKey = "google-preview",
-    vertexProject = "demo-project",
-    vertexLocation = "us-central1",
-    enabled = true,
-)
-
-/** 预览用 Anthropic Messages 连接，带请求头与请求体。 */
-internal fun anthropicDraft(): ProviderConfigDraft = ProviderConfigDraft(
-    configId = "preview-anthropic",
-    providerId = "builtin-anthropic",
-    providerName = "Anthropic",
-    providerType = ProviderTypes.ANTHROPIC,
-    providerSourceType = "anthropic",
-    protocol = ApiProtocol.ANTHROPIC_MESSAGES,
-    baseUrl = "https://api.anthropic.com",
-    apiKey = "sk-ant-preview",
-    anthropicVersion = "2023-06-01",
-    customHeaders = listOf(ProviderCustomHeader("X-Trace-Id", "trace-preview")),
-    customBodyJson = """{"temperature": 0.7, "top_p": 0.9}""",
-    enabled = true,
-)
-
-/** 账号未登录或等待授权码的预览草稿。 */
-internal fun accountLoginDraft(mode: String): ProviderConfigDraft = ProviderConfigDraft(
-    providerId = if (mode == ProviderAuthModes.XAI_GROK) "builtin-xai" else "builtin-openai",
-    providerName = if (mode == ProviderAuthModes.XAI_GROK) "xAI · Grok account" else "OpenAI · Codex account",
-).withAuthMode(mode)
 
 /**
- * 供应商表单浅色预览：OpenAI API Key、Vertex 校验错误、Anthropic 展开的 Headers/Custom Body。
+ * 预览用自定义网关连接，展示模型级协议与接口地址覆写。
  *
- * @param scenario 预览场景
+ * @return 表单草稿
  */
+internal fun customGatewayDraft(): ProviderConfigDraft = ProviderConfigDraft(
+    configId = "preview-gateway",
+    providerName = "Custom gateway",
+    providerType = ProviderTypes.OPENAI_COMPATIBLE,
+    providerSourceType = ProviderSourceTypes.CUSTOM,
+    protocol = ApiProtocol.OPENAI_RESPONSES,
+    baseUrl = "https://llm.example.com/v1",
+    apiKey = "sk-preview-gateway",
+    modelKey = "preview-gateway-model",
+    model = "claude-gateway",
+    modelProtocolOverride = ApiProtocol.ANTHROPIC_MESSAGES.wireId,
+    modelBaseUrlOverride = "https://llm.example.com/anthropic",
+    enabled = true,
+)
+
+/**
+ * 账号未登录或等待授权码的预览草稿。
+ *
+ * @param mode 订阅认证方式
+ * @return 表单草稿
+ */
+internal fun accountLoginDraft(mode: String): ProviderConfigDraft = ProviderConfigDraft(
+    providerId = if (mode == ProviderAuthModes.XAI_GROK) "builtin-xai" else "builtin-openai",
+    providerName = if (mode == ProviderAuthModes.XAI_GROK) "xAI" else "OpenAI",
+    modelKey = "",
+    model = "",
+).withAuthMode(mode)
+
+/** 原编辑页浅色预览：现有 API Key 连接与模型级参数。 */
 @ScreenPreview
 @Composable
-private fun ProviderEditorScreenPreview(
-    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) scenario: ProviderEditorDraftScenario,
-) {
+private fun ProviderEditorScreenPreview() {
     AppTheme {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
-            draft = scenario.draft,
-            enabledModels = scenario.enabledModels,
-            totalModels = scenario.totalModels,
-            fieldErrors = scenario.fieldErrors,
-            initialHeadersExpanded = scenario.initialHeadersExpanded,
-            initialBodyExpanded = scenario.initialBodyExpanded,
-            previewScrollIndex = scenario.previewScrollIndex,
+            draft = openAiKeyDraft(),
+            isNew = false,
+            models = listOf("gpt-5.5", "gpt-5.6", "gpt-6.1-sol"),
         )
     }
 }
 
-/**
- * 供应商表单深色预览。
- *
- * @param scenario 预览场景
- */
+/** 原编辑页深色预览：现有 API Key 连接与模型级参数。 */
 @ScreenPreviewDark
 @Composable
-private fun ProviderEditorScreenPreviewDark(
-    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) scenario: ProviderEditorDraftScenario,
-) {
+private fun ProviderEditorScreenPreviewDark() {
     AppTheme(darkTheme = true) {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
-            draft = scenario.draft,
-            enabledModels = scenario.enabledModels,
-            totalModels = scenario.totalModels,
-            fieldErrors = scenario.fieldErrors,
-            initialHeadersExpanded = scenario.initialHeadersExpanded,
-            initialBodyExpanded = scenario.initialBodyExpanded,
-            previewScrollIndex = scenario.previewScrollIndex,
+            draft = openAiKeyDraft(),
+            isNew = false,
+            models = listOf("gpt-5.5", "gpt-5.6", "gpt-6.1-sol"),
         )
     }
 }
 
-/**
- * 订阅账号未登录（Grok）状态浅色预览。
- */
-@ComponentPreview
+/** 模型与模型级覆盖区高视口预览，一次展开下方分组以检查字段完整性。 */
+@Preview(name = "Tall (model settings)", widthDp = 390, heightDp = 2700, showBackground = true)
 @Composable
-private fun ProviderEditorAccountPreview() {
+private fun ProviderEditorModelOverridesPreview() {
+    AppTheme {
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = customGatewayDraft(),
+            isNew = false,
+            models = listOf("claude-gateway"),
+        )
+    }
+}
+
+/** 订阅账号等待浏览器授权与设备码的浅色预览。 */
+@ScreenPreview
+@Composable
+private fun ProviderEditorAccountWaitingPreview() {
     AppTheme {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
             draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),
-            account = null,
-            loginPhase = ProviderLoginPhase.IDLE,
+            loginPhase = ProviderLoginPhase.AUTHORIZING,
+            loginPrompt = ProviderLoginPrompt("https://accounts.x.ai/device", userCode = "ABCD-1234"),
         )
     }
 }
 
-/**
- * 订阅账号等待用户输入授权码状态深色预览。
- */
-@ComponentPreviewDark
+/** 订阅账号等待浏览器授权与设备码的深色预览。 */
+@ScreenPreviewDark
 @Composable
-private fun ProviderEditorAccountPreviewDark() {
+private fun ProviderEditorAccountWaitingPreviewDark() {
     AppTheme(darkTheme = true) {
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),
+            loginPhase = ProviderLoginPhase.AUTHORIZING,
+            loginPrompt = ProviderLoginPrompt("https://accounts.x.ai/device", userCode = "ABCD-1234"),
+        )
+    }
+}
+
+/** 中文编辑页浅色预览，检查字段标签、值、按钮与说明均为中文。 */
+@Preview(name = "Phone (zh-CN)", showBackground = true, device = Devices.PHONE, locale = "zh-rCN")
+@Composable
+private fun ProviderEditorScreenPreviewZh() {
+    AppTheme {
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = openAiKeyDraft(),
+            isNew = false,
+            models = listOf("gpt-5.5", "gpt-5.6", "gpt-6.1-sol"),
+        )
+    }
+}
+
+/** 中文账号等待授权浅色预览，检查登录卡片文案与状态。 */
+@Preview(name = "Phone (zh-CN)", showBackground = true, device = Devices.PHONE, locale = "zh-rCN")
+@Composable
+private fun ProviderEditorAccountWaitingPreviewZh() {
+    AppTheme {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
             draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),

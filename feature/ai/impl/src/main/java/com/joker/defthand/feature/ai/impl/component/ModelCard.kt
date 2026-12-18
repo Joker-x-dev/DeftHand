@@ -71,7 +71,7 @@ data class ModelCardAction(
 )
 
 /**
- * 模型卡片，移植自 Google AI Edge Gallery 的 `ModelItem`。
+ * 模型卡片，展示标题、状态行、展开说明与底部操作。
  *
  * 标题与状态行在左，右上角为展开 / 收起；展开后渐显说明；底部固定「删除」与「主操作」两颗按钮，
  * 收起时为图标胶囊并靠右排列，展开时为整宽图标+文字胶囊，用共享元素平滑形变。
@@ -81,8 +81,8 @@ data class ModelCardAction(
  * @param description 展开后的说明；为空时不展示
  * @param modifier 修饰符
  * @param progress 下载进度（0..1），非空时展示进度条
- * @param leadingAction 底部左侧操作，如删除；为空时不展示，使用次要容器色
- * @param primaryAction 底部右侧主操作，如性能调节 / 下载；为空时不展示，使用主题主色
+ * @param leadingAction 底部次要操作，如删除；为空时不展示，使用次要容器色
+ * @param primaryAction 底部主操作，如性能调节 / 下载；为空时不展示，使用主题主色
  * @param primaryEnabled 主操作是否可用
  * @param initiallyExpanded 是否默认展开
  * @author Joker.X
@@ -172,9 +172,10 @@ fun ModelCard(
                 AppLinearProgressIndicator(
                     progress = progress,
                     modifier = Modifier.fillMaxWidth(),
+                    height = SpaceVerticalXSmall,
                 )
             }
-            // 底部操作：左侧删除、右侧主操作；位于可点区域之外。
+            // 底部操作：按钮靠右并排；位于可点区域之外。
             if (leadingAction != null || primaryAction != null) {
                 SharedTransitionLayout {
                     AnimatedContent(targetState = expanded, label = "model_actions") { isExpanded ->

@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -10,12 +9,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
@@ -26,14 +25,16 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.ui.adaptive.bp
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.loading.PageLoading
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
 import com.joker.defthand.core.ui.component.section.SectionHeading
@@ -44,16 +45,15 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.impl.component.ModelCard
 import com.joker.defthand.feature.ai.impl.component.ModelCardAction
+import com.joker.defthand.feature.ai.impl.model.ProviderProfile
 import com.joker.defthand.feature.ai.impl.model.configDisplayName
+import com.joker.defthand.feature.ai.impl.model.providerProfiles
 import com.joker.defthand.feature.ai.impl.state.ProviderConfigUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderConfigViewModel
-import com.joker.defthand.feature.ai.impl.model.ProviderProfile
-import com.joker.defthand.feature.ai.impl.model.providerProfiles
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton
+import io.github.suqi8.coui.kmp.basic.FloatingActionButtonDefaults
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.model.providerProfiles
-import com.joker.defthand.feature.ai.impl.component.message
-import com.joker.defthand.feature.ai.impl.component.providerName
 
 /**
  * 云端模型标签页路由入口。
@@ -95,9 +95,9 @@ internal fun ProviderConfigTabRoute(
                 onDismissRequest = { AppBottomSheetState.hide() },
             )
         },
+        onDeleteConfig = viewModel::onDeleteConfig,
         // 编辑跳转由页面数据直接构造参数，不经过 ViewModel。
         onEditConfig = { configId -> AiNavigator.toProviderEditor(configId = configId) },
-        onModelsConfig = { configId -> AiNavigator.toProviderModels(configId = configId) },
     )
 }
 
@@ -112,8 +112,8 @@ internal fun ProviderConfigTabRoute(
  * @param configs 已保存的配置列表
  * @param onRetry 读取失败后的重试回调
  * @param onAddClick 打开供应商选择弹层回调
+ * @param onDeleteConfig 删除配置回调
  * @param onEditConfig 编辑配置回调
- * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
  */
 @Composable
@@ -123,8 +123,8 @@ internal fun ProviderConfigTabScreen(
     configs: List<AiProviderConfig> = emptyList(),
     onRetry: () -> Unit = {},
     onAddClick: () -> Unit = {},
+    onDeleteConfig: (String) -> Unit = {},
     onEditConfig: (String) -> Unit = {},
-    onModelsConfig: (String) -> Unit = {},
 ) {
     AppBox(fillMaxSize = true) {
         when (uiState) {
@@ -145,10 +145,30 @@ internal fun ProviderConfigTabScreen(
             ProviderConfigUiState.Success -> ProviderConfigListContent(
                 contentPadding = contentPadding,
                 configs = configs,
-                onAddClick = onAddClick,
+                onDeleteConfig = onDeleteConfig,
                 onEditConfig = onEditConfig,
-                onModelsConfig = onModelsConfig,
             )
+        }
+        // 读取失败时只提供重试，其余阶段都可以新增配置。
+        if (uiState != ProviderConfigUiState.Error) {
+            // 悬浮按钮按页面底部安全区抬升，避免被系统导航条遮挡。
+            AppBox(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = SpacePaddingLarge,
+                        bottom = bottomSafeArea() + SpacePaddingLarge,
+                    ),
+                fillMaxWidth = false,
+            ) {
+                FloatingActionButton(onClick = onAddClick) {
+                    CommonIcon(
+                        painter = painterResource(CoreRes.drawable.ic_tabler_plus),
+                        contentDescription = stringResource(AiImplRes.string.ai_provider_add),
+                        tint = AppColors.onPrimary,
+                    )
+                }
+            }
         }
     }
 }
@@ -160,20 +180,21 @@ internal fun ProviderConfigTabScreen(
  *
  * @param contentPadding 页面安全区边距
  * @param configs 已保存的配置列表
+ * @param onDeleteConfig 删除配置回调
  * @param onEditConfig 编辑配置回调
- * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
  */
 @Composable
 private fun ProviderConfigListContent(
     contentPadding: PaddingValues,
     configs: List<AiProviderConfig>,
-    onAddClick: () -> Unit,
+    onDeleteConfig: (String) -> Unit,
     onEditConfig: (String) -> Unit,
-    onModelsConfig: (String) -> Unit,
 ) {
     // 自定义配置在缺少用户命名时作为兜底名称。
     val customName = stringResource(AiImplRes.string.ai_provider_custom)
+    // 悬浮按钮占据的底部高度：按钮最短高度加外边距，列表末项不被遮挡。
+    val floatingActionReservedSpace = FloatingActionButtonDefaults.MinHeight + SpacePaddingLarge
     // 宽窗口加宽页面左右内边距，避免卡片在平板上横向拉得过长。
     val horizontalPadding = bp(
         xs = SpaceHorizontalMedium,
@@ -183,6 +204,7 @@ private fun ProviderConfigListContent(
     )
     MiuixPageLazyColumn(
         contentPadding = contentPadding,
+        pagePadding = PaddingValues(bottom = floatingActionReservedSpace),
         horizontalPadding = horizontalPadding,
         bottomSafeArea = false,
     ) {
@@ -192,23 +214,15 @@ private fun ProviderConfigListContent(
                 topSpacing = 0.dp,
             )
         }
-        item {
-            AppButton(
-                text = stringResource(AiImplRes.string.ai_provider_add),
-                onClick = onAddClick,
-                modifier = Modifier.fillMaxWidth(),
-                style = AppButtonStyle.FILLED,
-            )
-        }
         items(configs, key = { config -> config.configId }) { config ->
             ModelCard(
                 title = config.configDisplayName(customName),
                 statusText = "${apiProtocolLabel(config.effectiveProtocolFor(null))} · ${config.baseUrl}",
                 description = providerCardDescription(config),
                 leadingAction = ModelCardAction(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_list_check),
-                    label = stringResource(AiImplRes.string.ai_provider_models_title),
-                    onClick = { onModelsConfig(config.configId) },
+                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                    label = stringResource(AiImplRes.string.ai_provider_delete),
+                    onClick = { onDeleteConfig(config.configId) },
                 ),
                 primaryAction = ModelCardAction(
                     icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
@@ -231,15 +245,14 @@ private fun ProviderConfigListContent(
  */
 @Composable
 private fun providerCardDescription(config: AiProviderConfig): String {
-    val active = config.activeModel?.modelId?.takeIf { it.isNotBlank() } ?: config.model
-    val enabled = config.models.count { it.enabled }
-    val total = config.models.size
-    return if (active.isBlank()) {
-        stringResource(AiImplRes.string.ai_provider_model_unset)
-    } else if (total > 0) {
-        active + " · " + stringResource(AiImplRes.string.ai_provider_models_summary, enabled, total)
+    val active = config.activeModel
+    val model = (active?.modelId?.takeIf { it.isNotBlank() } ?: config.model)
+        .ifBlank { stringResource(AiImplRes.string.ai_provider_model_unset) }
+    val contextWindow = active?.effectiveContextWindow ?: config.contextWindow
+    return if (contextWindow == null) {
+        model
     } else {
-        active
+        "$model · $contextWindow"
     }
 }
 
@@ -266,7 +279,7 @@ internal fun ProviderPickerContent(
                 summary = if (profile.isCustom) {
                     stringResource(AiImplRes.string.ai_provider_custom_summary)
                 } else {
-                    providerFormatLabel(profile.providerType)
+                    apiProtocolLabel(profile.protocol)
                 },
                 // 自定义供应商与内置目录区分图标：自定义走设置语义，内置走服务端语义。
                 startAction = {
@@ -288,27 +301,9 @@ internal fun ProviderPickerContent(
 }
 
 /**
- * 协议类型对应的接口格式文案资源。
- *
- * 自定义配置与 OpenAI 兼容协议共用同一编解码实现，因此同属 OpenAI 格式。
- *
- * @param providerType 协议类型
- * @return 字符串资源 ID
- * @author Joker.X
- */
-@Composable
-internal fun providerFormatLabel(providerType: String): String = stringResource(
-    when (providerType) {
-        ProviderTypes.ANTHROPIC -> AiImplRes.string.ai_provider_protocol_anthropic
-        ProviderTypes.GEMINI -> AiImplRes.string.ai_provider_protocol_gemini
-        else -> AiImplRes.string.ai_provider_protocol_openai
-    },
-)
-
-/**
  * 预览用已配置供应商列表。
  *
- * 覆盖 OpenAI 兼容与 Claude 两种接口格式，用于检查卡片布局、格式摘要与选中标记。
+ * 覆盖 OpenAI Responses、Anthropic Messages 与自定义配置，用于检查卡片布局、协议摘要与操作区。
  *
  * @author Joker.X
  */
@@ -336,7 +331,7 @@ internal val previewProviderConfigs: List<AiProviderConfig> = listOf(
     ),
     AiProviderConfig(
         configId = "preview-custom",
-        providerName = "自定义配置",
+        providerName = "Custom gateway",
         providerType = ProviderTypes.OPENAI_COMPATIBLE,
         providerSourceType = ProviderSourceTypes.CUSTOM,
         baseUrl = "https://llm.example.com/v1",
@@ -352,15 +347,18 @@ internal val previewProviderConfigs: List<AiProviderConfig> = listOf(
  *
  * @author Joker.X
  */
-internal val previewProviderProfiles: List<ProviderProfile> =
-    providerProfiles("自定义配置").filter { profile ->
+internal fun previewProviderProfiles(customName: String): List<ProviderProfile> =
+    providerProfiles(customName).filter { profile ->
         profile.isCustom || profile.id in setOf(
             "builtin-openai",
             "builtin-anthropic",
             "builtin-gemini",
-            "builtin-volcengine",
+            "builtin-xai",
         )
     }
+
+/** 预览用供应商目录，自定义项标题使用英文默认资源。 */
+internal val previewProviderProfiles: List<ProviderProfile> = previewProviderProfiles("Custom configuration")
 
 /**
  * 云端模型列表浅色预览。
@@ -371,7 +369,7 @@ internal val previewProviderProfiles: List<ProviderProfile> =
 @Composable
 private fun ProviderConfigListPreview() {
     AppTheme {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_tab)) {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Success,
                 configs = previewProviderConfigs,
@@ -389,7 +387,7 @@ private fun ProviderConfigListPreview() {
 @Composable
 private fun ProviderConfigListPreviewDark() {
     AppTheme(darkTheme = true) {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_tab)) {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Success,
                 configs = previewProviderConfigs,
@@ -407,7 +405,7 @@ private fun ProviderConfigListPreviewDark() {
 @Composable
 private fun ProviderConfigEmptyPreview() {
     AppTheme {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_tab)) {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Empty,
             )
@@ -424,7 +422,7 @@ private fun ProviderConfigEmptyPreview() {
 @Composable
 private fun ProviderConfigEmptyPreviewDark() {
     AppTheme(darkTheme = true) {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_tab)) {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Empty,
             )
@@ -441,7 +439,7 @@ private fun ProviderConfigEmptyPreviewDark() {
 @Composable
 private fun ProviderPickerContentPreview() {
     AppTheme {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_pick_title)) {
             ProviderPickerContent(
                 profiles = previewProviderProfiles,
                 onProviderPicked = {},
@@ -459,9 +457,37 @@ private fun ProviderPickerContentPreview() {
 @Composable
 private fun ProviderPickerContentPreviewDark() {
     AppTheme(darkTheme = true) {
-        AppScaffold(titleText = "Cloud models") {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_pick_title)) {
             ProviderPickerContent(
                 profiles = previewProviderProfiles,
+                onProviderPicked = {},
+            )
+        }
+    }
+}
+
+/** 中文供应商列表浅色预览，检查默认语言资源下的完整中文界面。 */
+@Preview(name = "Phone (zh-CN)", showBackground = true, device = Devices.PHONE, locale = "zh-rCN")
+@Composable
+private fun ProviderConfigListPreviewZh() {
+    AppTheme {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_tab)) {
+            ProviderConfigTabScreen(
+                uiState = ProviderConfigUiState.Success,
+                configs = previewProviderConfigs,
+            )
+        }
+    }
+}
+
+/** 中文供应商选择弹层浅色预览。 */
+@Preview(name = "Phone (zh-CN)", showBackground = true, device = Devices.PHONE, locale = "zh-rCN")
+@Composable
+private fun ProviderPickerContentPreviewZh() {
+    AppTheme {
+        AppScaffold(titleText = stringResource(AiImplRes.string.ai_provider_pick_title)) {
+            ProviderPickerContent(
+                profiles = previewProviderProfiles(stringResource(AiImplRes.string.ai_provider_custom)),
                 onProviderPicked = {},
             )
         }

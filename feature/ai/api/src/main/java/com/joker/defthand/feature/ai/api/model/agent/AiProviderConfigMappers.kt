@@ -80,7 +80,8 @@ private fun AiProviderConfig.resolvedThinkingEnabled(model: ProviderModel?): Boo
 /**
  * 解析模型实际生效的思考强度。
  *
- * 模型声明覆写时以覆写后的思考开关与能力约束收敛；未声明时沿用连接级设置。
+ * 模型声明覆写时以覆写后的思考开关与能力约束收敛；强制开启时保留连接选择的非关闭强度，
+ * 未声明模型开关时沿用连接级设置。
  *
  * @param model 模型条目
  * @return 生效的思考强度
@@ -88,7 +89,12 @@ private fun AiProviderConfig.resolvedThinkingEnabled(model: ProviderModel?): Boo
 private fun AiProviderConfig.resolvedReasoningEffort(model: ProviderModel?): ReasoningEffort {
     if (model?.reasoningOverride == null) return effectiveReasoningEffort
     val capabilities = model.reasoningCapabilitiesOverride
-    val requested = if (model.reasoningOverride) ReasoningEffort.DEFAULT else ReasoningEffort.OFF
+    val requested = when {
+        !model.reasoningOverride -> ReasoningEffort.OFF
+        // 模型级强制开启时沿用连接选择的非关闭强度，未选择时由服务商默认决定。
+        effectiveReasoningEffort.enablesReasoning -> effectiveReasoningEffort
+        else -> ReasoningEffort.DEFAULT
+    }
     return capabilities?.normalize(requested) ?: requested
 }
 

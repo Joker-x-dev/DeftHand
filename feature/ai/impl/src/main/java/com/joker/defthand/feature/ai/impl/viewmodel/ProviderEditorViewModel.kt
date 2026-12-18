@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
@@ -14,10 +13,10 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderAccountSummary
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderLoginPrompt
+import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
-import com.joker.defthand.feature.ai.api.repository.ProviderModelCatalog
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigIssue
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
@@ -35,29 +34,25 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 供应商连接表单页 ViewModel。
  *
- * 连接表单负责名称、线协议、认证方式、地址、密钥、自定义请求字段与启用状态；模型列表和模型参数
- * 读写独立的模型页面。页面阶段由 [uiState] 承载，草稿、保存、连接测试与账号登录状态均为独立状态流。
+ * 表单负责名称、线协议、认证方式、地址、密钥、自定义请求字段、当前模型选择与模型级参数及启用
+ * 状态。页面阶段由 [uiState] 承载，草稿、模型候选、保存、连接测试与账号登录状态均为独立状态流。
  *
  * @param navKey 导航参数
  * @param providerConfigRepository 供应商配置仓库
  * @param credentialRepository 订阅账号登录仓库
  * @param remoteCatalogRepository 远端模型目录仓库
- * @param modelCatalog 官方模型目录
  * @param settingsState AI 设置状态
  * @param agentDefaultsState 新建配置默认值
  */
@@ -67,7 +62,6 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     private val providerConfigRepository: AiProviderConfigRepository,
     private val credentialRepository: ProviderCredentialRepository,
     private val remoteCatalogRepository: RemoteModelCatalogRepository,
-    private val modelCatalog: ProviderModelCatalog,
     private val settingsState: AiSettingsState,
     private val agentDefaultsState: AiAgentDefaultsState,
 ) : BaseViewModel() {
@@ -144,16 +138,23 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     /** 登录流程代次，用于丢弃过期回调。 */
     private var loginGeneration = 0L
 
-    /** 当前连接的模型计数状态：已启用数量与总数，随仓库变化刷新。 */
-    val modelCounts: StateFlow<Pair<Int, Int>> = providerConfigRepository.configs
-        .map { configs ->
-            val current = configs.firstOrNull { it.configId == _draft.value.configId }
-            (current?.models?.count { it.enabled } ?: 0) to (current?.models?.size ?: 0)
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0 to 0)
+    /** 已拉取的模型标识候选可变状态源。 */
+    private val _models = MutableStateFlow<List<String>>(emptyList())
+
+    /** 对外暴露的模型标识候选，供表单模型选择使用。 */
+    val models: StateFlow<List<String>> = _models.asStateFlow()
+
+    /** 模型列表拉取中可变状态源。 */
+    private val _isFetchingModels = MutableStateFlow(false)
+
+    /** 对外暴露的模型列表拉取中标记。 */
+    val isFetchingModels: StateFlow<Boolean> = _isFetchingModels.asStateFlow()
+
+    /** 最近一次拉取或已保存的模型元数据，用于选择模型后的元数据继承。 */
+    private var catalogModels: List<ProviderModel> = emptyList()
 
     /** 正在编辑的连接标识，新增时为仓库待分配为空。 */
-    private var providerId: String = navKey.configId
+    private var connectionId: String = navKey.configId
 
     /** 新建配置使用的自动压缩默认值。 */
     private var autoCompactionDefault: Boolean = true
@@ -172,7 +173,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 更新线协议，内置官方地址按目标协议替换，搜索开关按能力收敛。 */
     fun onProtocolChange(next: ApiProtocol) = updateDraft { current ->
-        current.withProtocol(next, providerId.takeIf { BuiltinProviders.providerById(it)?.isBuiltIn == true })
+        current.withProtocol(next, current.providerId.takeIf { BuiltinProviders.providerById(it)?.isBuiltIn == true })
     }
 
     /** 更新接口地址。 */
@@ -224,6 +225,86 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         }
     }
 
+    /** 更新当前模型标识并继承已保存模型或远端预设的模型级取值。 */
+    fun onSelectModel(value: String) {
+        val trimmed = value.trim()
+        val stored = providerConfigRepository.configs.value.firstOrNull { it.configId == _draft.value.configId }
+        val existing = stored?.models?.firstOrNull { it.modelId.equals(trimmed, ignoreCase = true) }
+        val preset = catalogModels.firstOrNull { it.modelId.equals(trimmed, ignoreCase = true) }
+        updateDraft { it.selectingModel(trimmed, existing, preset) }
+    }
+
+    /** 拉取当前连接可用的模型目录，填充模型候选列表。 */
+    fun onFetchModels() {
+        if (_isFetchingModels.value) return
+        val current = _draft.value
+        val config = when (val parsed = current.toConfig(baseConfig(), requireModel = false, modelPreset = presetFor(current.model))) {
+            is ProviderConfigParseResult.Failure -> {
+                applyValidationFailure(parsed)
+                return
+            }
+            is ProviderConfigParseResult.Success -> parsed.config
+        }
+        viewModelScope.launch {
+            _isFetchingModels.value = true
+            try {
+                withContext(Dispatchers.IO) {
+                    remoteCatalogRepository.fetchModels(config, current.model.trim().takeIf { it.isNotEmpty() })
+                }.onSuccess { fetched ->
+                    catalogModels = (fetched + catalogModels.filter { it in config.models }).distinctBy { it.modelId.lowercase() }
+                    val existingIds = config.models.map { it.modelId }
+                    _models.value = (existingIds + fetched.map { it.modelId }).distinctBy { it.lowercase() }
+                    _notice.value = if (fetched.isEmpty()) {
+                        ProviderFormNotice(string(AiImplRes.string.ai_provider_model_fetch_failure_hint), false)
+                    } else {
+                        null
+                    }
+                }.onFailure {
+                    _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_model_fetch_failure_hint), false)
+                }
+            } finally {
+                _isFetchingModels.value = false
+            }
+        }
+    }
+
+    /** 更新当前模型上下文窗口覆写，仅保留数字字符。 */
+    fun onContextWindowChange(value: String) = updateDraft { it.copy(contextWindow = value.filter(Char::isDigit)) }
+
+    /** 更新当前模型最大输出 Token 覆写，仅保留数字字符。 */
+    fun onMaxOutputTokensChange(value: String) = updateDraft { it.copy(maxOutputTokens = value.filter(Char::isDigit)) }
+
+    /** 更新当前模型是否支持图片输入。 */
+    fun onSupportsVisionChange(enabled: Boolean) = updateDraft { it.copy(supportsVision = enabled) }
+
+    /** 更新思考开关；强制思考的模型不可关闭。 */
+    fun onThinkingChange(enabled: Boolean) {
+        if (!enabled && _draft.value.thinkingLocked) return
+        updateDraft { draft ->
+            if (!enabled) {
+                draft.copy(thinkingEnabled = false, reasoningEffort = ReasoningEffort.OFF)
+            } else {
+                val preferred = draft.reasoningCapabilities?.defaultEffort
+                val effort = preferred?.takeIf { it.enablesReasoning } ?: ReasoningEffort.DEFAULT
+                draft.copy(thinkingEnabled = true, reasoningEffort = effort)
+            }
+        }
+    }
+
+    /** 更新思考强度；OFF 同步关闭思考，强制思考的模型不接受关闭。 */
+    fun onReasoningEffortChange(effort: ReasoningEffort) {
+        if (!effort.enablesReasoning && _draft.value.thinkingLocked) return
+        updateDraft { draft -> draft.copy(thinkingEnabled = effort.enablesReasoning, reasoningEffort = effort) }
+    }
+
+    /** 更新当前模型的线协议覆写。 */
+    fun onModelProtocolOverrideChange(value: String) = updateDraft { draft ->
+        draft.copy(modelProtocolOverride = ApiProtocol.normalizeOverride(value)?.wireId.orEmpty())
+    }
+
+    /** 更新当前模型的接口地址覆写。 */
+    fun onModelBaseUrlOverrideChange(value: String) = updateDraft { it.copy(modelBaseUrlOverride = value) }
+
     /** 更新系统提示。 */
     fun onSystemPromptChange(value: String) = updateDraft { it.copy(systemPrompt = value) }
 
@@ -251,27 +332,28 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
                 withContext(Dispatchers.IO) {
                     if (saved.configId.isEmpty()) {
                         val added = providerConfigRepository.addConfig(saved).getOrThrow()
-                        providerId = added.configId
+                        connectionId = added.configId
                         _draft.value = _draft.value.copy(configId = added.configId)
                     } else {
                         providerConfigRepository.updateConfig(saved).getOrThrow()
                     }
                     _loginPhase.value = ProviderLoginPhase.AUTHORIZING
-                    val summary = credentialRepository.login(providerId, authMode, control) { prompt ->
+                    val summary = credentialRepository.login(connectionId, authMode, control) { prompt ->
                         if (loginGeneration == attempt && !control.isCancelled) _loginPrompt.value = prompt
                     }
                     _account.value = summary
                     _loginPrompt.value = null
                     _loginPhase.value = ProviderLoginPhase.SYNCING
-                    syncModels(providerId, authMode)
+                    syncModels(connectionId, authMode)
                 }
             }
             if (loginGeneration == attempt) {
                 result.onFailure { error ->
                     if (!control.isCancelled && error !is java.util.concurrent.CancellationException) {
-                        _loginMessage.value = error.message ?: string(AiImplRes.string.ai_provider_login_failed)
+                        _loginMessage.value = string(AiImplRes.string.ai_provider_login_failed)
                     }
                 }.onSuccess { count ->
+                    syncDraftAfterSync()
                     _loginMessage.value = string(AiImplRes.string.ai_provider_login_synced, count)
                 }
                 loginControl = null
@@ -302,7 +384,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val revoked = credentialRepository.disconnect(providerId, authMode, control)
+                    val revoked = credentialRepository.disconnect(connectionId, authMode, control)
                     if (revoked == false) {
                         string(AiImplRes.string.ai_provider_logout_unconfirmed)
                     } else {
@@ -311,7 +393,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
                 }
             }
             result.onSuccess { message -> _account.value = null; _loginMessage.value = message }
-                .onFailure { _loginMessage.value = it.message ?: string(AiImplRes.string.ai_provider_logout_failed) }
+                .onFailure { _loginMessage.value = string(AiImplRes.string.ai_provider_logout_failed) }
             _loginPhase.value = ProviderLoginPhase.IDLE
         }
     }
@@ -333,7 +415,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         if (_isTesting.value) return
         val draft = _draft.value
         // 测试沿用当前连接标识，使已登录的订阅账号能读取绑定在此连接上的凭据。
-        val config = when (val parsed = draft.toConfig(baseConfig())) {
+        val config = when (val parsed = draft.toConfig(baseConfig(), requireModel = false, modelPreset = presetFor(draft.model))) {
             is ProviderConfigParseResult.Failure -> {
                 applyValidationFailure(parsed)
                 return
@@ -344,13 +426,11 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
             _isTesting.value = true
             _notice.value = null
             try {
-                withContext(Dispatchers.IO) { remoteCatalogRepository.testConnection(config) }
-                    .onSuccess { summary -> AppSnackbar.show(summary) }
-                    .onFailure { error ->
-                        _notice.value = ProviderFormNotice(
-                            string(AiImplRes.string.ai_provider_test_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown)),
-                            success = false,
-                        )
+                withContext(Dispatchers.IO) {
+                    remoteCatalogRepository.testConnection(config, draft.model.trim().takeIf { it.isNotEmpty() })
+                }.onSuccess { AppSnackbar.show(AiImplRes.string.ai_provider_test_success) }
+                    .onFailure {
+                        _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_test_failure_hint), success = false)
                     }
             } finally {
                 _isTesting.value = false
@@ -358,24 +438,20 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** 校验草稿、补齐官方模型目录（新增时）并保存后返回。 */
+    /** 校验草稿与当前模型覆写，写入配置并按保存结果返回列表。 */
     fun onSave() {
         if (_isSaving.value) return
         val current = _draft.value
         val base = baseConfig()
-        when (val parsed = current.toConfig(base)) {
+        when (val parsed = current.toConfig(base, modelPreset = presetFor(current.model))) {
             is ProviderConfigParseResult.Failure -> applyValidationFailure(parsed)
             is ProviderConfigParseResult.Success -> viewModelScope.launch {
                 _isSaving.value = true
                 val config = parsed.config
-                val withCatalog = if (config.models.isEmpty() && !ProviderAuthModes.isOAuth(config.authMode)) {
-                    val seeded = modelCatalog.modelsForProvider(config)
-                    if (seeded.isEmpty()) config else config.copy(models = seeded, selectedModelKey = seeded.first().modelKey, model = seeded.first().modelId)
-                } else config
                 val result = if (config.configId.isEmpty()) {
-                    providerConfigRepository.addConfig(withCatalog).map { }
+                    providerConfigRepository.addConfig(config).map { }
                 } else {
-                    providerConfigRepository.updateConfig(withCatalog)
+                    providerConfigRepository.updateConfig(config)
                 }
                 result.onSuccess {
                     settingsState.updateUseLocalModel(false)
@@ -388,29 +464,6 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
                 _isSaving.value = false
             }
         }
-    }
-
-    /** 删除当前正在编辑的连接，先二次确认。 */
-    fun onDelete() {
-        val draft = _draft.value
-        if (draft.configId.isEmpty()) return
-        AppDialogState.confirm(
-            title = string(AiImplRes.string.ai_provider_delete_title),
-            summary = string(AiImplRes.string.ai_provider_delete_summary, draft.providerName.ifBlank { string(AiImplRes.string.ai_provider_custom) }),
-            confirmText = string(AiImplRes.string.ai_provider_delete),
-            cancelText = string(AiRes.string.ai_action_cancel),
-            onConfirm = {
-                viewModelScope.launch {
-                    providerConfigRepository.deleteConfig(draft.configId)
-                        .onSuccess {
-                            credentialRepository.forget(draft.configId)
-                            AppSnackbar.show(AiImplRes.string.ai_provider_deleted)
-                            navigateBack()
-                        }
-                        .onFailure { AppSnackbar.show(AiImplRes.string.ai_provider_delete_failed) }
-                }
-            },
-        )
     }
 
     /**
@@ -435,25 +488,33 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
             }
             else -> {
                 val message = detail ?: string(failure.issue.messageRes())
-                _fieldErrors.value = if (failure.issue == ProviderConfigIssue.VERTEX_INVALID) mapOf("vertex" to message) else emptyMap()
+                _fieldErrors.value = when (failure.issue) {
+                    ProviderConfigIssue.VERTEX_INVALID -> mapOf("vertex" to message)
+                    ProviderConfigIssue.API_KEY_MISSING -> mapOf("apiKey" to message)
+                    ProviderConfigIssue.MODEL_MISSING -> mapOf("model" to message)
+                    ProviderConfigIssue.CONTEXT_WINDOW_INVALID -> mapOf("contextWindow" to message)
+                    ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID -> mapOf("maxOutputTokens" to message)
+                    ProviderConfigIssue.MODEL_BASE_URL_INVALID -> mapOf("modelBaseUrlOverride" to message)
+                    else -> emptyMap()
+                }
                 _notice.value = ProviderFormNotice(message, false)
             }
         }
     }
 
-    /** 水合默认值后准备草稿。 */
+    /** 水合默认值后准备草稿与已有模型候选。 */
     private fun prepareDraft() {
         viewModelScope.launch {
             agentDefaultsState.awaitHydrated()
             autoCompactionDefault = agentDefaultsState.autoCompactionEnabled.value
+            val stored = providerConfigRepository.configs.value.firstOrNull { it.configId == navKey.configId }
             val resolved = if (navKey.configId.isEmpty()) {
                 val customName = string(AiImplRes.string.ai_provider_custom)
                 val profiles = providerProfiles(customName)
                 val profile = profiles.firstOrNull { it.id == navKey.providerId } ?: profiles.first()
-                ProviderConfigDraft.fromProfile(profile)
+                ProviderConfigDraft.fromProfile(profile).withThinkingDefault(agentDefaultsState.thinkingEnabled.value)
             } else {
-                providerConfigRepository.configs.value.firstOrNull { it.configId == navKey.configId }
-                    ?.let(ProviderConfigDraft::fromConfig)
+                stored?.let(ProviderConfigDraft::fromConfig)
             }
             if (resolved == null) {
                 _uiState.value = ProviderEditorUiState.Error
@@ -461,6 +522,8 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
             }
             originalDraft = resolved
             _draft.value = resolved
+            catalogModels = stored?.models.orEmpty()
+            _models.value = stored?.models.orEmpty().map { it.modelId }.distinctBy { it.lowercase() }
             _uiState.value = ProviderEditorUiState.Success
             refreshAccount()
         }
@@ -469,20 +532,21 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     /** 刷新订阅账号状态。 */
     private fun refreshAccount() {
         val draft = _draft.value
-        if (!ProviderAuthModes.isOAuth(draft.authMode) || providerId.isEmpty()) {
+        if (!ProviderAuthModes.isOAuth(draft.authMode) || connectionId.isEmpty()) {
             _account.value = null
             return
         }
         val mode = draft.authMode
         viewModelScope.launch {
-            _account.value = runCatching { withContext(Dispatchers.IO) { credentialRepository.account(providerId, mode) } }.getOrNull()
+            _account.value = runCatching { withContext(Dispatchers.IO) { credentialRepository.account(connectionId, mode) } }.getOrNull()
         }
     }
 
     /** 登录前保存连接表单，使凭据绑定到稳定连接标识。 */
     private fun persistDraftForLogin(): AiProviderConfig? {
         val base = baseConfig()
-        return when (val parsed = _draft.value.toConfig(base)) {
+        val current = _draft.value
+        return when (val parsed = current.toConfig(base, requireModel = false, modelPreset = presetFor(current.model))) {
             is ProviderConfigParseResult.Failure -> {
                 applyValidationFailure(parsed)
                 null
@@ -505,6 +569,29 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         val models = remoteCatalogRepository.fetchModels(config).getOrThrow()
         providerConfigRepository.importModels(configId, models, selectFirst = config.models.isEmpty()).getOrThrow()
         return models.size
+    }
+
+    /** 登录同步模型后刷新草稿中的当前模型与候选列表。 */
+    private fun syncDraftAfterSync() {
+        val stored = providerConfigRepository.configs.value.firstOrNull { it.configId == connectionId } ?: return
+        val active = stored.activeModel ?: return
+        _draft.value = _draft.value.selectingModel(active.modelId, existing = active)
+        catalogModels = stored.models
+        _models.value = stored.models.map { it.modelId }.distinctBy { it.lowercase() }
+    }
+
+    /**
+     * 按模型标识查找最近的远端或已保存模型元数据。
+     *
+     * @param modelId 模型标识
+     * @return 匹配的模型元数据或 null
+     */
+    private fun presetFor(modelId: String): ProviderModel? {
+        val id = modelId.trim()
+        if (id.isEmpty()) return null
+        return catalogModels.firstOrNull { it.modelId.equals(id, ignoreCase = true) }
+            ?: providerConfigRepository.configs.value.firstOrNull { it.configId == _draft.value.configId }
+                ?.models?.firstOrNull { it.modelId.equals(id, ignoreCase = true) }
     }
 
     /** 读取当前已持久化配置作为未展示字段来源。 */
@@ -577,6 +664,8 @@ private fun ProviderConfigIssue.messageRes(): Int = when (this) {
     ProviderConfigIssue.MODEL_MISSING -> AiImplRes.string.ai_provider_err_model
     ProviderConfigIssue.API_KEY_MISSING -> AiImplRes.string.ai_provider_err_api_key
     ProviderConfigIssue.CONTEXT_WINDOW_INVALID -> AiImplRes.string.ai_provider_err_context_window
+    ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID -> AiImplRes.string.ai_provider_err_max_output
+    ProviderConfigIssue.MODEL_BASE_URL_INVALID -> AiImplRes.string.ai_provider_err_model_base_url
     ProviderConfigIssue.CUSTOM_HEADERS_INVALID -> AiImplRes.string.ai_provider_err_headers
     ProviderConfigIssue.CUSTOM_BODY_INVALID -> AiImplRes.string.ai_provider_custom_body_invalid
     ProviderConfigIssue.VERTEX_INVALID -> AiImplRes.string.ai_provider_err_vertex

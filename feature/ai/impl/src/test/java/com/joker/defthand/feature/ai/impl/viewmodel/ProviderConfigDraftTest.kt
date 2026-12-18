@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBody
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
+import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -25,10 +26,10 @@ import com.joker.defthand.feature.ai.impl.model.ProviderProfile
 import com.joker.defthand.feature.ai.impl.model.isHttpUrl
 
 /**
- * 供应商连接表单草稿测试。
+ * 供应商表单草稿测试。
  *
- * 覆盖六种线协议切换与条件收敛、认证方式与订阅绑定、请求头与请求体校验、Vertex AI 参数，
- * 以及从已保存配置还原草稿的无损往返。
+ * 覆盖六种线协议切换与条件收敛、认证方式与订阅绑定、请求头与请求体校验、Vertex AI 参数、
+ * 当前模型与模型级覆写的保存，以及从已保存配置还原草稿的无损往返。
  */
 class ProviderConfigDraftTest {
 
@@ -188,7 +189,7 @@ class ProviderConfigDraftTest {
     fun `自定义请求头校验与空行过滤`() {
         val base = AiProviderConfig()
         val valid = ProviderConfigDraft(
-            providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k",
+            providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k", model = "m",
             customHeaders = listOf(
                 ProviderCustomHeader(" ", " "),
                 ProviderCustomHeader(" X-Api-Version ", " 1 "),
@@ -217,7 +218,7 @@ class ProviderConfigDraftTest {
     @Test
     fun `自定义请求体校验与保留字段`() {
         val base = AiProviderConfig()
-        val draft = ProviderConfigDraft(providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k")
+        val draft = ProviderConfigDraft(providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k", model = "m")
         val ok = assertIs<ProviderConfigParseResult.Success>(
             draft.copy(customBodyJson = """{"temperature": 0.7, "nested": {"a": 1}}""").toConfig(base),
         )
@@ -247,6 +248,7 @@ class ProviderConfigDraftTest {
             protocol = ApiProtocol.GEMINI_VERTEX_AI,
             baseUrl = "https://aiplatform.googleapis.com/v1beta1",
             apiKey = "k",
+            model = "gemini-4-neon",
             vertexProject = "",
             vertexLocation = "global",
         )
@@ -339,4 +341,178 @@ class ProviderConfigDraftTest {
         assertEquals("https://api.x.ai/v1", restored.baseUrl)
         assertEquals(ApiProtocol.OPENAI_CHAT_COMPLETIONS, restored.protocol)
     }
+    /** 当前模型选择写入模型目录并保留其余已保存模型。 */
+    @Test
+    fun `保存当前模型与模型级覆写`() {
+        val base = AiProviderConfig(
+            configId = "cfg-1",
+            providerId = "custom-gateway",
+            providerName = "Gateway",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.CUSTOM,
+            baseUrl = "https://gateway.test/v1",
+            apiKey = "key",
+            models = listOf(
+                com.joker.defthand.feature.ai.api.model.agent.ProviderModel(modelKey = "m1", modelId = "model-a", displayName = "Model A", contextWindow = 100000, maxOutputTokens = 8000),
+                com.joker.defthand.feature.ai.api.model.agent.ProviderModel(modelKey = "m2", modelId = "model-b", displayName = "Model B"),
+            ),
+            selectedModelKey = "m1",
+            model = "model-a",
+        )
+        val draft = ProviderConfigDraft.fromConfig(base).copy(
+            model = "claude-x",
+            modelKey = "",
+            contextWindow = "200000",
+            maxOutputTokens = "16000",
+            supportsVision = false,
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+            modelProtocolOverride = ApiProtocol.ANTHROPIC_MESSAGES.wireId,
+            modelBaseUrlOverride = "https://gateway.test/anthropic",
+        )
+        val parsed = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(base))
+        val config = parsed.config
+        assertEquals("model-b", config.models.last().modelId)
+        assertEquals("claude-x", config.model)
+        assertEquals(2, config.models.size)
+        val active = assertNotNull(config.activeModel)
+        assertEquals("claude-x", active.modelId)
+        assertEquals(200000, active.contextWindowOverride)
+        assertEquals(16000, active.maxOutputTokensOverride)
+        assertFalse(active.supportsVision)
+        assertEquals(ApiProtocol.ANTHROPIC_MESSAGES.wireId, active.apiProtocolOverride)
+        assertEquals("https://gateway.test/anthropic", active.baseUrlOverride)
+        assertEquals(true, active.reasoningOverride)
+        val runtime = config.toModelConfig("default")
+        assertEquals(ProviderTypes.ANTHROPIC, runtime.providerType)
+        assertEquals("https://gateway.test/anthropic", runtime.baseUrl)
+        assertEquals(ReasoningEffort.HIGH, runtime.effectiveReasoningEffort)
+        assertEquals(200000, runtime.contextWindow)
+    }
+
+    /** 从配置还原当前模型覆写，保存时不再重复生成条目。 */
+    @Test
+    fun `已保存模型覆写还原为草稿并保持条目身份`() {
+        val model = com.joker.defthand.feature.ai.api.model.agent.ProviderModel(
+            modelKey = "m1",
+            modelId = "model-a",
+            displayName = "Model A",
+            contextWindow = 100000,
+            contextWindowOverride = 200000,
+            maxOutputTokensOverride = 16000,
+            reasoningOverride = true,
+            apiProtocolOverride = ApiProtocol.OPENAI_CHAT_COMPLETIONS.wireId,
+            baseUrlOverride = "https://gateway.test/v1",
+            attachment = false,
+            inputModalities = listOf(com.joker.defthand.feature.ai.api.model.agent.ModelModalities.TEXT),
+        )
+        val config = AiProviderConfig(
+            configId = "cfg",
+            providerId = "custom-gateway",
+            providerName = "Gateway",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.CUSTOM,
+            baseUrl = "https://gateway.test/v1",
+            apiKey = "key",
+            model = "model-a",
+            models = listOf(model),
+            selectedModelKey = "m1",
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.LOW,
+        )
+        val draft = ProviderConfigDraft.fromConfig(config)
+        assertEquals("m1", draft.modelKey)
+        assertEquals("model-a", draft.model)
+        assertEquals("200000", draft.contextWindow)
+        assertEquals("16000", draft.maxOutputTokens)
+        assertFalse(draft.supportsVision)
+        assertEquals(ApiProtocol.OPENAI_CHAT_COMPLETIONS.wireId, draft.modelProtocolOverride)
+        assertEquals("https://gateway.test/v1", draft.modelBaseUrlOverride)
+        val parsed = assertIs<ProviderConfigParseResult.Success>(draft.copy(modelBaseUrlOverride = "").toConfig(config))
+        assertEquals(1, parsed.config.models.size)
+        assertEquals("m1", parsed.config.models.single().modelKey)
+        assertNull(parsed.config.models.single().baseUrlOverride)
+    }
+
+    /** 模型级地址必须为合法 HTTP(S) 地址，数字覆写必须为正整数。 */
+    @Test
+    fun `模型覆写校验非法输入`() {
+        val base = AiProviderConfig(
+            providerId = "custom-gateway",
+            providerName = "Gateway",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.CUSTOM,
+            baseUrl = "https://gateway.test/v1",
+            apiKey = "key",
+            model = "model-a",
+        )
+        val draft = ProviderConfigDraft.fromConfig(base)
+        assertEquals(ProviderConfigIssue.MODEL_BASE_URL_INVALID, assertIs<ProviderConfigParseResult.Failure>(draft.copy(modelBaseUrlOverride = "ftp://bad").toConfig(base)).issue)
+        assertEquals(ProviderConfigIssue.CONTEXT_WINDOW_INVALID, assertIs<ProviderConfigParseResult.Failure>(draft.copy(contextWindow = "abc").toConfig(base)).issue)
+        assertEquals(ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID, assertIs<ProviderConfigParseResult.Failure>(draft.copy(maxOutputTokens = "0").toConfig(base)).issue)
+        assertEquals(ProviderConfigIssue.MODEL_MISSING, assertIs<ProviderConfigParseResult.Failure>(draft.copy(model = "").toConfig(base)).issue)
+    }
+
+    /** 非订阅连接强制思考时仍沿用所选强度，订阅连接不开放模型级协议覆写。 */
+    @Test
+    fun `模型级覆写遵循连接能力与所选强度`() {
+        val custom = ProviderConfigDraft(
+            providerId = "custom-gateway",
+            providerName = "Gateway",
+            protocol = ApiProtocol.OPENAI_RESPONSES,
+            baseUrl = "https://gateway.test/v1",
+            apiKey = "key",
+            model = "claude-x",
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+            modelProtocolOverride = ApiProtocol.ANTHROPIC_MESSAGES.wireId,
+            modelBaseUrlOverride = "https://gateway.test/anthropic",
+        )
+        assertTrue(custom.supportsModelProtocolOverride)
+        val config = assertIs<ProviderConfigParseResult.Success>(custom.toConfig(AiProviderConfig())).config
+        assertEquals(ReasoningEffort.HIGH, config.toModelConfig("").effectiveReasoningEffort)
+        assertTrue(config.models.single().supportsProtocolOverride.not() || config.supportsModelProtocolOverride)
+        val oauth = custom.withAuthMode(ProviderAuthModes.OPENAI_CHATGPT, custom)
+        assertFalse(oauth.supportsModelProtocolOverride)
+        assertEquals("", oauth.modelProtocolOverride)
+        val oauthConfig = assertIs<ProviderConfigParseResult.Success>(oauth.toConfig(AiProviderConfig(), requireModel = false)).config
+        assertNull(oauthConfig.models.singleOrNull()?.apiProtocolOverride)
+        assertNull(oauthConfig.models.singleOrNull()?.baseUrlOverride)
+    }
+
+    /** 新建内置连接保存时保留服务商来源，供运行时按品牌解析请求字段。 */
+    @Test
+    fun `新建内置连接保存保留来源与思考强度`() {
+        val draft = ProviderConfigDraft(
+            providerId = BuiltinProviders.XAI_ID,
+            providerName = "xAI",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.XAI,
+            protocol = ApiProtocol.OPENAI_RESPONSES,
+            baseUrl = "https://api.x.ai/v1",
+            apiKey = "key",
+            model = "grok-4",
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+        )
+        val config = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig())).config
+        assertEquals(ProviderSourceTypes.XAI, config.providerSourceType)
+        assertEquals("grok-4", config.model)
+        assertEquals("grok-4", config.models.single().modelId)
+        assertEquals(true, config.models.single().reasoningOverride)
+        assertEquals(ReasoningEffort.HIGH, config.toModelConfig("").effectiveReasoningEffort)
+        assertTrue(config.models.single().modelKey.isNotBlank())
+    }
+
+    /** 已保存内置连接保留了创建时选择的非专属协议时，候选仍包含当前协议。 */
+    @Test
+    fun `已保存内置连接保留当前协议候选`() {
+        val saved = ProviderConfigDraft(
+            configId = "saved",
+            providerId = BuiltinProviders.KIMI_ID,
+            protocol = ApiProtocol.GEMINI_INTERACTIONS,
+        )
+        assertEquals(listOf(ApiProtocol.GEMINI_INTERACTIONS) + ApiProtocol.UNIVERSAL, saved.allowedProtocols)
+    }
+
 }
