@@ -24,9 +24,9 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.core.resource.R as CoreRes
 import androidx.compose.foundation.layout.Arrangement
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 播报服务商模型选择行。
@@ -243,7 +243,11 @@ internal fun AiSpeechSynthesisConnectionSection(
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
                 )
-                AiSpeechDoubaoAuthFields(settings, onUpdateSettings)
+                AiSpeechDoubaoAuthFields(
+                    settings = settings,
+                    direction = AiSpeechEditDirection.SYNTHESIS,
+                    onUpdateSettings = onUpdateSettings,
+                )
             }
             AiTtsProvider.GEMINI -> {
                 AiSpeechBaseUrlField(

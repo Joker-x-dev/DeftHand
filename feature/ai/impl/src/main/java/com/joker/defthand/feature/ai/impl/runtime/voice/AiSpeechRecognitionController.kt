@@ -125,7 +125,6 @@ internal class AiSpeechRecognitionController @Inject constructor(
      * 普通识别使用已保存的设置与凭据；设置页的识别测试使用页面草稿，不写入已保存状态。
      */
     private data class SessionInput(
-        val stored: AiSpeechSettings,
         val settings: AiSpeechSettings,
         val credentials: AiSpeechCredentials,
     )
@@ -160,7 +159,7 @@ internal class AiSpeechRecognitionController @Inject constructor(
             if (job?.isActive == true) return false
             val stored = settingsState.settings.value
             if (!stored.recognitionEnabled) return false
-            return startLocked(SessionInput(stored, stored, credentialsState.credentials.value), owner)
+            return startLocked(SessionInput(stored, credentialsState.credentials.value), owner)
         } finally {
             startLock.unlock()
         }
@@ -181,8 +180,10 @@ internal class AiSpeechRecognitionController @Inject constructor(
         if (!startLock.tryLock()) return false
         try {
             if (job?.isActive == true) return false
-            val stored = settingsState.settings.value
-            return startLocked(SessionInput(stored, settings.copy(recognitionEnabled = true), credentials), AiSpeechOwner.SPEECH_TEST)
+            return startLocked(
+                SessionInput(settings.copy(recognitionEnabled = true), credentials),
+                AiSpeechOwner.SPEECH_TEST,
+            )
         } finally {
             startLock.unlock()
         }
@@ -217,7 +218,7 @@ internal class AiSpeechRecognitionController @Inject constructor(
         level = 0f
         endpointTriggered.set(false)
         _state.value = AiRecognitionState.Preparing(provider)
-        val session = SessionInput(input.stored, effectiveSettings, effectiveCredentials)
+        val session = SessionInput(effectiveSettings, effectiveCredentials)
         job = scope.launch { runSession(session, provider, signal, owner) }
         return true
     }
@@ -370,7 +371,7 @@ internal class AiSpeechRecognitionController @Inject constructor(
                 val wav = collectSpeechWav(capture.frames)
                 progress = AiQwenFileAsrClient.PROGRESS_UPLOADING
                 _state.value = AiRecognitionState.Listening(provider, partial, level)
-                qwenFile.recognize(input.stored, input.credentials, wav) { phase ->
+                qwenFile.recognize(settings, input.credentials, wav) { phase ->
                     progress = phase
                     onPartial(progress)
                 }

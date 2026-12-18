@@ -33,6 +33,8 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechRegion
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
+import com.joker.defthand.feature.ai.impl.state.withDoubaoAuth
 
 /**
  * 语音识别设置分区。
@@ -316,7 +318,11 @@ private fun AiSpeechAsrConnectionSection(
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
             )
-            AiSpeechDoubaoAuthFields(settings.asrLegacyView(), onUpdateSettings)
+            AiSpeechDoubaoAuthFields(
+                settings = settings,
+                direction = AiSpeechEditDirection.RECOGNITION,
+                onUpdateSettings = onUpdateSettings,
+            )
         }
         AiAsrProvider.MIMO -> {
             AiSpeechBaseUrlField(
@@ -374,14 +380,6 @@ private fun AiSpeechAsrConnectionSection(
         AiAsrProvider.SYSTEM -> Unit
     }
 }
-
-/**
- * 把识别专用豆包配置映射为设置视图，供旧版鉴权字段组件复用同一份设置。
- *
- * @return 仅替换豆包配置的设置副本
- * @author Joker.X
- */
-private fun AiSpeechSettings.asrLegacyView(): AiSpeechSettings = copy(doubao = doubaoAsr)
 
 /**
  * 识别偏好：停顿自动发送、静音时长与智能纠错。
@@ -483,30 +481,41 @@ internal fun AiSpeechRegionPreference(region: AiSpeechRegion, onRegionChange: (A
  * 豆包旧版鉴权字段。
  *
  * 开关作为设置行收在页面卡片内，AppId 输入使用自带底色的输入卡片，旧版鉴权开启后才展示 AppId。
+ * 字段读写跟随 [direction] 对应的豆包配置，识别与播报的旧版鉴权互不影响。
  *
- * @param settings 语音设置
+ * @param settings 语音设置草稿
+ * @param direction 当前设置页的编辑方向
  * @param onUpdateSettings 设置变化回调
  * @author Joker.X
  */
 @Composable
 internal fun AiSpeechDoubaoAuthFields(
     settings: AiSpeechSettings,
+    direction: AiSpeechEditDirection,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
 ) {
+    val config = when (direction) {
+        AiSpeechEditDirection.SYNTHESIS -> settings.doubao
+        AiSpeechEditDirection.RECOGNITION -> settings.doubaoAsr
+    }
     AppCard {
         AppSwitchPreference(
             title = stringResource(AiImplRes.string.ai_speech_legacy_auth),
             startAction = { AppPreferenceIcon(AiImplRes.string.ai_speech_legacy_auth.let { AiImplRes.drawable.ic_tabler_key }) },
             summary = stringResource(AiImplRes.string.ai_speech_legacy_auth_summary),
-            checked = settings.doubao.legacyAuth,
-            onCheckedChange = { enabled -> onUpdateSettings { it.copy(doubao = it.doubao.copy(legacyAuth = enabled)) } },
+            checked = config.legacyAuth,
+            onCheckedChange = { enabled ->
+                onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(legacyAuth = enabled) } }
+            },
         )
     }
     // 旧版鉴权开启后才需要 AppId，统一展开分组承担出现与收起动画。
-    AppExpandableGroupContent(expanded = settings.doubao.legacyAuth) {
+    AppExpandableGroupContent(expanded = config.legacyAuth) {
         AiSpeechInputField(
-            value = settings.doubao.appId,
-            onValueChange = { value -> onUpdateSettings { it.copy(doubao = it.doubao.copy(appId = value)) } },
+            value = config.appId,
+            onValueChange = { value ->
+                onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(appId = value) } }
+            },
             labelRes = AiImplRes.string.ai_speech_app_id,
         )
     }
@@ -635,6 +644,36 @@ private fun AiSpeechOpenAiRecognitionPreview() {
     }
 }
 
+/**
+ * 豆包旧版鉴权识别分区浅色/深色预览。
+ *
+ * 覆盖识别方向开启旧版鉴权并填写 AppId 的完整字段。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun AiSpeechDoubaoRecognitionPreview() {
+    AppTheme {
+        MiuixPageLazyColumn {
+            item {
+                SectionHeading(
+                    titleResId = AiImplRes.string.ai_speech_section_recognition,
+                    topSpacing = 0.dp,
+                )
+            }
+            item {
+                AiSpeechRecognitionSection(
+                    settings = PreviewSpeechDoubaoLegacySettings,
+                    credentials = PreviewSpeechCredentials,
+                    onUpdateSettings = {},
+                    onUpdateCredential = { _, _ -> },
+                )
+            }
+        }
+    }
+}
+
 /** 预览用密钥。 */
 private const val PreviewSpeechSecret = "sk-preview-key"
 
@@ -658,5 +697,19 @@ private val PreviewSpeechOpenAiSettings = AiSpeechSettings(
     openaiAsr = com.joker.defthand.feature.ai.api.datastore.AiOpenAiAsrConfig(language = "zh"),
 )
 
+/** 豆包识别旧版鉴权预览数据。 */
+private val PreviewSpeechDoubaoLegacySettings = AiSpeechSettings(
+    recognitionEnabled = true,
+    asrProvider = AiAsrProvider.DOUBAO,
+    doubaoAsr = AiDoubaoSpeechConfig(
+        legacyAuth = true,
+        appId = "preview-app-id",
+        resourceId = "volc.bigasr.auc_turbo",
+    ),
+)
+
 /** 识别凭据预览数据。 */
-private val PreviewSpeechCredentials = AiSpeechCredentials(qwenAsr = PreviewSpeechSecret)
+private val PreviewSpeechCredentials = AiSpeechCredentials(
+    qwenAsr = PreviewSpeechSecret,
+    doubaoAsr = PreviewSpeechSecret,
+)
