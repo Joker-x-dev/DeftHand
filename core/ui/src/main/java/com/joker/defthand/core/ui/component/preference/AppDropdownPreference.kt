@@ -41,6 +41,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param modifier 修饰符
  * @param summary 设置项摘要，为空时不展示
  * @param itemIcons 菜单项行首图标资源，逐项对齐 [items]；某一项为 null 时该项不展示图标
+ * @param itemSummaries 菜单项摘要文本，与 [items] 逐项对应；为空或某项为 null 时该项不展示摘要
  * @param startAction 行首内容，通常为图标
  * @param bottomAction 行底部追加内容
  * @param insideMargin 行内边距，默认 [AppBasicComponentDefaults.InsideMargin]
@@ -60,6 +61,7 @@ fun AppDropdownPreference(
     modifier: Modifier = Modifier,
     summary: String? = null,
     itemIcons: List<Int?> = emptyList(),
+    itemSummaries: List<String?> = emptyList(),
     startAction: @Composable (() -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = AppBasicComponentDefaults.InsideMargin,
@@ -72,11 +74,12 @@ fun AppDropdownPreference(
 ) {
     // 菜单行标题色随主题变化，图标着色与之同源，主题切换时重建菜单项。
     val iconTint = DropdownDefaults.dropdownColors().contentColor
-    val entry = remember(items, itemIcons, selectedIndex, onSelectedIndexChange, iconTint) {
+    val entry = remember(items, itemIcons, itemSummaries, selectedIndex, onSelectedIndexChange, iconTint) {
         DropdownEntry(
             items.mapIndexed { index, item ->
                 DropdownItem(
                     text = item,
+                    summary = itemSummaries.getOrNull(index)?.takeIf { it.isNotBlank() },
                     selected = index == selectedIndex,
                     onClick = { onSelectedIndexChange?.invoke(index) },
                     icon = itemIcons.getOrNull(index)?.let { iconRes ->

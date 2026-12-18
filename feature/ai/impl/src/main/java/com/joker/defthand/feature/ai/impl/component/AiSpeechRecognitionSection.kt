@@ -208,15 +208,17 @@ private fun AiSpeechAsrModelRow(
         AiAsrProvider.OPENAI_COMPATIBLE -> settings.openaiAsr.model
         AiAsrProvider.SYSTEM, AiAsrProvider.DEEPSEEK -> ""
     }
-    val items = presets.map { preset ->
-        preset.summary?.let { preset.name + " · " + it } ?: preset.name
-    } + stringResource(AiImplRes.string.ai_speech_model_custom)
+    val items = presets.map { preset -> preset.name } +
+        stringResource(AiImplRes.string.ai_speech_model_custom)
+    val itemSummaries = presets.map { preset -> preset.summary } +
+        stringResource(AiImplRes.string.ai_speech_model_custom_summary)
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
         AppCard {
             AiSpeechDropdown(
                 titleRes = AiImplRes.string.ai_speech_model,
                 iconRes = CoreRes.drawable.ic_tabler_brain,
                 items = items,
+                itemSummaries = itemSummaries,
                 selectedIndex = if (custom) presets.size else presetIndex,
                 summary = if (custom) {
                     stringResource(AiImplRes.string.ai_speech_model_custom_summary)

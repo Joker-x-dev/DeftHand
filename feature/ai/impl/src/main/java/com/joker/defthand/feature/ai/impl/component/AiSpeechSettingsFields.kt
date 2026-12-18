@@ -169,6 +169,7 @@ internal fun AiSpeechNote(text: String) {
  *
  * @param titleRes 标题资源
  * @param items 选项文案
+ * @param itemSummaries 选项摘要文案，与 [items] 逐项对应；为空或某项为 null 时该项不展示摘要
  * @param selectedIndex 选中下标
  * @param onSelectedIndexChange 选中变化回调
  * @param enabled 是否可操作
@@ -185,10 +186,12 @@ internal fun AiSpeechDropdown(
     enabled: Boolean = true,
     summary: String? = null,
     iconRes: Int? = null,
+    itemSummaries: List<String?> = emptyList(),
 ) {
     AppDropdownPreference(
         items = items,
         selectedIndex = selectedIndex.coerceAtLeast(0),
+        itemSummaries = itemSummaries,
         title = stringResource(titleRes),
         summary = summary,
         startAction = iconRes?.let { res -> { AppPreferenceIcon(res) } },

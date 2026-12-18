@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 语音设置状态持有者。
@@ -85,4 +87,25 @@ class AiSpeechSettingsState @Inject constructor(
             _settings.value = normalized
         }
     }
+
+    /**
+     * 在当前已保存设置上原子应用变换并持久化。
+     *
+     * 变换与写入由同一互斥锁保护，并基于锁内读取的最新已保存值计算，
+     * 使并发保存只覆盖各自负责的字段。
+     *
+     * @param transform 基于最新已保存设置生成完整设置的变换
+     * @return 持久化结果
+     * @author Joker.X
+     */
+    suspend fun updateAndSave(transform: (AiSpeechSettings) -> AiSpeechSettings): Result<Unit> =
+        saveMutex.withLock {
+            val normalized = transform(_settings.value).normalized()
+            speechSettingsRepository.saveSettings(normalized).onSuccess {
+                _settings.value = normalized
+            }
+        }
+
+    /** 合并与写入互斥锁，保证变换读取到最新已保存设置。 */
+    private val saveMutex = Mutex()
 }

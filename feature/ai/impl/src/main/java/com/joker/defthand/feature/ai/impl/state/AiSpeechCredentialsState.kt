@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 语音凭据状态持有者。
@@ -93,9 +95,30 @@ class AiSpeechCredentialsState @Inject constructor(
             _credentials.value = credentials
         }
 
+    /**
+     * 在当前已保存凭据上原子应用变换并持久化。
+     *
+     * 变换与写入由同一互斥锁保护，并基于锁内读取的最新已保存值计算，
+     * 使并发保存只覆盖各自负责的字段。
+     *
+     * @param transform 基于最新已保存凭据生成完整凭据的变换
+     * @return 持久化结果
+     * @author Joker.X
+     */
+    suspend fun updateAndSave(transform: (AiSpeechCredentials) -> AiSpeechCredentials): Result<Unit> =
+        saveMutex.withLock {
+            val merged = transform(_credentials.value)
+            credentialsRepository.saveCredentials(merged).onSuccess {
+                _credentials.value = merged
+            }
+        }
+
     /** 持久化当前凭据。 */
     private fun persist() {
         val latest = _credentials.value
         applicationScope.launch { credentialsRepository.saveCredentials(latest) }
     }
+
+    /** 合并与写入互斥锁，保证变换读取到最新已保存凭据。 */
+    private val saveMutex = Mutex()
 }

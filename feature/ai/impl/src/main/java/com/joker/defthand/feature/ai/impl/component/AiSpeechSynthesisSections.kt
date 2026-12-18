@@ -61,10 +61,10 @@ internal fun AiSpeechTtsModelRow(
         AiTtsProvider.OPENAI_COMPATIBLE -> settings.openaiTts.model
         AiTtsProvider.NONE, AiTtsProvider.SYSTEM, AiTtsProvider.DEEPSEEK -> ""
     }
-    val items = presets.map { preset ->
-        val caption = preset.summary?.let { preset.name + " · " + it } ?: preset.name
-        if (preset.id == caption) preset.name else caption
-    } + stringResource(AiImplRes.string.ai_speech_model_custom)
+    val items = presets.map { preset -> preset.name } +
+        stringResource(AiImplRes.string.ai_speech_model_custom)
+    val itemSummaries = presets.map { preset -> preset.summary } +
+        stringResource(AiImplRes.string.ai_speech_model_custom_summary)
     val customLabel = stringResource(AiImplRes.string.ai_speech_model_custom)
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
         AppCard {
@@ -72,11 +72,12 @@ internal fun AiSpeechTtsModelRow(
                 titleRes = AiImplRes.string.ai_speech_model,
                 iconRes = CoreRes.drawable.ic_tabler_brain,
                 items = items,
+                itemSummaries = itemSummaries,
                 selectedIndex = if (custom) presets.size else presetIndex,
                 summary = if (custom) {
-                    stringResource(AiImplRes.string.ai_speech_model_custom)
+                    stringResource(AiImplRes.string.ai_speech_model_custom_summary)
                 } else {
-                    presets.getOrNull(presetIndex)?.name ?: resolved.modelId
+                    presets.getOrNull(presetIndex)?.summary ?: resolved.modelId
                 },
                 onSelectedIndexChange = { index ->
                     val preset = presets.getOrNull(index)

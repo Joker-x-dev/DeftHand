@@ -123,9 +123,7 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
         }
         _saving.value = true
         viewModelScope.launch {
-            val settingsResult = speechSettingsState.save(
-                speechSettingsState.settings.value.copy(oss = draftOss),
-            )
+            val settingsResult = speechSettingsState.updateAndSave { current -> current.copy(oss = draftOss) }
             if (settingsResult.isFailure) {
                 _saveFailure.value = AiSpeechFailure(
                     code = com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode.CONFIGURATION,
@@ -134,11 +132,12 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
                 _saving.value = false
                 return@launch
             }
-            val savedCredentials = credentialsState.credentials.value.copy(
-                ossAccessKeyId = draftCredentials.ossAccessKeyId,
-                ossAccessKeySecret = draftCredentials.ossAccessKeySecret,
-            )
-            credentialsState.save(savedCredentials).onFailure { error ->
+            credentialsState.updateAndSave { current ->
+                current.copy(
+                    ossAccessKeyId = draftCredentials.ossAccessKeyId,
+                    ossAccessKeySecret = draftCredentials.ossAccessKeySecret,
+                )
+            }.onFailure { error ->
                 _saveFailure.value = AiSpeechFailure(
                     code = com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode.CONFIGURATION,
                     detail = error.message ?: "save_failed",

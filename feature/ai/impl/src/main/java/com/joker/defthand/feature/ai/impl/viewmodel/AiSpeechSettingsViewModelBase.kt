@@ -22,7 +22,9 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.toSpeechFailure
 import com.joker.defthand.feature.ai.impl.runtime.voice.validateSpeechSettings
 import com.joker.defthand.feature.ai.impl.state.AiSpeechCredentialsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
+import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
+import com.joker.defthand.feature.ai.impl.state.persistSpeechDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -337,9 +339,13 @@ internal abstract class AiSpeechSettingsViewModelBase(
         _saving.value = true
         viewModelScope.launch {
             val result = persistDraft(draftSettings, draftCredentials)
-            result.onSuccess {
-                _savedSettings.value = draftSettings
-                _savedCredentials.value = draftCredentials
+            result.onSuccess { merged ->
+                // 保存期间未再编辑的字段直接采用实际写入值，另一方向的旧草稿同步为最新已保存值；
+                // 保存期间产生的新编辑保留为草稿并由未保存判定继续提示。
+                if (_settings.value == draftSettings) _settings.value = merged.first
+                if (_credentials.value == draftCredentials) _credentials.value = merged.second
+                _savedSettings.value = merged.first
+                _savedCredentials.value = merged.second
                 _saveOutcome.value = AiSpeechSaveOutcome.Saved(hasPendingChanges.value)
             }.onFailure { error ->
                 _saveOutcome.value = AiSpeechSaveOutcome.Failed(
@@ -358,19 +364,24 @@ internal abstract class AiSpeechSettingsViewModelBase(
     /**
      * 持久化页面草稿。
      *
+     * 只把当前方向的字段合并进最新已保存配置与凭据，另一方向的已保存值保持不变；
+     * 成功时返回实际写入的完整设置与凭据，供页面同步已保存基线。
+     *
      * @param draftSettings 页面设置草稿
      * @param draftCredentials 页面凭据草稿
-     * @return 写入结果
+     * @return 实际写入的完整设置与凭据
      * @author Joker.X
      */
     protected open suspend fun persistDraft(
         draftSettings: AiSpeechSettings,
         draftCredentials: AiSpeechCredentials,
-    ): Result<Unit> {
-        val savedSettings = speechSettingsState.save(draftSettings)
-        if (savedSettings.isFailure) return savedSettings
-        return credentialsState.save(draftCredentials)
-    }
+    ): Result<Pair<AiSpeechSettings, AiSpeechCredentials>> = persistSpeechDraft(
+        settingsState = speechSettingsState,
+        credentialsState = credentialsState,
+        direction = if (isSynthesisPage) AiSpeechEditDirection.SYNTHESIS else AiSpeechEditDirection.RECOGNITION,
+        draftSettings = draftSettings,
+        draftCredentials = draftCredentials,
+    )
 
     /**
      * 当前页面是否为播报方向。
