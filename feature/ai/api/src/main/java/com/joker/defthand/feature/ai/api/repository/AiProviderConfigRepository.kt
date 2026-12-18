@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.api.repository
 
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
+import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -112,4 +113,54 @@ interface AiProviderConfigRepository {
      * @author Joker.X
      */
     suspend fun reload(): Result<List<AiProviderConfig>>
+
+    /**
+     * 保存或更新单个模型条目。
+     *
+     * 按模型条目标识定位，不存在时追加；更新当前选中模型标识与旧版单模型字段，保证运行期一致。
+     *
+     * @param configId 供应商配置标识
+     * @param model 模型条目
+     * @param select 是否同时设为当前模型
+     * @return 保存结果
+     */
+    suspend fun saveModel(configId: String, model: ProviderModel, select: Boolean = false): Result<Unit>
+
+    /**
+     * 删除单个模型条目。
+     *
+     * @param configId 供应商配置标识
+     * @param modelKey 模型条目标识
+     * @return 删除结果
+     */
+    suspend fun deleteModel(configId: String, modelKey: String): Result<Unit>
+
+    /**
+     * 批量导入模型条目。
+     *
+     * @param configId 供应商配置标识
+     * @param models 待导入模型，已存在的同模型标识条目更新元数据并保留用户覆写
+     * @param selectFirst 是否将首个导入条目设为当前模型
+     * @return 新增与更新后的模型数量
+     */
+    suspend fun importModels(configId: String, models: List<ProviderModel>, selectFirst: Boolean = false): Result<Int>
+
+    /**
+     * 切换当前模型条目。
+     *
+     * @param configId 供应商配置标识
+     * @param modelKey 模型条目标识
+     * @return 切换结果
+     */
+    suspend fun selectModel(configId: String, modelKey: String): Result<Unit>
+
+    /**
+     * 切换模型启用状态。
+     *
+     * @param configId 供应商配置标识
+     * @param modelKey 模型条目标识
+     * @param enabled 是否启用
+     * @return 更新结果
+     */
+    suspend fun setModelEnabled(configId: String, modelKey: String, enabled: Boolean): Result<Unit>
 }

@@ -6,6 +6,9 @@ import com.joker.defthand.feature.ai.api.datastore.AiProviderConfigStoreDataSour
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfigEntries
 import com.joker.defthand.feature.ai.api.model.agent.BuiltinProviders
+import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
+import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
+import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceRegistry
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +40,7 @@ import kotlinx.coroutines.sync.withLock
 @Singleton
 class AiProviderConfigRepositoryImpl @Inject constructor(
     private val aiProviderConfigStoreDataSource: AiProviderConfigStoreDataSource,
+    private val modelCatalog: ProviderModelCatalog,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : AiProviderConfigRepository {
 
@@ -99,14 +103,15 @@ class AiProviderConfigRepositoryImpl @Inject constructor(
         val target = normalized.copy(
             configId = normalized.configId.ifEmpty { UUID.randomUUID().toString() },
         )
+        val seeded = seedModelCatalogIfEmpty(target)
         mutate { entries ->
             val remaining = entries.configs.filterNot { item -> item.configId == target.configId }
             AiProviderConfigEntries(
-                configs = remaining + target,
+                configs = remaining + seeded,
                 // 停用的新配置不接管当前选中项，避免对话页突然失去可用配置。
                 selectedConfigId = if (target.enabled) target.configId else entries.selectedConfigId,
             )
-        }.map { target }
+        }.map { seeded }
     }
 
     override suspend fun updateConfig(config: AiProviderConfig): Result<Unit> = mutex.withLock {
@@ -117,7 +122,7 @@ class AiProviderConfigRepositoryImpl @Inject constructor(
             // 标识已存在时原位替换，标识缺失时按新增处理，均保持当前选中项不变。
             val updated = if (exists) {
                 entries.configs.map { item ->
-                    if (item.configId == normalized.configId) normalized else item
+                    if (item.configId == normalized.configId) seedModelCatalogIfEmpty(normalized) else item
                 }
             } else {
                 entries.configs + normalized
@@ -157,6 +162,136 @@ class AiProviderConfigRepositoryImpl @Inject constructor(
         }.map { }
     }
 
+    /**
+     * 为首次出现的连接补齐官方目录模型。
+     *
+     * 只对内置或官方域名识别的服务商生效，且仅补齐启用的目录项；已有模型条目的连接保持原样。
+     *
+     * @param config 待保存配置
+     * @return 带初始模型目录的配置
+     */
+    private fun seedModelCatalogIfEmpty(config: AiProviderConfig): AiProviderConfig {
+        if (config.models.isNotEmpty() || config.model.isNotBlank()) return config
+        if (ProviderAuthModes.isOAuth(config.authMode)) return config
+        val candidates = modelCatalog.modelsForProvider(config).filter { it.enabled }
+        if (candidates.isEmpty()) return config
+        return config.copy(models = candidates, selectedModelKey = candidates.first().modelKey)
+    }
+
+    override suspend fun saveModel(configId: String, model: ProviderModel, select: Boolean): Result<Unit> = mutex.withLock {
+        mutate { entries ->
+            entries.copy(configs = entries.configs.map { config ->
+                if (config.configId != configId) return@map config
+                val normalized = model.normalized().let { item ->
+                    if (item.modelKey.isEmpty()) item.copy(modelKey = "model-" + java.util.UUID.randomUUID()) else item
+                }
+                if (normalized.modelId.isEmpty()) return@map config
+                val exists = config.models.any { it.modelKey == normalized.modelKey }
+                val models = if (exists) {
+                    config.models.map { if (it.modelKey == normalized.modelKey) normalized else it }
+                } else {
+                    config.models + normalized.copy(sortOrder = (config.models.maxOfOrNull { it.sortOrder } ?: -1) + 1)
+                }
+                val activeKey = when {
+                    select -> normalized.modelKey
+                    config.selectedModelKey.isEmpty() -> normalized.modelKey
+                    else -> config.selectedModelKey
+                }
+                val active = models.firstOrNull { it.modelKey == activeKey } ?: config.activeModel
+                config.copy(models = models, selectedModelKey = active?.modelKey.orEmpty(), model = active?.modelId.orEmpty())
+            })
+        }.map { }
+    }
+
+    override suspend fun deleteModel(configId: String, modelKey: String): Result<Unit> = mutex.withLock {
+        mutate { entries ->
+            entries.copy(configs = entries.configs.map { config ->
+                if (config.configId != configId) return@map config
+                val remaining = config.models.filterNot { it.modelKey == modelKey }
+                val selected = config.selectedModelKey.takeIf { key -> remaining.any { it.modelKey == key } }
+                    ?: remaining.firstOrNull { it.enabled }?.modelKey
+                    ?: remaining.firstOrNull()?.modelKey.orEmpty()
+                val active = remaining.firstOrNull { it.modelKey == selected }
+                config.copy(models = remaining, selectedModelKey = selected, model = active?.modelId.orEmpty())
+            })
+        }.map { }
+    }
+
+    override suspend fun importModels(configId: String, models: List<ProviderModel>, selectFirst: Boolean): Result<Int> = mutex.withLock {
+        var imported = 0
+        mutate { entries ->
+            entries.copy(configs = entries.configs.map { config ->
+                if (config.configId != configId) return@map config
+                val merged = config.models.toMutableList()
+                models.forEach { incoming ->
+                    val normalized = incoming.normalized()
+                    if (normalized.modelId.isEmpty()) return@forEach
+                    val index = merged.indexOfFirst { it.modelId.equals(normalized.modelId, ignoreCase = true) }
+                    if (index >= 0) {
+                        // 已存在的同模型标识条目更新元数据并保留用户覆写与身份。
+                        val stored = merged[index]
+                        merged[index] = normalized.copy(
+                            modelKey = stored.modelKey,
+                            enabled = stored.enabled,
+                            isBuiltIn = stored.isBuiltIn || normalized.isBuiltIn,
+                            contextWindowOverride = stored.contextWindowOverride ?: normalized.contextWindowOverride,
+                            maxOutputTokens = normalized.maxOutputTokens ?: stored.maxOutputTokens,
+                            maxOutputTokensOverride = stored.maxOutputTokensOverride,
+                            reasoningOverride = stored.reasoningOverride,
+                            reasoningCapabilitiesOverride = stored.reasoningCapabilitiesOverride,
+                            apiProtocolOverride = stored.apiProtocolOverride,
+                            baseUrlOverride = stored.baseUrlOverride,
+                            customHeaders = stored.customHeaders,
+                            customBody = stored.customBody,
+                            source = if (stored.source == "MANUAL") "MANUAL" else normalized.source,
+                            createdAt = stored.createdAt,
+                            sortOrder = stored.sortOrder,
+                        )
+                        imported += 1
+                    } else {
+                        val key = normalized.modelKey.ifEmpty { "model-" + java.util.UUID.randomUUID() }
+                        if (merged.none { it.modelKey == key }) {
+                            merged += normalized.copy(
+                                modelKey = key,
+                                sortOrder = (merged.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                                createdAt = System.currentTimeMillis(),
+                            )
+                            imported += 1
+                        }
+                    }
+                }
+                val firstEnable = merged.firstOrNull { it.enabled } ?: merged.firstOrNull()
+                val activeKey = if (selectFirst && firstEnable != null) firstEnable.modelKey else config.selectedModelKey
+                val active = merged.firstOrNull { it.modelKey == activeKey } ?: firstEnable
+                config.copy(models = merged, selectedModelKey = active?.modelKey.orEmpty(), model = active?.modelId.orEmpty())
+            })
+        }.map { imported }
+    }
+
+    override suspend fun selectModel(configId: String, modelKey: String): Result<Unit> = mutex.withLock {
+        mutate { entries ->
+            entries.copy(configs = entries.configs.map { config ->
+                if (config.configId != configId) return@map config
+                val target = config.models.firstOrNull { it.modelKey == modelKey } ?: return@map config
+                config.copy(selectedModelKey = target.modelKey, model = target.modelId)
+            })
+        }.map { }
+    }
+
+    override suspend fun setModelEnabled(configId: String, modelKey: String, enabled: Boolean): Result<Unit> = mutex.withLock {
+        mutate { entries ->
+            entries.copy(configs = entries.configs.map { config ->
+                if (config.configId != configId) return@map config
+                val models = config.models.map { if (it.modelKey == modelKey) it.copy(enabled = enabled) else it }
+                val activeKey = config.selectedModelKey.takeIf { key -> models.any { it.modelKey == key && it.enabled } }
+                    ?: models.firstOrNull { it.enabled }?.modelKey
+                    ?: config.selectedModelKey
+                val active = models.firstOrNull { it.modelKey == activeKey } ?: config.activeModel
+                config.copy(models = models, selectedModelKey = active?.modelKey.orEmpty(), model = active?.modelId.orEmpty())
+            })
+        }.map { }
+    }
+
     override suspend fun restoreDefault(): Result<Unit> = mutex.withLock {
         val result = aiProviderConfigStoreDataSource.clearEntries()
         result.onSuccess { _entries.value = AiProviderConfigEntries() }
@@ -167,7 +302,12 @@ class AiProviderConfigRepositoryImpl @Inject constructor(
     override suspend fun reload(): Result<List<AiProviderConfig>> = mutex.withLock {
         runCatching { aiProviderConfigStoreDataSource.readEntries() }
             .map { stored -> stored ?: AiProviderConfigEntries() }
-            .onSuccess { resolved -> _entries.value = resolved.normalized() }
+            .onSuccess { resolved ->
+                // 旧配置缺失模型目录或新增字段时由目录补齐，已有模型与用户覆写保持原样。
+                _entries.value = resolved.normalized().let { entries ->
+                    entries.copy(configs = entries.configs.map(::seedModelCatalogIfEmpty)).normalized()
+                }
+            }
             .onFailure { logFailure("读取", it) }
             .map { entries -> entries.configs }
     }
@@ -216,7 +356,7 @@ class AiProviderConfigRepositoryImpl @Inject constructor(
  * @author Joker.X
  */
 private fun AiProviderConfigEntries.runtimeConfig(): AiProviderConfig? =
-    selectedConfig?.takeIf { it.enabled } ?: configs.firstOrNull { it.enabled }
+    selectedConfig?.takeIf { it.hasSelectableModel } ?: configs.firstOrNull { it.hasSelectableModel }
 
 /**
  * 构造首次使用的默认配置。
@@ -226,16 +366,4 @@ private fun AiProviderConfigEntries.runtimeConfig(): AiProviderConfig? =
  * @return 默认供应商配置
  * @author Joker.X
  */
-private fun defaultConfig(): AiProviderConfig {
-    val provider = BuiltinProviders.PROVIDERS.firstOrNull() ?: return AiProviderConfig()
-    return AiProviderConfig(
-        providerId = provider.id,
-        providerName = provider.name,
-        providerType = provider.providerType,
-        providerSourceType = provider.providerSourceType,
-        baseUrl = provider.baseUrl,
-        authMode = provider.authMode,
-        openAiEndpointMode = provider.openAiEndpointMode,
-        systemPrompt = provider.defaultSystemPrompt,
-    )
-}
+private fun defaultConfig(): AiProviderConfig = BuiltinProviders.defaultConfig()

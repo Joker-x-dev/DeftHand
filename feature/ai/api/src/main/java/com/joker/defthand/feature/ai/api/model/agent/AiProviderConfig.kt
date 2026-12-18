@@ -34,6 +34,12 @@ import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
  * @param maxOutputTokens 单次回复的最大输出 Token，null 表示使用服务商默认值
  * @param enabled 是否启用该配置；停用后不参与对话页模型菜单与运行期配置选择
  * @param openAiEndpointMode OpenAI 兼容协议的端点形态，取值见 [OpenAiEndpointMode]
+ * @param geminiEndpointMode Gemini 协议族的端点形态，取值见 [GeminiEndpointMode]
+ * @param vertexProject Vertex AI 项目标识
+ * @param vertexLocation Vertex AI 地域，空字符串表示 global
+ * @param models 该供应商下的模型列表；旧版单模型字段迁移为首个模型条目后保留
+ * @param selectedModelKey 当前选中的模型条目标识，空字符串表示使用旧版单模型字段
+ * @param customBodyJson 自定义请求体 JSON 文本，与 customBody 双向兼容
  * @param anthropicVersion Anthropic 协议版本
  * @param thinkingEnabled 是否启用思考输出
  * @param reasoningEffort 思考强度；为空时按 [thinkingEnabled] 回落
@@ -65,6 +71,11 @@ data class AiProviderConfig(
     val supportsVision: Boolean = true,
     val maxOutputTokens: Int? = null,
     val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,
+    val geminiEndpointMode: String = GeminiEndpointMode.AI_STUDIO,
+    val vertexProject: String = "",
+    val vertexLocation: String = "global",
+    val models: List<ProviderModel> = emptyList(),
+    val selectedModelKey: String = "",
     val anthropicVersion: String = ModelConfig.DEFAULT_ANTHROPIC_VERSION,
     val thinkingEnabled: Boolean = false,
     val reasoningEffort: ReasoningEffort? = null,
@@ -88,6 +99,154 @@ data class AiProviderConfig(
      */
     val effectiveReasoningEffort: ReasoningEffort
         get() = reasoningEffort ?: ReasoningEffort.fromLegacy(thinkingEnabled)
+
+    /** 实际生效的线协议。 */
+    val effectiveProtocol: ApiProtocol
+        get() {
+            ProviderConnectionProfile.forAuthMode(authMode)?.let { profile ->
+                return ApiProtocol.fromStorage(profile.providerType, openAiEndpointMode = profile.endpointMode)
+            }
+            return ApiProtocol.fromStorage(providerType, openAiEndpointMode, geminiEndpointMode)
+        }
+
+    /** 当前选中的模型条目。 */
+    val activeModel: ProviderModel?
+        get() = models.firstOrNull { it.modelKey == selectedModelKey } ?: models.firstOrNull()
+
+    /** 是否满足运行期选择：连接启用且存在启用模型或旧版单模型标识。 */
+    val hasSelectableModel: Boolean
+        get() = enabled && (models.any { it.enabled } || (models.isEmpty() && model.isNotBlank()))
+
+    /**
+     * 判断供应商是否支持单模型协议覆写。
+     *
+     * 订阅通道、内置 Gemini 连接与其协议族之外的连接固定使用连接协议；其余连接仅在其生效协议
+     * 属于通用可覆写协议时开放。
+     *
+     * @return 允许单模型覆写时为 true
+     */
+    val supportsModelProtocolOverride: Boolean
+        get() = ProviderConnectionProfile.forAuthMode(authMode) == null &&
+            (!isBuiltIn || providerId != BuiltinProviders.GEMINI_ID) &&
+            effectiveProtocol in ApiProtocol.MODEL_OVERRIDABLE
+
+    /** 是否内置服务商：取自内置目录稳定 ID。 */
+    val isBuiltIn: Boolean
+        get() = BuiltinProviders.providerById(providerId) != null
+
+    /**
+     * 解析指定模型实际生效的协议。
+     *
+     * @param providerModel 模型条目，null 表示旧版单模型字段
+     * @return 生效协议
+     */
+    fun effectiveProtocolFor(providerModel: ProviderModel?): ApiProtocol {
+        val base = effectiveProtocol
+        if (!supportsModelProtocolOverride) return base
+        // 可覆写协议集合与连接协议同属通用三协议时，直接使用通过白名单的覆写值。
+        return providerModel?.effectiveAppliedApiProtocolOverride ?: base
+    }
+
+    /**
+     * 解析指定模型的生效协议族。
+     *
+     * @param providerModel 模型条目
+     * @return 生效协议族
+     */
+    fun effectiveProviderTypeFor(providerModel: ProviderModel?): String =
+        if (providerModel != null && supportsModelProtocolOverride && providerModel.effectiveAppliedApiProtocolOverride != null) {
+            effectiveProtocolFor(providerModel).runtimeProviderType
+        } else providerType
+
+    /**
+     * 解析指定模型实际发送的接口地址。
+     *
+     * @param providerModel 模型条目，null 表示旧版单模型字段
+     * @return 生效接口地址
+     */
+    fun effectiveBaseUrlFor(providerModel: ProviderModel?): String {
+        ProviderConnectionProfile.forAuthMode(authMode)?.let { return it.baseUrl }
+        if (!supportsModelProtocolOverride) return baseUrl.trim()
+        return providerModel?.normalizedBaseUrlOverride ?: baseUrl.trim()
+    }
+
+    /**
+     * 解析指定模型实际生效的 OpenAI 端点形态。
+     *
+     * @param providerModel 模型条目
+     * @return OpenAI 端点形态
+     */
+    fun effectiveOpenAiEndpointModeFor(providerModel: ProviderModel?): String {
+        ProviderConnectionProfile.forAuthMode(authMode)?.let { return it.endpointMode }
+        if (supportsModelProtocolOverride) {
+            val override = providerModel?.effectiveAppliedApiProtocolOverride
+            if (override != null && override.isOpenAi) return override.openAiEndpointMode
+        }
+        return if (openAiEndpointMode == OpenAiEndpointMode.RESPONSES) OpenAiEndpointMode.RESPONSES else OpenAiEndpointMode.CHAT_COMPLETIONS
+    }
+
+    /**
+     * 解析指定模型实际生效的 Gemini 端点形态。
+     *
+     * @param providerModel 模型条目
+     * @return Gemini 端点形态
+     */
+    fun effectiveGeminiEndpointModeFor(providerModel: ProviderModel?): String {
+        if (supportsModelProtocolOverride) {
+            val override = providerModel?.effectiveAppliedApiProtocolOverride
+            if (override != null && override.isGemini) return override.geminiEndpointMode
+        }
+        return GeminiEndpointMode.normalize(geminiEndpointMode)
+    }
+
+    /**
+     * 将旧版单模型字段迁移为模型列表。
+     *
+     * 已有 models 时保留其内容；否则以 model/modelDisplayName 等字段生成稳定条目标识，
+     * 避免升级后已配置用户失去原有选择。
+     *
+     * @param fallbackKey 迁移条目标识
+     * @return 带模型列表的配置
+     */
+    fun withMigratedModels(fallbackKey: String = LEGACY_MODEL_KEY): AiProviderConfig {
+        if (models.isNotEmpty()) {
+            val resolvedKey = selectedModelKey.takeIf { id -> models.any { it.modelKey == id } }
+                ?: models.firstOrNull { it.enabled }?.modelKey
+                ?: models.first().modelKey
+            val target = models.firstOrNull { it.modelKey == resolvedKey } ?: models.first()
+            return copy(selectedModelKey = resolvedKey, model = target.modelId)
+        }
+        if (model.isBlank()) return this
+        val effort = effectiveReasoningEffort
+        val legacy = ProviderModel(
+            modelKey = fallbackKey,
+            modelId = model.trim(),
+            displayName = modelDisplayName.ifBlank { model.trim() },
+            enabled = enabled,
+            isBuiltIn = isBuiltIn,
+            sortOrder = 0,
+            contextWindow = contextWindow,
+            contextWindowOverride = contextWindow,
+            maxOutputTokens = maxOutputTokens,
+            maxOutputTokensOverride = maxOutputTokens,
+            inputModalities = if (supportsVision) listOf(ModelModalities.TEXT, ModelModalities.IMAGE) else listOf(ModelModalities.TEXT),
+            outputModalities = listOf(ModelModalities.TEXT),
+            attachment = supportsVision,
+            toolCall = null,
+            reasoning = null,
+            reasoningCapabilities = reasoningCapabilities,
+            reasoningOverride = null,
+            reasoningCapabilitiesOverride = reasoningCapabilities,
+            structuredOutput = null,
+            supportsTemperature = null,
+            apiProtocolOverride = null,
+            baseUrlOverride = null,
+            customHeaders = emptyList(),
+            customBody = emptyList(),
+            source = ModelSources.MANUAL,
+        )
+        return copy(models = listOf(legacy), selectedModelKey = fallbackKey)
+    }
 
     /**
      * 配置是否具备发起云端请求的必要字段。
@@ -115,11 +274,39 @@ data class AiProviderConfig(
         authMode = authMode.takeIf { it in AUTH_MODES } ?: ProviderAuthModes.API_KEY,
         openAiEndpointMode = openAiEndpointMode.takeIf { it in ENDPOINT_MODES }
             ?: OpenAiEndpointMode.CHAT_COMPLETIONS,
+        geminiEndpointMode = GeminiEndpointMode.normalize(geminiEndpointMode),
+        providerSourceType = providerSourceType.trim().lowercase().takeIf { it in SourceTypes.KNOWN } ?: providerSourceType.trim().lowercase(),
         contextWindow = contextWindow?.takeIf { it > 0 },
         maxOutputTokens = maxOutputTokens?.takeIf { it > 0 },
+        anthropicVersion = anthropicVersion.trim().ifBlank { ModelConfig.DEFAULT_ANTHROPIC_VERSION },
+        vertexProject = vertexProject.trim(),
+        vertexLocation = vertexLocation.trim().lowercase().ifBlank { "global" },
+        models = models.mapIndexedNotNull { index, item ->
+            val normalizedItem = item.normalized().let { model ->
+                if (model.modelKey.isEmpty()) model.copy(modelKey = "model-" + index + "-" + model.modelId) else model
+            }
+            normalizedItem.takeIf { it.modelId.isNotEmpty() }
+        }.distinctBy { it.modelKey },
     )
 
     companion object {
+
+        /** 旧版单模型字段迁移生成的条目标识。 */
+        const val LEGACY_MODEL_KEY = "legacy-default"
+
+        /** 已知来源类型集合。 */
+        object SourceTypes {
+            /** 全部已注册来源。 */
+            val KNOWN = setOf(
+                ProviderSourceTypes.CUSTOM, ProviderSourceTypes.OPENAI, ProviderSourceTypes.XAI,
+                ProviderSourceTypes.ANTHROPIC, ProviderSourceTypes.GEMINI, ProviderSourceTypes.BAILIAN,
+                ProviderSourceTypes.DEEPSEEK, ProviderSourceTypes.VOLCENGINE, ProviderSourceTypes.ZHIPU,
+                ProviderSourceTypes.HUNYUAN, ProviderSourceTypes.MOONSHOT, ProviderSourceTypes.MIMO,
+                ProviderSourceTypes.MINIMAX, ProviderSourceTypes.STEPFUN, ProviderSourceTypes.SILICONFLOW,
+                ProviderSourceTypes.OPENROUTER, ProviderSourceTypes.MISTRAL,
+            )
+        }
+
 
         /** 已注册的服务商协议类型。 */
         private val PROVIDER_TYPES = setOf(
