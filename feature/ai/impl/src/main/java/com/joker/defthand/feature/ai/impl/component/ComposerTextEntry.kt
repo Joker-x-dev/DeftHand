@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -78,6 +79,9 @@ internal fun ComposerTextEntry(
                         text = stringResource(AiRes.string.ai_composer_hint),
                         level = AppTextLevel.BODY,
                         color = AppColors.onSurfaceVariantSummary,
+                        // 收起态保持单行省略：窄屏下两侧槽位压缩文字宽度，占位符换行会撑高胶囊。
+                        maxLines = if (expanded) 6 else 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 innerTextField()

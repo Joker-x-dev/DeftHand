@@ -224,13 +224,16 @@ private fun ComposerToolRow(
     onModelMenuExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 工具行左侧依次放置加号与上下文入口：起始内边距同时让开两个 40dp 槽位及其间距，
+    // 避免窄屏下模型胶囊从上下文圆环下方起排而产生遮挡。
+    val toolRowLeadingInset = ComposerActionButtonSize * 2 + SpaceHorizontalSmall * 2
     AppRow(
         // 高度由所需值固定，超出工具行的部分交给外层裁剪，按钮在展开过程中不被压扁。
         modifier = modifier
             .fillMaxWidth()
             .requiredHeight(ComposerActionButtonSize)
             .padding(
-                start = ComposerActionButtonSize + SpaceHorizontalSmall,
+                start = toolRowLeadingInset,
                 end = ComposerActionButtonSize + SpaceHorizontalSmall,
             ),
         horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),

@@ -2,8 +2,11 @@ package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,12 +30,13 @@ import androidx.compose.ui.unit.DpSize
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
-import com.joker.defthand.core.designsystem.component.RoundedBox
+import com.joker.defthand.core.designsystem.component.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.component.SpaceHorizontalSmall as HS
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.RadiusLarge
 import com.joker.defthand.core.designsystem.theme.RadiusMedium
 import com.joker.defthand.core.designsystem.theme.RadiusSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
@@ -40,8 +44,8 @@ import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
@@ -49,7 +53,11 @@ import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.core.ui.component.button.AppTextButton
+import com.joker.defthand.core.ui.component.button.AppTextButtonTone
+import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.sheet.sheetBottomSpace
+import com.joker.defthand.core.ui.component.tag.AppTag
+import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
@@ -231,15 +239,15 @@ internal fun SubagentActivityCardContent(
         )
     }
     if (showContainer) {
-        RoundedBox(
+        // 时间线内的子智能体卡片与正文共用气泡水平边界，避免二次缩进挤压窄屏标题。
+        AppCard(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall),
-            cornerRadius = RadiusMedium,
-            padding = SpacePaddingMedium,
-            backgroundColor = AppColors.surfaceContainer,
+                .padding(vertical = SpaceVerticalXSmall),
+            cornerRadius = RadiusLarge,
+            insideMargin = PaddingValues(SpacePaddingMedium),
         ) {
-            AppColumn(fillMaxWidth = true) { cardContent() }
+            cardContent()
         }
     } else {
         AppColumn(modifier = modifier.fillMaxWidth()) { cardContent() }
@@ -267,6 +275,16 @@ private fun SubagentActivityCardBody(
     onOpen: () -> Unit,
     onStop: () -> Unit,
 ) {
+    val statusTone = when (snapshot.status) {
+        SubagentActivitySnapshot.STATUS_FAILED -> AppTagTone.DANGER
+        SubagentActivitySnapshot.STATUS_COMPLETED -> AppTagTone.SUCCESS
+        SubagentActivitySnapshot.STATUS_RUNNING -> AppTagTone.PRIMARY
+        else -> AppTagTone.NEUTRAL
+    }
+    // 失败状态采用实底错误色与前景反色，保证深浅主题下标签文字保持高对比度。
+    val failedStatus = snapshot.status == SubagentActivitySnapshot.STATUS_FAILED
+    val statusContainer = if (failedStatus) AppColors.error else null
+    val statusContent = if (failedStatus) AppColors.onError else null
     AppColumn {
         AppRow(
             modifier = Modifier
@@ -284,7 +302,7 @@ private fun SubagentActivityCardBody(
             AppColumn(modifier = Modifier.weight(1f), fillMaxWidth = false) {
                 AppText(
                     text = snapshot.description.ifBlank { snapshot.subagentId.ifBlank { stringResource(ImplRes.string.ai_subagent_title) } },
-                    level = AppTextLevel.CAPTION,
+                    level = AppTextLevel.SECONDARY,
                     color = AppColors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -304,13 +322,6 @@ private fun SubagentActivityCardBody(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (active) {
-                AppTextButton(
-                    text = stringResource(ImplRes.string.ai_subagent_action_stop),
-                    onClick = onStop,
-                    tone = com.joker.defthand.core.ui.component.button.AppTextButtonTone.BORDERLESS,
-                )
-            }
             CommonIcon(
                 painter = painterResource(CoreRes.drawable.ic_tabler_chevron_right),
                 contentDescription = stringResource(ImplRes.string.ai_subagent_view_details),
@@ -318,41 +329,60 @@ private fun SubagentActivityCardBody(
                 tint = AppColors.onSurfaceVariantSummary,
             )
         }
-        if (actionLine.isNotBlank() || snapshot.status != SubagentActivitySnapshot.STATUS_RUNNING) {
+        if (active) {
+            // 运行中状态与停止入口独占一行，当前动作另起一行占满宽度，窄屏下正文不再被按钮挤压。
             AppRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = SpaceHorizontalXLarge, top = SpaceVerticalXSmall),
+                    .padding(start = SpaceHorizontalXLarge, top = SpaceVerticalSmall),
+                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (snapshot.status == SubagentActivitySnapshot.STATUS_QUEUED) {
-                    AppText(
-                        text = stringResource(ImplRes.string.ai_subagent_status_queued),
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.onSurfaceVariantSummary,
-                    )
-                } else if (snapshot.status != SubagentActivitySnapshot.STATUS_RUNNING) {
-                    AppText(
-                        text = subagentStatusLabel(snapshot),
-                        level = AppTextLevel.LABEL,
-                        color = tint,
-                    )
-                }
+                AppTag(
+                    text = subagentStatusLabel(snapshot),
+                    containerColor = statusContainer,
+                    contentColor = statusContent,
+                    tone = statusTone,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                AppTextButton(
+                    text = stringResource(ImplRes.string.ai_subagent_action_stop),
+                    onClick = onStop,
+                    tone = AppTextButtonTone.BORDERLESS,
+                    modifier = Modifier.widthIn(min = SpaceHorizontalLarge),
+                )
+            }
+            if (actionLine.isNotBlank()) {
+                AppText(
+                    text = actionLine,
+                    level = AppTextLevel.CAPTION,
+                    color = if (detail != null) AppColors.error else AppColors.onSurfaceVariantSummary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = SpaceHorizontalXLarge, end = SpaceHorizontalSmall),
+                )
+            }
+        } else {
+            // 终态保留一行状态标签与结果摘要，降低长列表中已结束过程的视觉占比。
+            AppRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = SpaceHorizontalXLarge, top = SpaceVerticalSmall),
+                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppTag(
+                    text = subagentStatusLabel(snapshot),
+                    containerColor = statusContainer,
+                    contentColor = statusContent,
+                    tone = statusTone,
+                )
                 if (actionLine.isNotBlank()) {
-                    if (snapshot.status != SubagentActivitySnapshot.STATUS_RUNNING &&
-                        snapshot.status != SubagentActivitySnapshot.STATUS_QUEUED
-                    ) {
-                        AppText(
-                            text = " · ",
-                            level = AppTextLevel.LABEL,
-                            color = AppColors.onSurfaceVariantSummary,
-                        )
-                    }
                     AppText(
                         text = actionLine,
                         level = AppTextLevel.LABEL,
                         color = if (detail != null) AppColors.error else AppColors.onSurfaceVariantSummary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -386,67 +416,66 @@ internal fun SubagentActivityGroupCard(
     } else {
         stringResource(ImplRes.string.ai_subagent_group_completed, snapshots.size)
     }
-    RoundedBox(
+    AppCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall),
-        cornerRadius = RadiusMedium,
-        padding = SpacePaddingMedium,
-        backgroundColor = AppColors.surfaceContainer,
+            .padding(vertical = SpaceVerticalXSmall),
+        cornerRadius = RadiusLarge,
+        insideMargin = PaddingValues(SpacePaddingMedium),
     ) {
-        AppColumn(fillMaxWidth = true) {
-            AppRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { manualExpanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CommonIcon(
-                    painter = painterResource(ImplRes.drawable.ic_tabler_users),
-                    contentDescription = null,
-                    size = SizeIconCompact,
-                    tint = if (activeCount > 0) AppColors.primary else AppColors.onSurfaceVariantSummary,
-                )
-                HS()
-                AppText(
-                    text = title,
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (activeCount > 0) {
-                    AppText(
-                        text = stringResource(ImplRes.string.ai_subagent_group_active_count, activeCount),
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.primary,
-                    )
-                }
-                CommonIcon(
-                    painter = painterResource(CoreRes.drawable.ic_tabler_chevron_right),
-                    contentDescription = stringResource(
-                        if (expanded) {
-                            ImplRes.string.ai_chat_thinking_collapse
-                        } else {
-                            ImplRes.string.ai_chat_thinking_expand
-                        },
-                    ),
-                    size = SizeIconCompact,
-                    tint = AppColors.onSurfaceVariantSummary,
-                    modifier = Modifier
-                        .padding(start = SpaceVerticalXSmall)
-                        .rotate(if (expanded) 90f else 0f),
+        AppRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { manualExpanded = !expanded },
+            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CommonIcon(
+                painter = painterResource(ImplRes.drawable.ic_tabler_users),
+                contentDescription = null,
+                size = SizeIconCompact,
+                tint = if (activeCount > 0) AppColors.primary else AppColors.onSurfaceVariantSummary,
+            )
+            AppText(
+                text = title,
+                level = AppTextLevel.SECONDARY,
+                color = AppColors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (activeCount > 0) {
+                AppTag(
+                    text = stringResource(ImplRes.string.ai_subagent_group_active_count, activeCount),
+                    tone = AppTagTone.PRIMARY,
                 )
             }
-            if (expanded) {
-                AppColumn(modifier = Modifier.padding(top = SpaceVerticalSmall)) {
-                    snapshots.forEach { snapshot ->
-                        SubagentActivityCardContent(
-                            snapshot = snapshot,
-                            onOpen = { actions.onOpen(snapshot) },
-                            onStop = { actions.onStop(snapshot) },
-                            showContainer = false,
-                        )
-                    }
+            CommonIcon(
+                painter = painterResource(CoreRes.drawable.ic_tabler_chevron_right),
+                contentDescription = stringResource(
+                    if (expanded) {
+                        ImplRes.string.ai_chat_thinking_collapse
+                    } else {
+                        ImplRes.string.ai_chat_thinking_expand
+                    },
+                ),
+                size = SizeIconCompact,
+                tint = AppColors.onSurfaceVariantSummary,
+                modifier = Modifier.rotate(if (expanded) 90f else 0f),
+            )
+        }
+        if (expanded) {
+            AppColumn(
+                modifier = Modifier.padding(top = SpaceVerticalSmall),
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+            ) {
+                snapshots.forEach { snapshot ->
+                    SubagentActivityCardContent(
+                        snapshot = snapshot,
+                        onOpen = { actions.onOpen(snapshot) },
+                        onStop = { actions.onStop(snapshot) },
+                        showContainer = false,
+                    )
                 }
             }
         }
@@ -565,51 +594,54 @@ internal fun SubagentDetailsContent(
             ),
         verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
     ) {
-        AppRow(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            AppColumn(modifier = Modifier.weight(1f), fillMaxWidth = false) {
-                AppText(
-                    text = snapshot.description.ifBlank { snapshot.subagentId.ifBlank { stringResource(ImplRes.string.ai_subagent_title) } },
-                    level = AppTextLevel.SUBTITLE,
-                    color = AppColors.onSurface,
-                )
-                AppRow(verticalAlignment = Alignment.CenterVertically) {
-                    AppText(
-                        text = subagentModeLabel(snapshot),
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.onSurfaceVariantSummary,
-                    )
-                    AppText(
-                        text = " · " + snapshot.subagentId,
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.onSurfaceVariantSummary,
-                    )
-                    if (snapshot.model.isNotBlank()) {
-                        AppText(
-                            text = " · " + snapshot.model,
-                            level = AppTextLevel.LABEL,
-                            color = AppColors.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
             AppText(
-                text = if (stopRequested) {
-                    stringResource(ImplRes.string.ai_subagent_stop_requested)
-                } else {
-                    subagentStatusLabel(snapshot)
+                text = snapshot.description.ifBlank { snapshot.subagentId.ifBlank { stringResource(ImplRes.string.ai_subagent_title) } },
+                level = AppTextLevel.SUBTITLE,
+                color = AppColors.onSurface,
+            )
+            // 模式、标识与模型合并为可换行的一行元信息，避免窄屏被三个固定子项挤出边界。
+            AppText(
+                text = buildString {
+                    append(subagentModeLabel(snapshot))
+                    if (snapshot.subagentId.isNotBlank()) append(" · " + snapshot.subagentId)
+                    if (snapshot.model.isNotBlank()) append(" · " + snapshot.model)
                 },
                 level = AppTextLevel.LABEL,
-                color = tint,
+                color = AppColors.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (snapshot.isActive && !stopRequested) {
-                HS()
-                AppTextButton(
-                    text = stringResource(ImplRes.string.ai_subagent_action_stop),
-                    onClick = onStop,
-                    tone = com.joker.defthand.core.ui.component.button.AppTextButtonTone.BORDERLESS,
+            AppRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val failedStatus = !stopRequested && snapshot.status == SubagentActivitySnapshot.STATUS_FAILED
+                AppTag(
+                    text = if (stopRequested) {
+                        stringResource(ImplRes.string.ai_subagent_stop_requested)
+                    } else {
+                        subagentStatusLabel(snapshot)
+                    },
+                    containerColor = if (failedStatus) AppColors.error else null,
+                    contentColor = if (failedStatus) AppColors.onError else null,
+                    tone = when {
+                        stopRequested -> AppTagTone.NEUTRAL
+                        failedStatus -> AppTagTone.DANGER
+                        snapshot.status == SubagentActivitySnapshot.STATUS_COMPLETED -> AppTagTone.SUCCESS
+                        snapshot.status == SubagentActivitySnapshot.STATUS_RUNNING -> AppTagTone.PRIMARY
+                        else -> AppTagTone.NEUTRAL
+                    },
                 )
+                if (snapshot.isActive && !stopRequested) {
+                    AppTextButton(
+                        text = stringResource(ImplRes.string.ai_subagent_action_stop),
+                        onClick = onStop,
+                        tone = AppTextButtonTone.FILLED,
+                        modifier = Modifier.widthIn(min = SpaceHorizontalLarge),
+                    )
+                }
             }
         }
         val subtitle = when {
@@ -699,10 +731,9 @@ private fun SubagentDetailSection(label: String, body: String) {
             level = AppTextLevel.LABEL,
             color = AppColors.onSurfaceVariantSummary,
         )
-        RoundedBox(
-            cornerRadius = RadiusSmall,
-            padding = SpacePaddingMedium,
-            backgroundColor = AppColors.surfaceContainer,
+        AppCard(
+            cornerRadius = RadiusMedium,
+            insideMargin = PaddingValues(SpacePaddingMedium),
         ) {
             AppText(
                 text = body,
@@ -752,11 +783,10 @@ private fun SubagentStepRow(step: SubagentStepSnapshot) {
             )
         }
         if (step.detail.isNotBlank()) {
-            RoundedBox(
+            AppCard(
                 modifier = Modifier.padding(start = SpaceHorizontalXLarge, top = SpaceVerticalXSmall),
                 cornerRadius = RadiusSmall,
-                padding = SpacePaddingMedium,
-                backgroundColor = AppColors.surfaceContainer,
+                insideMargin = PaddingValues(SpacePaddingMedium),
             ) {
                 AppText(
                     text = step.detail,
@@ -833,7 +863,7 @@ private fun formatTenth(tokens: Long, unit: Long, suffix: String): String {
 @Composable
 private fun SubagentActivityCardPreview() {
     AppTheme {
-        AppColumn(modifier = Modifier.padding(vertical = SpaceVerticalMedium)) {
+        AppColumn(modifier = Modifier.padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalMedium)) {
             SubagentActivityCardContent(
                 snapshot = previewSubagentSnapshot(status = SubagentActivitySnapshot.STATUS_RUNNING, currentAction = "读取构建配置并梳理依赖…"),
                 onOpen = {},
@@ -869,7 +899,7 @@ private fun SubagentActivityCardPreview() {
 @Composable
 private fun SubagentActivityGroupPreview() {
     AppTheme {
-        AppColumn(modifier = Modifier.padding(vertical = SpaceVerticalMedium)) {
+        AppColumn(modifier = Modifier.padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalMedium)) {
             SubagentActivityGroupCard(
                 activities = listOf(
                     previewSubagentActivity("sub-1", previewSubagentSnapshot(subagentId = "agent-1", status = SubagentActivitySnapshot.STATUS_RUNNING, description = "检索崩溃日志")),
@@ -903,33 +933,35 @@ private fun SubagentDetailsContentPreview() {
 @Composable
 private fun SubagentTraceGroupPreview() {
     AppTheme {
-        androidx.compose.runtime.CompositionLocalProvider(
-            LocalSubagentUiActions provides SubagentUiActions(),
-        ) {
-            ChatTraceStepList(
-                entries = emptyList(),
-                tools = listOf(
-                    previewSubagentActivity(
-                        "sub-0",
-                        previewSubagentSnapshot(
-                            subagentId = "agent-1",
-                            status = SubagentActivitySnapshot.STATUS_RUNNING,
-                            description = "检索崩溃日志",
-                            currentAction = "正在检索日志中的异常堆栈…",
+        AppColumn(modifier = Modifier.padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalMedium)) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalSubagentUiActions provides SubagentUiActions(),
+            ) {
+                ChatTraceStepList(
+                    entries = emptyList(),
+                    tools = listOf(
+                        previewSubagentActivity(
+                            "sub-0",
+                            previewSubagentSnapshot(
+                                subagentId = "agent-1",
+                                status = SubagentActivitySnapshot.STATUS_RUNNING,
+                                description = "检索崩溃日志",
+                                currentAction = "正在检索日志中的异常堆栈…",
+                            ),
+                        ),
+                        previewSubagentActivity(
+                            "sub-1",
+                            previewSubagentSnapshot(
+                                subagentId = "agent-2",
+                                status = SubagentActivitySnapshot.STATUS_COMPLETED,
+                                description = "梳理构建配置",
+                                readonly = true,
+                            ),
                         ),
                     ),
-                    previewSubagentActivity(
-                        "sub-1",
-                        previewSubagentSnapshot(
-                            subagentId = "agent-2",
-                            status = SubagentActivitySnapshot.STATUS_COMPLETED,
-                            description = "梳理构建配置",
-                            readonly = true,
-                        ),
-                    ),
-                ),
-                onOpenDetails = {},
-            )
+                    onOpenDetails = {},
+                )
+            }
         }
     }
 }

@@ -107,6 +107,18 @@ internal data class AiTtsPlayback(
 )
 
 /**
+ * 输入区组合槽。
+ *
+ * 页面默认组合真实输入组件；预览可注入使用同一无状态输入内容与静态契约的宿主，
+ * 避免为渲染预览创建 Hilt ViewModel，同时保留相同的输入区尺寸上报与布局位置。
+ */
+internal typealias AiComposerSlot = @Composable (
+    imeTargetVisible: Boolean,
+    runControls: AiRunControls,
+    onSend: (List<AiComposerAttachment>) -> Boolean,
+) -> Unit
+
+/**
  * AI 模式页面内容：极光背景、消息区或欢迎态、悬浮输入框与朗读播放条。
  *
  * 只接收契约、可渲染数据与事件回调，不读取 ViewModel；页面级状态与滚动跟随由 [AiScreen] 负责。
@@ -121,6 +133,7 @@ internal data class AiTtsPlayback(
  * @param onComposerHeightChange 输入框高度变化回调
  * @param onJumpToBottom 回到底部回调
  * @param onLocateTtsMessage 定位正在朗读的消息回调
+ * @param composerSlot 可替换的输入区组合槽，为空时使用真实输入组件
  * @author Joker.X
  */
 @Composable
@@ -134,6 +147,7 @@ internal fun AiScreenContent(
     onComposerHeightChange: (Int) -> Unit,
     onJumpToBottom: () -> Unit,
     onLocateTtsMessage: () -> Unit,
+    composerSlot: AiComposerSlot? = null,
 ) {
     // 页面阶段。
     val uiState by contract.uiState.collectAsStateWithLifecycle()
@@ -301,8 +315,8 @@ internal fun AiScreenContent(
                     enabled = LocalAppSettings.current.enableBlur,
                     baseColor = AppColors.background,
                     extraHeight = AI_CHAT_HAZE_EXTRA_HEIGHT,
-                    // 只要模糊不要着色：底色渐变彻底关掉，避免键盘收起时输入区下方漏出颜色。
-                    tintStrength = 0f,
+                    // 保留完整的底色渐变：滚动正文经过输入区时向栏底渐隐，避免文字透过玻璃层与操作按钮视觉压叠。
+                    tintStrength = 1f,
                 ) {
                     Box(
                         modifier = Modifier
@@ -316,14 +330,22 @@ internal fun AiScreenContent(
                         Box(
                             modifier = Modifier.onSizeChanged { onComposerHeightChange(it.height) },
                         ) {
-                            key(conversationId) {
-                                AiComposer(
-                                    contract = composerContract,
-                                    imeTargetVisible = viewport.imeTargetVisible,
-                                    onSend = onSend,
-                                    runControls = runControls,
-                                    onDebugClick = { AiNavigator.toDebug() },
+                            if (composerSlot != null) {
+                                composerSlot(
+                                    viewport.imeTargetVisible,
+                                    runControls,
+                                    onSend,
                                 )
+                            } else {
+                                key(conversationId) {
+                                    AiComposer(
+                                        contract = composerContract,
+                                        imeTargetVisible = viewport.imeTargetVisible,
+                                        onSend = onSend,
+                                        runControls = runControls,
+                                        onDebugClick = { AiNavigator.toDebug() },
+                                    )
+                                }
                             }
                         }
                     }

@@ -135,6 +135,24 @@ val SizePreviewHeight = 180.dp
 val SizeChipHeight = 32.dp
 
 /**
+ * 聊天图片预览宽度上限：320dp
+ * 适用场景：对话流内生成图卡片与图片占位，宽屏下维持紧凑的媒体展示宽度
+ */
+val SizeChatImageMaxWidth = 320.dp
+
+/**
+ * 聊天单图预览高度：168dp
+ * 适用场景：对话流内单张生成图，统一媒体高度，避免原图比例撑高消息气泡
+ */
+val SizeChatImagePreviewHeight = 168.dp
+
+/**
+ * 聊天多图缩略图高度：92dp
+ * 适用场景：对话流内多张生成图的网格，每张缩略图采用固定高度与裁切填充
+ */
+val SizeChatImageThumbnailHeight = 92.dp
+
+/**
  * 图标尺寸：12dp
  * 适用场景：行内最小指示图标，如步骤进入箭头、上下文压缩标记
  */

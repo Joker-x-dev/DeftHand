@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.LaunchedEffect
 import com.hjq.permissions.permission.PermissionLists
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.permission.RuntimePermission
