@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.tts
 
 import com.joker.defthand.core.state.di.ApplicationScope
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
@@ -49,6 +51,7 @@ internal enum class AiTtsPreviewState {
  * @param credentialsState 语音凭据状态
  * @param synthesizer 云端语音合成路由
  * @param systemEngine 系统 TTS 引擎
+ * @param deepSeekProvider DeepSeek 模型供应商凭据复用来源
  * @param applicationScope 应用级协程作用域
  * @author Joker.X
  */
@@ -58,6 +61,7 @@ internal class AiTtsPreviewer @Inject constructor(
     private val credentialsState: AiSpeechCredentialsState,
     private val synthesizer: AiSpeechSynthesizer,
     private val systemEngine: AiSystemTtsEngine,
+    private val deepSeekProvider: com.joker.defthand.feature.ai.impl.runtime.voice.AiDeepSeekSpeechProvider,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
 
@@ -84,16 +88,25 @@ internal class AiTtsPreviewer @Inject constructor(
     private var generation = 0
 
     /**
-     * 试听当前配置。
+     * 试听指定配置。
+     *
+     * 未传入配置时使用已保存设置与凭据；设置页传入页面草稿，使试听使用当前填写内容且不落盘。
      *
      * @param text 示例文本
+     * @param draftSettings 页面草稿语音设置
+     * @param draftCredentials 页面草稿语音凭据
      * @author Joker.X
      */
-    fun preview(text: String) {
+    fun preview(
+        text: String,
+        draftSettings: AiSpeechSettings? = null,
+        draftCredentials: AiSpeechCredentials? = null,
+    ) {
         stop()
         val content = text.trim()
         if (content.isEmpty()) return
-        val settings = settingsState.settings.value
+        val settings = draftSettings ?: settingsState.settings.value
+        val credentials = draftCredentials ?: credentialsState.credentials.value
         val provider = settings.ttsProvider
         if (provider == AiTtsProvider.NONE) {
             _failure.value = AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, provider, detail = "no_provider")
@@ -118,7 +131,8 @@ internal class AiTtsPreviewer @Inject constructor(
             val player = AiSpeechPcmPlayer()
             activePlayer = player
             try {
-                synthesizer.synthesize(settings, credentialsState.credentials.value, content) { player.write(it) }
+                val resolved = deepSeekProvider.resolve(settings, credentials)
+                synthesizer.synthesize(resolved.first, resolved.second, content) { player.write(it) }
                 if (token != generation) return@launch
                 _state.value = AiTtsPreviewState.PLAYING
                 player.awaitDrained()

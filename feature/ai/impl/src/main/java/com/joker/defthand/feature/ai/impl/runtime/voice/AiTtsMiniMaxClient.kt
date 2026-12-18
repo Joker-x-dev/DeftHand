@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiMiniMaxSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,7 +50,10 @@ internal class AiTtsMiniMaxClient @Inject constructor(
         }
         val decoder = AiSpeechPcmDecoder(onAudio)
         var completed = false
-        http.read(minimaxTtsRequest(baseUrl, apiKey, config.model.apiId, voice, config.speed, text)) { response ->
+        val resolved = AiSpeechModelCatalog.resolveTts(
+            AiSpeechSettings(ttsProvider = AiTtsProvider.MINIMAX, minimax = config),
+        )
+        http.read(minimaxTtsRequest(baseUrl, apiKey, resolved.modelId, voice, config.speed, text)) { response ->
             http.readEvents(response) { _, data ->
                 if (data.isBlank() || data == "[DONE]") return@readEvents true
                 val message = AiSpeechJson.parse(data)

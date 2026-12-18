@@ -126,20 +126,41 @@ internal fun AiSpeechSecretField(
 /**
  * 服务地址字段。
  *
- * 留空时使用所选地域的官方地址，该说明作为占位提示放在输入卡片内部。
+ * 留空时使用所选地域或服务商的官方地址，占位提示展示默认地址格式。
  *
  * @param value 当前值
  * @param onValueChange 值变化回调
+ * @param hint 占位提示，默认通用提示
  * @author Joker.X
  */
 @Composable
-internal fun AiSpeechBaseUrlField(value: String, onValueChange: (String) -> Unit) {
+internal fun AiSpeechBaseUrlField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String = stringResource(AiImplRes.string.ai_speech_base_url_hint),
+) {
     AiSpeechInputField(
         value = value,
         onValueChange = onValueChange,
         labelRes = AiImplRes.string.ai_speech_base_url,
-        label = stringResource(AiImplRes.string.ai_speech_base_url_hint),
+        label = hint,
         keyboardType = KeyboardType.Uri,
+    )
+}
+
+/**
+ * 语音配置说明文本。
+ *
+ * @param text 说明文本
+ * @author Joker.X
+ */
+@Composable
+internal fun AiSpeechNote(text: String) {
+    AppText(
+        text = text,
+        level = AppTextLevel.LABEL,
+        color = AppColors.onSurfaceSecondary,
+        modifier = Modifier.padding(horizontal = SpacePaddingLarge),
     )
 }
 
@@ -148,6 +169,7 @@ internal fun AiSpeechBaseUrlField(value: String, onValueChange: (String) -> Unit
  *
  * @param titleRes 标题资源
  * @param items 选项文案
+ * @param itemSummaries 选项摘要文案，与 [items] 逐项对应；为空或某项为 null 时该项不展示摘要
  * @param selectedIndex 选中下标
  * @param onSelectedIndexChange 选中变化回调
  * @param enabled 是否可操作
@@ -164,10 +186,12 @@ internal fun AiSpeechDropdown(
     enabled: Boolean = true,
     summary: String? = null,
     iconRes: Int? = null,
+    itemSummaries: List<String?> = emptyList(),
 ) {
     AppDropdownPreference(
         items = items,
         selectedIndex = selectedIndex.coerceAtLeast(0),
+        itemSummaries = itemSummaries,
         title = stringResource(titleRes),
         summary = summary,
         startAction = iconRes?.let { res -> { AppPreferenceIcon(res) } },

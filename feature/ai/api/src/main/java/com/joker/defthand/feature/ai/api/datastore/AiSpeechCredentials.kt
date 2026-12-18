@@ -19,6 +19,10 @@ import kotlinx.serialization.json.Json
  * @param mimoTts MiMo 播报 API Key
  * @param deepseekAsr DeepSeek 识别 API Key
  * @param deepseekTts DeepSeek 播报 API Key
+ * @param openaiAsr OpenAI 兼容识别 API Key
+ * @param openaiTts OpenAI 兼容播报 API Key
+ * @param ossAccessKeyId OSS AccessKey ID
+ * @param ossAccessKeySecret OSS AccessKey Secret
  * @author Joker.X
  */
 @Serializable
@@ -33,6 +37,10 @@ data class AiSpeechCredentials(
     val mimoTts: String = "",
     val deepseekAsr: String = "",
     val deepseekTts: String = "",
+    val openaiAsr: String = "",
+    val openaiTts: String = "",
+    val ossAccessKeyId: String = "",
+    val ossAccessKeySecret: String = "",
 ) {
 
     /**
@@ -53,6 +61,10 @@ data class AiSpeechCredentials(
         AiSpeechCredentialField.MIMO_TTS -> mimoTts
         AiSpeechCredentialField.DEEPSEEK_ASR -> deepseekAsr
         AiSpeechCredentialField.DEEPSEEK_TTS -> deepseekTts
+        AiSpeechCredentialField.OPENAI_ASR -> openaiAsr
+        AiSpeechCredentialField.OPENAI_TTS -> openaiTts
+        AiSpeechCredentialField.OSS_KEY_ID -> ossAccessKeyId
+        AiSpeechCredentialField.OSS_KEY_SECRET -> ossAccessKeySecret
     }
 
     /**
@@ -76,6 +88,10 @@ data class AiSpeechCredentials(
             AiSpeechCredentialField.MIMO_TTS -> copy(mimoTts = trimmed)
             AiSpeechCredentialField.DEEPSEEK_ASR -> copy(deepseekAsr = trimmed)
             AiSpeechCredentialField.DEEPSEEK_TTS -> copy(deepseekTts = trimmed)
+            AiSpeechCredentialField.OPENAI_ASR -> copy(openaiAsr = trimmed)
+            AiSpeechCredentialField.OPENAI_TTS -> copy(openaiTts = trimmed)
+            AiSpeechCredentialField.OSS_KEY_ID -> copy(ossAccessKeyId = trimmed)
+            AiSpeechCredentialField.OSS_KEY_SECRET -> copy(ossAccessKeySecret = trimmed)
         }
     }
 

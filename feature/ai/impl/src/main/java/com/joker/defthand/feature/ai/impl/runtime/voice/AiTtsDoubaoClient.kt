@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiDoubaoSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,7 +50,10 @@ internal class AiTtsDoubaoClient @Inject constructor(
         val voice = config.voice.requireSpeechVoice(PROVIDER)
         val decoder = AiSpeechPcmDecoder(onAudio)
         var finished = false
-        http.read(doubaoTtsRequest(baseUrl, config, apiKey, voice, text)) { response ->
+        val resolved = AiSpeechModelCatalog.resolveTts(
+            AiSpeechSettings(ttsProvider = AiTtsProvider.DOUBAO, doubao = config),
+        )
+        http.read(doubaoTtsRequest(baseUrl, config, apiKey, voice, text, model = resolved.subModelId)) { response ->
             http.readLines(response) { line ->
                 val message = AiSpeechJson.parse(line)
                 when (val code = message.int("code")) {
@@ -97,11 +102,13 @@ internal fun doubaoTtsRequest(
     key: String,
     voice: String,
     text: String,
+    model: String? = config.model.trim().ifEmpty { null },
 ): Request {
     val body = buildJsonObject {
         putJsonObject("req_params") {
             put("text", text)
             put("speaker", voice)
+            if (!model.isNullOrBlank()) put("model", model)
             putJsonObject("audio_params") {
                 put("format", "pcm")
                 put("sample_rate", 24_000)

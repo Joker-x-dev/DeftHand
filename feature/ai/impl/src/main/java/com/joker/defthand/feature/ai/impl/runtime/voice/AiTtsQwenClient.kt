@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiQwenSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import java.util.Base64
 import javax.inject.Inject
@@ -44,9 +46,12 @@ internal class AiTtsQwenClient @Inject constructor(
         val apiKey = key.requireSpeechKey(ttsProvider = PROVIDER)
         val endpoint = config.endpoint().requireSpeechBaseUrl(ttsProvider = PROVIDER)
         val voice = config.voice.requireSpeechVoice(PROVIDER)
+        val resolved = AiSpeechModelCatalog.resolveTts(
+            AiSpeechSettings(ttsProvider = AiTtsProvider.QWEN, qwen = config),
+        )
         val decoder = AiSpeechPcmDecoder(onAudio)
         var finished = false
-        http.read(qwenTtsRequest(endpoint, apiKey, voice, text)) { response ->
+        http.read(qwenTtsRequest(endpoint, apiKey, voice, text, model = resolved.modelId)) { response ->
             http.readEvents(response) { _, data ->
                 if (data.isBlank() || data == "[DONE]") return@readEvents true
                 val message = AiSpeechJson.parse(data)
@@ -84,9 +89,15 @@ internal class AiTtsQwenClient @Inject constructor(
  * @return 请求
  * @author Joker.X
  */
-internal fun qwenTtsRequest(endpoint: String, key: String, voice: String, text: String): Request {
+internal fun qwenTtsRequest(
+    endpoint: String,
+    key: String,
+    voice: String,
+    text: String,
+    model: String = AiSpeechModelCatalog.DEFAULT_QWEN_TTS_MODEL,
+): Request {
     val body = buildJsonObject {
-        put("model", "qwen3-tts-flash")
+        put("model", model)
         putJsonObject("input") {
             put("text", text)
             put("voice", voice)

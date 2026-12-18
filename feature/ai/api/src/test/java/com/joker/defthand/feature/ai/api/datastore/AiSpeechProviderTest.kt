@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class AiSpeechProviderTest {
 
-    /** 播报服务商清单与参照实现一致：关闭、系统与六家云端服务。 */
+    /** 播报服务商清单：关闭、系统与七家云端服务。 */
     @Test
     fun `播报服务商清单完整`() {
         assertEquals(
@@ -28,12 +28,13 @@ class AiSpeechProviderTest {
                 AiTtsProvider.MINIMAX,
                 AiTtsProvider.MIMO,
                 AiTtsProvider.DEEPSEEK,
+                AiTtsProvider.OPENAI_COMPATIBLE,
             ),
             AiTtsProvider.entries,
         )
     }
 
-    /** 识别服务商清单包含系统识别与五家云端服务。 */
+    /** 识别服务商清单包含系统识别与七家云端服务。 */
     @Test
     fun `识别服务商清单完整`() {
         assertEquals(
@@ -41,9 +42,11 @@ class AiSpeechProviderTest {
                 AiAsrProvider.SYSTEM,
                 AiAsrProvider.QWEN_REALTIME,
                 AiAsrProvider.QWEN_FLASH,
+                AiAsrProvider.QWEN_FILE,
                 AiAsrProvider.DOUBAO,
                 AiAsrProvider.MIMO,
                 AiAsrProvider.DEEPSEEK,
+                AiAsrProvider.OPENAI_COMPATIBLE,
             ),
             AiAsrProvider.entries,
         )
@@ -60,6 +63,7 @@ class AiSpeechProviderTest {
         assertEquals(AiSpeechCredentialField.MINIMAX_TTS, AiTtsProvider.MINIMAX.credentialField())
         assertEquals(AiSpeechCredentialField.MIMO_TTS, AiTtsProvider.MIMO.credentialField())
         assertEquals(AiSpeechCredentialField.DEEPSEEK_TTS, AiTtsProvider.DEEPSEEK.credentialField())
+        assertEquals(AiSpeechCredentialField.OPENAI_TTS, AiTtsProvider.OPENAI_COMPATIBLE.credentialField())
     }
 
     /** 识别凭据字段映射与播报字段区分开。 */
@@ -68,9 +72,11 @@ class AiSpeechProviderTest {
         assertNull(AiAsrProvider.SYSTEM.credentialField())
         assertEquals(AiSpeechCredentialField.QWEN_ASR, AiAsrProvider.QWEN_REALTIME.credentialField())
         assertEquals(AiSpeechCredentialField.QWEN_ASR, AiAsrProvider.QWEN_FLASH.credentialField())
+        assertEquals(AiSpeechCredentialField.QWEN_ASR, AiAsrProvider.QWEN_FILE.credentialField())
         assertEquals(AiSpeechCredentialField.DOUBAO_ASR, AiAsrProvider.DOUBAO.credentialField())
         assertEquals(AiSpeechCredentialField.MIMO_ASR, AiAsrProvider.MIMO.credentialField())
         assertEquals(AiSpeechCredentialField.DEEPSEEK_ASR, AiAsrProvider.DEEPSEEK.credentialField())
+        assertEquals(AiSpeechCredentialField.OPENAI_ASR, AiAsrProvider.OPENAI_COMPATIBLE.credentialField())
     }
 
     /** 流式识别由服务端断句，整段识别需要在本地判定停顿。 */
@@ -82,6 +88,14 @@ class AiSpeechProviderTest {
         assertFalse(AiAsrProvider.QWEN_FLASH.usesServerEndpoint())
         assertFalse(AiAsrProvider.MIMO.usesServerEndpoint())
         assertFalse(AiAsrProvider.DEEPSEEK.usesServerEndpoint())
+        assertFalse(AiAsrProvider.QWEN_FILE.usesServerEndpoint())
+        assertFalse(AiAsrProvider.OPENAI_COMPATIBLE.usesServerEndpoint())
+        assertTrue(AiAsrProvider.QWEN_REALTIME.supportsPauseAutoSend())
+        assertTrue(AiAsrProvider.DOUBAO.supportsPauseAutoSend())
+        assertTrue(AiAsrProvider.SYSTEM.supportsPauseAutoSend())
+        assertFalse(AiAsrProvider.QWEN_FILE.supportsPauseAutoSend())
+        assertFalse(AiAsrProvider.OPENAI_COMPATIBLE.supportsPauseAutoSend())
+        assertFalse(AiAsrProvider.MIMO.supportsPauseAutoSend())
     }
 
     /** 千问按地域解析官方地址，自定义地址优先。 */
@@ -103,6 +117,8 @@ class AiSpeechProviderTest {
     fun `千问地址仅用于千问识别`() {
         assertTrue(AiAsrProvider.QWEN_REALTIME.usesQwenEndpoint())
         assertTrue(AiAsrProvider.QWEN_FLASH.usesQwenEndpoint())
+        assertTrue(AiAsrProvider.QWEN_FILE.usesQwenEndpoint())
+        assertFalse(AiAsrProvider.OPENAI_COMPATIBLE.usesQwenEndpoint())
         assertFalse(AiAsrProvider.DOUBAO.usesQwenEndpoint())
         assertFalse(AiAsrProvider.SYSTEM.usesQwenEndpoint())
     }

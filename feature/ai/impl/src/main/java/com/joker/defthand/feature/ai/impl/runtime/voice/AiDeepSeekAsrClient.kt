@@ -34,7 +34,7 @@ internal class AiDeepSeekAsrClient @Inject constructor(
      */
     suspend fun recognize(settings: AiSpeechSettings, key: String, wav: ByteArray): String {
         val apiKey = key.requireSpeechKey(asrProvider = PROVIDER)
-        val baseUrl = settings.deepseek.baseUrl.requireSpeechBaseUrl(asrProvider = PROVIDER)
+        val baseUrl = settings.deepseekAsr.baseUrl.requireSpeechBaseUrl(asrProvider = PROVIDER)
         if (wav.size > MAX_WAV_BYTES) {
             throw AiSpeechFailure(AiSpeechErrorCode.AUDIO, asrProvider = PROVIDER, detail = "audio_too_large")
         }

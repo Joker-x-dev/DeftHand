@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import java.util.UUID
 import javax.inject.Inject
@@ -48,7 +49,8 @@ internal class AiDoubaoRealtimeAsrClient @Inject constructor(
         onPartial: (String) -> Unit,
         onEndpoint: () -> Unit,
     ): String = withTimeout(IDENTIFY_TIMEOUT_MS) {
-        val config = settings.doubao
+        val config = settings.doubaoAsr
+        val resolved = AiSpeechModelCatalog.resolveAsr(settings.copy(asrProvider = AiAsrProvider.DOUBAO))
         val apiKey = key.requireSpeechKey(asrProvider = PROVIDER)
         if (config.legacyAuth && config.appId.isBlank()) {
             throw AiSpeechFailure(AiSpeechErrorCode.CREDENTIALS, asrProvider = PROVIDER, detail = "missing_app_id")
@@ -56,11 +58,11 @@ internal class AiDoubaoRealtimeAsrClient @Inject constructor(
         val baseUrl = config.baseUrl.requireSpeechBaseUrl(asrProvider = PROVIDER)
         val request = Request.Builder()
             .url(baseUrl.toWebSocketUrl() + "/api/v3/sauc/bigmodel_async")
-            .doubaoHeaders(config, apiKey, "volc.seedasr.sauc.duration")
+            .doubaoHeaders(config, apiKey, AiSpeechModelCatalog.DEFAULT_DOUBAO_ASR_RESOURCE_ID)
             .build()
         AiSpeechSocket(http, request, typed = true).use { socket ->
             socket.awaitReady()
-            socket.binary(AiDoubaoAsrCodec.configuration(configuration(settings)))
+            socket.binary(AiDoubaoAsrCodec.configuration(configuration(settings, resolved.modelId)))
             coroutineScope {
                 val sender = launch {
                     var pending: ByteArray? = null
@@ -105,7 +107,7 @@ internal class AiDoubaoRealtimeAsrClient @Inject constructor(
      * @return 配置 JSON
      * @author Joker.X
      */
-    private fun configuration(settings: AiSpeechSettings): String = buildJsonObject {
+    private fun configuration(settings: AiSpeechSettings, modelName: String): String = buildJsonObject {
         putJsonObject("user") { put("uid", UUID.randomUUID().toString()) }
         putJsonObject("audio") {
             put("format", "pcm")
@@ -115,7 +117,7 @@ internal class AiDoubaoRealtimeAsrClient @Inject constructor(
             put("channel", 1)
         }
         putJsonObject("request") {
-            put("model_name", "bigmodel")
+            put("model_name", modelName)
             put("result_type", "full")
             put("enable_nonstream", true)
             put("show_utterances", true)

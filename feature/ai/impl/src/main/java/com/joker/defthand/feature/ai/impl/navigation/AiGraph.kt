@@ -11,6 +11,7 @@ import com.joker.defthand.feature.ai.impl.view.AiConversationTitleSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSkillsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSpeechInputSettingsRoute
+import com.joker.defthand.feature.ai.impl.view.AiSpeechOssSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSpeechOutputSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.WebToolsSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.BrowserRoute
@@ -69,6 +70,9 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.SpeechOutput> {
         AiSpeechOutputSettingsRoute()
+    }
+    entry<AiRoutes.SpeechOss> {
+        AiSpeechOssSettingsRoute()
     }
     entry<AiRoutes.ConversationTitle> {
         AiConversationTitleSettingsRoute()

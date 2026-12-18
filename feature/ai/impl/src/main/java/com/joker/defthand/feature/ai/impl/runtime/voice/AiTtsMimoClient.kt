@@ -1,6 +1,9 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
-import com.joker.defthand.feature.ai.api.datastore.AiMimoSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiMimoTtsConfig
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +39,7 @@ internal class AiTtsMimoClient @Inject constructor(
      * @author Joker.X
      */
     suspend fun synthesize(
-        config: AiMimoSpeechConfig,
+        config: AiMimoTtsConfig,
         key: String,
         text: String,
         onAudio: (ByteArray) -> Unit,
@@ -47,7 +50,10 @@ internal class AiTtsMimoClient @Inject constructor(
         val style = config.style.requireSpeechStyle(PROVIDER)
         val decoder = AiSpeechPcmDecoder(onAudio)
         var completed = false
-        http.read(mimoTtsRequest(baseUrl, apiKey, voice, style, text)) { response ->
+        val resolved = AiSpeechModelCatalog.resolveTts(
+            AiSpeechSettings(ttsProvider = AiTtsProvider.MIMO, mimoTts = config),
+        )
+        http.read(mimoTtsRequest(baseUrl, apiKey, voice, style, text, model = resolved.modelId)) { response ->
             http.readEvents(response) { _, data ->
                 if (data.isBlank() || data == "[DONE]") return@readEvents true
                 val message = AiSpeechJson.parse(data)
@@ -97,6 +103,7 @@ internal fun mimoTtsRequest(
     voice: String,
     style: String,
     text: String,
+    model: String = AiSpeechDefaults.MIMO_TTS_MODEL,
 ): Request {
     val messages = buildJsonArray {
         if (style.isNotEmpty()) {
@@ -111,7 +118,7 @@ internal fun mimoTtsRequest(
         })
     }
     val body = buildJsonObject {
-        put("model", "mimo-v2.5-tts")
+        put("model", model)
         put("messages", messages)
         put("stream", true)
         putJsonObject("audio") {

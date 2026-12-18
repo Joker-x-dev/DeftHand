@@ -1,6 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiGeminiSpeechConfig
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,7 +50,10 @@ internal class AiTtsGeminiClient @Inject constructor(
         val style = config.style.requireSpeechStyle(PROVIDER)
         val decoder = AiSpeechPcmDecoder(onAudio)
         var completed = false
-        http.read(geminiTtsRequest(baseUrl, apiKey, config.model.apiId, voice, style, text)) { response ->
+        val resolved = AiSpeechModelCatalog.resolveTts(
+            AiSpeechSettings(ttsProvider = AiTtsProvider.GEMINI, gemini = config),
+        )
+        http.read(geminiTtsRequest(baseUrl, apiKey, resolved.modelId, voice, style, text)) { response ->
             http.readEvents(response) { name, data ->
                 if (data.isBlank() || data == "[DONE]") return@readEvents true
                 val message = AiSpeechJson.parse(data)

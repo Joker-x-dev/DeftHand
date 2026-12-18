@@ -42,6 +42,10 @@ class AiSpeechCredentialsCodecTest {
             mimoTts = "h",
             deepseekAsr = "i",
             deepseekTts = "j",
+            openaiAsr = "k",
+            openaiTts = "l",
+            ossAccessKeyId = "m",
+            ossAccessKeySecret = "n",
         )
         assertEquals(credentials, AiSpeechCredentialsCodec.decodeOrNull(AiSpeechCredentialsCodec.encode(credentials)))
         assertNull(AiSpeechCredentialsCodec.decodeOrNull(null))

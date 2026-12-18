@@ -1,7 +1,8 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiDoubaoSpeechConfig
-import com.joker.defthand.feature.ai.api.datastore.AiMiniMaxTtsModel
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -100,7 +101,7 @@ class AiSpeechTtsRequestTest {
         val request = minimaxTtsRequest(
             "https://api.minimax.cn",
             "key",
-            AiMiniMaxTtsModel.TURBO.apiId,
+            AiSpeechDefaults.MINIMAX_TTS_MODEL,
             "female-chengshu",
             1.25f,
             "你好",
@@ -159,6 +160,153 @@ class AiSpeechTtsRequestTest {
         assertEquals("pcm", json.str("format"))
         assertTrue(json.bool("filter_markdown") == true)
     }
+    /** 豆包播报子模型覆写写入请求体 model 字段。 */
+    @Test
+    fun `豆包播报子模型覆写`() {
+        val request = doubaoTtsRequest(
+            "https://openspeech.bytedance.com",
+            AiDoubaoSpeechConfig(),
+            "key",
+            "zh_female_vv",
+            "你好",
+            model = "seed-tts-3.0-custom",
+        )
+        assertEquals("seed-tts-3.0-custom", AiSpeechJson.parse(request.bodyText()).obj("req_params")?.str("model"))
+    }
+
+    /** 千问播报使用解析后的模型标识，而非固定默认模型。 */
+    @Test
+    fun `千问播报模型可覆写`() {
+        val request = qwenTtsRequest(
+            "https://dashscope.aliyuncs.com",
+            "key",
+            "Cherry",
+            "你好",
+            model = AiSpeechModelCatalog.QWEN_TTS_INSTRUCT_MODEL,
+        )
+        assertEquals(AiSpeechModelCatalog.QWEN_TTS_INSTRUCT_MODEL, AiSpeechJson.parse(request.bodyText()).str("model"))
+    }
+
+    /** OpenAI 兼容播报请求包含模型、音色、PCM 格式、语速与朗读指令。 */
+    @Test
+    fun `OpenAI 兼容播报请求`() {
+        val config = com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig(
+            voice = "nova",
+            speed = 1.5f,
+            instructions = "语气温和",
+        )
+        val request = openAiCompatibleTtsRequest(config, "sk-test", "你好")
+        assertEquals("https://api.openai.com/v1/audio/speech", request.url.toString())
+        assertEquals("Bearer sk-test", request.header("Authorization"))
+        val json = AiSpeechJson.parse(request.bodyText())
+        assertEquals(AiSpeechDefaults.OPENAI_TTS_MODEL, json.str("model"))
+        assertEquals("你好", json.str("input"))
+        assertEquals("nova", json.str("voice"))
+        assertEquals("pcm", json.str("response_format"))
+        assertEquals(true, json.str("speed")?.toFloat() == 1.5f)
+        assertEquals("语气温和", json.str("instructions"))
+    }
+
+    /** 不支持指令的模型不发送 instructions，默认语速不发送 speed。 */
+    @Test
+    fun `OpenAI 兼容播报按模型能力裁剪字段`() {
+        val config = com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig(model = "tts-1", voice = "alloy")
+        val json = AiSpeechJson.parse(openAiCompatibleTtsRequest(config, "sk-test", "hi").bodyText())
+        assertNull(json.str("instructions"))
+        assertNull(json.str("speed"))
+    }
+
+    /** OpenAI 兼容识别请求使用 multipart 上传 WAV 并携带模型与语言。 */
+    @Test
+    fun `OpenAI 兼容识别请求`() {
+        val config = com.joker.defthand.feature.ai.api.datastore.AiOpenAiAsrConfig(language = "zh")
+        val request = openAiCompatibleAsrRequest(config, "sk-test", byteArrayOf(1, 2, 3))
+        assertEquals("https://api.openai.com/v1/audio/transcriptions", request.url.toString())
+        assertEquals("Bearer sk-test", request.header("Authorization"))
+        assertTrue(request.body?.contentType().toString().orEmpty().startsWith("multipart/form-data"))
+        val text = request.bodyText()
+        assertTrue(text.contains("name=\"file\""))
+        assertTrue(text.contains("speech.wav"))
+        assertTrue(text.contains("gpt-transcribe"))
+        assertTrue(text.contains("zh"))
+    }
+
+    /** OpenAI 兼容识别响应提取 text，错误对象映射为服务端错误。 */
+    @Test
+    fun `OpenAI 兼容识别响应解析`() {
+        val json = AiSpeechJson.parse("{\"text\":\" 你好世界 \"}")
+        assertEquals("你好世界", openAiCompatibleAsrTranscript(json))
+        val failure = kotlin.test.assertFailsWith<AiSpeechFailure> {
+            openAiCompatibleAsrTranscript(AiSpeechJson.parse("{\"error\":{\"message\":\"bad\"}}"))
+        }
+        assertEquals(AiSpeechErrorCode.SERVER, failure.code)
+        val missing = kotlin.test.assertFailsWith<AiSpeechFailure> {
+            openAiCompatibleAsrTranscript(AiSpeechJson.parse("{}"))
+        }
+        assertEquals(AiSpeechErrorCode.PROTOCOL, missing.code)
+    }
+
+    /** 千问文件转写提交请求携带异步开关、模型、音频地址与语言。 */
+    @Test
+    fun `千问文件转写提交请求`() {
+        val settings = com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings(
+            asrProvider = com.joker.defthand.feature.ai.api.datastore.AiAsrProvider.QWEN_FILE,
+            language = "zh",
+        )
+        val request = qwenFileSubmitRequest(settings, "key", "https://example.com/a.wav?sign=1")
+        assertEquals("enable", request.header("X-DashScope-Async"))
+        assertEquals("Bearer key", request.header("Authorization"))
+        val json = AiSpeechJson.parse(request.bodyText())
+        assertEquals(AiSpeechModelCatalog.DEFAULT_QWEN_ASR_FILE_MODEL, json.str("model"))
+        assertEquals("https://example.com/a.wav?sign=1", json.obj("input")?.str("file_url"))
+        assertEquals("zh", json.obj("parameters")?.str("language"))
+    }
+
+    /** 千问文件转写结果拼接 transcripts 数组文本。 */
+    @Test
+    fun `千问文件转写结果解析`() {
+        val result = AiSpeechJson.parse("{\"transcripts\":[{\"text\":\"你好\"},{\"text\":\"世界\"}]}")
+        assertEquals("你好\n世界", fileTranscript(result))
+    }
+
+    /** 账号音色列表请求与响应解析：分类优先复刻与设计音色。 */
+    @Test
+    fun `账号音色请求与解析`() {
+        val request = minimaxAccountVoicesRequest(com.joker.defthand.feature.ai.api.datastore.AiMiniMaxSpeechConfig(), "key")
+        assertEquals("https://api.minimax.cn/v1/get_voice", request.url.toString())
+        assertEquals("all", AiSpeechJson.parse(request.bodyText()).str("voice_type"))
+        val voices = parseMiniMaxAccountVoices(
+            AiSpeechJson.parse(
+                "{\"base_resp\":{\"status_code\":0},\"voice_cloning\":[{\"voice_id\":\"clone\",\"voice_name\":\"我的音色\"}]," +
+                    "\"system_voice\":[{\"voice_id\":\"female-chengshu\",\"voice_name\":\"成熟女声\"}]," +
+                    "\"voice_generation\":[{\"voice_id\":\"design\",\"voice_name\":\"设计音色\"}]}",
+            ),
+        )
+        assertEquals(listOf("clone", "design", "female-chengshu"), voices.map { it.id })
+        assertEquals(
+            listOf(
+                com.joker.defthand.feature.ai.api.datastore.AiAccountVoiceCategory.CLONED,
+                com.joker.defthand.feature.ai.api.datastore.AiAccountVoiceCategory.DESIGNED,
+                com.joker.defthand.feature.ai.api.datastore.AiAccountVoiceCategory.SYSTEM,
+            ),
+            voices.map { it.category },
+        )
+        assertTrue(voices.first().description.isEmpty())
+    }
+
+    /** Gemini 账号音色响应解析并携带分页令牌。 */
+    @Test
+    fun `Gemini 账号音色响应解析`() {
+        val (voices, next) = parseGeminiAccountVoicesPage(
+            AiSpeechJson.parse(
+                "{\"voices\":[{\"name\":\"voices/Kore\",\"display_name\":\"Kore\",\"language_code\":\"zh-CN\"}],\"next_page_token\":\"p2\"}",
+            ),
+        )
+        assertEquals("Kore", voices.single().id)
+        assertEquals("zh-CN", voices.single().language)
+        assertEquals("p2", next)
+    }
+
 }
 
 /**

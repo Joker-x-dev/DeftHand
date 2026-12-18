@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -56,6 +58,25 @@ class AiSpeechValidationTest {
     fun `超长风格被拒绝`() {
         assertFailsWith<AiSpeechFailure> {
             "字".repeat(MAX_STYLE_LENGTH + 1).requireSpeechStyle(AiTtsProvider.GEMINI)
+        }
+    }
+
+    /** 关闭播报时空配置仍可保存，启用播报时缺少服务商仍被拒绝。 */
+    @Test
+    fun `关闭播报可保存且启用播报要求服务商`() {
+        val disabled = AiSpeechSettings(ttsProvider = AiTtsProvider.NONE)
+        validateSpeechSettingsForSave(disabled, AiSpeechCredentials(), synthesis = true)
+        val failure = assertFailsWith<AiSpeechFailure> {
+            validateSpeechSettings(disabled, AiSpeechCredentials(), synthesis = true)
+        }
+        assertEquals(AiSpeechErrorCode.CONFIGURATION, failure.code)
+        assertEquals("no_provider", failure.detail)
+        assertFailsWith<AiSpeechFailure> {
+            validateSpeechSettingsForSave(
+                AiSpeechSettings(ttsProvider = AiTtsProvider.QWEN),
+                AiSpeechCredentials(),
+                synthesis = true,
+            )
         }
     }
 

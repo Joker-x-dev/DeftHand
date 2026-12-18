@@ -4,6 +4,7 @@ import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.core.tts.AiTtsSentence
 import com.joker.defthand.core.tts.AiTtsState
 import com.joker.defthand.core.tts.AiTtsTextParser
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
@@ -43,6 +44,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param synthesizer 云端语音合成路由
  * @param systemEngine 系统 TTS 引擎
  * @param previewer 试听器
+ * @param deepSeekProvider DeepSeek 模型供应商凭据复用来源
  * @param applicationScope 应用级协程作用域
  * @author Joker.X
  */
@@ -53,6 +55,7 @@ internal class AiTtsPlayer @Inject constructor(
     private val synthesizer: AiSpeechSynthesizer,
     private val systemEngine: AiSystemTtsEngine,
     private val previewer: AiTtsPreviewer,
+    private val deepSeekProvider: com.joker.defthand.feature.ai.impl.runtime.voice.AiDeepSeekSpeechProvider,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
 
@@ -217,14 +220,22 @@ internal class AiTtsPlayer @Inject constructor(
     }
 
     /**
-     * 试听当前配置。
+     * 试听指定配置。
+     *
+     * 未传入草稿时使用已保存设置；设置页传入页面草稿，使试听使用当前填写内容且不落盘。
      *
      * @param text 示例文本
+     * @param draftSettings 页面草稿语音设置
+     * @param draftCredentials 页面草稿语音凭据
      * @author Joker.X
      */
-    fun preview(text: String) {
+    fun preview(
+        text: String,
+        draftSettings: AiSpeechSettings? = null,
+        draftCredentials: AiSpeechCredentials? = null,
+    ) {
         stop()
-        previewer.preview(text)
+        previewer.preview(text, draftSettings, draftCredentials)
     }
 
     /** 停止试听。 */
@@ -298,7 +309,9 @@ internal class AiTtsPlayer @Inject constructor(
             val player = AiSpeechPcmPlayer()
             activePlayer = player
             val completed = try {
-                synthesizer.synthesize(settings, credentials, text) { player.write(it) }
+                // DeepSeek 独立 Key 为空时复用模型供应商中的 DeepSeek 凭据。
+                val resolved = deepSeekProvider.resolve(settings, credentials)
+                synthesizer.synthesize(resolved.first, resolved.second, text) { player.write(it) }
                 player.awaitDrained()
             } catch (cancelled: CancellationException) {
                 throw cancelled

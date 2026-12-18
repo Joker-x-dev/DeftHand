@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import java.util.Base64
 import java.util.UUID
@@ -49,9 +50,12 @@ internal class AiQwenRealtimeAsrClient @Inject constructor(
         onEndpoint: () -> Unit,
     ): String = withTimeout(IDENTIFY_TIMEOUT_MS) {
         val apiKey = key.requireSpeechKey(asrProvider = PROVIDER)
-        val endpoint = settings.qwen.endpoint().requireSpeechBaseUrl(asrProvider = PROVIDER)
+        val endpoint = settings.qwenAsr.endpoint().requireSpeechBaseUrl(asrProvider = PROVIDER)
+        val model = AiSpeechModelCatalog.resolveAsr(
+            settings.copy(asrProvider = AiAsrProvider.QWEN_REALTIME),
+        ).modelId.ifBlank { AiSpeechModelCatalog.DEFAULT_QWEN_ASR_REALTIME_MODEL }
         val request = Request.Builder()
-            .url(endpoint.toWebSocketUrl() + "/api-ws/v1/realtime?model=qwen3-asr-flash-realtime")
+            .url(endpoint.toWebSocketUrl() + "/api-ws/v1/realtime?model=" + model)
             .header("Authorization", "Bearer " + apiKey)
             .build()
         AiSpeechSocket(http, request).use { socket ->
@@ -110,9 +114,7 @@ internal class AiQwenRealtimeAsrClient @Inject constructor(
      */
     private fun sessionUpdate(settings: AiSpeechSettings): String {
         val transcription = buildJsonObject {
-            settings.recognitionLanguage.toRecognitionLocale().takeIf { it.isNotBlank() }?.let {
-                put("language", it)
-            }
+            settings.qwenLanguage().takeIf { it.isNotBlank() }?.let { put("language", it) }
         }
         val session = buildJsonObject {
             put("input_audio_format", "pcm")

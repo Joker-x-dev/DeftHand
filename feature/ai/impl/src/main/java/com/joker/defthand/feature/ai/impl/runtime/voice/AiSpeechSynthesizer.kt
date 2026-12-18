@@ -30,6 +30,7 @@ internal fun AiTtsProvider.isCloudSynthesis(): Boolean = when (this) {
  * @param minimax MiniMax 合成客户端
  * @param mimo MiMo 合成客户端
  * @param deepseek DeepSeek 合成客户端
+ * @param openai OpenAI 兼容合成客户端
  * @author Joker.X
  */
 @Singleton
@@ -40,6 +41,7 @@ internal class AiSpeechSynthesizer @Inject constructor(
     private val minimax: AiTtsMiniMaxClient,
     private val mimo: AiTtsMimoClient,
     private val deepseek: AiTtsDeepSeekClient,
+    private val openai: AiOpenAiSpeechClient,
 ) {
 
     /**
@@ -67,8 +69,10 @@ internal class AiSpeechSynthesizer @Inject constructor(
             AiTtsProvider.DOUBAO -> doubao.synthesize(settings.doubao, credentials.doubaoTts, content, onAudio)
             AiTtsProvider.GEMINI -> gemini.synthesize(settings.gemini, credentials.geminiTts, content, onAudio)
             AiTtsProvider.MINIMAX -> minimax.synthesize(settings.minimax, credentials.minimaxTts, content, onAudio)
-            AiTtsProvider.MIMO -> mimo.synthesize(settings.mimo, credentials.mimoTts, content, onAudio)
-            AiTtsProvider.DEEPSEEK -> deepseek.synthesize(settings.deepseek, credentials.deepseekTts, content, onAudio)
+            AiTtsProvider.MIMO -> mimo.synthesize(settings.mimoTts, credentials.mimoTts, content, onAudio)
+            AiTtsProvider.DEEPSEEK -> deepseek.synthesize(settings.deepseekTts, credentials.deepseekTts, content, onAudio)
+            AiTtsProvider.OPENAI_COMPATIBLE ->
+                openai.synthesize(settings.openaiTts, credentials.openaiTts, content, onAudio)
             AiTtsProvider.NONE, AiTtsProvider.SYSTEM -> throw AiSpeechFailure(
                 AiSpeechErrorCode.CONFIGURATION,
                 settings.ttsProvider,
