@@ -575,10 +575,30 @@ private fun McpServerHostScreenPreview() {
     }
 }
 
-/** 本地 MCP 服务设置页深色预览：默认关闭状态，仅展示总开关。 */
+/** 本地 MCP 服务设置页深色预览：运行中、开放局域网且已开放屏幕分级。 */
 @ScreenPreviewMultiDeviceDark
 @Composable
 private fun McpServerHostScreenDarkPreview() {
+    AppTheme(darkTheme = true) {
+        McpServerHostScreen(
+            uiState = McpServerHostUiState.Success,
+            settings = McpServerHostPreviewData.enabledSettings,
+            status = McpServerHostPreviewData.runningStatus,
+            token = McpServerHostPreviewData.PREVIEW_TOKEN,
+            availableTiers = McpExposureTier.entries.toSet(),
+            notificationsEnabled = true,
+            localNetworkGranted = true,
+            rootAvailable = true,
+            recentCalls = listOf(McpServerHostPreviewData.successCall, McpServerHostPreviewData.expiredCall),
+            nowMs = McpServerHostPreviewData.NOW_MS,
+        )
+    }
+}
+
+/** 本地 MCP 服务设置页深色预览：停用状态，仅展示总开关。 */
+@ScreenPreviewMultiDeviceDark
+@Composable
+private fun McpServerHostScreenDisabledPreview() {
     AppTheme(darkTheme = true) {
         McpServerHostScreen(
             uiState = McpServerHostUiState.Success,
