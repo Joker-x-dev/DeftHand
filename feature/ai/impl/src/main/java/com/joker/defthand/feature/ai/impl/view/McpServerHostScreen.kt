@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PersistableBundle
 import android.provider.Settings
 import android.widget.Toast
@@ -507,7 +508,8 @@ private fun McpServerHostContent(
 private fun copyWithSensitivity(context: Context, text: String, sensitive: Boolean) {
     runCatching {
         val clip = ClipData.newPlainText("DeftHand MCP", text)
-        if (sensitive) {
+        // 剪贴板敏感内容标记从 Android 13 开始提供，低版本没有剪贴板预览
+        if (sensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             clip.description.extras = PersistableBundle().apply {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
             }

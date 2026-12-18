@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.ContextCompat
 
 /**
@@ -23,6 +24,7 @@ internal object McpLocalNetworkPermission {
      *
      * @return 需要申请时为 true
      */
+    @ChecksSdkIntAtLeast(api = LOCAL_NETWORK_PERMISSION_API)
     fun isRequired(): Boolean = Build.VERSION.SDK_INT >= LOCAL_NETWORK_PERMISSION_API
 
     /**

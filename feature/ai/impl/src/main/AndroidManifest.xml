@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 本地 MCP 服务：开启局域网访问时请求本地网络权限 -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- 本地 MCP 服务：读取蜂窝网络与局域网接口信息，用于展示可访问地址 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <!-- 端侧推理（LiteRT-LM）：Android 12+ 需声明才能 dlopen 非 NDK 原生库。
