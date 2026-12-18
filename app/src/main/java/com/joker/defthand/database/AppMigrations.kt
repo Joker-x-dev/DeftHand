@@ -159,6 +159,42 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/**
+ * 9 → 10：新增子智能体会话表。
+ *
+ * 只建空表，不保留旧档案配置；此前版本不存在可续接的子智能体上下文。
+ * 既有会话、消息与模型数据保持不变。
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `subagent_sessions` (" +
+                "`sessionScopeKey` TEXT NOT NULL, " +
+                "`subagentId` TEXT NOT NULL, " +
+                "`conversationId` TEXT, " +
+                "`parentToolCallId` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, " +
+                "`prompt` TEXT NOT NULL, " +
+                "`readonlyMode` INTEGER NOT NULL, " +
+                "`forkedContext` INTEGER NOT NULL, " +
+                "`modelId` TEXT NOT NULL, " +
+                "`modelDisplayName` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`stopReason` TEXT NOT NULL, " +
+                "`transcriptJson` TEXT NOT NULL, " +
+                "`stepsJson` TEXT NOT NULL, " +
+                "`outputText` TEXT NOT NULL, " +
+                "`errorText` TEXT, " +
+                "`usageJson` TEXT NOT NULL, " +
+                "`totalToolSteps` INTEGER NOT NULL, " +
+                "`hasSensitiveReads` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sessionScopeKey`, `subagentId`))"
+        )
+    }
+}
+
 /** 全部迁移，供数据库构建时注册。 */
 val AppDatabaseMigrations =
-    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9)
+    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10)
