@@ -56,6 +56,8 @@ internal object SubagentContextEnvelope {
             append("离屏浏览器（browser_use）已自动隔离至当前子智能体专属会话；屏幕 GUI 工具在子智能体之间串行排队，严禁替用户完成支付、密码输入或不可逆外发确认。")
         }
         appendLine()
+        append("生图（generate_image）与定时任务管理（scheduled_tasks、scheduled_task_update_memo、scheduled_task_report）属于主会话专权能力，子智能体一律不可调用，请在最终回复中说明并交由主 Agent 处理。")
+        appendLine()
         appendLine("</subagent_context>")
         appendLine()
         append(prompt)

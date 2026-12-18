@@ -1,11 +1,9 @@
 package com.joker.defthand.feature.ai.impl.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.DpSize
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
+import com.joker.defthand.core.designsystem.component.RoundedBox
 import com.joker.defthand.core.designsystem.component.SpaceHorizontalSmall as HS
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
@@ -36,7 +35,7 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.RadiusMedium
 import com.joker.defthand.core.designsystem.theme.RadiusSmall
-import com.joker.defthand.core.designsystem.theme.ShapeSmall
+import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
@@ -59,7 +58,6 @@ import com.joker.defthand.feature.ai.api.model.subagent.SubagentUsageSnapshot
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.model.AiToolActivity
-import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import kotlinx.coroutines.launch
 
 /**
@@ -221,15 +219,55 @@ internal fun SubagentActivityCardContent(
         snapshot.output.isNotBlank() -> snapshot.output.lineSequence().firstOrNull().orEmpty().take(120)
         else -> ""
     }
-    val containerModifier = if (showContainer) {
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall)
-            .squircleSurface(color = AppColors.surfaceContainer, cornerRadius = RadiusMedium)
-    } else {
-        modifier.fillMaxWidth()
+    val cardContent: @Composable () -> Unit = {
+        SubagentActivityCardBody(
+            snapshot = snapshot,
+            active = active,
+            tint = tint,
+            detail = detail,
+            actionLine = actionLine,
+            onOpen = onOpen,
+            onStop = onStop,
+        )
     }
-    AppColumn(modifier = containerModifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall)) {
+    if (showContainer) {
+        RoundedBox(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall),
+            cornerRadius = RadiusMedium,
+            padding = SpacePaddingMedium,
+            backgroundColor = AppColors.surfaceContainer,
+        ) {
+            AppColumn(fillMaxWidth = true) { cardContent() }
+        }
+    } else {
+        AppColumn(modifier = modifier.fillMaxWidth()) { cardContent() }
+    }
+}
+
+/**
+ * 子智能体节点卡片的正文内容。
+ *
+ * @param snapshot 子智能体快照
+ * @param active 是否处于排队或运行中
+ * @param tint 状态色令牌
+ * @param detail 失败或停止说明
+ * @param actionLine 当前动作或结果摘要
+ * @param onOpen 查看详情回调
+ * @param onStop 停止回调
+ */
+@Composable
+private fun SubagentActivityCardBody(
+    snapshot: SubagentActivitySnapshot,
+    active: Boolean,
+    tint: Color,
+    detail: String?,
+    actionLine: String,
+    onOpen: () -> Unit,
+    onStop: () -> Unit,
+) {
+    AppColumn {
         AppRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -348,64 +386,67 @@ internal fun SubagentActivityGroupCard(
     } else {
         stringResource(ImplRes.string.ai_subagent_group_completed, snapshots.size)
     }
-    AppColumn(
+    RoundedBox(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall)
-            .squircleSurface(color = AppColors.surfaceContainer, cornerRadius = RadiusMedium)
-            .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+            .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall),
+        cornerRadius = RadiusMedium,
+        padding = SpacePaddingMedium,
+        backgroundColor = AppColors.surfaceContainer,
     ) {
-        AppRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { manualExpanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CommonIcon(
-                painter = painterResource(ImplRes.drawable.ic_tabler_users),
-                contentDescription = null,
-                size = SizeIconCompact,
-                tint = if (activeCount > 0) AppColors.primary else AppColors.onSurfaceVariantSummary,
-            )
-            HS()
-            AppText(
-                text = title,
-                level = AppTextLevel.CAPTION,
-                color = AppColors.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            if (activeCount > 0) {
+        AppColumn(fillMaxWidth = true) {
+            AppRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { manualExpanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CommonIcon(
+                    painter = painterResource(ImplRes.drawable.ic_tabler_users),
+                    contentDescription = null,
+                    size = SizeIconCompact,
+                    tint = if (activeCount > 0) AppColors.primary else AppColors.onSurfaceVariantSummary,
+                )
+                HS()
                 AppText(
-                    text = stringResource(ImplRes.string.ai_subagent_group_active_count, activeCount),
-                    level = AppTextLevel.LABEL,
-                    color = AppColors.primary,
+                    text = title,
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (activeCount > 0) {
+                    AppText(
+                        text = stringResource(ImplRes.string.ai_subagent_group_active_count, activeCount),
+                        level = AppTextLevel.LABEL,
+                        color = AppColors.primary,
+                    )
+                }
+                CommonIcon(
+                    painter = painterResource(CoreRes.drawable.ic_tabler_chevron_right),
+                    contentDescription = stringResource(
+                        if (expanded) {
+                            ImplRes.string.ai_chat_thinking_collapse
+                        } else {
+                            ImplRes.string.ai_chat_thinking_expand
+                        },
+                    ),
+                    size = SizeIconCompact,
+                    tint = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .padding(start = SpaceVerticalXSmall)
+                        .rotate(if (expanded) 90f else 0f),
                 )
             }
-            CommonIcon(
-                painter = painterResource(CoreRes.drawable.ic_tabler_chevron_right),
-                contentDescription = stringResource(
-                    if (expanded) {
-                        ImplRes.string.ai_chat_thinking_collapse
-                    } else {
-                        ImplRes.string.ai_chat_thinking_expand
-                    },
-                ),
-                size = SizeIconCompact,
-                tint = AppColors.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .padding(start = SpaceVerticalXSmall)
-                    .rotate(if (expanded) 90f else 0f),
-            )
-        }
-        if (expanded) {
-            AppColumn(modifier = Modifier.padding(top = SpaceVerticalSmall)) {
-                snapshots.forEach { snapshot ->
-                    SubagentActivityCardContent(
-                        snapshot = snapshot,
-                        onOpen = { actions.onOpen(snapshot) },
-                        onStop = { actions.onStop(snapshot) },
-                        showContainer = false,
-                    )
+            if (expanded) {
+                AppColumn(modifier = Modifier.padding(top = SpaceVerticalSmall)) {
+                    snapshots.forEach { snapshot ->
+                        SubagentActivityCardContent(
+                            snapshot = snapshot,
+                            onOpen = { actions.onOpen(snapshot) },
+                            onStop = { actions.onStop(snapshot) },
+                            showContainer = false,
+                        )
+                    }
                 }
             }
         }
@@ -658,15 +699,17 @@ private fun SubagentDetailSection(label: String, body: String) {
             level = AppTextLevel.LABEL,
             color = AppColors.onSurfaceVariantSummary,
         )
-        AppText(
-            text = body,
-            level = AppTextLevel.CAPTION,
-            color = AppColors.onSurface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .squircleSurface(color = AppColors.surfaceContainer, cornerRadius = RadiusSmall)
-                .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-        )
+        RoundedBox(
+            cornerRadius = RadiusSmall,
+            padding = SpacePaddingMedium,
+            backgroundColor = AppColors.surfaceContainer,
+        ) {
+            AppText(
+                text = body,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.onSurface,
+            )
+        }
     }
 }
 
@@ -709,19 +752,21 @@ private fun SubagentStepRow(step: SubagentStepSnapshot) {
             )
         }
         if (step.detail.isNotBlank()) {
-            AppText(
-                text = step.detail,
-                level = AppTextLevel.LABEL,
-                color = AppColors.onSurfaceVariantSummary,
-                style = if (isTool) AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace) else null,
-                maxLines = 16,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = SpaceHorizontalXLarge, top = SpaceVerticalXSmall)
-                    .background(AppColors.surfaceContainer, ShapeSmall)
-                    .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-            )
+            RoundedBox(
+                modifier = Modifier.padding(start = SpaceHorizontalXLarge, top = SpaceVerticalXSmall),
+                cornerRadius = RadiusSmall,
+                padding = SpacePaddingMedium,
+                backgroundColor = AppColors.surfaceContainer,
+            ) {
+                AppText(
+                    text = step.detail,
+                    level = AppTextLevel.LABEL,
+                    color = AppColors.onSurfaceVariantSummary,
+                    style = if (isTool) AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace) else null,
+                    maxLines = 16,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

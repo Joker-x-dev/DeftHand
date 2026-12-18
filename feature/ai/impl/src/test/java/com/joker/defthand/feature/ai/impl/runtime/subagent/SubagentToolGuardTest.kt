@@ -101,9 +101,20 @@ class SubagentToolGuardTest {
                 SubagentToolGuard.evaluate("subagent_profile", "{}", readonly),
             )
             assertEquals(SubagentErrorCodes.DEPTH_EXCEEDED, legacy.code)
-            listOf("memory_write", "skills_install_from_github", "manage_automation").forEach { tool ->
+            listOf(
+                "memory_write",
+                "skills_install_from_github",
+                "manage_automation",
+                "generate_image",
+                "scheduled_tasks",
+                "scheduled_task_update_memo",
+                "scheduled_task_report",
+            ).forEach { tool ->
                 val denied = assertIs<SubagentToolDecision.Reject>(SubagentToolGuard.evaluate(tool, "{}", readonly), tool)
                 assertEquals(SubagentErrorCodes.MAIN_AGENT_ONLY, denied.code, tool)
+                assertTrue(denied.message.contains("主会话全局专权能力"), tool)
+                // 除主会话专权之外的边界不受只读状态影响。
+                assertTrue(denied.message.contains(tool), tool)
             }
         }
     }

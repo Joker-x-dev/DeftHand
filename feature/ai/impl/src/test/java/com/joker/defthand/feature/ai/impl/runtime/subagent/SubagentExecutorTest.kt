@@ -299,20 +299,47 @@ class SubagentExecutorTest {
                 ToolCall("automation", "manage_automation", """{"op":"macro.list"}""", 1),
             )
             results += request.toolExecutor.executeSuspend(
+                ToolCall("image", "generate_image", """{"prompt":"画一只猫"}""", 1),
+            )
+            results += request.toolExecutor.executeSuspend(
+                ToolCall("schedule", "scheduled_tasks", """{"action":"list"}""", 1),
+            )
+            results += request.toolExecutor.executeSuspend(
+                ToolCall("schedule-memo", "scheduled_task_update_memo", """{"memo":"x"}""", 1),
+            )
+            results += request.toolExecutor.executeSuspend(
+                ToolCall("schedule-report", "scheduled_task_report", """{"content":"x"}""", 1),
+            )
+            results += request.toolExecutor.executeSuspend(
                 ToolCall("write", "write_file", """{"path":"a.txt","content":"x"}""", 1),
             )
             completeWith(request, emit, "完成修改")
         }
         val outcome = executor.run(args())
         assertEquals(true, outcome.ok())
+        // 可执行模式信封同样告知模型主会话专权边界，避免无效尝试。
+        val envelope = capturedRequests.single().prompt
+        assertTrue(envelope.contains("generate_image"))
+        assertTrue(envelope.contains("scheduled_tasks"))
+        assertTrue(envelope.contains("scheduled_task_update_memo"))
+        assertTrue(envelope.contains("scheduled_task_report"))
         assertEquals(listOf("write_file"), delegated.toList())
         assertTrue(results[0].content.contains(SubagentErrorCodes.DEPTH_EXCEEDED))
         assertTrue(results[1].content.contains(SubagentErrorCodes.DEPTH_EXCEEDED))
-        assertTrue(results[2].content.contains(SubagentErrorCodes.MAIN_AGENT_ONLY))
-        assertTrue(results[3].content.contains(SubagentErrorCodes.MAIN_AGENT_ONLY))
-        assertTrue(results[4].content.contains("true"))
+        results.drop(2).take(6).forEach { result ->
+            assertTrue(result.content.contains(SubagentErrorCodes.MAIN_AGENT_ONLY), result.content)
+        }
+        assertTrue(results[8].content.contains("true"))
+        // 只读与嵌套子任务都未触发生图、调度或其它底层执行器；仅基础写工具进入执行层。
+        assertEquals(1, delegated.size)
         // 嵌套调用没有创建第二个子运行。
         assertEquals(1, capturedRequests.size)
+        // 主运行直接持有执行器时，生图调用不被子智能体护栏拦截，主会话门控保持独立生效。
+        val parentResult = baseExecutor.executeSuspend(
+            ToolCall("parent-image", "generate_image", """{"prompt":"画一只猫"}""", 1),
+        )
+        assertTrue(parentResult.content.contains("true"))
+        assertEquals(listOf("write_file", "generate_image"), delegated.toList())
     }
 
     @Test

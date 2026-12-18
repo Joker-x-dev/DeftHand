@@ -38,11 +38,21 @@ internal object SubagentToolGuard {
         "set_clipboard",
     )
 
-    /** 主会话全局专权能力，子智能体不可调用。 */
+    /**
+     * 主会话全局专权能力，子智能体不可调用。
+     *
+     * 记忆与自动化属于主会话的长期状态，写入只由主会话发起；生图依赖主运行的全局附件与会话历史，
+     * 定时任务管理依赖主会话调度入口，子智能体调用会串用状态或扩大外部副作用，
+     * 因此全部子任务（包含非只读与继承上下文模式）一律拒绝。
+     */
     private val ROOT_EXCLUSIVE_TOOLS = setOf(
         "memory_write",
         "skills_install_from_github",
         "manage_automation",
+        "generate_image",
+        "scheduled_tasks",
+        "scheduled_task_update_memo",
+        "scheduled_task_report",
     )
 
     /** 屏幕、手势、前台交互与等待类工具，只读模式下拒绝。 */
