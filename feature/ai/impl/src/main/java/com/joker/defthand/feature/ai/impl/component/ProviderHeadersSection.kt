@@ -14,6 +14,7 @@ import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
@@ -24,6 +25,8 @@ import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -54,6 +57,7 @@ internal fun ProviderHeadersSection(
     onRemove: (Int) -> Unit,
     onNameChange: (Int, String) -> Unit,
     onValueChange: (Int, String) -> Unit,
+    errorMessage: String? = null,
 ) {
     AppColumn(
         fillMaxWidth = true,
@@ -99,6 +103,14 @@ internal fun ProviderHeadersSection(
                 }
             }
         }
+    }
+    errorMessage?.let { message ->
+        AppText(
+            text = message,
+            level = AppTextLevel.CAPTION,
+            color = AppColors.error,
+            modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+        )
     }
 }
 

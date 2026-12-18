@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import com.joker.defthand.core.ui.component.scaffold.AppScaffold
+import com.joker.defthand.core.ui.component.button.AppButton
+import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -47,9 +51,6 @@ import com.joker.defthand.feature.ai.impl.state.ProviderConfigUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderConfigViewModel
 import com.joker.defthand.feature.ai.impl.model.ProviderProfile
 import com.joker.defthand.feature.ai.impl.model.providerProfiles
-import io.github.suqi8.coui.kmp.basic.FloatingActionButton
-import io.github.suqi8.coui.kmp.basic.FloatingActionButtonDefaults
-import io.github.suqi8.coui.kmp.basic.Scaffold
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.providerProfiles
@@ -99,6 +100,7 @@ internal fun ProviderConfigTabRoute(
         onDeleteConfig = viewModel::onDeleteConfig,
         // 编辑跳转由页面数据直接构造参数，不经过 ViewModel。
         onEditConfig = { configId -> AiNavigator.toProviderEditor(configId = configId) },
+        onModelsConfig = { configId -> AiNavigator.toProviderModels(configId = configId) },
     )
 }
 
@@ -113,8 +115,9 @@ internal fun ProviderConfigTabRoute(
  * @param configs 已保存的配置列表
  * @param onRetry 读取失败后的重试回调
  * @param onAddClick 打开供应商选择弹层回调
- * @param onDeleteConfig 删除配置回调
+ * @param onDeleteConfig 删除配置回调（保留公开入参，删除入口位于编辑页）
  * @param onEditConfig 编辑配置回调
+ * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
  */
 @Composable
@@ -126,6 +129,7 @@ internal fun ProviderConfigTabScreen(
     onAddClick: () -> Unit = {},
     onDeleteConfig: (String) -> Unit = {},
     onEditConfig: (String) -> Unit = {},
+    onModelsConfig: (String) -> Unit = {},
 ) {
     AppBox(fillMaxSize = true) {
         when (uiState) {
@@ -146,30 +150,11 @@ internal fun ProviderConfigTabScreen(
             ProviderConfigUiState.Success -> ProviderConfigListContent(
                 contentPadding = contentPadding,
                 configs = configs,
+                onAddClick = onAddClick,
                 onDeleteConfig = onDeleteConfig,
                 onEditConfig = onEditConfig,
+                onModelsConfig = onModelsConfig,
             )
-        }
-        // 读取失败时只提供重试，其余阶段都可以新增配置。
-        if (uiState != ProviderConfigUiState.Error) {
-            // 悬浮按钮按页面底部安全区抬升，避免被系统导航条遮挡。
-            AppBox(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = SpacePaddingLarge,
-                        bottom = bottomSafeArea() + SpacePaddingLarge,
-                    ),
-                fillMaxWidth = false,
-            ) {
-                FloatingActionButton(onClick = onAddClick) {
-                    CommonIcon(
-                        painter = painterResource(CoreRes.drawable.ic_tabler_plus),
-                        contentDescription = stringResource(AiImplRes.string.ai_provider_add),
-                        tint = AppColors.onPrimary,
-                    )
-                }
-            }
         }
     }
 }
@@ -181,21 +166,22 @@ internal fun ProviderConfigTabScreen(
  *
  * @param contentPadding 页面安全区边距
  * @param configs 已保存的配置列表
- * @param onDeleteConfig 删除配置回调
+ * @param onDeleteConfig 删除配置回调（保留公开入参，删除入口位于编辑页）
  * @param onEditConfig 编辑配置回调
+ * @param onModelsConfig 打开模型列表回调
  * @author Joker.X
  */
 @Composable
 private fun ProviderConfigListContent(
     contentPadding: PaddingValues,
     configs: List<AiProviderConfig>,
+    onAddClick: () -> Unit,
     onDeleteConfig: (String) -> Unit,
     onEditConfig: (String) -> Unit,
+    onModelsConfig: (String) -> Unit,
 ) {
     // 自定义配置在缺少用户命名时作为兜底名称。
     val customName = stringResource(AiImplRes.string.ai_provider_custom)
-    // 悬浮按钮占据的底部高度：按钮最短高度加外边距，列表末项不被遮挡。
-    val floatingActionReservedSpace = FloatingActionButtonDefaults.MinHeight + SpacePaddingLarge
     // 宽窗口加宽页面左右内边距，避免卡片在平板上横向拉得过长。
     val horizontalPadding = bp(
         xs = SpaceHorizontalMedium,
@@ -205,7 +191,6 @@ private fun ProviderConfigListContent(
     )
     MiuixPageLazyColumn(
         contentPadding = contentPadding,
-        pagePadding = PaddingValues(bottom = floatingActionReservedSpace),
         horizontalPadding = horizontalPadding,
         bottomSafeArea = false,
     ) {
@@ -215,15 +200,23 @@ private fun ProviderConfigListContent(
                 topSpacing = 0.dp,
             )
         }
+        item {
+            AppButton(
+                text = stringResource(AiImplRes.string.ai_provider_add),
+                onClick = onAddClick,
+                modifier = Modifier.fillMaxWidth(),
+                style = AppButtonStyle.FILLED,
+            )
+        }
         items(configs, key = { config -> config.configId }) { config ->
             ModelCard(
                 title = config.configDisplayName(customName),
-                statusText = "${providerFormatLabel(config.providerType)} · ${config.baseUrl}",
+                statusText = "${apiProtocolLabel(config.effectiveProtocolFor(null))} · ${config.baseUrl}",
                 description = providerCardDescription(config),
                 leadingAction = ModelCardAction(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                    label = stringResource(AiImplRes.string.ai_provider_delete),
-                    onClick = { onDeleteConfig(config.configId) },
+                    icon = painterResource(CoreRes.drawable.ic_tabler_list_check),
+                    label = stringResource(AiImplRes.string.ai_provider_models_title),
+                    onClick = { onModelsConfig(config.configId) },
                 ),
                 primaryAction = ModelCardAction(
                     icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
@@ -246,15 +239,17 @@ private fun ProviderConfigListContent(
  */
 @Composable
 private fun providerCardDescription(config: AiProviderConfig): String {
-    val model = config.model.ifBlank { stringResource(AiImplRes.string.ai_provider_model_unset) }
-    val contextWindow = config.contextWindow
-    return if (contextWindow == null) {
-        model
+    val active = config.activeModel?.modelId?.takeIf { it.isNotBlank() } ?: config.model
+    val enabled = config.models.count { it.enabled }
+    val total = config.models.size
+    return if (active.isBlank()) {
+        stringResource(AiImplRes.string.ai_provider_model_unset)
+    } else if (total > 0) {
+        active + " · " + stringResource(AiImplRes.string.ai_provider_models_summary, enabled, total)
     } else {
-        "$model · $contextWindow"
+        active
     }
 }
-
 
 /**
  * 供应商选择弹层内容。
@@ -371,6 +366,7 @@ internal val previewProviderProfiles: List<ProviderProfile> =
             "builtin-openai",
             "builtin-anthropic",
             "builtin-gemini",
+            "builtin-volcengine",
         )
     }
 
@@ -383,7 +379,7 @@ internal val previewProviderProfiles: List<ProviderProfile> =
 @Composable
 private fun ProviderConfigListPreview() {
     AppTheme {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Success,
                 configs = previewProviderConfigs,
@@ -401,7 +397,7 @@ private fun ProviderConfigListPreview() {
 @Composable
 private fun ProviderConfigListPreviewDark() {
     AppTheme(darkTheme = true) {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Success,
                 configs = previewProviderConfigs,
@@ -419,7 +415,7 @@ private fun ProviderConfigListPreviewDark() {
 @Composable
 private fun ProviderConfigEmptyPreview() {
     AppTheme {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Empty,
             )
@@ -436,7 +432,7 @@ private fun ProviderConfigEmptyPreview() {
 @Composable
 private fun ProviderConfigEmptyPreviewDark() {
     AppTheme(darkTheme = true) {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderConfigTabScreen(
                 uiState = ProviderConfigUiState.Empty,
             )
@@ -453,7 +449,7 @@ private fun ProviderConfigEmptyPreviewDark() {
 @Composable
 private fun ProviderPickerContentPreview() {
     AppTheme {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderPickerContent(
                 profiles = previewProviderProfiles,
                 onProviderPicked = {},
@@ -471,7 +467,7 @@ private fun ProviderPickerContentPreview() {
 @Composable
 private fun ProviderPickerContentPreviewDark() {
     AppTheme(darkTheme = true) {
-        Scaffold {
+        AppScaffold(titleText = "Cloud models") {
             ProviderPickerContent(
                 profiles = previewProviderProfiles,
                 onProviderPicked = {},
