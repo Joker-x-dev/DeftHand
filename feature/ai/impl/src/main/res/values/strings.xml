@@ -525,4 +525,5 @@
     <string name="ai_provider_models_supports_budget">Supports thinking budget</string>
     <string name="ai_provider_models_max_budget">Thinking budget tokens limit</string>
     <string name="ai_provider_models_request_overrides">Request overrides</string>
+    <string name="ai_provider_login_unavailable">Account sign-in is unavailable for this provider because its authorization configuration is incomplete.</string>
 </resources>

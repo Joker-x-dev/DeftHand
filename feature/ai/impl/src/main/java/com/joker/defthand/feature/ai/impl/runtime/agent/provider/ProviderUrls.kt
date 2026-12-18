@@ -169,6 +169,19 @@ internal object ProviderUrls {
     ): String = "${vertexModelBaseUrl(baseUrl, model, project, location)}:generateContent"
 
     /**
+     * Gemini GenerateContent 的单次非流式请求地址。
+     *
+     * @param baseUrl 接口基础地址
+     * @param model 模型标识
+     * @return 完整请求地址
+     */
+    fun geminiGenerateContentUrl(baseUrl: String, model: String): String {
+        val normalizedBase = geminiVersionBase(normalizeBaseUrl(baseUrl))
+        val normalizedModel = normalizeGeminiModel(model)
+        return "${appendPath(normalizedBase, "models/$normalizedModel")}:generateContent"
+    }
+
+    /**
      * Vertex AI token 计数探测地址。
      *
      * @param baseUrl 接口基础地址

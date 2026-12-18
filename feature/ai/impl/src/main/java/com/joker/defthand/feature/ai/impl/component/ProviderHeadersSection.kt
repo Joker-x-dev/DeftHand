@@ -73,8 +73,15 @@ internal fun ProviderHeadersSection(
                 summary = stringResource(AiImplRes.string.ai_provider_headers_summary),
                 expanded = expanded,
                 onExpandedChange = onExpandedChange,
-                // 与设置行尾部图标保持同一语义色
                 arrowColor = AppColors.onSurfaceVariantActions,
+            )
+        }
+        if (errorMessage != null) {
+            AppText(
+                text = errorMessage,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.error,
+                modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
             )
         }
         AppExpandableGroupContent(expanded = expanded) {
@@ -103,14 +110,6 @@ internal fun ProviderHeadersSection(
                 }
             }
         }
-    }
-    errorMessage?.let { message ->
-        AppText(
-            text = message,
-            level = AppTextLevel.CAPTION,
-            color = AppColors.error,
-            modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-        )
     }
 }
 

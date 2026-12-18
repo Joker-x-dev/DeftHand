@@ -18,6 +18,10 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -28,6 +32,8 @@ import kotlinx.serialization.json.intOrNull
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * 远端模型目录拉取仓库。
@@ -53,6 +59,9 @@ class RemoteModelCatalogRepository @Inject constructor(
         .followSslRedirects(false)
         .build()
 
+    /** 连接探针与目录拉取共用的网络客户端。 */
+    private val probeClient: OkHttpClient = client
+
     /**
      * 拉取连接可用的模型目录。
      *
@@ -69,6 +78,127 @@ class RemoteModelCatalogRepository @Inject constructor(
             ApiProtocol.GEMINI_GENERATE_CONTENT -> error("Gemini GenerateContent 端点不提供模型目录，请导入官方预设或手动添加模型。")
             ApiProtocol.GEMINI_VERTEX_AI -> error("Vertex AI API Key 不支持拉取远端模型列表，请使用内置预设或手动添加模型。")
         }
+    }
+
+    /**
+     * 校验当前连接可用性，返回面向用户的成功说明或失败原因。
+     *
+     * Vertex AI 通过 token 计数探测已验证项目与地域；Gemini Interactions/GenerateContent 使用最小
+     * 生成请求验证模型；其余协议通过模型目录端点验证凭据与连通性。
+     *
+     * @param config 供应商连接配置
+     * @param preferredModel 连接当前模型标识
+     * @return 成功说明或失败异常
+     */
+    suspend fun testConnection(config: AiProviderConfig, preferredModel: String? = null): Result<String> = runCatching {
+        when (config.effectiveProtocol) {
+            ApiProtocol.GEMINI_VERTEX_AI -> "Connected · " + probeVertex(config, preferredModel)
+            ApiProtocol.GEMINI_INTERACTIONS, ApiProtocol.GEMINI_GENERATE_CONTENT -> "Connected · " + probeGemini(config, preferredModel)
+            else -> {
+                val models = fetchModels(config, preferredModel).getOrThrow()
+                "Connected · " + models.size + " models"
+            }
+        }
+    }.recoverCatching { error ->
+        if (error is java.util.concurrent.CancellationException) throw error
+        throw error
+    }
+
+    /**
+     * 选择 Vertex AI 探测模型。
+     *
+     * 优先使用当前选中且启用的模型；连接未配置模型时回退官方预设的首个 Gemini 4 模型；
+     * 用户已有模型但全部非对话模型或非 Gemini 4 时返回空。
+     *
+     * @param config 连接配置
+     * @param preferredModel 当前模型标识
+     * @return 模型标识，无可测模型时为 null
+     */
+    internal fun vertexProbeModel(config: AiProviderConfig, preferredModel: String? = null): String? {
+        val selectedKey = preferredModel?.takeIf { it.isNotBlank() } ?: config.selectedModelKey
+        val fromModels = config.models.firstOrNull { it.enabled && (it.modelKey == selectedKey || it.modelId == preferredModel) && config.effectiveProtocolFor(it) == ApiProtocol.GEMINI_VERTEX_AI && GeminiReasoningCapabilities.isGemini4(it.modelId) }?.modelId
+            ?: config.models.firstOrNull { it.enabled && config.effectiveProtocolFor(it) == ApiProtocol.GEMINI_VERTEX_AI && GeminiReasoningCapabilities.isGemini4(it.modelId) }?.modelId
+        if (fromModels != null) return fromModels
+        if (config.models.isNotEmpty()) return null
+        val legacy = config.model.trim().takeIf { it.isNotBlank() && GeminiReasoningCapabilities.isGemini4(it) }
+        if (legacy != null) return legacy
+        if (config.model.isNotBlank()) return null
+        return OfficialModelCatalog.entries(ProviderSourceTypes.GEMINI).firstOrNull { GeminiReasoningCapabilities.isGemini4(it.modelId) }?.modelId
+    }
+
+    /**
+     * 执行 Vertex AI token 计数探测。
+     *
+     * @param config 连接配置
+     * @param preferredModel 当前模型标识
+     * @return 探测成功的模型标识
+     */
+    private fun probeVertex(config: AiProviderConfig, preferredModel: String?): String {
+        require(config.apiKey.isNotBlank()) { "请先填写 API Key" }
+        ProviderUrls.validateVertexChatEndpoint(config.baseUrl, config.vertexProject, config.vertexLocation)
+        val modelId = vertexProbeModel(config, preferredModel) ?: error("请先为当前地域添加或启用一个 Gemini 4 模型后再测试连接。")
+        val url = ProviderUrls.vertexCountTokensUrl(config.baseUrl, modelId, config.vertexProject, config.vertexLocation)
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("x-goog-api-key", config.apiKey.trim())
+            .post("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"ping\"}]}]}".toRequestBody(JSON_PROBE_MEDIA_TYPE))
+            .build()
+        val body = execute(request, config, config.baseUrl, config.customHeaders + config.models.firstOrNull { it.modelId == modelId }?.customHeaders.orEmpty(), config.apiKey, config.anthropicVersion, config.providerId)
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+        require(root?.containsKey("totalTokens") == true) { "Vertex AI 返回了无效的 token 计数响应。" }
+        return GeminiReasoningCapabilities.normalize(modelId)
+    }
+
+    /**
+     * 执行 Gemini AI Studio 的最小生成探测。
+     *
+     * @param config 连接配置
+     * @param preferredModel 当前模型标识
+     * @return 探测成功的模型标识
+     */
+    private fun probeGemini(config: AiProviderConfig, preferredModel: String?): String {
+        require(config.apiKey.isNotBlank()) { "请先填写 API Key" }
+        val selectedKey = preferredModel?.takeIf { it.isNotBlank() } ?: config.selectedModelKey
+        val modelId = config.models.firstOrNull { it.enabled && (it.modelKey == selectedKey || it.modelId == preferredModel) }?.modelId
+            ?: config.models.firstOrNull { it.enabled }?.modelId
+            ?: config.model.trim().takeIf { it.isNotBlank() }
+            ?: OfficialModelCatalog.entries(ProviderSourceTypes.GEMINI).firstOrNull()?.modelId
+            ?: error("请先添加一个可用模型后再测试连接。")
+        val url = if (config.effectiveProtocol == ApiProtocol.GEMINI_GENERATE_CONTENT) {
+            ProviderUrls.geminiGenerateContentUrl(config.baseUrl, modelId)
+        } else {
+            ProviderUrls.geminiInteractionsUrl(config.baseUrl)
+        }
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("x-goog-api-key", config.apiKey.trim())
+            .post(buildProbeBody(config.effectiveProtocol, modelId))
+            .build()
+        execute(request, config, config.baseUrl, config.customHeaders, config.apiKey, config.anthropicVersion, config.providerId)
+        return GeminiReasoningCapabilities.normalize(modelId)
+    }
+
+    /** 构造最小探测请求体。 */
+    private fun buildProbeBody(protocol: ApiProtocol, modelId: String): okhttp3.RequestBody {
+        val payload = if (protocol == ApiProtocol.GEMINI_INTERACTIONS) {
+            buildJsonObject {
+                put("model", modelId)
+                put("input", "ping")
+                put("stream", false)
+            }.toString()
+        } else {
+            buildJsonObject {
+                putJsonArray("contents") {
+                    addJsonObject {
+                        put("role", "user")
+                        putJsonArray("parts") { addJsonObject { put("text", "ping") } }
+                    }
+                }
+            }.toString()
+        }
+        return payload.toRequestBody(JSON_PROBE_MEDIA_TYPE)
     }
 
     /**
@@ -329,7 +459,7 @@ class RemoteModelCatalogRepository @Inject constructor(
             ProviderRequestHeaders.mergeInto(this, baseUrl, headers, "catalog-" + providerId, authMode = config.authMode)
         }.build()
         val authorized = request.newBuilder().headers(merged).build()
-        return authorizer.execute(providerId, config.authMode, authorized, NoopRunControl, client) { response ->
+        return authorizer.execute(providerId, config.authMode, authorized, NoopRunControl, probeClient) { response ->
             if (!response.isSuccessful) {
                 throw AgentModelFailure.http(response.code, response.peekBody(16_384).string())
             }
@@ -392,5 +522,8 @@ class RemoteModelCatalogRepository @Inject constructor(
     private companion object {
         /** 目录最大读取字节数。 */
         const val MAX_CATALOG_BYTES = 4 * 1024 * 1024L
+
+        /** 探测请求 JSON 内容类型。 */
+        val JSON_PROBE_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

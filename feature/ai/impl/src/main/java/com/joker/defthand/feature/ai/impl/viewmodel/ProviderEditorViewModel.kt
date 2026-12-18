@@ -235,6 +235,10 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         if (_loginPhase.value != ProviderLoginPhase.IDLE) return
         val authMode = _draft.value.authMode
         if (!ProviderAuthModes.isOAuth(authMode)) return
+        if (!_draft.value.accountLoginSupported) {
+            _loginMessage.value = string(AiImplRes.string.ai_provider_login_unavailable)
+            return
+        }
         val saved = persistDraftForLogin() ?: return
         val control = CoordinatedRunControl()
         loginControl = control
@@ -340,10 +344,10 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _isTesting.value = true
             _notice.value = null
-            runCatching { withContext(Dispatchers.IO) { remoteCatalogRepository.fetchModels(config) } }
-                .onSuccess { fetched ->
-                    fetched.onSuccess { models ->
-                        AppSnackbar.show(AppSnackbar.resolveString(AiImplRes.string.ai_provider_test_ok, models.size))
+            runCatching { withContext(Dispatchers.IO) { remoteCatalogRepository.testConnection(config) } }
+                .onSuccess { tested ->
+                    tested.onSuccess { summary ->
+                        AppSnackbar.show(summary)
                     }.onFailure { error ->
                         _notice.value = ProviderFormNotice(
                             string(AiImplRes.string.ai_provider_test_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown)),
@@ -437,8 +441,9 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
                 _notice.value = ProviderFormNotice(detail ?: string(AiImplRes.string.ai_provider_err_headers), false)
             }
             else -> {
-                _fieldErrors.value = emptyMap()
-                _notice.value = ProviderFormNotice(detail ?: string(failure.issue.messageRes()), false)
+                val message = detail ?: string(failure.issue.messageRes())
+                _fieldErrors.value = if (failure.issue == ProviderConfigIssue.VERTEX_INVALID) mapOf("vertex" to message) else emptyMap()
+                _notice.value = ProviderFormNotice(message, false)
             }
         }
     }

@@ -163,7 +163,7 @@ enum class SubscriptionAuthProvider(
         authMode = ProviderAuthModes.XAI_GROK,
         brand = "Grok",
         issuer = "https://auth.x.ai",
-        authorizationEndpoint = "https://accounts.x.ai",
+        authorizationEndpoint = "",
         tokenEndpoint = "https://auth.x.ai/oauth2/token",
         revocationEndpoint = "https://auth.x.ai/oauth2/revoke",
         clientId = CodexOAuth.XAI_CLIENT_ID,
@@ -174,9 +174,12 @@ enum class SubscriptionAuthProvider(
     ),
     ;
 
-    /** 是否可以发起账号登录。 */
+    /** 是否可以发起账号登录：客户端标识、令牌端点与对应授权通道必须完整。 */
     val loginSupported: Boolean
-        get() = clientId.isNotBlank() && (authMode == ProviderAuthModes.OPENAI_CHATGPT || deviceAuthorizationEndpoint != null)
+        get() = clientId.isNotBlank() && tokenEndpoint.startsWith("https://") && when {
+            deviceAuthorizationEndpoint != null -> deviceAuthorizationEndpoint.startsWith("https://")
+            else -> authMode == ProviderAuthModes.OPENAI_CHATGPT && authorizationEndpoint.startsWith("https://")
+        }
 
     companion object {
         /**
@@ -206,11 +209,11 @@ object CodexOAuth {
     /** 授权范围。 */
     const val SCOPE = "openid profile email offline_access"
 
-    /** xAI Grok 客户端标识。 */
-    const val XAI_CLIENT_ID = ""
+    /** xAI Grok OAuth 客户端标识。 */
+    const val XAI_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828"
 
-    /** xAI Grok 授权范围。 */
-    const val XAI_SCOPE = "grok-cli:access offline_access"
+    /** xAI Grok 授权范围，包含订阅通道访问所需权限。 */
+    const val XAI_SCOPE = "openid profile email offline_access grok-cli:access api:access"
 }
 
 /**

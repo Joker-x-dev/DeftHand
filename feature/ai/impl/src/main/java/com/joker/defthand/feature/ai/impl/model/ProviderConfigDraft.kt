@@ -13,6 +13,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBodyCodec
 import com.joker.defthand.feature.ai.api.model.agent.ProviderHeaderRules
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
+import com.joker.defthand.feature.ai.api.model.agent.SubscriptionAuthProvider
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.impl.runtime.agent.provider.ProviderUrls
 import kotlinx.serialization.json.Json
@@ -87,6 +88,10 @@ internal data class ProviderConfigDraft(
             val builtin = BuiltinProviders.providerById(providerId)?.takeIf { it.isBuiltIn } ?: return null
             return builtin.accountAuthMode.takeIf { it.isNotBlank() }
         }
+
+    /** 账号登录是否具备客户端与端点配置，不可用时表单不展示登录入口。 */
+    val accountLoginSupported: Boolean
+        get() = accountAuthMode?.let { SubscriptionAuthProvider.forAuthMode(it)?.loginSupported == true } == true
 
     /** 真实推理 POST 地址预览。 */
     val endpointPreview: String?

@@ -21,7 +21,6 @@ import okhttp3.Response
  * 收到 401 时先刷新一次令牌并只重放尚未消费响应头的请求，已经开始的流式响应不重放。
  *
  * @param sessions 订阅凭据会话
- * @param clientsProvider 模型请求客户端提供者
  */
 @Singleton
 class SubscriptionRequestAuthorizer @Inject constructor(

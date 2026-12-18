@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,6 +203,9 @@ internal fun ProviderEditorScreen(
     loginMessage: String? = null,
     enabledModels: Int = 0,
     totalModels: Int = 0,
+    initialHeadersExpanded: Boolean = false,
+    initialBodyExpanded: Boolean = false,
+    previewScrollIndex: Int = 0,
     onRetry: () -> Unit = {},
     onNameChange: (String) -> Unit = {},
     onProtocolChange: (ApiProtocol) -> Unit = {},
@@ -234,6 +238,7 @@ internal fun ProviderEditorScreen(
             if (isNew) AiImplRes.string.ai_provider_form_new else AiImplRes.string.ai_provider_form_edit,
         ),
         onBackClick = { navigateBack() },
+        useLargeTopBar = previewScrollIndex == 0,
         // 表单列表自行消费 Scaffold 内边距。
         contentShouldConsumePadding = true,
     ) { paddingValues ->
@@ -257,6 +262,9 @@ internal fun ProviderEditorScreen(
                 loginMessage = loginMessage,
                 enabledModels = enabledModels,
                 totalModels = totalModels,
+                initialHeadersExpanded = initialHeadersExpanded,
+                initialBodyExpanded = initialBodyExpanded,
+                previewScrollIndex = previewScrollIndex,
                 onNameChange = onNameChange,
                 onProtocolChange = onProtocolChange,
                 onAuthModeChange = onAuthModeChange,
@@ -342,6 +350,9 @@ private fun ProviderEditorContent(
     loginMessage: String?,
     enabledModels: Int,
     totalModels: Int,
+    initialHeadersExpanded: Boolean,
+    initialBodyExpanded: Boolean,
+    previewScrollIndex: Int,
     onNameChange: (String) -> Unit,
     onProtocolChange: (ApiProtocol) -> Unit,
     onAuthModeChange: (String) -> Unit,
@@ -373,15 +384,17 @@ private fun ProviderEditorContent(
     val protocolIndex = protocols.indexOf(draft.protocol).coerceAtLeast(0)
     val protocolLabels = protocols.map { apiProtocolLabel(it) }
     // 认证方式仅在服务商提供账号通道时展示，选项固定为 API Key 与对应订阅登录。
-    val accountMode = draft.accountAuthMode
+    val accountMode = draft.accountAuthMode?.takeIf { draft.accountLoginSupported }
     val authModes = listOf(ProviderAuthModes.API_KEY) + listOfNotNull(accountMode)
     val authLabels = listOf(
         stringResource(AiImplRes.string.ai_provider_auth_api_key),
         stringResource(AiImplRes.string.ai_provider_auth_account),
     )
     // 请求头与请求体展开状态由页面持有，切换协议保留编辑区展开状态。
-    var headersExpanded by remember { mutableStateOf(false) }
-    var bodyExpanded by remember { mutableStateOf(false) }
+    var headersExpanded by remember { mutableStateOf(initialHeadersExpanded) }
+    var bodyExpanded by remember { mutableStateOf(initialBodyExpanded) }
+    // 预览定位状态：正式页面从顶部开始，预览可定位到请求扩展区并结合小标题栏展示。
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewScrollIndex)
     // 宽窗口加宽左右内边距，避免输入卡片横向过长。
     val horizontalPadding = bp(
         xs = SpaceHorizontalMedium,
@@ -390,6 +403,7 @@ private fun ProviderEditorContent(
         lg = SpaceHorizontalXLarge,
     )
     MiuixPageLazyColumn(
+        state = listState,
         contentPadding = contentPadding,
         horizontalPadding = horizontalPadding,
         bottomSafeArea = false,
@@ -433,7 +447,16 @@ private fun ProviderEditorContent(
                 }
             }
         }
-        if (draft.isOAuth) {
+        if (draft.isOAuth && !draft.accountLoginSupported) {
+            item {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_provider_login_unavailable),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.error,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
+            }
+        } else if (draft.isOAuth) {
             item {
                 ProviderAccountSummaryCard(
                     draft = draft,
@@ -496,9 +519,13 @@ private fun ProviderEditorContent(
                 }
                 item {
                     AppText(
-                        text = stringResource(AiImplRes.string.ai_provider_vertex_hint),
+                        text = if (fieldErrors["vertex"].isNullOrBlank()) {
+                            stringResource(AiImplRes.string.ai_provider_vertex_hint)
+                        } else {
+                            fieldErrors["vertex"].orEmpty()
+                        },
                         level = AppTextLevel.CAPTION,
-                        color = AppColors.onSurfaceVariantSummary,
+                        color = if (fieldErrors["vertex"].isNullOrBlank()) AppColors.onSurfaceVariantSummary else AppColors.error,
                         modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                     )
                 }
@@ -514,7 +541,7 @@ private fun ProviderEditorContent(
                 }
             }
         }
-        if (draft.supportsHostedWebSearch) {
+        if (draft.supportsHostedWebSearch && !draft.isOAuth) {
             item {
                 AppCard {
                     AppSwitchPreference(
@@ -773,58 +800,142 @@ internal fun apiProtocolLabel(protocol: ApiProtocol): String = stringResource(
     },
 )
 
-/**
- * 表单页预览参数提供者。
- */
-internal class ProviderEditorPreviewParameterProvider : PreviewParameterProvider<ProviderConfigDraft> {
-    /** 覆盖内置 Gemini 与自定义 OpenAI 连接。 */
-    override val values: Sequence<ProviderConfigDraft>
+internal class ProviderEditorPreviewParameterProvider : PreviewParameterProvider<ProviderEditorDraftScenario> {
+    /** 覆盖 OpenAI Responses 与 Vertex AI 两种连接。 */
+    override val values: Sequence<ProviderEditorDraftScenario>
         get() = sequenceOf(
-            ProviderConfigDraft.fromProfile(previewProviderProfiles.first()),
-            ProviderConfigDraft.fromProfile(previewProviderProfiles.last()).copy(
-                providerName = "Gemini Vertex",
-                protocol = ApiProtocol.GEMINI_VERTEX_AI,
-                providerType = ProviderTypes.GEMINI,
-                baseUrl = "https://aiplatform.googleapis.com/v1beta1",
-                vertexProject = "demo-project",
-                vertexLocation = "us-central1",
-                customHeaders = listOf(ProviderCustomHeader("X-Api-Version", "1")),
+            ProviderEditorDraftScenario(
+                draft = openAiKeyDraft(),
+                enabledModels = 2,
+                totalModels = 3,
+            ),
+            ProviderEditorDraftScenario(
+                draft = vertexDraft(),
+                fieldErrors = mapOf("vertex" to "Vertex AI endpoint, project or location is invalid"),
+            ),
+            ProviderEditorDraftScenario(
+                draft = anthropicDraft(),
+                initialHeadersExpanded = true,
+                initialBodyExpanded = true,
+                previewScrollIndex = 9,
             ),
         )
 }
 
+/** 预览场景：一份连接草稿及可选的校验与展开状态。 */
+internal data class ProviderEditorDraftScenario(
+    val draft: ProviderConfigDraft,
+    val enabledModels: Int = 0,
+    val totalModels: Int = 0,
+    val fieldErrors: Map<String, String> = emptyMap(),
+    val account: ProviderAccountSummary? = null,
+    val loginPhase: ProviderLoginPhase = ProviderLoginPhase.IDLE,
+    val loginPrompt: ProviderLoginPrompt? = null,
+    val initialHeadersExpanded: Boolean = false,
+    val initialBodyExpanded: Boolean = false,
+    val previewScrollIndex: Int = 0,
+)
+
+/** 预览用 OpenAI Responses 连接。 */
+internal fun openAiKeyDraft(): ProviderConfigDraft = ProviderConfigDraft(
+    configId = "preview-openai",
+    providerId = "builtin-openai",
+    providerName = "OpenAI · API Key",
+    providerType = ProviderTypes.OPENAI_COMPATIBLE,
+    providerSourceType = "openai",
+    protocol = ApiProtocol.OPENAI_RESPONSES,
+    baseUrl = "https://api.openai.com/v1",
+    apiKey = "sk-preview-secret",
+    enabled = true,
+)
+
+/** 预览用 Vertex AI 连接。 */
+internal fun vertexDraft(): ProviderConfigDraft = ProviderConfigDraft(
+    configId = "preview-vertex",
+    providerId = "builtin-gemini",
+    providerName = "Gemini · Vertex AI",
+    providerType = ProviderTypes.GEMINI,
+    providerSourceType = "gemini",
+    protocol = ApiProtocol.GEMINI_VERTEX_AI,
+    baseUrl = "https://aiplatform.googleapis.com/v1beta1",
+    apiKey = "google-preview",
+    vertexProject = "demo-project",
+    vertexLocation = "us-central1",
+    enabled = true,
+)
+
+/** 预览用 Anthropic Messages 连接，带请求头与请求体。 */
+internal fun anthropicDraft(): ProviderConfigDraft = ProviderConfigDraft(
+    configId = "preview-anthropic",
+    providerId = "builtin-anthropic",
+    providerName = "Anthropic",
+    providerType = ProviderTypes.ANTHROPIC,
+    providerSourceType = "anthropic",
+    protocol = ApiProtocol.ANTHROPIC_MESSAGES,
+    baseUrl = "https://api.anthropic.com",
+    apiKey = "sk-ant-preview",
+    anthropicVersion = "2023-06-01",
+    customHeaders = listOf(ProviderCustomHeader("X-Trace-Id", "trace-preview")),
+    customBodyJson = """{"temperature": 0.7, "top_p": 0.9}""",
+    enabled = true,
+)
+
+/** 账号未登录或等待授权码的预览草稿。 */
+internal fun accountLoginDraft(mode: String): ProviderConfigDraft = ProviderConfigDraft(
+    providerId = if (mode == ProviderAuthModes.XAI_GROK) "builtin-xai" else "builtin-openai",
+    providerName = if (mode == ProviderAuthModes.XAI_GROK) "xAI · Grok account" else "OpenAI · Codex account",
+).withAuthMode(mode)
+
 /**
- * 供应商表单浅色预览。
+ * 供应商表单浅色预览：OpenAI API Key、Vertex 校验错误、Anthropic 展开的 Headers/Custom Body。
  *
- * @param draft 预览草稿
+ * @param scenario 预览场景
  */
 @ScreenPreview
 @Composable
 private fun ProviderEditorScreenPreview(
-    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) draft: ProviderConfigDraft,
+    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) scenario: ProviderEditorDraftScenario,
 ) {
     AppTheme {
-        ProviderEditorScreen(uiState = ProviderEditorUiState.Success, draft = draft, enabledModels = 2, totalModels = 3)
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = scenario.draft,
+            enabledModels = scenario.enabledModels,
+            totalModels = scenario.totalModels,
+            fieldErrors = scenario.fieldErrors,
+            initialHeadersExpanded = scenario.initialHeadersExpanded,
+            initialBodyExpanded = scenario.initialBodyExpanded,
+            previewScrollIndex = scenario.previewScrollIndex,
+        )
     }
 }
 
 /**
  * 供应商表单深色预览。
  *
- * @param draft 预览草稿
+ * @param scenario 预览场景
  */
 @ScreenPreviewDark
 @Composable
 private fun ProviderEditorScreenPreviewDark(
-    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) draft: ProviderConfigDraft,
+    @PreviewParameter(ProviderEditorPreviewParameterProvider::class) scenario: ProviderEditorDraftScenario,
 ) {
     AppTheme(darkTheme = true) {
-        ProviderEditorScreen(uiState = ProviderEditorUiState.Success, draft = draft, enabledModels = 2, totalModels = 3)
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = scenario.draft,
+            enabledModels = scenario.enabledModels,
+            totalModels = scenario.totalModels,
+            fieldErrors = scenario.fieldErrors,
+            initialHeadersExpanded = scenario.initialHeadersExpanded,
+            initialBodyExpanded = scenario.initialBodyExpanded,
+            previewScrollIndex = scenario.previewScrollIndex,
+        )
     }
 }
 
 /**
- * 订阅账号未登录状态预览。
+ * 订阅账号未登录（Grok）状态浅色预览。
  */
 @ComponentPreview
 @Composable
@@ -832,14 +943,15 @@ private fun ProviderEditorAccountPreview() {
     AppTheme {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
-            draft = ProviderConfigDraft.fromProfile(providerProfiles("Custom").first { it.id == "builtin-openai" }),
+            draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),
             account = null,
+            loginPhase = ProviderLoginPhase.IDLE,
         )
     }
 }
 
 /**
- * 订阅账号未登录状态深色预览。
+ * 订阅账号等待用户输入授权码状态深色预览。
  */
 @ComponentPreviewDark
 @Composable
@@ -847,9 +959,9 @@ private fun ProviderEditorAccountPreviewDark() {
     AppTheme(darkTheme = true) {
         ProviderEditorScreen(
             uiState = ProviderEditorUiState.Success,
-            draft = ProviderConfigDraft.fromProfile(providerProfiles("Custom").first { it.id == "builtin-openai" }),
+            draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),
             loginPhase = ProviderLoginPhase.AUTHORIZING,
-            loginPrompt = ProviderLoginPrompt("https://auth.openai.com/oauth/authorize", userCode = "ABCD-1234"),
+            loginPrompt = ProviderLoginPrompt("https://accounts.x.ai/device", userCode = "ABCD-1234"),
         )
     }
 }
