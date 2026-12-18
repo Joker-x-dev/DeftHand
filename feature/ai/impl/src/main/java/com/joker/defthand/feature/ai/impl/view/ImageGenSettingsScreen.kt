@@ -1,17 +1,22 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import androidx.compose.foundation.clickable
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
@@ -20,13 +25,18 @@ import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppButton
+import com.joker.defthand.core.ui.component.button.AppButtonStyle
+import com.joker.defthand.core.ui.adaptive.isXS
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
-import com.joker.defthand.core.ui.component.input.AppPasswordField
-import com.joker.defthand.core.ui.component.input.AppTextField
+import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
@@ -40,15 +50,22 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechRegion
+import com.joker.defthand.feature.ai.api.datastore.DoubaoImageConfig
+import com.joker.defthand.feature.ai.api.datastore.GeminiImageConfig
 import com.joker.defthand.feature.ai.api.datastore.ImageGenAspectRatio
 import com.joker.defthand.feature.ai.api.datastore.ImageGenBackend
 import com.joker.defthand.feature.ai.api.datastore.ImageGenCredentials
 import com.joker.defthand.feature.ai.api.datastore.ImageGenGeminiEndpoint
 import com.joker.defthand.feature.ai.api.datastore.ImageGenResolution
 import com.joker.defthand.feature.ai.api.datastore.ImageGenSettings
+import com.joker.defthand.feature.ai.api.datastore.OpenAiImageConfig
+import com.joker.defthand.feature.ai.api.datastore.QwenImageConfig
+import com.joker.defthand.feature.ai.api.datastore.SiliconFlowImageConfig
+import com.joker.defthand.feature.ai.api.datastore.XaiImageConfig
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenModelCapability
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenModelPresets
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.component.GeneratedImageTile
 import com.joker.defthand.feature.ai.impl.markdown.text
@@ -108,19 +125,6 @@ internal fun ImageGenSettingsRoute(
 }
 
 /**
- * AI 生图设置页整页预览。
- *
- * 使用加高视口核对全部配置分组、试画预览与图库入口的完整排布。
- *
- * @author Joker.X
- */
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFFF7F8FA, widthDp = 360, heightDp = 1500)
-@Composable
-private fun ImageGenSettingsFullPreview() {
-    ImageGenSettingsScreenPreview()
-}
-
-/**
  * AI 生图设置页骨架。
  *
  * @param uiState 页面阶段
@@ -148,7 +152,7 @@ internal fun ImageGenSettingsScreen(
     settings: ImageGenSettings = ImageGenSettings(),
     credentials: ImageGenCredentials = ImageGenCredentials(),
     feedback: ImageGenSettingsFeedback = ImageGenSettingsFeedback(),
-    linkedProviders: Map<ImageGenBackend, List<com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption>> = emptyMap(),
+    linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>> = emptyMap(),
     gallerySummary: ImageGenGallerySummary = ImageGenGallerySummary(),
     onRetry: () -> Unit = {},
     onEditSettings: ((ImageGenSettings) -> ImageGenSettings) -> Unit = {},
@@ -193,9 +197,27 @@ internal fun ImageGenSettingsScreen(
 }
 
 /**
- * AI 生图设置页内容区，按分区展示开关、渠道、连接参数、默认偏好、反馈与图库入口。
+ * AI 生图设置页内容区，按分区展示开关、服务来源、接入参数、默认偏好、试画与图库入口。
+ *
+ * 连接参数使用带常驻字段标题的卡片式输入框；关联已有服务商时，密钥与接口地址以只读摘要展示，
+ * 独立配置时展示可编辑的接口地址、API Key 与渠道扩展参数。
  *
  * @param contentPadding 页面内边距
+ * @param settings 草稿生图设置
+ * @param credentials 草稿独立凭据
+ * @param feedback 保存与试画反馈
+ * @param linkedProviders 各渠道可关联已有服务商
+ * @param gallerySummary 本地图库容量摘要
+ * @param onEditSettings 设置变更回调
+ * @param onEditApiKey 独立 API Key 变更回调
+ * @param onSelectBackend 切换渠道回调
+ * @param onSelectLinkedProvider 切换密钥来源回调
+ * @param onSelectModel 选择模型回调
+ * @param onSelectAspectRatio 选择默认宽高比回调
+ * @param onSelectResolution 选择默认清晰度回调
+ * @param onSave 保存配置回调
+ * @param onTest 试画测试回调
+ * @param onRefreshGallery 刷新图库摘要回调
  * @author Joker.X
  */
 @Composable
@@ -204,7 +226,7 @@ private fun ImageGenSettingsContent(
     settings: ImageGenSettings,
     credentials: ImageGenCredentials,
     feedback: ImageGenSettingsFeedback,
-    linkedProviders: Map<ImageGenBackend, List<com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption>>,
+    linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>>,
     gallerySummary: ImageGenGallerySummary,
     onEditSettings: ((ImageGenSettings) -> ImageGenSettings) -> Unit,
     onEditApiKey: (ImageGenBackend, String) -> Unit,
@@ -223,11 +245,18 @@ private fun ImageGenSettingsContent(
     val options = linkedProviders[backend].orEmpty()
     val currentLinkId = settings.linkedProviderId(backend)
     val currentApiKey = credentials.value(backend)
+    // 自动匹配优先复用已配置 API Key 的匹配服务商；独立 Key 优先于关联来源。
     val resolvedLink = options.firstOrNull { option ->
         option.hasApiKey && currentApiKey.isBlank() &&
             (currentLinkId.isEmpty() || option.id == currentLinkId) && currentLinkId != ImageGenSettings.STANDALONE_LINK_ID
     }
     val usingLinkedProvider = resolvedLink != null && resolvedLink.hasApiKey && currentApiKey.isBlank()
+    // 显式选择的服务商即使未配置 Key 也属于关联来源，界面保留只读来源摘要与缺失提示。
+    val explicitLinkedOption = currentLinkId
+        .takeIf { it.isNotEmpty() && it != ImageGenSettings.STANDALONE_LINK_ID && currentApiKey.isBlank() }
+        ?.let { id -> options.firstOrNull { option -> option.id == id } }
+    val linkedCredentialOption = if (usingLinkedProvider) resolvedLink else explicitLinkedOption
+    val linkedKeyMissing = linkedCredentialOption != null && !linkedCredentialOption.hasApiKey
     val effectiveBaseUrl = when {
         usingLinkedProvider -> resolvedLink!!.baseUrl
         backend == ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.baseUrl
@@ -252,25 +281,76 @@ private fun ImageGenSettingsContent(
     }
     val linkChoiceLabels = buildList {
         if (backend != ImageGenBackend.DOUBAO) add(stringResource(ImplRes.string.imagegen_link_auto_match))
-        options.forEach { option ->
-            add(
-                if (option.hasApiKey) option.name
-                else stringResource(ImplRes.string.imagegen_link_provider_no_key, option.name),
-            )
-        }
+        options.forEach { option -> add(option.name) }
         add(stringResource(ImplRes.string.imagegen_link_standalone))
     }
+    val linkChoiceSummaries = buildList {
+        if (backend != ImageGenBackend.DOUBAO) add(stringResource(ImplRes.string.imagegen_source_auto_match_summary))
+        options.forEach { option ->
+            add(
+                stringResource(
+                    if (option.hasApiKey) ImplRes.string.imagegen_source_provider_summary
+                    else ImplRes.string.imagegen_source_provider_no_key_summary,
+                ),
+            )
+        }
+        add(stringResource(ImplRes.string.imagegen_source_standalone_summary))
+    }
+    // 独立 Key 在运行时优先；不属于当前可选项的关联标识按独立配置展示。
+    val effectiveLinkId = if (currentApiKey.isNotBlank()) ImageGenSettings.STANDALONE_LINK_ID else currentLinkId
+    val selectedLinkIndex = linkChoiceIds.indexOf(effectiveLinkId).let { index ->
+        if (index >= 0) index else linkChoiceIds.indexOf(ImageGenSettings.STANDALONE_LINK_ID).coerceAtLeast(0)
+    }
+    val standaloneSourceLabel = stringResource(ImplRes.string.imagegen_link_standalone)
+    val selectedLinkLabel = linkChoiceLabels.getOrElse(selectedLinkIndex) { standaloneSourceLabel }
+    val credentialSourceSummary = when {
+        usingLinkedProvider && currentLinkId.isEmpty() && backend != ImageGenBackend.DOUBAO ->
+            stringResource(ImplRes.string.imagegen_source_auto_match_current, resolvedLink!!.name)
+        else -> currentValueText(selectedLinkLabel)
+    }
+    val autoMatchMissed = backend != ImageGenBackend.DOUBAO && currentLinkId.isEmpty() &&
+        currentApiKey.isBlank() && resolvedLink == null
+    val standaloneOverridesLink = currentApiKey.isNotBlank() &&
+        currentLinkId.isNotEmpty() && currentLinkId != ImageGenSettings.STANDALONE_LINK_ID
+    val sourceNoteRes = when {
+        linkedKeyMissing -> ImplRes.string.imagegen_source_provider_missing_key
+        autoMatchMissed -> ImplRes.string.imagegen_source_auto_match_none
+        standaloneOverridesLink -> ImplRes.string.imagegen_source_linked_key_override
+        else -> null
+    }
+    val selectedPreset = presets.firstOrNull { it.id == currentModel.trim() }
+    val notSetLabel = stringResource(ImplRes.string.imagegen_value_not_set)
+    val selectedPresetSummary = selectedPreset?.let {
+        stringResource(ImplRes.string.imagegen_preset_option, it.label, it.id)
+    } ?: stringResource(
+        ImplRes.string.imagegen_preset_custom_current,
+        currentModel.trim().ifEmpty { notSetLabel },
+    )
+    // 有提示、预览或进行中标记时才占用反馈条目，避免空条目拉开标题与操作区的间距。
+    val hasFeedback = !feedback.errorMessage.isNullOrBlank() ||
+        !feedback.statusMessage.isNullOrBlank() ||
+        feedback.previewRecord != null ||
+        feedback.testing ||
+        feedback.saving
+
     MiuixPageLazyColumn(
         contentPadding = contentPadding,
         modifier = Modifier.imePadding(),
     ) {
+        item(key = "imagegen-general-heading") {
+            SectionHeading(
+                titleResId = ImplRes.string.imagegen_section_general,
+                topSpacing = 0.dp,
+            )
+        }
         item(key = "imagegen-enable") {
-            AppCard {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppSwitchPreference(
                     title = stringResource(ImplRes.string.imagegen_enable_title),
                     summary = stringResource(ImplRes.string.imagegen_enable_summary),
                     checked = settings.enabled,
                     onCheckedChange = { checked -> onEditSettings { it.copy(enabled = checked) } },
+                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
                 )
             }
         }
@@ -278,13 +358,17 @@ private fun ImageGenSettingsContent(
             SectionHeading(titleResId = ImplRes.string.imagegen_section_service)
         }
         item(key = "imagegen-service") {
-            AppCard {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item {
                         AppDropdownPreference(
                             title = stringResource(ImplRes.string.imagegen_provider_channel),
+                            summary = currentValueText(backendLabel(backend)),
+                            startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_server) },
                             items = ImageGenBackend.entries.map { backendLabel(it) },
                             selectedIndex = ImageGenBackend.entries.indexOf(backend).coerceAtLeast(0),
+                            // 长渠道名称由摘要换行展示，行尾不重复显示完整取值。
+                            showValue = false,
                             onSelectedIndexChange = { index ->
                                 ImageGenBackend.entries.getOrNull(index)?.let(onSelectBackend)
                             },
@@ -293,8 +377,12 @@ private fun ImageGenSettingsContent(
                     item {
                         AppDropdownPreference(
                             title = stringResource(ImplRes.string.imagegen_credential_source),
+                            summary = credentialSourceSummary,
+                            startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_key) },
                             items = linkChoiceLabels,
-                            selectedIndex = linkChoiceIds.indexOf(currentLinkId).let { if (it >= 0) it else 0 },
+                            itemSummaries = linkChoiceSummaries,
+                            selectedIndex = selectedLinkIndex,
+                            showValue = false,
                             onSelectedIndexChange = { index ->
                                 val id = linkChoiceIds.getOrElse(index) { ImageGenSettings.STANDALONE_LINK_ID }
                                 onSelectLinkedProvider(backend, id)
@@ -304,10 +392,14 @@ private fun ImageGenSettingsContent(
                     item {
                         AppDropdownPreference(
                             title = stringResource(ImplRes.string.imagegen_model_presets),
-                            items = presets.map { preset -> preset.label + " (" + preset.id + ")" } +
-                                stringResource(ImplRes.string.imagegen_preset_custom_model),
+                            summary = currentValueText(selectedPresetSummary),
+                            startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_cpu_2) },
+                            items = presets.map { preset ->
+                                stringResource(ImplRes.string.imagegen_preset_option, preset.label, preset.id)
+                            } + stringResource(ImplRes.string.imagegen_preset_custom_model),
                             selectedIndex = presets.indexOfFirst { it.id == currentModel.trim() }
                                 .let { if (it >= 0) it else presets.size },
+                            showValue = false,
                             onSelectedIndexChange = { index ->
                                 presets.getOrNull(index)?.let { preset -> onSelectModel(backend, preset.id) }
                             },
@@ -316,138 +408,292 @@ private fun ImageGenSettingsContent(
                 }
             }
         }
-        if (usingLinkedProvider) {
-            item(key = "imagegen-linked-footer") {
+        if (sourceNoteRes != null) {
+            item(key = "imagegen-source-note") {
                 AppText(
-                    text = stringResource(ImplRes.string.imagegen_linked_provider_footer, resolvedLink!!.name),
+                    text = stringResource(sourceNoteRes),
                     level = AppTextLevel.CAPTION,
-                    color = AppColors.primary,
+                    color = if (sourceNoteRes == ImplRes.string.imagegen_source_linked_key_override) {
+                        AppColors.onSurfaceSecondary
+                    } else {
+                        AppColors.error
+                    },
+                    modifier = Modifier.padding(horizontal = SpacePaddingLarge),
                 )
             }
         }
-        capability.deprecationNotice?.let { notice ->
+        if (capability.deprecationNotice != null) {
             item(key = "imagegen-deprecation") {
-                AppText(text = notice, level = AppTextLevel.CAPTION, color = AppColors.error)
+                AppText(
+                    text = stringResource(ImplRes.string.imagegen_notice_model_retired),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.error,
+                    modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                )
             }
         }
         item(key = "imagegen-connection-heading") {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_connection)
         }
-        item(key = "imagegen-connection") {
-            AppCard {
-                AppColumn(padding = SpaceVerticalSmall, verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                    AppTextField(
-                        value = currentModel,
-                        onValueChange = { value -> onSelectModel(backend, value) },
-                        label = if (backend == ImageGenBackend.DOUBAO) {
-                            stringResource(ImplRes.string.imagegen_field_model_or_endpoint_id)
-                        } else {
-                            stringResource(ImplRes.string.imagegen_field_model_id)
-                        },
-                    )
-                    if (!usingLinkedProvider) {
-                        when (backend) {
-                            ImageGenBackend.GEMINI -> {
-                                val modes = listOf(ImageGenGeminiEndpoint.AI_STUDIO, ImageGenGeminiEndpoint.VERTEX_AI)
-                                val modeLabels = listOf(
-                                    stringResource(ImplRes.string.imagegen_gemini_endpoint_ai_studio),
-                                    stringResource(ImplRes.string.imagegen_gemini_endpoint_vertex),
-                                )
-                                AppDropdownPreference(
-                                    title = stringResource(ImplRes.string.imagegen_gemini_platform),
-                                    items = modeLabels,
-                                    selectedIndex = modes.indexOf(ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode)).coerceAtLeast(0),
-                                    onSelectedIndexChange = { index ->
-                                        val mode = modes.getOrElse(index) { ImageGenGeminiEndpoint.AI_STUDIO }
-                                        onEditSettings { it.copy(gemini = it.gemini.copy(endpointMode = mode)) }
-                                    },
-                                )
-                                AppTextField(
-                                    value = settings.gemini.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(gemini = it.gemini.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_base_url_optional),
-                                )
-                                if (ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode) == ImageGenGeminiEndpoint.VERTEX_AI) {
-                                    AppTextField(
-                                        value = settings.gemini.vertexProject,
-                                        onValueChange = { value -> onEditSettings { it.copy(gemini = it.gemini.copy(vertexProject = value)) } },
-                                        label = stringResource(ImplRes.string.imagegen_field_vertex_project),
-                                    )
-                                    AppTextField(
-                                        value = settings.gemini.vertexLocation,
-                                        onValueChange = { value -> onEditSettings { it.copy(gemini = it.gemini.copy(vertexLocation = value)) } },
-                                        label = stringResource(ImplRes.string.imagegen_field_vertex_location_default),
-                                    )
-                                }
-                            }
-
-                            ImageGenBackend.OPENAI_COMPATIBLE -> {
-                                AppTextField(
-                                    value = settings.openAi.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(openAi = it.openAi.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_openai_base_url),
-                                )
-                            }
-
-                            ImageGenBackend.XAI -> {
-                                AppTextField(
-                                    value = settings.xai.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(xai = it.xai.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_xai_base_url),
-                                )
-                            }
-
-                            ImageGenBackend.DOUBAO -> {
-                                AppTextField(
-                                    value = settings.doubao.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(doubao = it.doubao.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_doubao_base_url),
-                                )
-                            }
-
-                            ImageGenBackend.QWEN -> {
-                                val regions = listOf(AiSpeechRegion.BEIJING, AiSpeechRegion.SINGAPORE)
-                                val regionLabels = listOf(
-                                    stringResource(ImplRes.string.imagegen_qwen_region_beijing),
-                                    stringResource(ImplRes.string.imagegen_qwen_region_singapore),
-                                )
-                                AppDropdownPreference(
-                                    title = stringResource(ImplRes.string.imagegen_qwen_region),
-                                    items = regionLabels,
-                                    selectedIndex = regions.indexOf(settings.qwen.region).coerceAtLeast(0),
-                                    onSelectedIndexChange = { index ->
-                                        val region = regions.getOrElse(index) { AiSpeechRegion.BEIJING }
-                                        onEditSettings { it.copy(qwen = it.qwen.copy(region = region)) }
-                                    },
-                                )
-                                AppTextField(
-                                    value = settings.qwen.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(qwen = it.qwen.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_qwen_base_url),
-                                )
-                            }
-
-                            ImageGenBackend.SILICONFLOW -> {
-                                AppTextField(
-                                    value = settings.siliconFlow.baseUrl,
-                                    onValueChange = { value -> onEditSettings { it.copy(siliconFlow = it.siliconFlow.copy(baseUrl = value)) } },
-                                    label = stringResource(ImplRes.string.imagegen_field_siliconflow_base_url),
-                                )
-                            }
+        item(key = "imagegen-model") {
+            AppInputView(
+                value = currentModel,
+                onValueChange = { value -> onSelectModel(backend, value) },
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(
+                    if (backend == ImageGenBackend.DOUBAO) ImplRes.string.imagegen_field_model_or_endpoint_id
+                    else ImplRes.string.imagegen_field_model_id,
+                ),
+                label = stringResource(ImplRes.string.imagegen_field_model_placeholder),
+                showClearButton = true,
+            )
+        }
+        if (linkedCredentialOption != null) {
+            item(key = "imagegen-linked-credentials") {
+                val linked = linkedCredentialOption
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        item {
+                            AppBasicComponent(
+                                title = stringResource(ImplRes.string.imagegen_field_api_key),
+                                summary = if (linkedKeyMissing) {
+                                    stringResource(ImplRes.string.imagegen_linked_key_missing, linked.name)
+                                } else {
+                                    stringResource(ImplRes.string.imagegen_linked_key_configured, linked.name)
+                                },
+                                summaryColor = if (linkedKeyMissing) AppColors.error else null,
+                                startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_key) },
+                            )
                         }
-                        AppPasswordField(
-                            value = currentApiKey,
-                            onValueChange = { value -> onEditApiKey(backend, value) },
-                            label = stringResource(ImplRes.string.imagegen_field_api_key),
-                            enabled = !feedback.saving && !feedback.testing,
+                        item {
+                            AppBasicComponent(
+                                title = stringResource(ImplRes.string.imagegen_field_base_url),
+                                summary = linkedEndpointDisplay(
+                                    backend = backend,
+                                    configuredBaseUrl = linked.baseUrl,
+                                    qwenRegion = settings.qwen.region,
+                                ),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_link) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            if (backend == ImageGenBackend.GEMINI) {
+                item(key = "imagegen-gemini-platform") {
+                    val modes = listOf(ImageGenGeminiEndpoint.AI_STUDIO, ImageGenGeminiEndpoint.VERTEX_AI)
+                    val currentMode = ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode)
+                    val currentModeIndex = modes.indexOf(currentMode).coerceAtLeast(0)
+                    val modeLabels = listOf(
+                        stringResource(ImplRes.string.imagegen_gemini_endpoint_ai_studio),
+                        stringResource(ImplRes.string.imagegen_gemini_endpoint_vertex),
+                    )
+                    val modeSummaries = listOf(
+                        stringResource(ImplRes.string.imagegen_gemini_endpoint_ai_studio_summary),
+                        stringResource(ImplRes.string.imagegen_gemini_endpoint_vertex_summary),
+                    )
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppDropdownPreference(
+                            title = stringResource(ImplRes.string.imagegen_gemini_platform),
+                            summary = currentValueText(modeLabels.getOrElse(currentModeIndex) { modeLabels.first() }),
+                            startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_world) },
+                            items = modeLabels,
+                            itemSummaries = modeSummaries,
+                            selectedIndex = currentModeIndex,
+                            showValue = false,
+                            onSelectedIndexChange = { index ->
+                                val mode = modes.getOrElse(index) { ImageGenGeminiEndpoint.AI_STUDIO }
+                                onEditSettings { it.copy(gemini = it.gemini.copy(endpointMode = mode)) }
+                            },
                         )
                     }
-                    if (backend == ImageGenBackend.OPENAI_COMPATIBLE && !usingLinkedProvider) {
-                        AppTextField(
+                }
+            }
+            if (backend == ImageGenBackend.QWEN) {
+                item(key = "imagegen-qwen-region") {
+                    val regions = listOf(AiSpeechRegion.BEIJING, AiSpeechRegion.SINGAPORE)
+                    val currentRegionIndex = regions.indexOf(settings.qwen.region).coerceAtLeast(0)
+                    val regionLabels = listOf(
+                        stringResource(ImplRes.string.imagegen_qwen_region_beijing),
+                        stringResource(ImplRes.string.imagegen_qwen_region_singapore),
+                    )
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppDropdownPreference(
+                            title = stringResource(ImplRes.string.imagegen_qwen_region),
+                            summary = currentValueText(regionLabels.getOrElse(currentRegionIndex) { regionLabels.first() }),
+                            startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_world) },
+                            items = regionLabels,
+                            selectedIndex = currentRegionIndex,
+                            showValue = false,
+                            onSelectedIndexChange = { index ->
+                                val region = regions.getOrElse(index) { AiSpeechRegion.BEIJING }
+                                onEditSettings { it.copy(qwen = it.qwen.copy(region = region)) }
+                            },
+                        )
+                    }
+                }
+            }
+            item(key = "imagegen-base-url") {
+                val baseUrlValue: String
+                val baseUrlHintRes: Int
+                val onBaseUrlChange: (String) -> Unit
+                when (backend) {
+                    ImageGenBackend.GEMINI -> {
+                        baseUrlValue = settings.gemini.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_gemini
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(gemini = it.gemini.copy(baseUrl = value)) }
+                        }
+                    }
+
+                    ImageGenBackend.OPENAI_COMPATIBLE -> {
+                        baseUrlValue = settings.openAi.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_openai
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(openAi = it.openAi.copy(baseUrl = value)) }
+                        }
+                    }
+
+                    ImageGenBackend.XAI -> {
+                        baseUrlValue = settings.xai.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_xai
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(xai = it.xai.copy(baseUrl = value)) }
+                        }
+                    }
+
+                    ImageGenBackend.DOUBAO -> {
+                        baseUrlValue = settings.doubao.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_doubao
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(doubao = it.doubao.copy(baseUrl = value)) }
+                        }
+                    }
+
+                    ImageGenBackend.QWEN -> {
+                        baseUrlValue = settings.qwen.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_qwen
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(qwen = it.qwen.copy(baseUrl = value)) }
+                        }
+                    }
+
+                    ImageGenBackend.SILICONFLOW -> {
+                        baseUrlValue = settings.siliconFlow.baseUrl
+                        baseUrlHintRes = ImplRes.string.imagegen_field_base_url_hint_siliconflow
+                        onBaseUrlChange = { value ->
+                            onEditSettings { it.copy(siliconFlow = it.siliconFlow.copy(baseUrl = value)) }
+                        }
+                    }
+                }
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    AppInputView(
+                        value = baseUrlValue,
+                        onValueChange = onBaseUrlChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(ImplRes.string.imagegen_field_base_url),
+                        label = stringResource(ImplRes.string.imagegen_field_base_url_placeholder),
+                        showClearButton = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                    AppText(
+                        text = stringResource(baseUrlHintRes),
+                        level = AppTextLevel.LABEL,
+                        color = AppColors.onSurfaceSecondary,
+                        modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                    )
+                }
+            }
+            if (
+                backend == ImageGenBackend.GEMINI &&
+                ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode) == ImageGenGeminiEndpoint.VERTEX_AI
+            ) {
+                item(key = "imagegen-vertex-project") {
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                        AppInputView(
+                            value = settings.gemini.vertexProject,
+                            onValueChange = { value ->
+                                onEditSettings { it.copy(gemini = it.gemini.copy(vertexProject = value)) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            title = stringResource(ImplRes.string.imagegen_field_vertex_project),
+                            label = stringResource(ImplRes.string.imagegen_field_optional_placeholder),
+                            showClearButton = true,
+                        )
+                        AppText(
+                            text = stringResource(ImplRes.string.imagegen_field_vertex_project_hint),
+                            level = AppTextLevel.LABEL,
+                            color = AppColors.onSurfaceSecondary,
+                            modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                        )
+                    }
+                }
+                item(key = "imagegen-vertex-location") {
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                        AppInputView(
+                            value = settings.gemini.vertexLocation,
+                            onValueChange = { value ->
+                                onEditSettings { it.copy(gemini = it.gemini.copy(vertexLocation = value)) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            title = stringResource(ImplRes.string.imagegen_field_vertex_location),
+                            label = stringResource(ImplRes.string.imagegen_field_optional_placeholder),
+                            showClearButton = true,
+                        )
+                        AppText(
+                            text = stringResource(ImplRes.string.imagegen_field_vertex_location_hint),
+                            level = AppTextLevel.LABEL,
+                            color = AppColors.onSurfaceSecondary,
+                            modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                        )
+                    }
+                }
+            }
+            item(key = "imagegen-api-key") {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    AppInputView(
+                        value = currentApiKey,
+                        onValueChange = { value -> onEditApiKey(backend, value) },
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(ImplRes.string.imagegen_field_api_key),
+                        label = stringResource(ImplRes.string.imagegen_field_api_key_hint),
+                        enabled = !feedback.saving && !feedback.testing,
+                        showClearButton = true,
+                        showPasswordToggle = true,
+                        // 独立密钥默认以圆点遮蔽，通过卡片内置按钮切换明文。
+                        initialPasswordVisible = false,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    AppText(
+                        text = stringResource(
+                            if (currentApiKey.isBlank()) ImplRes.string.imagegen_key_missing
+                            else ImplRes.string.imagegen_key_configured,
+                        ),
+                        level = AppTextLevel.LABEL,
+                        color = AppColors.onSurfaceSecondary,
+                        modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+                    )
+                }
+            }
+            if (backend == ImageGenBackend.OPENAI_COMPATIBLE) {
+                item(key = "imagegen-openai-quality") {
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                        AppInputView(
                             value = settings.openAi.quality,
-                            onValueChange = { value -> onEditSettings { it.copy(openAi = it.openAi.copy(quality = value)) } },
-                            label = stringResource(ImplRes.string.imagegen_field_openai_quality),
-                            placeholder = "auto",
+                            onValueChange = { value ->
+                                onEditSettings { it.copy(openAi = it.openAi.copy(quality = value)) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            title = stringResource(ImplRes.string.imagegen_field_openai_quality),
+                            label = stringResource(ImplRes.string.imagegen_field_openai_quality_placeholder),
+                            showClearButton = true,
+                        )
+                        AppText(
+                            text = stringResource(ImplRes.string.imagegen_field_openai_quality_hint),
+                            level = AppTextLevel.LABEL,
+                            color = AppColors.onSurfaceSecondary,
+                            modifier = Modifier.padding(horizontal = SpacePaddingLarge),
                         )
                     }
                 }
@@ -457,38 +703,51 @@ private fun ImageGenSettingsContent(
             SectionHeading(titleResId = ImplRes.string.imagegen_section_defaults)
         }
         item(key = "imagegen-defaults") {
-            AppCard {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item {
                         AppDropdownPreference(
                             title = stringResource(ImplRes.string.imagegen_default_aspect_ratio),
+                            summary = currentValueText(ratioLabel(settings.defaultAspectRatio)),
+                            startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
                             items = ImageGenAspectRatio.entries.map { ratioLabel(it) },
                             selectedIndex = ImageGenAspectRatio.entries.indexOf(settings.defaultAspectRatio).coerceAtLeast(0),
+                            showValue = false,
                             onSelectedIndexChange = { index ->
                                 ImageGenAspectRatio.entries.getOrNull(index)?.let(onSelectAspectRatio)
                             },
                         )
                     }
-                    if (capability.supportedResolutions.size > 1) {
-                        item {
+                    item {
+                        val resolutionTitleRes = if (capability.resolutionIsQualityTier) {
+                            ImplRes.string.imagegen_default_quality_tier
+                        } else {
+                            ImplRes.string.imagegen_default_resolution
+                        }
+                        val resolutionTitle = stringResource(resolutionTitleRes)
+                        if (capability.supportedResolutions.size > 1) {
+                            val effectiveIndex = capability.supportedResolutions.indexOf(effectiveResolution).coerceAtLeast(0)
                             AppDropdownPreference(
-                                title = stringResource(
-                                    if (capability.resolutionIsQualityTier) ImplRes.string.imagegen_default_quality_tier
-                                    else ImplRes.string.imagegen_default_resolution,
+                                title = resolutionTitle,
+                                summary = currentValueText(
+                                    resolutionLabels.getOrElse(effectiveIndex) { resolutionLabels.firstOrNull().orEmpty() },
                                 ),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
                                 items = resolutionLabels,
-                                selectedIndex = capability.supportedResolutions.indexOf(effectiveResolution).coerceAtLeast(0),
+                                selectedIndex = effectiveIndex,
+                                showValue = false,
                                 onSelectedIndexChange = { index ->
                                     capability.supportedResolutions.getOrNull(index)?.let(onSelectResolution)
                                 },
                             )
-                        }
-                    } else {
-                        item {
-                            AppArrowPreference(
-                                title = stringResource(ImplRes.string.imagegen_default_resolution),
-                                summary = resolutionLabels.firstOrNull().orEmpty(),
-                                enabled = false,
+                        } else {
+                            AppBasicComponent(
+                                title = resolutionTitle,
+                                summary = stringResource(
+                                    ImplRes.string.imagegen_default_resolution_fixed,
+                                    resolutionLabels.firstOrNull().orEmpty(),
+                                ),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
                             )
                         }
                     }
@@ -498,7 +757,9 @@ private fun ImageGenSettingsContent(
                                 title = stringResource(ImplRes.string.imagegen_doubao_watermark_title),
                                 summary = stringResource(ImplRes.string.imagegen_doubao_watermark_summary),
                                 checked = settings.doubao.watermark,
-                                onCheckedChange = { checked -> onEditSettings { it.copy(doubao = it.doubao.copy(watermark = checked)) } },
+                                onCheckedChange = { checked ->
+                                    onEditSettings { it.copy(doubao = it.doubao.copy(watermark = checked)) }
+                                },
                             )
                         }
                     }
@@ -508,48 +769,91 @@ private fun ImageGenSettingsContent(
                                 title = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_title),
                                 summary = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_summary),
                                 checked = settings.qwen.promptExtend,
-                                onCheckedChange = { checked -> onEditSettings { it.copy(qwen = it.qwen.copy(promptExtend = checked)) } },
+                                onCheckedChange = { checked ->
+                                    onEditSettings { it.copy(qwen = it.qwen.copy(promptExtend = checked)) }
+                                },
                             )
                         }
                         item {
                             AppSwitchPreference(
                                 title = stringResource(ImplRes.string.imagegen_qwen_watermark_title),
                                 checked = settings.qwen.watermark,
-                                onCheckedChange = { checked -> onEditSettings { it.copy(qwen = it.qwen.copy(watermark = checked)) } },
+                                onCheckedChange = { checked ->
+                                    onEditSettings { it.copy(qwen = it.qwen.copy(watermark = checked)) }
+                                },
                             )
                         }
                     }
                 }
             }
         }
-        item(key = "imagegen-feedback") {
-            ImageGenFeedbackBlock(feedback = feedback)
+        item(key = "imagegen-trial-heading") {
+            SectionHeading(titleResId = ImplRes.string.imagegen_section_trial)
+        }
+        if (hasFeedback) {
+            item(key = "imagegen-feedback") {
+                ImageGenFeedbackBlock(feedback = feedback)
+            }
         }
         item(key = "imagegen-actions") {
-            AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                AppButton(
-                    text = stringResource(if (feedback.testing) ImplRes.string.imagegen_action_testing else ImplRes.string.imagegen_action_test),
-                    onClick = onTest,
-                    enabled = !feedback.testing && !feedback.saving,
-                    modifier = Modifier.weight(1f),
-                )
-                AppButton(
-                    text = stringResource(if (feedback.saving) ImplRes.string.imagegen_action_saving else ImplRes.string.imagegen_action_save_config),
-                    onClick = onSave,
-                    enabled = !feedback.saving && !feedback.testing,
-                    modifier = Modifier.weight(1f),
-                )
+            val testText = stringResource(
+                if (feedback.testing) ImplRes.string.imagegen_action_testing
+                else ImplRes.string.imagegen_action_test,
+            )
+            val saveText = stringResource(
+                if (feedback.saving) ImplRes.string.imagegen_action_saving
+                else ImplRes.string.imagegen_action_save_config,
+            )
+            // 超小窗口把两项操作纵向铺满，避免并排等宽时主按钮文案被截断。
+            if (isXS()) {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                    AppButton(
+                        text = testText,
+                        onClick = onTest,
+                        enabled = !feedback.testing && !feedback.saving,
+                        style = AppButtonStyle.OUTLINED,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AppButton(
+                        text = saveText,
+                        onClick = onSave,
+                        enabled = !feedback.saving && !feedback.testing,
+                        style = AppButtonStyle.FILLED,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                    AppButton(
+                        text = testText,
+                        onClick = onTest,
+                        enabled = !feedback.testing && !feedback.saving,
+                        style = AppButtonStyle.OUTLINED,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppButton(
+                        text = saveText,
+                        onClick = onSave,
+                        enabled = !feedback.saving && !feedback.testing,
+                        style = AppButtonStyle.FILLED,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         item(key = "imagegen-gallery-heading") {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_local_images)
         }
         item(key = "imagegen-gallery") {
-            AppCard {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppArrowPreference(
                     title = stringResource(ImplRes.string.imagegen_open_gallery),
                     summary = if (gallerySummary.count > 0) {
-                        stringResource(ImplRes.string.imagegen_gallery_summary_count, gallerySummary.count, formatImageStorageSize(gallerySummary.totalBytes))
+                        stringResource(
+                            ImplRes.string.imagegen_gallery_summary_count,
+                            gallerySummary.count,
+                            formatImageStorageSize(gallerySummary.totalBytes),
+                        )
                     } else {
                         stringResource(ImplRes.string.imagegen_gallery_summary_empty)
                     },
@@ -565,7 +869,44 @@ private fun ImageGenSettingsContent(
 }
 
 /**
- * 保存与试画反馈区域，展示成功提示、错误提示与试画预览。
+ * 生成带本地化前缀的当前取值摘要。
+ *
+ * @param value 当前选项展示文案
+ * @return 包含当前取值的摘要文本
+ * @author Joker.X
+ */
+@Composable
+private fun currentValueText(value: String): String =
+    stringResource(ImplRes.string.imagegen_current_value, value)
+
+/**
+ * 解析关联服务商在界面上展示的接口地址。
+ *
+ * 服务商未填写地址时展示该渠道运行时回退的官方默认地址。
+ *
+ * @param backend 生图渠道
+ * @param configuredBaseUrl 关联服务商已配置的地址
+ * @param qwenRegion 千问独立配置中的地域，用于回退千问官方默认地址
+ * @return 用于只读展示的接口地址
+ * @author Joker.X
+ */
+internal fun linkedEndpointDisplay(
+    backend: ImageGenBackend,
+    configuredBaseUrl: String,
+    qwenRegion: AiSpeechRegion,
+): String = configuredBaseUrl.trim().ifEmpty {
+    when (backend) {
+        ImageGenBackend.GEMINI -> ImageGenGeminiEndpoint.DEFAULT_BASE_URL
+        ImageGenBackend.OPENAI_COMPATIBLE -> OpenAiImageConfig.DEFAULT_BASE_URL
+        ImageGenBackend.XAI -> XaiImageConfig.DEFAULT_BASE_URL
+        ImageGenBackend.DOUBAO -> DoubaoImageConfig.DEFAULT_BASE_URL
+        ImageGenBackend.QWEN -> QwenImageConfig(region = qwenRegion).defaultEndpoint()
+        ImageGenBackend.SILICONFLOW -> SiliconFlowImageConfig.DEFAULT_BASE_URL
+    }
+}
+
+/**
+ * 保存与试画反馈区域，展示进行中提示、成功提示、错误提示与试画预览。
  *
  * @param feedback 反馈状态
  * @author Joker.X
@@ -575,13 +916,36 @@ private fun ImageGenFeedbackBlock(feedback: ImageGenSettingsFeedback) {
     val error = feedback.errorMessage
     val status = feedback.statusMessage
     val previewRecord = feedback.previewRecord
-    if (error.isNullOrBlank() && status.isNullOrBlank() && previewRecord == null) return
+    val progress = when {
+        feedback.testing -> stringResource(ImplRes.string.imagegen_status_testing)
+        feedback.saving -> stringResource(ImplRes.string.imagegen_status_saving)
+        else -> null
+    }
+    if (error.isNullOrBlank() && status.isNullOrBlank() && previewRecord == null && progress == null) return
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+        if (progress != null) {
+            AppText(
+                text = progress,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.primary,
+                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+            )
+        }
         if (!error.isNullOrBlank()) {
-            AppText(text = error, level = AppTextLevel.CAPTION, color = AppColors.error)
+            AppText(
+                text = error,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.error,
+                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+            )
         }
         if (!status.isNullOrBlank()) {
-            AppText(text = status, level = AppTextLevel.CAPTION, color = AppColors.primary)
+            AppText(
+                text = status,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.primary,
+                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
+            )
         }
         if (previewRecord != null) {
             TestPreviewCard(previewRecord)
@@ -597,11 +961,12 @@ private fun ImageGenFeedbackBlock(feedback: ImageGenSettingsFeedback) {
  */
 @Composable
 private fun TestPreviewCard(record: GeneratedImageRecord) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { CommonNavigator.toImageViewer(images = listOf(record.filePath)) },
+    ) {
         AppRow(
-            modifier = Modifier.clickable {
-                CommonNavigator.toImageViewer(images = listOf(record.filePath))
-            },
+            padding = SpacePaddingLarge,
             horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
         ) {
             GeneratedImageTile(
@@ -609,7 +974,7 @@ private fun TestPreviewCard(record: GeneratedImageRecord) {
                 modifier = Modifier.fillMaxWidth(0.35f).aspectRatio(1f),
                 onClick = { CommonNavigator.toImageViewer(images = listOf(record.filePath)) },
             )
-            AppColumn(modifier = Modifier.weight(1f)) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 AppText(
                     text = stringResource(ImplRes.string.imagegen_test_preview_title),
                     level = AppTextLevel.SECONDARY,
@@ -625,6 +990,13 @@ private fun TestPreviewCard(record: GeneratedImageRecord) {
     }
 }
 
+/**
+ * 生图渠道展示文案。
+ *
+ * @param backend 生图渠道
+ * @return 本地化渠道名称
+ * @author Joker.X
+ */
 @Composable
 internal fun backendLabel(backend: ImageGenBackend): String = stringResource(
     when (backend) {
@@ -637,6 +1009,13 @@ internal fun backendLabel(backend: ImageGenBackend): String = stringResource(
     },
 )
 
+/**
+ * 画面宽高比展示文案。
+ *
+ * @param ratio 宽高比
+ * @return 本地化宽高比名称
+ * @author Joker.X
+ */
 @Composable
 internal fun ratioLabel(ratio: ImageGenAspectRatio): String = stringResource(
     when (ratio) {
@@ -651,6 +1030,13 @@ internal fun ratioLabel(ratio: ImageGenAspectRatio): String = stringResource(
     },
 )
 
+/**
+ * 清晰度展示文案。
+ *
+ * @param resolution 清晰度档位
+ * @return 本地化清晰度名称
+ * @author Joker.X
+ */
 @Composable
 internal fun resolutionLabel(resolution: ImageGenResolution): String = stringResource(
     when (resolution) {
@@ -674,60 +1060,350 @@ internal fun formatImageStorageSize(bytes: Long): String = when {
     else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
-@ScreenPreview
+/**
+ * 生图设置页预览宿主。
+ *
+ * @param settings 预览设置
+ * @param credentials 预览独立凭据
+ * @param linkedProviders 预览可关联服务商
+ * @param feedback 预览反馈
+ * @param gallerySummary 预览图库摘要
+ * @param dark 是否使用深色主题
+ * @author Joker.X
+ */
 @Composable
-private fun ImageGenSettingsScreenPreview() {
-    AppTheme {
+private fun ImageGenSettingsPreviewHost(
+    settings: ImageGenSettings,
+    credentials: ImageGenCredentials = ImageGenCredentials(),
+    linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>> = emptyMap(),
+    feedback: ImageGenSettingsFeedback = ImageGenSettingsFeedback(),
+    gallerySummary: ImageGenGallerySummary = ImageGenGallerySummary(),
+    dark: Boolean = false,
+) {
+    AppTheme(darkTheme = dark) {
         ImageGenSettingsScreen(
             uiState = ImageGenSettingsUiState.Success,
-            settings = ImageGenSettings(
-                enabled = true,
-                backend = ImageGenBackend.GEMINI,
-                defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
-                defaultResolution = ImageGenResolution.R_2K,
-            ),
-            linkedProviders = mapOf(
-                ImageGenBackend.GEMINI to listOf(
-                    com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption(
-                        id = "preview-gemini",
-                        name = "Gemini 主力账号",
-                        hasApiKey = true,
-                        baseUrl = "https://generativelanguage.googleapis.com/v1beta",
-                    ),
-                ),
-            ),
-            gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
-            feedback = ImageGenSettingsFeedback(
-                statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
-                previewRecord = GeneratedImageRecord(
-                    id = "img_preview_trial",
-                    filePath = com.joker.defthand.feature.ai.impl.component.PREVIEW_SCHEME + "blue-tall",
-                    mimeType = "image/png",
-                    width = 1024,
-                    height = 1024,
-                    prompt = "试画",
-                    model = "gemini-nano-banana-2.1",
-                ),
-            ),
+            settings = settings,
+            credentials = credentials,
+            feedback = feedback,
+            linkedProviders = linkedProviders,
+            gallerySummary = gallerySummary,
         )
     }
 }
 
+/**
+ * 构建独立 API Key 的 OpenAI 兼容生图预览设置。
+ *
+ * @return 预览用生图设置
+ * @author Joker.X
+ */
+private fun previewOpenAiSettings(): ImageGenSettings = ImageGenSettings(
+    enabled = true,
+    backend = ImageGenBackend.OPENAI_COMPATIBLE,
+    defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
+    defaultResolution = ImageGenResolution.R_2K,
+    openAi = OpenAiImageConfig(
+        model = "gpt-image-2.6-flare",
+        baseUrl = OpenAiImageConfig.DEFAULT_BASE_URL,
+        quality = "auto",
+    ),
+)
+
+/**
+ * 构建千问独立配置的预览设置。
+ *
+ * @return 预览用生图设置
+ * @author Joker.X
+ */
+private fun previewQwenSettings(): ImageGenSettings = ImageGenSettings(
+    enabled = true,
+    backend = ImageGenBackend.QWEN,
+    defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
+    defaultResolution = ImageGenResolution.R_2K,
+    qwen = QwenImageConfig(region = AiSpeechRegion.SINGAPORE, promptExtend = true, watermark = false),
+)
+
+/**
+ * 构建 Gemini 自动关联服务商的预览设置。
+ *
+ * @return 预览用生图设置
+ * @author Joker.X
+ */
+private fun previewGeminiSettings(): ImageGenSettings = ImageGenSettings(
+    enabled = true,
+    backend = ImageGenBackend.GEMINI,
+    defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
+    defaultResolution = ImageGenResolution.R_2K,
+    gemini = GeminiImageConfig(),
+)
+
+/**
+ * 构建 Gemini 关联服务商预览列表。
+ *
+ * @param providerName 预览展示的服务商名称
+ * @param hasApiKey 是否已配置 API Key
+ * @return 按渠道分组关联服务商
+ * @author Joker.X
+ */
+private fun previewGeminiProviders(
+    providerName: String,
+    hasApiKey: Boolean = true,
+): Map<ImageGenBackend, List<LinkedImageProviderOption>> = mapOf(
+    ImageGenBackend.GEMINI to listOf(
+        LinkedImageProviderOption(
+            id = "preview-gemini",
+            name = providerName,
+            hasApiKey = hasApiKey,
+            baseUrl = ImageGenGeminiEndpoint.DEFAULT_BASE_URL,
+        ),
+    ),
+)
+
+/**
+ * 构建试画成功后的预览图片记录。
+ *
+ * @return 预览图片记录
+ * @author Joker.X
+ */
+private fun previewTestRecord(): GeneratedImageRecord = GeneratedImageRecord(
+    id = "img_preview_trial",
+    filePath = "preview://blue-tall",
+    mimeType = "image/png",
+    width = 1024,
+    height = 1024,
+    prompt = "preview",
+    model = "gpt-image-2.6-flare",
+)
+
+/**
+ * 构建 Gemini Vertex AI 独立配置预览设置。
+ *
+ * @return 预览用生图设置
+ * @author Joker.X
+ */
+private fun previewVertexSettings(): ImageGenSettings = ImageGenSettings(
+    enabled = true,
+    backend = ImageGenBackend.GEMINI,
+    defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
+    defaultResolution = ImageGenResolution.R_2K,
+    gemini = GeminiImageConfig(
+        endpointMode = ImageGenGeminiEndpoint.VERTEX_AI,
+        baseUrl = "",
+        vertexProject = "",
+        vertexLocation = "global",
+    ),
+)
+
+/**
+ * 构建显式关联未配置密钥服务商的 Gemini 预览设置。
+ *
+ * @return 预览用生图设置
+ * @author Joker.X
+ */
+private fun previewLinkedWithoutKeySettings(): ImageGenSettings = ImageGenSettings(
+    enabled = true,
+    backend = ImageGenBackend.GEMINI,
+    defaultAspectRatio = ImageGenAspectRatio.RATIO_16_9,
+    defaultResolution = ImageGenResolution.R_2K,
+    gemini = GeminiImageConfig(linkedProviderId = "preview-gemini"),
+)
+
+/**
+ * 生图设置页浅色预览：独立 API Key、连接参数齐全并展示试画成功结果。
+ *
+ * @author Joker.X
+ */
+@ScreenPreview
+@Composable
+private fun ImageGenSettingsScreenPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewOpenAiSettings(),
+        credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
+        feedback = ImageGenSettingsFeedback(
+            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
+            previewRecord = previewTestRecord(),
+        ),
+        gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
+    )
+}
+
+/**
+ * 生图设置页深色预览：与浅色主表单保持同一独立 API Key 状态。
+ *
+ * @author Joker.X
+ */
 @ScreenPreviewDark
 @Composable
 private fun ImageGenSettingsScreenPreviewDark() {
-    AppTheme(darkTheme = true) {
-        ImageGenSettingsScreen(
-            uiState = ImageGenSettingsUiState.Success,
-            settings = ImageGenSettings(
-                enabled = true,
-                backend = ImageGenBackend.QWEN,
-                defaultResolution = ImageGenResolution.R_2K,
-                qwen = com.joker.defthand.feature.ai.api.datastore.QwenImageConfig(promptExtend = true, watermark = false),
-            ),
-            credentials = ImageGenCredentials(qwenApiKey = "sk-preview-key"),
-            feedback = ImageGenSettingsFeedback(errorMessage = stringResource(ImplRes.string.imagegen_error_enable_requires_api_key)),
-            gallerySummary = ImageGenGallerySummary(),
-        )
-    }
+    ImageGenSettingsPreviewHost(
+        settings = previewOpenAiSettings(),
+        credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
+        feedback = ImageGenSettingsFeedback(
+            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
+            previewRecord = previewTestRecord(),
+        ),
+        gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
+        dark = true,
+    )
+}
+
+/**
+ * 生图设置页浅色整页预览，加高视口用于核对全部表单与操作区。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Full page light", showBackground = true, widthDp = 360, heightDp = 1760)
+@Composable
+private fun ImageGenSettingsFullPreview() {
+    ImageGenSettingsScreenPreview()
+}
+
+/**
+ * 生图设置页深色整页预览，加高视口用于核对全部表单与操作区。
+ *
+ * @author Joker.X
+ */
+@Preview(
+    name = "Full page dark",
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 1760,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ImageGenSettingsFullPreviewDark() {
+    ImageGenSettingsScreenPreviewDark()
+}
+
+/**
+ * 关联已有服务商预览：自动匹配已配置 API Key 的服务商并展示只读凭据摘要。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Linked provider", showBackground = true, widthDp = 360, heightDp = 1520)
+@Composable
+private fun ImageGenSettingsLinkedProviderPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewGeminiSettings(),
+        linkedProviders = previewGeminiProviders("Gemini Work"),
+        gallerySummary = ImageGenGallerySummary(count = 4, totalBytes = 7_200_000L),
+    )
+}
+
+/**
+ * 试画等待态预览：展示进行中提示与按钮等待文案。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Testing wait", showBackground = true, widthDp = 360, heightDp = 1570)
+@Composable
+private fun ImageGenSettingsTestingPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewQwenSettings(),
+        credentials = ImageGenCredentials(qwenApiKey = "sk-preview-qwen-key"),
+        feedback = ImageGenSettingsFeedback(testing = true),
+        gallerySummary = ImageGenGallerySummary(count = 2, totalBytes = 3_600_000L),
+    )
+}
+
+/**
+ * 保存等待态深色预览：展示保存中提示与禁用按钮。
+ *
+ * @author Joker.X
+ */
+@Preview(
+    name = "Saving wait dark",
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 1570,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ImageGenSettingsSavingPreviewDark() {
+    ImageGenSettingsPreviewHost(
+        settings = previewQwenSettings(),
+        credentials = ImageGenCredentials(qwenApiKey = "sk-preview-qwen-key"),
+        feedback = ImageGenSettingsFeedback(saving = true),
+        gallerySummary = ImageGenGallerySummary(count = 2, totalBytes = 3_600_000L),
+        dark = true,
+    )
+}
+
+/**
+ * Gemini Vertex AI 独立配置预览：核对平台摘要、可选项目地域与地址字段。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Vertex AI standalone", showBackground = true, widthDp = 360, heightDp = 1710)
+@Composable
+private fun ImageGenSettingsVertexPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewVertexSettings(),
+        credentials = ImageGenCredentials(geminiApiKey = "google-preview-key"),
+        gallerySummary = ImageGenGallerySummary(count = 6, totalBytes = 11_000_000L),
+    )
+}
+
+/**
+ * 关联服务商缺少密钥预览：核对只读来源行与缺失提示。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Linked provider missing key", showBackground = true, widthDp = 360, heightDp = 1480)
+@Composable
+private fun ImageGenSettingsMissingKeyPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewLinkedWithoutKeySettings(),
+        linkedProviders = previewGeminiProviders("Gemini Work", hasApiKey = false),
+    )
+}
+
+/**
+ * 中文整页预览：核对默认资源语言与中文标签排版。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Narrow light", showBackground = true, widthDp = 300, heightDp = 1900)
+@Composable
+private fun ImageGenSettingsNarrowPreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewOpenAiSettings(),
+        credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
+        gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
+    )
+}
+
+/**
+ * 中文整页预览：核对默认资源语言与中文标签排版。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Chinese full page", showBackground = true, widthDp = 360, heightDp = 1760, locale = "zh-rCN")
+@Composable
+private fun ImageGenSettingsChinesePreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewOpenAiSettings(),
+        credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
+        feedback = ImageGenSettingsFeedback(
+            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
+            previewRecord = previewTestRecord(),
+        ),
+        gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
+    )
+}
+
+/**
+ * 中文关联服务商预览：核对中文来源摘要与只读凭据行。
+ *
+ * @author Joker.X
+ */
+@Preview(name = "Chinese linked provider", showBackground = true, widthDp = 360, heightDp = 1520, locale = "zh-rCN")
+@Composable
+private fun ImageGenSettingsLinkedProviderChinesePreview() {
+    ImageGenSettingsPreviewHost(
+        settings = previewGeminiSettings(),
+        linkedProviders = previewGeminiProviders("Gemini 主力账号"),
+        gallerySummary = ImageGenGallerySummary(count = 4, totalBytes = 7_200_000L),
+    )
 }
