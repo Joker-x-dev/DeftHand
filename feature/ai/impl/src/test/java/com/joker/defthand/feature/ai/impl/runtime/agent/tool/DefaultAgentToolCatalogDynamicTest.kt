@@ -45,8 +45,8 @@ class DefaultAgentToolCatalogDynamicTest {
     /** 空动态来源不改变既有目录数量。 */
     @Test
     fun `空动态来源目录数量不变`() {
-        assertEquals(51, catalog.schemas(capabilities).size)
-        assertEquals(83, catalog.schemas(capabilities, ALL_OPTIONS).size)
+        assertEquals(50, catalog.schemas(capabilities).size)
+        assertEquals(82, catalog.schemas(capabilities, ALL_OPTIONS).size)
     }
 
     /** 登记后的动态工具进入模型目录并保留登记方提供的契约。 */
@@ -87,7 +87,7 @@ class DefaultAgentToolCatalogDynamicTest {
 
         assertFalse(AgentToolSchemaTestSupport.byName(catalog.schemas(capabilities)).containsKey("mcp_weather"))
         assertFalse(catalog.descriptors(capabilities).any { it.name == "mcp_weather" })
-        assertEquals(51, catalog.schemas(capabilities).size)
+        assertEquals(50, catalog.schemas(capabilities).size)
     }
 
     /** 与内置工具同名时拒绝登记，目录保留内置声明。 */
@@ -103,7 +103,7 @@ class DefaultAgentToolCatalogDynamicTest {
         assertEquals(baseline.description, descriptor.description)
         assertFalse(descriptor.external, "内置工具不能被外部登记替换")
         assertEquals(RootRequirement.NONE, descriptor.requirement.rootRequirement)
-        assertEquals(83, catalog.schemas(capabilities, ALL_OPTIONS).size)
+        assertEquals(82, catalog.schemas(capabilities, ALL_OPTIONS).size)
     }
 
     /** 动态工具同样受禁用开关与设备能力过滤。 */
@@ -154,7 +154,7 @@ class DefaultAgentToolCatalogDynamicTest {
             conflictCatalog.descriptors(capabilities).associateBy { it.name }["tap"],
         )
         assertFalse(descriptor.external, "内置分区声明优先于外部来源")
-        assertEquals(51, conflictCatalog.schemas(capabilities).size)
+        assertEquals(50, conflictCatalog.schemas(capabilities).size)
     }
 
     /** 构造外部工具登记项。 */

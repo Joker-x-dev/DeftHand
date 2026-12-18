@@ -45,16 +45,16 @@ class DefaultAgentToolCatalogTest {
         val schemas = AgentToolSchemaTestSupport.byName(catalog.schemas(fullCapabilities, ALL_OPTIONS))
         assertEquals(ALL_PUBLISHED_TOOLS, schemas.keys)
         assertEquals(ALL_PUBLISHED_TOOLS.size, schemas.keys.size)
-        assertEquals(83, schemas.size)
+        assertEquals(82, schemas.size)
     }
 
     /** 默认条件与全条件发布的工具数量固定且无重名。 */
     @Test
     fun `发布数量与唯一性固定`() {
-        assertEquals(51, catalog.schemas(fullCapabilities).size)
+        assertEquals(50, catalog.schemas(fullCapabilities).size)
 
         val descriptors = catalog.descriptors(fullCapabilities, ALL_OPTIONS)
-        assertEquals(83, descriptors.size)
+        assertEquals(82, descriptors.size)
         assertEquals(descriptors.size, descriptors.map { it.name }.distinct().size)
     }
 

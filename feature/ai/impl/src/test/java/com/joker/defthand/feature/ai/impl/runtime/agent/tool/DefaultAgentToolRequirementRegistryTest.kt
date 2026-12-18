@@ -41,7 +41,7 @@ class DefaultAgentToolRequirementRegistryTest {
 
         assertEquals(PARTIAL_TOOLS, partial.toSet())
         assertEquals(REQUIRED_TOOLS, required.toSet())
-        assertEquals(58, none.size, "不需要 Root 的工具数量与清单不一致")
+        assertEquals(57, none.size, "不需要 Root 的工具数量与清单不一致")
         assertEquals(PARTIAL_TOOLS.size + REQUIRED_TOOLS.size + none.size, registry.toolNames.size)
     }
 

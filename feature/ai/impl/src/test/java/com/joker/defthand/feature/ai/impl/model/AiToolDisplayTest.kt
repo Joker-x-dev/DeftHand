@@ -12,7 +12,7 @@ import org.junit.Test
 /**
  * 工具展示信息测试。
  *
- * 保证当前发布的 83 个工具都有中文名与专属图标、名称无重复，且未知工具回落英文 ID 与通用图标；
+ * 保证当前发布的 82 个工具都有中文名与专属图标、名称无重复，且未知工具回落英文 ID 与通用图标；
  * 展示信息缺失会让工具页重新出现英文 ID 或无图标行。
  *
  * @author Joker.X
@@ -31,7 +31,7 @@ class AiToolDisplayTest {
     /** 已发布工具都有中文名、无重复、无遗漏。 */
     @Test
     fun `已发布工具显示名全覆盖且无重复`() {
-        assertEquals(83, publishedTools.size)
+        assertEquals(82, publishedTools.size)
         assertEquals(publishedTools, AiToolDisplay.nameToolIds())
         assertEquals(publishedTools.size, AiToolDisplay.nameToolIds().size)
 
