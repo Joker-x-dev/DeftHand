@@ -116,6 +116,13 @@ data class AiSpeechSettings(
                 model = openaiTts.model.trim(),
                 voice = openaiTts.voice.trim(),
             ),
+            // OSS 地址与签名使用同一份去除首尾空白的字段，避免粘贴内容带空白导致签名不一致。
+            oss = oss.copy(
+                region = oss.region.trim(),
+                endpoint = oss.endpoint.trim(),
+                bucket = oss.bucket.trim(),
+                prefix = oss.prefix.trim(),
+            ),
         )
     }
 

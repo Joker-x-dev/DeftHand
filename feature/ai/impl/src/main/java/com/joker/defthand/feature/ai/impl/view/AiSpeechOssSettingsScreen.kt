@@ -215,7 +215,7 @@ private fun AiSpeechOssSettingsContent(
                 saving = saving,
                 outcome = when {
                     saveFailure != null -> AiSpeechSaveOutcome.Failed(saveFailure)
-                    saved -> AiSpeechSaveOutcome.Saved(hasPendingChanges = false)
+                    saved -> AiSpeechSaveOutcome.Saved(hasPendingChanges = hasPendingChanges)
                     else -> null
                 },
                 hasPendingChanges = hasPendingChanges,

@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +12,7 @@ import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
@@ -189,9 +189,6 @@ private fun AiAccountVoiceCategory.labelRes(): Int = when (this) {
 
 /** 面板单次展示的音色数量上限。 */
 private const val MAX_VISIBLE_VOICES = 80
-
-/** 唯一性说明：面板渲染需要的内边距令牌。 */
-private val SpacePaddingSmall = com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
 
 /**
  * 账号音色列表态浅色/深色预览。

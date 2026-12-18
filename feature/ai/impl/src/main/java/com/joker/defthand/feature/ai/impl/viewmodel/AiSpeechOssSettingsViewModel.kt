@@ -113,8 +113,8 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
     /** 校验并保存 OSS 配置与 AccessKey。 */
     fun onSave() {
         if (_saving.value) return
-        val draftOss = _oss.value
-        val draftCredentials = _ossCredentials.value
+        val draftOss = _oss.value.normalizedFields()
+        val draftCredentials = _ossCredentials.value.trimOssKeys()
         try {
             validateSpeechOss(draftOss, draftCredentials)
         } catch (error: AiSpeechFailure) {
@@ -143,8 +143,14 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
                     detail = error.message ?: "save_failed",
                 )
             }.onSuccess {
+                // 以落盘时的草稿与最新已保存值比较，保存期间的编辑继续保留为待保存修改。
+                val latestOss = speechSettingsState.settings.value.oss
+                val latestCredentials = credentialsState.credentials.value
+                val pending = _oss.value.normalizedFields() != latestOss ||
+                    _ossCredentials.value.ossAccessKeyId.trim() != latestCredentials.ossAccessKeyId ||
+                    _ossCredentials.value.ossAccessKeySecret.trim() != latestCredentials.ossAccessKeySecret
                 _saved.value = true
-                _hasPendingChanges.value = false
+                _hasPendingChanges.value = pending
             }
             _saving.value = false
         }
@@ -168,3 +174,29 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * 去除 OSS 配置字段首尾空白。
+ *
+ * 保存与签名共用同一份规范化字段，粘贴内容带空白时仍得到一致的地域、域名与 Bucket。
+ *
+ * @return 去除首尾空白后的 OSS 配置
+ * @author Joker.X
+ */
+private fun AiSpeechOssConfig.normalizedFields(): AiSpeechOssConfig = copy(
+    region = region.trim(),
+    endpoint = endpoint.trim(),
+    bucket = bucket.trim(),
+    prefix = prefix.trim(),
+)
+
+/**
+ * 去除 OSS AccessKey 对首尾空白。
+ *
+ * @return 去除首尾空白后的语音凭据
+ * @author Joker.X
+ */
+private fun AiSpeechCredentials.trimOssKeys(): AiSpeechCredentials = copy(
+    ossAccessKeyId = ossAccessKeyId.trim(),
+    ossAccessKeySecret = ossAccessKeySecret.trim(),
+)

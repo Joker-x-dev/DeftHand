@@ -19,12 +19,14 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechOwner
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechRecognitionController
 import com.joker.defthand.feature.ai.impl.runtime.voice.toSpeechFailure
-import com.joker.defthand.feature.ai.impl.runtime.voice.validateSpeechSettings
+import com.joker.defthand.feature.ai.impl.runtime.voice.validateSpeechSettingsForSave
 import com.joker.defthand.feature.ai.impl.state.AiSpeechCredentialsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
 import com.joker.defthand.feature.ai.impl.state.persistSpeechDraft
+import com.joker.defthand.feature.ai.impl.state.syncSpeechOssCredentialsDraft
+import com.joker.defthand.feature.ai.impl.state.syncSpeechOssDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,14 +151,13 @@ internal abstract class AiSpeechSettingsViewModelBase(
     /** 对外暴露的账号可用音色加载失败。 */
     val accountVoicesFailure: StateFlow<AiSpeechFailure?> = _accountVoicesFailure.asStateFlow()
 
-    /** 是否正在执行页面发起的一次识别测试。 */
-    private val _testingRecognition = MutableStateFlow(false)
-
-    /** 对外暴露的识别测试进行状态。 */
-    val testingRecognition: StateFlow<Boolean> = _testingRecognition.asStateFlow()
-
-    /** 识别测试运行状态。 */
-    val recognitionState: StateFlow<AiRecognitionState> = recognitionController.state
+    /** 识别测试运行状态：只转发设置页发起并持有的会话，其他入口的状态对测试区表现为空闲。 */
+    val recognitionState: StateFlow<AiRecognitionState> = combine(
+        recognitionController.state,
+        recognitionController.activeOwner,
+    ) { state, owner ->
+        if (owner == AiSpeechOwner.SPEECH_TEST) state else AiRecognitionState.Idle
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AiRecognitionState.Idle)
 
     /** 识别测试的预检失败。 */
     private val _recognitionFailure = MutableStateFlow<AiSpeechFailure?>(null)
@@ -178,13 +179,22 @@ internal abstract class AiSpeechSettingsViewModelBase(
 
     init {
         loadSettings()
+        // OSS 配置与 AccessKey 由独立页保存并立即生效，未修改这些字段的页面草稿跟随已保存值。
         viewModelScope.launch {
-            recognitionController.state.collect { state ->
-                if (_testingRecognition.value && state !is AiRecognitionState.Preparing &&
-                    state !is AiRecognitionState.Listening && state !is AiRecognitionState.Finishing
-                ) {
-                    _testingRecognition.value = false
+            speechSettingsState.settings.collect { saved ->
+                syncSpeechOssDraft(_savedSettings.value, _settings.value, saved)?.let { (draft, baseline) ->
+                    _settings.value = draft
+                    _savedSettings.value = baseline
                 }
+            }
+        }
+        viewModelScope.launch {
+            credentialsState.credentials.collect { saved ->
+                syncSpeechOssCredentialsDraft(_savedCredentials.value, _credentials.value, saved)
+                    ?.let { (draft, baseline) ->
+                        _credentials.value = draft
+                        _savedCredentials.value = baseline
+                    }
             }
         }
         viewModelScope.launch {
@@ -197,7 +207,6 @@ internal abstract class AiSpeechSettingsViewModelBase(
     /** 接收识别测试结果。 */
     private fun acceptRecognitionOutcome(outcome: AiRecognitionOutcome) {
         _recognitionResult.value = outcome.text
-        _testingRecognition.value = false
     }
 
     /** 重新读取持久化设置，用于读取失败后的重试。 */
@@ -294,20 +303,18 @@ internal abstract class AiSpeechSettingsViewModelBase(
         _recognitionFailure.value = null
         _recognitionResult.value = ""
         viewModelScope.launch {
-            val started = recognitionController.startDraft(current, _credentials.value)
-            _testingRecognition.value = started
+            recognitionController.startDraft(current, _credentials.value)
         }
     }
 
-    /** 结束识别测试录音并等待结果。 */
+    /** 结束本次识别测试录音并等待结果，其他入口的识别不受影响。 */
     fun stopRecognitionTest() {
-        recognitionController.stop()
+        if (recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) recognitionController.stop()
     }
 
-    /** 取消识别测试并丢弃结果。 */
+    /** 取消页面发起的识别测试并丢弃结果，其他入口的识别不受影响。 */
     fun cancelRecognitionTest() {
-        recognitionController.cancel()
-        _testingRecognition.value = false
+        if (recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) recognitionController.cancel()
     }
 
     /** 清除测试失败提示。 */
@@ -326,7 +333,7 @@ internal abstract class AiSpeechSettingsViewModelBase(
         val draftCredentials = _credentials.value
         _hasProviderDeepSeekKey.value = deepSeekProvider.providerConfig() != null
         try {
-            validateSpeechSettings(
+            validateSpeechSettingsForSave(
                 settings = draftSettings,
                 credentials = draftCredentials,
                 synthesis = isSynthesisPage,
@@ -346,7 +353,9 @@ internal abstract class AiSpeechSettingsViewModelBase(
                 if (_credentials.value == draftCredentials) _credentials.value = merged.second
                 _savedSettings.value = merged.first
                 _savedCredentials.value = merged.second
-                _saveOutcome.value = AiSpeechSaveOutcome.Saved(hasPendingChanges.value)
+                // 保存期间的新编辑与落盘结果逐项比较，不依赖异步重算的未保存状态。
+                val pendingAfterSave = _settings.value != merged.first || _credentials.value != merged.second
+                _saveOutcome.value = AiSpeechSaveOutcome.Saved(pendingAfterSave)
             }.onFailure { error ->
                 _saveOutcome.value = AiSpeechSaveOutcome.Failed(
                     AiSpeechFailure(

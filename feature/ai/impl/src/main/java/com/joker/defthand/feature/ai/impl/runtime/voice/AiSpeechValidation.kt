@@ -71,6 +71,29 @@ internal fun validateSpeechSettings(
 }
 
 /**
+ * 校验页面草稿是否可保存。
+ *
+ * 播报服务为关闭时无需云端配置，空配置也能保存以保留关闭状态；启用播报时按
+ * [validateSpeechSettings] 校验全部必填项。识别方向未启用时直接通过。
+ *
+ * @param settings 语音设置草稿
+ * @param credentials 语音凭据草稿
+ * @param synthesis true 校验播报，false 校验识别
+ * @param hasProviderDeepSeekKey 模型供应商中是否配置了可复用的 DeepSeek 凭据
+ * @throws AiSpeechFailure 启用方向缺少必填项、地址非法或参数越界时
+ * @author Joker.X
+ */
+internal fun validateSpeechSettingsForSave(
+    settings: AiSpeechSettings,
+    credentials: AiSpeechCredentials,
+    synthesis: Boolean,
+    hasProviderDeepSeekKey: Boolean = false,
+) {
+    if (synthesis && settings.ttsProvider == AiTtsProvider.NONE) return
+    validateSpeechSettings(settings, credentials, synthesis, hasProviderDeepSeekKey)
+}
+
+/**
  * 校验播报方向配置。
  *
  * @param settings 语音设置
@@ -246,28 +269,3 @@ private fun checkStyle(style: String, provider: AiTtsProvider) {
  * @author Joker.X
  */
 internal fun speechBaseUrl(value: String): String = value.requireSpeechBaseUrl()
-
-/**
- * 解析模型供应商中可复用的 DeepSeek 凭据。
- *
- * 优先使用当前选中的模型供应商配置；当前配置不是 DeepSeek 时回落首个已配置密钥且来源为 DeepSeek 的配置。
- *
- * @param configs 已保存的模型供应商配置
- * @param selectedConfigId 当前选中配置标识
- * @param resolveSource 解析配置来源类型的函数
- * @param isDeepSeek 判断来源类型是否为 DeepSeek 的函数
- * @return 复用的 API Key 与服务根地址，没有可用配置时为 null
- * @author Joker.X
- */
-internal fun resolveDeepSeekProviderCredentials(
-    configs: List<Pair<String, String>>,
-    selectedConfigId: String?,
-    resolveSource: (configId: String) -> String,
-    isDeepSeek: (sourceType: String) -> Boolean,
-): Pair<String, String>? {
-    val candidates = configs.filter { (_, key) -> key.isNotBlank() }
-    val selected = candidates.firstOrNull { (id, _) -> id == selectedConfigId }
-        ?.takeIf { (id, _) -> isDeepSeek(resolveSource(id)) }
-    val provider = selected ?: candidates.firstOrNull { (id, _) -> isDeepSeek(resolveSource(id)) }
-    return provider?.let { it.second.trim() to "" }
-}

@@ -151,6 +151,23 @@ class AiSpeechSettingsCodecTest {
         assertEquals(AiSpeechSettings.MAX_RATE, settings.minimax.speed)
     }
 
+    /** OSS 字段在规范化时去除首尾空白，供校验、签名与保存共用同一取值。 */
+    @Test
+    fun `OSS 配置字段去除首尾空白`() {
+        val normalized = AiSpeechSettings(
+            oss = AiSpeechOssConfig(
+                region = " cn-beijing ",
+                endpoint = " https://oss-cn-beijing.aliyuncs.com ",
+                bucket = " defthand-recordings ",
+                prefix = " speech/ ",
+            ),
+        ).normalized()
+        assertEquals("cn-beijing", normalized.oss.region)
+        assertEquals("https://oss-cn-beijing.aliyuncs.com", normalized.oss.endpoint)
+        assertEquals("defthand-recordings", normalized.oss.bucket)
+        assertEquals("speech/", normalized.oss.prefix)
+    }
+
     /** 旧版本只保存播报开关，关闭时映射为关闭服务商。 */
     @Test
     fun `旧版本播报开关映射为关闭`() {

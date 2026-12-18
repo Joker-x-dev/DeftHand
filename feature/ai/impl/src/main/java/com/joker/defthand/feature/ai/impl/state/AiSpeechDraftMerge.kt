@@ -108,3 +108,54 @@ internal fun AiSpeechCredentials.mergeRecognitionDraft(draft: AiSpeechCredential
     ossAccessKeyId = draft.ossAccessKeyId,
     ossAccessKeySecret = draft.ossAccessKeySecret,
 )
+
+/**
+ * 把外部保存的 OSS 配置同步到设置草稿与未保存基线。
+ *
+ * OSS 配置在独立页面编辑，当前页只读取其摘要；草稿中的 OSS 配置未被本页修改时跟随已保存值，
+ * 返回同步后的草稿与基线，便于页面继续按原方向保存而不回退 OSS 配置。
+ *
+ * @param baseline 当前页视为已保存的设置
+ * @param draft 当前页设置草稿
+ * @param saved 设置状态中最新的已保存设置
+ * @return 同步后的草稿与基线；草稿内的 OSS 配置相对基线有修改时为 null
+ * @author Joker.X
+ */
+internal fun syncSpeechOssDraft(
+    baseline: AiSpeechSettings,
+    draft: AiSpeechSettings,
+    saved: AiSpeechSettings,
+): Pair<AiSpeechSettings, AiSpeechSettings>? = if (draft.oss != baseline.oss) {
+    null
+} else {
+    draft.copy(oss = saved.oss) to baseline.copy(oss = saved.oss)
+}
+
+/**
+ * 把外部保存的 OSS AccessKey 对同步到凭据草稿与未保存基线。
+ *
+ * OSS AccessKey 对在独立页面编辑，当前页草稿未修改该字段时跟随已保存值，避免保存识别凭据时
+ * 用旧草稿覆盖刚保存的 AccessKey。
+ *
+ * @param baseline 当前页视为已保存的凭据
+ * @param draft 当前页凭据草稿
+ * @param saved 凭据状态中最新的已保存凭据
+ * @return 同步后的草稿与基线；草稿内的 OSS AccessKey 对相对基线有修改时为 null
+ * @author Joker.X
+ */
+internal fun syncSpeechOssCredentialsDraft(
+    baseline: AiSpeechCredentials,
+    draft: AiSpeechCredentials,
+    saved: AiSpeechCredentials,
+): Pair<AiSpeechCredentials, AiSpeechCredentials>? =
+    if (draft.ossAccessKeyId != baseline.ossAccessKeyId || draft.ossAccessKeySecret != baseline.ossAccessKeySecret) {
+        null
+    } else {
+        draft.copy(
+            ossAccessKeyId = saved.ossAccessKeyId,
+            ossAccessKeySecret = saved.ossAccessKeySecret,
+        ) to baseline.copy(
+            ossAccessKeyId = saved.ossAccessKeyId,
+            ossAccessKeySecret = saved.ossAccessKeySecret,
+        )
+    }

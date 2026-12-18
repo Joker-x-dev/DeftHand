@@ -79,8 +79,7 @@ internal fun AiSpeechSaveSection(
  * 使用当前页面草稿启动一次识别会话，不保存配置；测试进行中展示实时文本或异步转写阶段，
  * 结束后展示最近一次识别文本，失败时展示具体原因。
  *
- * @param state 识别运行状态
- * @param testing 是否由页面发起并正在测试
+ * @param state 识别测试运行状态
  * @param resultText 最近一次识别文本
  * @param preflightFailure 草稿预检失败
  * @param onStart 开始测试回调
@@ -91,7 +90,6 @@ internal fun AiSpeechSaveSection(
 @Composable
 internal fun AiSpeechRecognitionTestSection(
     state: AiRecognitionState,
-    testing: Boolean,
     resultText: String,
     preflightFailure: AiSpeechFailure?,
     onStart: () -> Unit,
@@ -190,7 +188,6 @@ private fun AiSpeechRecognitionTestSectionPreview() {
                         partial = "你好，这是一次识别测试",
                         level = 0.4f,
                     ),
-                    testing = true,
                     resultText = "",
                     preflightFailure = null,
                     onStart = {},

@@ -1,16 +1,21 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hjq.permissions.permission.PermissionLists
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.core.permission.RuntimePermission
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
@@ -60,8 +65,6 @@ internal fun AiSpeechInputSettingsRoute(
     val showAccountVoices by viewModel.showAccountVoices.collectAsStateWithLifecycle()
     // 识别测试运行状态。
     val recognitionState by viewModel.recognitionState.collectAsStateWithLifecycle()
-    // 是否正在执行页面发起的识别测试。
-    val testingRecognition by viewModel.testingRecognition.collectAsStateWithLifecycle()
     // 最近一次识别测试文本。
     val recognitionResult by viewModel.recognitionResult.collectAsStateWithLifecycle()
     // 识别测试预检失败。
@@ -76,7 +79,6 @@ internal fun AiSpeechInputSettingsRoute(
         hasPendingChanges = hasPendingChanges,
         hasProviderDeepSeekKey = hasProviderDeepSeekKey,
         recognitionState = recognitionState,
-        testingRecognition = testingRecognition,
         recognitionResult = recognitionResult,
         recognitionFailure = recognitionFailure,
         onRetry = viewModel::onRetry,
@@ -106,7 +108,6 @@ internal fun AiSpeechInputSettingsRoute(
  * @param hasPendingChanges 是否存在未保存修改
  * @param hasProviderDeepSeekKey 模型供应商中是否已有可复用的 DeepSeek 凭据
  * @param recognitionState 识别运行状态
- * @param testingRecognition 是否正在执行页面发起的识别测试
  * @param recognitionResult 最近一次识别测试文本
  * @param recognitionFailure 识别测试预检失败
  * @param onRetry 读取失败后的重试回调
@@ -130,7 +131,6 @@ internal fun AiSpeechInputSettingsScreen(
     hasPendingChanges: Boolean = false,
     hasProviderDeepSeekKey: Boolean = false,
     recognitionState: AiRecognitionState = AiRecognitionState.Idle,
-    testingRecognition: Boolean = false,
     recognitionResult: String = "",
     recognitionFailure: AiSpeechFailure? = null,
     onRetry: () -> Unit = {},
@@ -160,7 +160,6 @@ internal fun AiSpeechInputSettingsScreen(
                 hasPendingChanges = hasPendingChanges,
                 hasProviderDeepSeekKey = hasProviderDeepSeekKey,
                 recognitionState = recognitionState,
-                testingRecognition = testingRecognition,
                 recognitionResult = recognitionResult,
                 recognitionFailure = recognitionFailure,
                 onUpdateSettings = onUpdateSettings,
@@ -190,7 +189,6 @@ internal fun AiSpeechInputSettingsScreen(
  * @param hasPendingChanges 是否存在未保存修改
  * @param hasProviderDeepSeekKey 模型供应商中是否已有可复用的 DeepSeek 凭据
  * @param recognitionState 识别运行状态
- * @param testingRecognition 是否正在执行页面发起的识别测试
  * @param recognitionResult 最近一次识别测试文本
  * @param recognitionFailure 识别测试预检失败
  * @param onUpdateSettings 设置草稿变化回调
@@ -213,7 +211,6 @@ private fun AiSpeechInputSettingsContent(
     hasPendingChanges: Boolean,
     hasProviderDeepSeekKey: Boolean,
     recognitionState: AiRecognitionState,
-    testingRecognition: Boolean,
     recognitionResult: String,
     recognitionFailure: AiSpeechFailure?,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
@@ -225,6 +222,21 @@ private fun AiSpeechInputSettingsContent(
     onStopRecognitionTest: () -> Unit,
     onCancelRecognitionTest: () -> Unit,
 ) {
+    val context = LocalContext.current
+    // 识别测试先确认麦克风权限，授权成功后使用当前草稿启动测试会话。
+    val startRecognitionTest = {
+        val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            onStartRecognitionTest()
+        } else {
+            RuntimePermission.request(
+                context = context,
+                permissions = arrayOf(PermissionLists.getRecordAudioPermission()),
+                nameResId = AiImplRes.string.ai_speech_permission_microphone,
+            ) { allowed -> if (allowed) onStartRecognitionTest() }
+        }
+    }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         item(key = "speech-input-recognition-heading") {
             // 页面首个分组标题紧贴页面顶部。
@@ -250,10 +262,9 @@ private fun AiSpeechInputSettingsContent(
             item(key = "speech-input-test") {
                 AiSpeechRecognitionTestSection(
                     state = recognitionState,
-                    testing = testingRecognition,
                     resultText = recognitionResult,
                     preflightFailure = recognitionFailure,
-                    onStart = onStartRecognitionTest,
+                    onStart = startRecognitionTest,
                     onStop = onStopRecognitionTest,
                     onCancel = onCancelRecognitionTest,
                 )

@@ -12,6 +12,7 @@ import com.joker.defthand.feature.ai.api.repository.AiSpeechCredentialsRepositor
 import com.joker.defthand.feature.ai.api.repository.AiSpeechSettingsRepository
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,56 @@ class AiSpeechDualDirectionSaveTest {
         assertEquals("oss-secret", mergedCredentials.ossAccessKeySecret)
         assertEquals(mergedSettings, harness.settingsSource.stored)
         assertEquals(mergedCredentials, harness.credentialsSource.stored)
+    }
+
+    /** OSS 独立页保存后，识别页携带旧草稿保存时同步最新 OSS 配置与 AccessKey，不回退独立页结果。 */
+    @Test
+    fun `识别草稿保存不回退独立页保存的 OSS 配置`() = runBlocking {
+        val harness = SaveHarness()
+        val inputDraft = harness.inputDraft()
+        val inputCredentials = harness.inputCredentials()
+        val savedOss = AiSpeechOssConfig(region = "cn-shanghai", bucket = "oss-from-page", prefix = "recordings/")
+        assertTrue(harness.settingsState.updateAndSave { current -> current.copy(oss = savedOss) }.isSuccess)
+        assertTrue(
+            harness.credentialsState.updateAndSave { current ->
+                current.copy(ossAccessKeyId = "page-id", ossAccessKeySecret = "page-secret")
+            }.isSuccess,
+        )
+
+        val syncedSettings = syncSpeechOssDraft(inputDraft, inputDraft, harness.settingsState.settings.value)
+        val syncedCredentials = syncSpeechOssCredentialsDraft(
+            inputCredentials,
+            inputCredentials,
+            harness.credentialsState.credentials.value,
+        )
+        val saved = persistSpeechDraft(
+            harness.settingsState,
+            harness.credentialsState,
+            AiSpeechEditDirection.RECOGNITION,
+            requireNotNull(syncedSettings).first,
+            requireNotNull(syncedCredentials).first,
+        )
+
+        assertTrue(saved.isSuccess)
+        assertEquals(savedOss, harness.settingsState.settings.value.oss)
+        assertEquals(savedOss, harness.settingsSource.stored?.oss)
+        assertEquals("page-id", harness.credentialsState.credentials.value.ossAccessKeyId)
+        assertEquals("page-secret", harness.credentialsSource.stored.ossAccessKeySecret)
+        assertEquals("asr-key", harness.credentialsState.credentials.value.qwenAsr)
+    }
+
+    /** 当前页已编辑 OSS 字段时，外部保存结果不覆盖页面草稿。 */
+    @Test
+    fun `草稿内 OSS 有修改时不同步外部值`() {
+        val baseline = AiSpeechSettings()
+        val draftSettings = baseline.copy(oss = baseline.oss.copy(bucket = "draft-bucket"))
+        val savedSettings = baseline.copy(oss = AiSpeechOssConfig(bucket = "saved-bucket"))
+        assertNull(syncSpeechOssDraft(baseline, draftSettings, savedSettings))
+
+        val baselineCredentials = AiSpeechCredentials()
+        val draftCredentials = baselineCredentials.copy(ossAccessKeyId = "draft-id")
+        val savedCredentials = baselineCredentials.copy(ossAccessKeyId = "saved-id")
+        assertNull(syncSpeechOssCredentialsDraft(baselineCredentials, draftCredentials, savedCredentials))
     }
 
     /** 同一方向内的切换与清空完整生效，另一方向字段与凭据不受影响。 */
