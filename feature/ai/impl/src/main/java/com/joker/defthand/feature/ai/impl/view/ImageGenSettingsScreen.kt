@@ -2,9 +2,7 @@ package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
@@ -12,11 +10,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
@@ -25,7 +20,6 @@ import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.ShapeLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.button.AppButton
@@ -53,7 +47,6 @@ import com.joker.defthand.feature.ai.api.datastore.ImageGenGeminiEndpoint
 import com.joker.defthand.feature.ai.api.datastore.ImageGenResolution
 import com.joker.defthand.feature.ai.api.datastore.ImageGenSettings
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenModelCapability
-import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenModelPreset
 import com.joker.defthand.feature.ai.api.model.imagegen.ImageGenModelPresets
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.impl.R as ImplRes
@@ -705,7 +698,7 @@ private fun ImageGenSettingsScreenPreview() {
             ),
             gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
             feedback = ImageGenSettingsFeedback(
-                statusMessage = "试画成功（1024×1024）",
+                statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
                 previewRecord = GeneratedImageRecord(
                     id = "img_preview_trial",
                     filePath = com.joker.defthand.feature.ai.impl.component.PREVIEW_SCHEME + "blue-tall",
@@ -733,7 +726,7 @@ private fun ImageGenSettingsScreenPreviewDark() {
                 qwen = com.joker.defthand.feature.ai.api.datastore.QwenImageConfig(promptExtend = true, watermark = false),
             ),
             credentials = ImageGenCredentials(qwenApiKey = "sk-preview-key"),
-            feedback = ImageGenSettingsFeedback(errorMessage = "请先填写 API Key 或关联已有提供商"),
+            feedback = ImageGenSettingsFeedback(errorMessage = stringResource(ImplRes.string.imagegen_error_enable_requires_api_key)),
             gallerySummary = ImageGenGallerySummary(),
         )
     }

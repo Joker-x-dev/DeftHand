@@ -3,11 +3,7 @@ package com.joker.defthand.feature.ai.impl.view
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,10 +35,11 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.ShapeCircle
-import com.joker.defthand.core.designsystem.theme.ShapeLarge
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.component.SpaceVerticalSmall
+import com.joker.defthand.core.designsystem.component.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
@@ -195,11 +192,21 @@ private fun ImageGenGalleryEmpty(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         CommonIcon(painter = painterResource(AiRes.drawable.ic_tabler_photo), contentDescription = null, size = 48.dp, tint = AppColors.onSurfaceVariantSummary, modifier = Modifier)
-        AppText(text = stringResource(ImplRes.string.imagegen_gallery_empty_title), level = AppTextLevel.SUBTITLE, color = AppColors.onSurface)
+        SpaceVerticalSmall()
+        AppText(
+            text = stringResource(ImplRes.string.imagegen_gallery_empty_title),
+            modifier = Modifier.padding(horizontal = SpaceHorizontalLarge),
+            level = AppTextLevel.SUBTITLE,
+            color = AppColors.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        SpaceVerticalXSmall()
         AppText(
             text = stringResource(ImplRes.string.imagegen_gallery_empty_summary),
+            modifier = Modifier.padding(horizontal = SpaceHorizontalLarge),
             level = AppTextLevel.CAPTION,
             color = AppColors.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -230,7 +237,7 @@ private fun ImageGenGalleryContent(
             columns = GridCells.Fixed(columns),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = SpaceHorizontalMedium),
+                .padding(horizontal = SpaceHorizontalLarge),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
             verticalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),

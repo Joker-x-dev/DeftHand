@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.impl.model.AiTraceJson.safeHost
 import com.joker.defthand.feature.ai.impl.model.AiTraceJson.schemeOf
 import com.joker.defthand.feature.ai.impl.model.AiTraceJson.str
 import java.util.Locale
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -33,6 +34,11 @@ internal object AiToolTraceFormatter {
      */
     fun actionLabel(toolName: String, argumentsJson: String? = null): String = when (toolName) {
         "browser_use" -> AiTraceLabels.browserAction(parseObject(argumentsJson)?.str("action"))
+        "generate_image" -> {
+            val args = parseObject(argumentsJson)
+            val refs = (args?.get("reference_images") as? JsonArray)?.size ?: 0
+            if (refs > 0) "编辑图片" else "生成图片"
+        }
         "fetch_url" -> if (parseObject(argumentsJson)?.get("document_id") != null) {
             "继续读取网页"
         } else {
@@ -79,6 +85,11 @@ internal object AiToolTraceFormatter {
         val arguments = parseObject(argumentsJson) ?: return null
         return when (toolName) {
             "browser_use", "fetch_url" -> displayHost(arguments.str("url"))
+            "generate_image" -> {
+                val count = arguments.int("count")?.coerceIn(1, 4) ?: 1
+                val ratio = arguments.str("aspect_ratio")?.takeIf { it.isNotBlank() }
+                listOfNotNull(count.toString() + " 张", ratio).joinToString(" · ")
+            }
             "open_uri" -> arguments.str("uri")?.let { uri ->
                 listOfNotNull(schemeOf(uri), safeHost(uri)).joinToString(" · ").takeIf { it.isNotBlank() }
             }

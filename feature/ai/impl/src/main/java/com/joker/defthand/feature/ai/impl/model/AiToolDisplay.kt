@@ -85,6 +85,7 @@ internal object AiToolDisplay {
         "web_search" to "搜索网页",
         "fetch_url" to "读取网页正文",
         "browser_use" to "Agent 浏览器",
+        "generate_image" to "AI 生图",
         // 文件与图片
         "read_image" to "读取图片",
         "read_file" to "读取文件",
@@ -186,6 +187,7 @@ internal object AiToolDisplay {
         "web_search" to CoreRes.drawable.ic_tabler_search,
         "fetch_url" to AiImplRes.drawable.ic_tabler_world,
         "browser_use" to AiImplRes.drawable.ic_tabler_browser,
+        "generate_image" to AiApiRes.drawable.ic_tabler_photo,
         // 文件与图片
         "read_image" to AiApiRes.drawable.ic_tabler_photo,
         "read_file" to AiApiRes.drawable.ic_tabler_file,
