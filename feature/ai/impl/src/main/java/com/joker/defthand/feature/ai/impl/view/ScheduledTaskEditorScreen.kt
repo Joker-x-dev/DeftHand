@@ -4,28 +4,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
+import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.chip.AppChip
 import com.joker.defthand.core.ui.component.empty.EmptyError
@@ -39,7 +39,6 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskDeliveryMode
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskMisfirePolicy
@@ -51,8 +50,6 @@ import com.joker.defthand.feature.ai.api.navigation.AiRoutes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraft
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftMapper
-import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftMessages
-import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraftResult
 import com.joker.defthand.feature.ai.impl.model.scheduledTaskDraftMessages
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorUiState
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskModelOption
@@ -71,10 +68,15 @@ internal fun ScheduledTaskEditorRoute(
         creationCallback = { factory -> factory.create(navKey) },
     ),
 ) {
+    // 收集页面加载阶段
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 收集编辑草稿
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    // 收集是否正在保存
     val saving by viewModel.saving.collectAsStateWithLifecycle()
+    // 收集校验或保存提示
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    // 收集模型下拉选项
     val modelOptions by viewModel.modelOptions.collectAsStateWithLifecycle()
     ScheduledTaskEditorScreen(
         uiState = uiState,
@@ -84,7 +86,6 @@ internal fun ScheduledTaskEditorRoute(
         isEditing = viewModel.isEditing,
         modelOptions = modelOptions,
         reasoningOptions = viewModel.reasoningOptions,
-        onBack = { navigateBack() },
         onDraftChange = viewModel::updateDraft,
         onToggleDay = viewModel::toggleDay,
         onSave = viewModel::save,
@@ -94,8 +95,21 @@ internal fun ScheduledTaskEditorRoute(
 /**
  * 定时任务编辑页骨架。
  *
- * 顶部栏在编辑已有任务时显示编辑标题，新建时显示新建标题；正文为可滚动的分组表单，
- * 底部提供保存按钮与实时校验提示。
+ * 顶部栏在编辑已有任务时显示编辑标题，新建时显示新建标题，并在顶栏下方固定展示校验或保存提示；
+ * 正文为可滚动的分组表单，底部提供保存按钮。
+ *
+ * @param uiState 页面阶段
+ * @param draft 当前编辑草稿
+ * @param saving 是否正在保存
+ * @param notice 校验或保存提示，null 表示无提示
+ * @param isEditing 是否在编辑已有任务
+ * @param modelOptions 模型下拉项
+ * @param reasoningOptions 思考强度下拉项取值
+ * @param onDraftChange 草稿变化回调
+ * @param onToggleDay 切换重复星期选中状态回调
+ * @param onSave 保存回调
+ * @param baseTask 编辑原任务，新建时为空任务，用于草稿校验保留字段
+ * @param nowMs 计算预览触发时间的基准时刻
  */
 @Composable
 internal fun ScheduledTaskEditorScreen(
@@ -106,7 +120,6 @@ internal fun ScheduledTaskEditorScreen(
     isEditing: Boolean = false,
     modelOptions: List<ScheduledTaskModelOption> = emptyList(),
     reasoningOptions: List<String> = listOf(""),
-    onBack: () -> Unit = {},
     onDraftChange: (ScheduledTaskDraft) -> Unit = {},
     onToggleDay: (Int) -> Unit = {},
     onSave: () -> Unit = {},
@@ -117,7 +130,7 @@ internal fun ScheduledTaskEditorScreen(
         titleText = stringResource(
             if (isEditing) AiImplRes.string.ai_scheduled_ui_editor_edit else AiImplRes.string.ai_scheduled_ui_editor_new,
         ),
-        onBackClick = onBack,
+        onBackClick = { navigateBack() },
         contentShouldConsumePadding = true,
         // 校验与保存提示固定在顶栏下方，长表单滚动到底部保存后也能立即看到失败原因
         topBarBottomContent = {
@@ -125,7 +138,7 @@ internal fun ScheduledTaskEditorScreen(
                 AppRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = SpaceVerticalSmall),
+                        .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalSmall),
                     horizontalArrangement = Arrangement.Start,
                 ) {
                     AppText(
@@ -143,7 +156,7 @@ internal fun ScheduledTaskEditorScreen(
                 message = AiImplRes.string.ai_scheduled_ui_editor_not_found,
                 subtitle = AiImplRes.string.ai_scheduled_ui_editor_not_found_summary,
                 retryButtonText = AiImplRes.string.ai_scheduled_ui_back,
-                onRetryClick = onBack,
+                onRetryClick = { navigateBack() },
             )
             ScheduledTaskEditorUiState.Ready -> ScheduledTaskEditorContent(
                 contentPadding = padding,
@@ -165,6 +178,17 @@ internal fun ScheduledTaskEditorScreen(
  * 编辑表单正文。
  *
  * 分组顺序为基础信息、触发排期、交付与归档、模型与限制、安静时段与任务能力；触发相关输入随所选类型展示。
+ *
+ * @param contentPadding Scaffold 提供的页面内边距
+ * @param draft 当前编辑草稿
+ * @param saving 是否正在保存
+ * @param modelOptions 模型下拉项
+ * @param reasoningOptions 思考强度下拉项取值
+ * @param onDraftChange 草稿变化回调
+ * @param onToggleDay 切换重复星期选中状态回调
+ * @param onSave 保存回调
+ * @param baseTask 编辑原任务，新建时为空任务
+ * @param nowMs 计算预览触发时间的基准时刻
  */
 @Composable
 private fun ScheduledTaskEditorContent(
@@ -180,9 +204,13 @@ private fun ScheduledTaskEditorContent(
     nowMs: Long,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // 设备当前时区，用于输入与触发时间的一次性时间往返转换
     val zone = remember { ZoneId.systemDefault() }
+    // 定时任务文案解析入口
     val texts = remember { ScheduledTaskTexts.default() }
+    // 当前上下文对应的草稿校验文案
     val messages = remember(context) { scheduledTaskDraftMessages(context) }
+    // 草稿可计算出下一次触发时间时展示的预览时刻
     val preview = remember(draft, baseTask, nowMs) {
         ScheduledTaskDraftMapper.previewNextRun(draft, baseTask, nowMs, zone, texts, messages)
     }
@@ -298,7 +326,7 @@ private fun ScheduledTaskEditorContent(
                 if (draft.triggerKind == ScheduledTaskTriggerKind.WEEKLY) {
                     item(key = "days") {
                         AppCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                            Column(modifier = Modifier.padding(SpacePaddingMedium), verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
                                 AppText(
                                     text = stringResource(AiImplRes.string.ai_scheduled_ui_weekdays),
                                     level = AppTextLevel.CAPTION,
@@ -342,7 +370,7 @@ private fun ScheduledTaskEditorContent(
         item(key = "preview") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppColumn(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(SpacePaddingMedium),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     AppText(
@@ -547,7 +575,7 @@ private fun ScheduledTaskEditorContent(
                     text = stringResource(AiImplRes.string.ai_scheduled_ui_quiet_hint),
                     level = AppTextLevel.CAPTION,
                     color = AppColors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalXSmall),
                 )
             }
         }
@@ -559,7 +587,7 @@ private fun ScheduledTaskEditorContent(
                 text = stringResource(AiImplRes.string.ai_scheduled_ui_capabilities_summary),
                 level = AppTextLevel.CAPTION,
                 color = AppColors.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = SpaceHorizontalXSmall),
             )
         }
         item(key = "caps") {
@@ -638,8 +666,8 @@ private fun ScheduledTaskEditorContent(
 @Composable
 private fun WeekdayChips(selected: Set<Int>, enabled: Boolean, onToggle: (Int) -> Unit) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
     ) {
         val labels = listOf(
             1 to AiImplRes.string.ai_scheduled_ui_weekday_1,

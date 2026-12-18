@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
  * 任务被删除或不存在时进入缺失阶段，页面据此展示空态。
  *
  * @param navKey 导航参数，携带任务标识
+ * @param repository 定时任务仓库，负责任务观察、启停、记事本与删除
+ * @param runner 定时任务运行编排，负责立即试跑与停止
  */
 @HiltViewModel(assistedFactory = ScheduledTaskDetailViewModel.Factory::class)
 internal class ScheduledTaskDetailViewModel @AssistedInject constructor(

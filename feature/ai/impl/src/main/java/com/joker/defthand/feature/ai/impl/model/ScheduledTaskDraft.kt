@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.ai.impl.model
 
 import android.content.Context
-import com.joker.defthand.feature.ai.api.R as AiApiRes
 import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskCapabilities
@@ -64,11 +63,19 @@ sealed interface ScheduledTaskDraftResult {
  */
 object ScheduledTaskDraftMapper {
 
-    /** 从已有任务回填草稿。 */
+    /**
+     * 从已有任务回填草稿。
+     *
+     * @param task 已保存的任务
+     * @param zone 设备时区，任务未指定时区时作为回填时区
+     * @return 与任务配置一致的编辑草稿
+     */
     fun fromTask(task: ScheduledTask, zone: ZoneId = ZoneId.systemDefault()): ScheduledTaskDraft {
         val schedule = task.schedule
+        // 一次性触发时间按任务自身时区回填与解析，避免跨时区编辑时改变实际触发时刻
+        val scheduleZone = ScheduledTaskScheduleCalculator.resolveZone(schedule, zone)
         val onceAt = schedule.triggerAtEpochMs?.let { epoch ->
-            java.time.Instant.ofEpochMilli(epoch).atZone(zone).format(ONCE_FORMAT)
+            java.time.Instant.ofEpochMilli(epoch).atZone(scheduleZone).format(ONCE_FORMAT)
         }.orEmpty()
         val quiet = task.quietHours
         return ScheduledTaskDraft(
@@ -97,7 +104,13 @@ object ScheduledTaskDraftMapper {
         )
     }
 
-    /** 按预设模板生成新建草稿，模板固定排期、交付、会话与能力范围。 */
+    /**
+     * 按预设模板生成新建草稿，模板固定排期、交付、会话与能力范围。
+     *
+     * @param preset 内置模板
+     * @param context 读取模板名称与指令的资源上下文
+     * @return 已预填模板配置的新建草稿
+     */
     fun fromPreset(preset: ScheduledTaskPreset, context: Context): ScheduledTaskDraft {
         val schedule = preset.schedule
         val quiet = ScheduledTaskQuietHours()
@@ -129,6 +142,7 @@ object ScheduledTaskDraftMapper {
      * @param zone 设备时区
      * @param texts 文案解析入口
      * @param messages 校验错误文案资源映射
+     * @return 校验通过的任务或可展示的失败原因
      */
     fun toTask(
         draft: ScheduledTaskDraft,
@@ -147,9 +161,12 @@ object ScheduledTaskDraftMapper {
             ?: return ScheduledTaskDraftResult.Invalid(messages.timeoutInvalid)
         val schedule = when (draft.triggerKind) {
             ScheduledTaskTriggerKind.ONCE -> {
-                val epoch = ScheduledTaskScheduleCalculator.parseIsoOrLocalDateTime(draft.onceAt.trim(), zone)
+                val timezoneId = draft.timezoneId.trim()
+                // 本地时间文本按任务时区解析；带显式偏移的 ISO 文本以文本自身偏移为准
+                val scheduleZone = if (timezoneId.isEmpty()) zone else runCatching { ZoneId.of(timezoneId) }.getOrDefault(zone)
+                val epoch = ScheduledTaskScheduleCalculator.parseIsoOrLocalDateTime(draft.onceAt.trim(), scheduleZone)
                     ?: return ScheduledTaskDraftResult.Invalid(messages.onceTimeInvalid)
-                ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.ONCE, triggerAtEpochMs = epoch, timezoneId = draft.timezoneId.trim())
+                ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.ONCE, triggerAtEpochMs = epoch, timezoneId = timezoneId)
             }
             ScheduledTaskTriggerKind.DAILY,
             ScheduledTaskTriggerKind.WEEKDAYS,
@@ -230,7 +247,17 @@ object ScheduledTaskDraftMapper {
         )
     }
 
-    /** 判断草稿是否可计算出下一次触发时间，供编辑器实时预览。 */
+    /**
+     * 判断草稿是否可计算出下一次触发时间，供编辑器实时预览。
+     *
+     * @param draft 编辑草稿
+     * @param base 原任务，新建时为空任务
+     * @param nowMs 当前时刻
+     * @param zone 设备时区
+     * @param texts 文案解析入口
+     * @param messages 校验错误文案资源映射
+     * @return 下一次触发的本地时刻，排期无效时为空
+     */
     fun previewNextRun(
         draft: ScheduledTaskDraft,
         base: ScheduledTask,
@@ -252,11 +279,21 @@ object ScheduledTaskDraftMapper {
         )
     }
 
-    /** 把分钟数格式化为 HH:mm。 */
+    /**
+     * 把分钟数格式化为 HH:mm。
+     *
+     * @param minutes 自午夜起经过的分钟数
+     * @return 两位小时与分钟的 24 小时制文本
+     */
     fun formatMinutes(minutes: Int): String =
         String.format(java.util.Locale.US, "%02d:%02d", (minutes / 60) % 24, minutes % 60)
 
-    /** 解析 HH:mm 文本，范围非法时返回 null。 */
+    /**
+     * 解析 HH:mm 文本，范围非法时返回 null。
+     *
+     * @param text 待解析的 24 小时制时间文本
+     * @return 小时与分钟二元组，格式或取值非法时为空
+     */
     fun parseClock(text: String): Pair<Int, Int>? {
         val parts = text.trim().split(":")
         if (parts.size != 2) return null
@@ -270,7 +307,20 @@ object ScheduledTaskDraftMapper {
     private val ONCE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 }
 
-/** 草稿校验文案，由界面层从资源解析后传入。 */
+/**
+ * 草稿校验文案，由界面层从资源解析后传入。
+ *
+ * @property nameRequired 名称为空时的提示
+ * @property promptRequired 指令为空时的提示
+ * @property timeInvalid 时分格式无效时的提示
+ * @property daysRequired 未选择重复星期时的提示
+ * @property onceTimeInvalid 一次性触发时间无法解析时的提示
+ * @property intervalInvalid 固定间隔无法解析时的提示
+ * @property timeoutInvalid 超时超出允许范围时的提示
+ * @property misfireWindowInvalid 补跑窗口超出允许范围时的提示
+ * @property quietTimeInvalid 安静时段起止时间无效时的提示
+ * @property reasoningInvalid 思考强度覆盖值无效时的提示
+ */
 data class ScheduledTaskDraftMessages(
     val nameRequired: String,
     val promptRequired: String,

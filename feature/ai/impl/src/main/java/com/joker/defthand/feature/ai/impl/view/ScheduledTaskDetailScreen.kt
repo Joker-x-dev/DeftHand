@@ -3,7 +3,6 @@ package com.joker.defthand.feature.ai.impl.view
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,14 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppDialogAction
@@ -70,16 +69,20 @@ internal fun ScheduledTaskDetailRoute(
         creationCallback = { factory -> factory.create(navKey) },
     ),
 ) {
+    // 收集页面加载阶段
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 收集当前任务
     val task by viewModel.task.collectAsStateWithLifecycle()
+    // 收集运行时间线
     val runs by viewModel.runs.collectAsStateWithLifecycle()
+    // 收集正在运行的任务标识
     val activeIds by viewModel.activeTaskIds.collectAsStateWithLifecycle()
     ScheduledTaskDetailScreen(
         uiState = uiState,
         task = task,
         runs = runs,
+        // 当前任务处于运行中：任务快照存在且标识属于活动运行集合
         isRunning = task != null && task?.id in activeIds,
-        onBack = { navigateBack() },
         onEdit = { AiNavigator.toScheduledTaskEditor(taskId = navKey.taskId) },
         onToggle = viewModel::setEnabled,
         onRunNow = viewModel::runNow,
@@ -97,6 +100,19 @@ internal fun ScheduledTaskDetailRoute(
  * 详情页骨架。
  *
  * 按阶段展示加载、任务缺失空态或正文；删除与清空记事本确认弹层由正文承载。
+ *
+ * @param uiState 页面阶段
+ * @param task 当前任务，缺失阶段为空
+ * @param runs 运行时间线，最新在前
+ * @param isRunning 当前任务是否有运行进行中
+ * @param onEdit 进入编辑页回调
+ * @param onToggle 切换任务启用状态回调
+ * @param onRunNow 立即试跑回调
+ * @param onStop 停止正在运行的任务回调
+ * @param onClearMemo 清空任务记事本回调
+ * @param onDelete 删除任务回调
+ * @param onOpenRun 打开运行归档回调
+ * @param nowMs 计算相对触发时间的基准时刻
  */
 @Composable
 internal fun ScheduledTaskDetailScreen(
@@ -104,7 +120,6 @@ internal fun ScheduledTaskDetailScreen(
     task: ScheduledTask?,
     runs: List<ScheduledTaskRun>,
     isRunning: Boolean = false,
-    onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onToggle: (Boolean) -> Unit = {},
     onRunNow: () -> Unit = {},
@@ -116,7 +131,7 @@ internal fun ScheduledTaskDetailScreen(
 ) {
     AppScaffold(
         titleText = stringResource(AiImplRes.string.ai_scheduled_ui_detail_title),
-        onBackClick = onBack,
+        onBackClick = { navigateBack() },
         contentShouldConsumePadding = true,
     ) { padding ->
         when {
@@ -125,7 +140,7 @@ internal fun ScheduledTaskDetailScreen(
                 message = AiImplRes.string.ai_scheduled_ui_detail_missing,
                 subtitle = AiImplRes.string.ai_scheduled_ui_detail_missing_summary,
                 retryButtonText = AiImplRes.string.ai_scheduled_ui_back,
-                onRetryClick = onBack,
+                onRetryClick = { navigateBack() },
             )
             else -> ScheduledTaskDetailContent(
                 contentPadding = padding,
@@ -149,6 +164,19 @@ internal fun ScheduledTaskDetailScreen(
  * 详情正文。
  *
  * 依次展示任务配置、允许能力、任务记事本与运行时间线；底部提供试跑或停止以及删除操作。
+ *
+ * @param contentPadding Scaffold 提供的页面内边距
+ * @param task 已存在的定时任务
+ * @param runs 运行时间线，最新在前
+ * @param isRunning 当前任务是否有运行进行中
+ * @param onEdit 进入编辑页回调
+ * @param onToggle 切换任务启用状态回调
+ * @param onRunNow 立即试跑回调
+ * @param onStop 停止正在运行的任务回调
+ * @param onClearMemo 清空任务记事本回调
+ * @param onDelete 删除任务回调
+ * @param onOpenRun 打开运行归档回调
+ * @param nowMs 计算相对触发时间的基准时刻
  */
 @Composable
 private fun ScheduledTaskDetailContent(
@@ -165,9 +193,13 @@ private fun ScheduledTaskDetailContent(
     onOpenRun: (ScheduledTaskRun) -> Unit,
     nowMs: Long,
 ) {
+    // 定时任务文案解析入口
     val texts = remember { ScheduledTaskTexts.default() }
+    // 设备当前时区，用于排期摘要与运行时间展示
     val zone = remember { ZoneId.systemDefault() }
+    // 删除任务确认弹层是否可见
     var confirmDelete by remember { mutableStateOf(false) }
+    // 清空任务记事本确认弹层是否可见
     var confirmClearMemo by remember { mutableStateOf(false) }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         item(key = "header") {
@@ -175,7 +207,7 @@ private fun ScheduledTaskDetailContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(SpacePaddingLarge),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     AppRow(
@@ -332,7 +364,7 @@ private fun ScheduledTaskDetailContent(
         item(key = "caps") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppColumn(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(SpacePaddingMedium),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_browser, task.capabilities.browserTools)
@@ -352,7 +384,7 @@ private fun ScheduledTaskDetailContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(SpacePaddingMedium),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     AppText(
@@ -386,7 +418,7 @@ private fun ScheduledTaskDetailContent(
                         text = stringResource(AiImplRes.string.ai_scheduled_ui_runs_empty),
                         level = AppTextLevel.CAPTION,
                         color = AppColors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(SpacePaddingLarge),
                     )
                 }
             }
@@ -526,12 +558,19 @@ private fun deliveryLabel(task: ScheduledTask): Int = when (task.deliveryMode.wi
 /** 运行记录的时间、来源、耗时与模型摘要。 */
 @Composable
 private fun runMeta(run: ScheduledTaskRun, nowMs: Long, zone: ZoneId): String {
+    // 运行开始时刻的设备本地时间
     val start = Instant.ofEpochMilli(run.startedAt).atZone(zone)
-    val stamp = String.format(
-        java.util.Locale.US,
-        "%04d-%02d-%02d %02d:%02d",
-        start.year, start.monthValue, start.dayOfMonth, start.hour, start.minute,
-    )
+    // 当前基准日期，用于判断今天、昨天与更早日期
+    val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+    // 运行日期与当前日期的天数差
+    val dayDiff = java.time.temporal.ChronoUnit.DAYS.between(today, start.toLocalDate())
+    // 本地时钟展示文本
+    val clock = ScheduledTaskScheduleCalculator.formatHourMinute(start.hour, start.minute)
+    val stamp = when (dayDiff) {
+        0L -> stringResource(AiApiRes.string.ai_scheduled_timestamp_today, clock)
+        -1L -> stringResource(AiApiRes.string.ai_scheduled_timestamp_yesterday, clock)
+        else -> stringResource(AiApiRes.string.ai_scheduled_date_time_short, start.monthValue, start.dayOfMonth, clock)
+    }
     val source = stringResource(
         when (run.triggerSource.wireValue) {
             "manual" -> AiApiRes.string.ai_scheduled_trigger_source_manual
@@ -541,8 +580,11 @@ private fun runMeta(run: ScheduledTaskRun, nowMs: Long, zone: ZoneId): String {
     )
     val duration = run.durationMs?.let { ms ->
         val seconds = (ms / 1000).coerceAtLeast(0)
-        if (seconds < 60) String.format(java.util.Locale.US, "%d s", seconds)
-        else String.format(java.util.Locale.US, "%d m %d s", seconds / 60, seconds % 60)
+        when {
+            seconds < 1 -> stringResource(AiApiRes.string.ai_scheduled_duration_under_1s)
+            seconds < 60 -> stringResource(AiApiRes.string.ai_scheduled_duration_seconds, seconds)
+            else -> stringResource(AiApiRes.string.ai_scheduled_duration_minutes_seconds, seconds / 60, seconds % 60)
+        }
     }.orEmpty()
     return listOf(
         stringResource(AiImplRes.string.ai_scheduled_ui_run_source, stamp, source),

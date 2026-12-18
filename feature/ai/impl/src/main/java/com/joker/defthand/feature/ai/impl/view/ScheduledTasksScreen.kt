@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,24 +16,18 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.joker.defthand.core.designsystem.annotation.ScreenPreview
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTablet
-import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeIconPage
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
@@ -62,19 +55,13 @@ import com.joker.defthand.feature.ai.api.R as AiApiRes
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskPresets
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskScheduleCalculator
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskTexts
-import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskTriggerKind
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.state.ScheduledTaskHealth
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskHealthSnapshot
 import com.joker.defthand.feature.ai.impl.state.ScheduledTasksUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ScheduledTasksViewModel
 import java.time.ZoneId
-
-/** 页面内小间距。 */
-private val SIDE_INSET = 4.dp
-
-/** 状态区水平内边距。 */
-private val STATUS_INSET = 16.dp
 
 /**
  * 定时任务列表页路由入口。
@@ -85,11 +72,17 @@ private val STATUS_INSET = 16.dp
 internal fun ScheduledTasksRoute(
     viewModel: ScheduledTasksViewModel = hiltViewModel(),
 ) {
+    // 收集页面加载阶段
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 收集任务集合
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    // 收集正在运行的任务标识
     val activeIds by viewModel.activeTaskIds.collectAsStateWithLifecycle()
+    // 收集后台执行环境快照
     val health by viewModel.health.collectAsStateWithLifecycle()
+    // 系统设置页跳转使用的上下文
     val context = LocalContext.current
+    // 页面生命周期，用于回到前台时刷新授权状态
     val lifecycleOwner = LocalLifecycleOwner.current
     // 页面回到前台时重新读取授权状态，系统设置页返回后健康提示及时刷新
     DisposableEffect(lifecycleOwner) {
@@ -104,16 +97,15 @@ internal fun ScheduledTasksRoute(
         tasks = tasks,
         activeTaskIds = activeIds,
         health = health,
-        onBack = { navigateBack() },
         onAdd = { AiNavigator.toScheduledTaskEditor() },
         onPreset = { preset -> AiNavigator.toScheduledTaskEditor(presetId = preset.id) },
         onOpenTask = { task -> AiNavigator.toScheduledTaskDetail(task.id) },
         onToggle = viewModel::setEnabled,
         onRunNow = viewModel::runNow,
         onStop = viewModel::stop,
-        onOpenBattery = { ScheduledTaskHealthActions.openBattery(context) },
-        onOpenExactAlarm = { ScheduledTaskHealthActions.openExactAlarm(context) },
-        onOpenNotifications = { ScheduledTaskHealthActions.openNotifications(context) },
+        onOpenBattery = { ScheduledTaskHealth.openBatterySettings(context) },
+        onOpenExactAlarm = { ScheduledTaskHealth.openExactAlarmSettings(context) },
+        onOpenNotifications = { ScheduledTaskHealth.openNotificationSettings(context) },
         onRetry = viewModel::retryLoad,
     )
 }
@@ -121,7 +113,23 @@ internal fun ScheduledTasksRoute(
 /**
  * 定时任务列表页骨架。
  *
- * 按阶段展示加载、失败或正文内容；正文包含后台执行环境、快速开始模板与任务列表。
+ * 按阶段展示加载、失败或正文内容；正文包含后台执行环境、任务列表与快速开始模板。
+ *
+ * @param uiState 页面阶段
+ * @param tasks 任务集合
+ * @param activeTaskIds 正在运行的任务标识集合
+ * @param health 后台执行环境快照
+ * @param onAdd 新建任务回调
+ * @param onPreset 套用模板新建任务回调
+ * @param onOpenTask 打开任务详情回调
+ * @param onToggle 切换任务启用状态回调，参数为任务标识与目标启用状态
+ * @param onRunNow 立即试跑任务回调
+ * @param onStop 停止正在运行的任务回调
+ * @param onOpenBattery 打开电池优化设置页回调
+ * @param onOpenExactAlarm 打开精确闹钟授权设置页回调
+ * @param onOpenNotifications 打开应用通知设置页回调
+ * @param onRetry 读取失败后重试回调
+ * @param nowMs 计算相对触发时间的基准时刻
  */
 @Composable
 internal fun ScheduledTasksScreen(
@@ -129,7 +137,6 @@ internal fun ScheduledTasksScreen(
     tasks: List<ScheduledTask>,
     activeTaskIds: Set<String>,
     health: ScheduledTaskHealthSnapshot,
-    onBack: () -> Unit = {},
     onAdd: () -> Unit = {},
     onPreset: (ScheduledTaskPreset) -> Unit = {},
     onOpenTask: (ScheduledTask) -> Unit = {},
@@ -144,7 +151,7 @@ internal fun ScheduledTasksScreen(
 ) {
     AppScaffold(
         titleText = stringResource(AiImplRes.string.ai_scheduled_ui_title),
-        onBackClick = onBack,
+        onBackClick = { navigateBack() },
         contentShouldConsumePadding = true,
         topBarActions = {
             AppIconButton(onClick = onAdd) {
@@ -186,8 +193,22 @@ internal fun ScheduledTasksScreen(
 /**
  * 定时任务列表正文。
  *
- * 健康提示只在存在未授权项时出现；模板仅在空任务或少量任务时完整展示，任务列表逐条给出排期、
- * 下一次触发时间与运行状态。
+ * 健康提示只在存在未授权项时出现；任务列表逐条给出排期、下一次触发时间与运行状态，
+ * 任务列表之后展示快速开始模板。
+ *
+ * @param contentPadding Scaffold 提供的页面内边距
+ * @param tasks 任务集合
+ * @param activeTaskIds 正在运行的任务标识集合
+ * @param health 后台执行环境快照
+ * @param onPreset 套用模板新建任务回调
+ * @param onOpenTask 打开任务详情回调
+ * @param onToggle 切换任务启用状态回调
+ * @param onRunNow 立即试跑任务回调
+ * @param onStop 停止正在运行的任务回调
+ * @param onOpenBattery 打开电池优化设置页回调
+ * @param onOpenExactAlarm 打开精确闹钟授权设置页回调
+ * @param onOpenNotifications 打开应用通知设置页回调
+ * @param nowMs 计算相对触发时间的基准时刻
  */
 @Composable
 private fun ScheduledTasksContent(
@@ -205,8 +226,11 @@ private fun ScheduledTasksContent(
     onOpenNotifications: () -> Unit,
     nowMs: Long,
 ) {
+    // 定时任务文案解析入口
     val texts = remember { ScheduledTaskTexts.default() }
+    // 设备当前时区，用于排期摘要与下次触发时间展示
     val zone = remember { ZoneId.systemDefault() }
+    // 已启用的任务数量
     val enabledCount = tasks.count { it.enabled }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (health.hasIssues) {
@@ -248,7 +272,7 @@ private fun ScheduledTasksContent(
                 AppRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SIDE_INSET, vertical = SpaceVerticalSmall),
+                        .padding(horizontal = SpaceHorizontalXSmall, vertical = SpaceVerticalSmall),
                     horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -307,7 +331,7 @@ private fun ScheduledTasksContent(
                 text = stringResource(AiImplRes.string.ai_scheduled_ui_presets_hint),
                 level = AppTextLevel.CAPTION,
                 color = AppColors.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = SIDE_INSET),
+                modifier = Modifier.padding(horizontal = SpaceHorizontalXSmall),
             )
         }
         items(
@@ -419,7 +443,7 @@ private fun ScheduledTaskCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = STATUS_INSET, vertical = SpaceVerticalMedium),
+                        .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalMedium),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     Row(
@@ -517,20 +541,4 @@ internal fun RunStatusTag(status: com.joker.defthand.feature.ai.api.model.schedu
         else -> AppTagTone.NEUTRAL
     }
     AppTag(text = stringResource(label), tone = tone)
-}
-
-/**
- * 后台执行环境设置的跳转动作。
- *
- * 仅负责拉起系统设置页，实际授权由用户在系统界面确认；上下文缺失或系统页不可用时静默忽略。
- */
-internal object ScheduledTaskHealthActions {
-    fun openBattery(context: Context) =
-        com.joker.defthand.feature.ai.impl.state.ScheduledTaskHealth.openBatterySettings(context)
-
-    fun openExactAlarm(context: Context) =
-        com.joker.defthand.feature.ai.impl.state.ScheduledTaskHealth.openExactAlarmSettings(context)
-
-    fun openNotifications(context: Context) =
-        com.joker.defthand.feature.ai.impl.state.ScheduledTaskHealth.openNotificationSettings(context)
 }

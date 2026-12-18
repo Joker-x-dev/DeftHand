@@ -49,6 +49,7 @@
     <string name="ai_scheduled_ui_detail_unscheduled">Not scheduled</string>
     <string name="ai_scheduled_ui_detail_running_now">This task is running now</string>
     <string name="ai_scheduled_ui_detail_model">Model: %1$s</string>
+    <string name="ai_scheduled_ui_model_local_prefix">Local model / %1$s</string>
     <string name="ai_scheduled_ui_model_follow_default">Follow the global default model</string>
     <string name="ai_scheduled_ui_detail_thinking">Thinking: %1$s</string>
     <string name="ai_scheduled_ui_thinking_follow_default">Follow global setting</string>

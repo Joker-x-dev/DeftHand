@@ -5,7 +5,6 @@ import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
-import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskScheduleCalculator
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskTriggerKind
 import com.joker.defthand.feature.ai.api.repository.ScheduledTaskRepository
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -28,6 +27,9 @@ import kotlinx.coroutines.launch
  *
  * 读取任务集合并观察进行中的运行；展示后台执行环境快照，启用开关、立即试跑与停止动作均经运行编排落库。
  * 排期摘要由排期计算器按任务时区生成，页面不自行拼接排期文案。
+ *
+ * @param repository 定时任务仓库，负责任务读写与排期推进
+ * @param runner 定时任务运行编排，负责立即试跑与停止
  */
 @HiltViewModel
 internal class ScheduledTasksViewModel @Inject constructor(

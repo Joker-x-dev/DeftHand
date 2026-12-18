@@ -10,7 +10,7 @@ import javax.inject.Singleton
  * 启动引导器聚合模块。
  *
  * 以列表形式提供引导器，保证执行顺序与依赖方向一致：
- * 平台基础 → 网络入口 → 状态水合 → 规则运行时 → 悬浮窗 → 录制 → AI。
+ * 平台基础 → 网络入口 → 状态水合 → 规则运行时 → 悬浮窗 → 录制 → AI → 定时任务。
  *
  * @author Joker.X
  */
@@ -28,6 +28,7 @@ internal object BootstrapModule {
      * @param overlay 悬浮窗与常驻通知引导器
      * @param record 录制模块引导器
      * @param ai AI 模块引导器
+     * @param scheduledTasks 定时任务模块引导器
      * @return 启动引导器列表
      * @author Joker.X
      */

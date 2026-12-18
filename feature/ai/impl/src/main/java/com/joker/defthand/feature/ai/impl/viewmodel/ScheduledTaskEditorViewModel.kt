@@ -36,6 +36,11 @@ import kotlinx.coroutines.launch
  *
  * 新建时可套用内置模板，编辑时回填已有任务；草稿变化即时更新，保存前统一校验并落库。
  * 模型下拉项来自已启用的云端配置与可用端侧模型，空值表示跟随全局默认模型。
+ *
+ * @param navKey 导航参数，携带待编辑任务或预设模板标识
+ * @param repository 定时任务仓库，负责读取原任务与保存
+ * @param providerConfigRepository 云端供应商配置仓库，用于列出可选的云端模型
+ * @param localModelRepository 端侧模型仓库，用于列出支持 Agent 的本地模型
  */
 @HiltViewModel(assistedFactory = ScheduledTaskEditorViewModel.Factory::class)
 internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
@@ -101,7 +106,10 @@ internal class ScheduledTaskEditorViewModel @AssistedInject constructor(
             localModelRepository.models.value
                 .filter { it.supportAgent }
                 .forEach { model ->
-                    options += ScheduledTaskModelOption(id = model.id, label = "本地模型 / " + model.displayName.ifBlank { model.id })
+                    options += ScheduledTaskModelOption(id = model.id, label = application.getString(
+                            AiImplRes.string.ai_scheduled_ui_model_local_prefix,
+                            model.displayName.ifBlank { model.id },
+                        ))
                 }
             _modelOptions.value = options
             if (navKey.taskId.isNotBlank()) {

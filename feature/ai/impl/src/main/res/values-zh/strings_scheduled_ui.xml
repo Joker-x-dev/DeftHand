@@ -49,6 +49,7 @@
     <string name="ai_scheduled_ui_detail_unscheduled">未排期</string>
     <string name="ai_scheduled_ui_detail_running_now">任务正在运行中</string>
     <string name="ai_scheduled_ui_detail_model">模型：%1$s</string>
+    <string name="ai_scheduled_ui_model_local_prefix">本地模型 / %1$s</string>
     <string name="ai_scheduled_ui_model_follow_default">跟随全局默认模型</string>
     <string name="ai_scheduled_ui_detail_thinking">思考强度：%1$s</string>
     <string name="ai_scheduled_ui_thinking_follow_default">跟随全局设置</string>

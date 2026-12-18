@@ -58,23 +58,24 @@ internal class DefaultAgentToolCatalog(
         val declaredNames = LinkedHashSet<String>()
         val builtInDescriptors = mutableListOf<AgentToolDescriptor>()
         sections.forEach { section ->
-                if (section.category == AgentToolCategory.SCHEDULED && !options.scheduledTaskManage) return@forEach
-                section.descriptors(options, capabilities).forEach { descriptor ->
-                    val requirement = registry.find(descriptor.name) ?: return@forEach
-                    check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
-                    val allowedByPolicy = options.isToolEnabled(descriptor.name) &&
-                        (options.guiTools || !(requirement.gui || requirement.accessibility))
-                    builtInDescriptors.add(
-                        descriptor.copy(
-                            group = section.category.label,
-                            requirement = requirement,
-                            sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
-                            enabled = allowedByPolicy &&
-                                capabilities.unavailableCode(descriptor.name, registry) == null,
-                        ),
-                    )
-                }
+            // 定时任务管理分区只对主对话开放，运行期与子代理目录不含管理入口
+            if (section.category == AgentToolCategory.SCHEDULED && !options.scheduledTaskManage) return@forEach
+            section.descriptors(options, capabilities).forEach { descriptor ->
+                val requirement = registry.find(descriptor.name) ?: return@forEach
+                check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
+                val allowedByPolicy = options.isToolEnabled(descriptor.name) &&
+                    (options.guiTools || !(requirement.gui || requirement.accessibility))
+                builtInDescriptors.add(
+                    descriptor.copy(
+                        group = section.category.label,
+                        requirement = requirement,
+                        sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
+                        enabled = allowedByPolicy &&
+                            capabilities.unavailableCode(descriptor.name, registry) == null,
+                    ),
+                )
             }
+        }
         if (options.scheduledTaskSelfRun) {
             ScheduledTaskSelfToolCatalog.descriptors().forEach { descriptor ->
                 val requirement = registry.find(descriptor.name) ?: return@forEach
