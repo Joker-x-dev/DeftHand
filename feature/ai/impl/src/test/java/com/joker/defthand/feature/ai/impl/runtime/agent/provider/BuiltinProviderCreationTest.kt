@@ -20,13 +20,15 @@ import com.joker.defthand.feature.ai.api.model.agent.BuiltinProvider
  *
  * @author Joker.X
  */
+private fun testAuthorizer() = SubscriptionRequestAuthorizer(com.joker.defthand.feature.ai.impl.runtime.agent.auth.SubscriptionCredentialSessions(com.joker.defthand.feature.ai.impl.runtime.agent.auth.SubscriptionOAuthClient(OkHttpClient())))
+
 class BuiltinProviderCreationTest {
 
     /** 全部内置服务商都能创建协议客户端。 */
     @Test
     fun `全部内置服务商都能创建协议客户端`() {
         val registry = registry()
-        assertEquals(12, BuiltinProviders.PROVIDERS.size)
+        assertEquals(15, BuiltinProviders.PROVIDERS.size)
         BuiltinProviders.PROVIDERS.forEach { builtin ->
             val client = registry.createClient(config(builtin))
             assertEquals(
@@ -67,11 +69,11 @@ class BuiltinProviderCreationTest {
         val agentHttpClient = AgentHttpClient(OkHttpClient())
         return AgentProviderModule.provideAgentProviderRegistry(
             openAiCompatibleFactory = OpenAiCompatibleProviderFactory(
-                OpenAiChatCompletionsProvider(agentHttpClient),
-                OpenAiResponsesProvider(agentHttpClient),
+                OpenAiChatCompletionsProvider(agentHttpClient, testAuthorizer()),
+                OpenAiResponsesProvider(agentHttpClient, testAuthorizer()),
             ),
             anthropicFactory = AnthropicProviderFactory(AnthropicMessagesProvider(agentHttpClient)),
-            geminiFactory = GeminiProviderFactory(GeminiInteractionsProvider(agentHttpClient)),
+            geminiFactory = GeminiProviderFactory(GeminiInteractionsProvider(agentHttpClient), GeminiGenerateContentProvider(agentHttpClient)),
             localAgentProviderFactory = LocalAgentProviderFactory(
                 LocalAgentProviderClient(FakeLocalAgentEngine()),
             ),
@@ -90,5 +92,6 @@ class BuiltinProviderCreationTest {
         model = "model",
         systemPrompt = builtin.defaultSystemPrompt,
         openAiEndpointMode = builtin.openAiEndpointMode,
+        geminiEndpointMode = builtin.geminiEndpointMode,
     )
 }

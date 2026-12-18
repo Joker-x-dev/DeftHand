@@ -74,6 +74,8 @@ internal class GeminiInteractionsProvider @Inject constructor(
                     config.baseUrl,
                     config.customHeaders,
                     request.sessionId,
+                    authMode = config.authMode,
+                    model = config.model,
                 )
                 set("Content-Type", JSON_MEDIA_TYPE_HEADER)
                 set("Accept", "text/event-stream")

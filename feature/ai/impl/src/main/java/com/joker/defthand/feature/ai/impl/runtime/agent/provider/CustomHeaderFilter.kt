@@ -28,7 +28,6 @@ internal object CustomHeaderFilter {
         "authorization",
         "x-api-key",
         "x-goog-api-key",
-        "anthropic-version",
     )
 
     /** 日志中需要脱敏的名称，全部小写。 */

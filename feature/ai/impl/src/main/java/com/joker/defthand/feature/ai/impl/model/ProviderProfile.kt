@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.model
 
+import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
+import com.joker.defthand.feature.ai.api.model.agent.GeminiEndpointMode
 import com.joker.defthand.feature.ai.api.model.agent.OpenAiEndpointMode
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
@@ -20,6 +22,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
  * @property baseUrl 接口基础地址
  * @property authMode 认证方式，取值见 `ProviderAuthModes`
  * @property openAiEndpointMode OpenAI 兼容协议的端点形态
+ * @property protocol 新建草稿的初始线协议
  * @property systemPrompt 服务商默认系统提示
  * @property defaultModel 服务商默认模型标识，空字符串表示目录未提供默认值
  * @property isCustom 是否为用户自定义配置项
@@ -34,6 +37,7 @@ internal data class ProviderProfile(
     val authMode: String,
     val openAiEndpointMode: String,
     val systemPrompt: String,
+    val protocol: ApiProtocol = ApiProtocol.fromStorage(providerType, openAiEndpointMode),
     val defaultModel: String = "",
     val isCustom: Boolean = false,
 ) {
@@ -58,6 +62,7 @@ internal data class ProviderProfile(
             authMode = ProviderAuthModes.API_KEY,
             openAiEndpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
             systemPrompt = "",
+            protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
             isCustom = true,
         )
     }

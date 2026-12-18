@@ -19,6 +19,8 @@ import com.joker.defthand.feature.ai.impl.view.SubagentProfilesRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
 import com.joker.defthand.feature.ai.impl.view.ModelRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderEditorRoute
+import com.joker.defthand.feature.ai.impl.view.ProviderModelsRoute
+import com.joker.defthand.feature.ai.impl.view.ProviderModelEditRoute
 
 /**
  * AI 功能域导航图。
@@ -34,6 +36,12 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.ProviderEditor> { key ->
         ProviderEditorRoute(navKey = key)
+    }
+    entry<AiRoutes.ProviderModels> { key ->
+        ProviderModelsRoute(navKey = key)
+    }
+    entry<AiRoutes.ProviderModelEdit> { key ->
+        ProviderModelEditRoute(navKey = key)
     }
     entry<AiRoutes.Settings> {
         AiSettingsRoute()

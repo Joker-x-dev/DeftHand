@@ -123,6 +123,8 @@ internal object GeminiInteractionsRequest {
             generation["thinking_level"] = JsonPrimitive(effort.wireValue)
         }
         generation["thinking_summaries"] = JsonPrimitive("auto")
+        // 模型配置声明的最大输出统一归入 generation_config.max_output_tokens。
+        (body.remove("maxOutputTokens") as? JsonElement)?.let { generation["max_output_tokens"] = it }
         body.putValue("generation_config", JsonObject(generation))
         return JsonObject(body)
     }
