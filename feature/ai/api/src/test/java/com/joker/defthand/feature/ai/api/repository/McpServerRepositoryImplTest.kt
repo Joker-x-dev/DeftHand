@@ -157,6 +157,101 @@ class McpServerRepositoryImplTest {
         assertEquals(McpAuthorizationType.BEARER, repository.servers.value.single().authorizationType)
     }
 
+    /** 切换认证方式时新凭据写入失败，恢复已清理的旧凭据与内存配置。 */
+    @Test
+    fun `凭据写入失败恢复旧认证凭据`() = runBlocking {
+        val added = repository.addServer(
+            McpServerConfig(
+                name = "A",
+                url = "https://a.example.com",
+                authorizationType = McpAuthorizationType.OAUTH,
+            ),
+            oauthCredential = McpOAuthCredential(accessToken = "old-access", refreshToken = "old-refresh"),
+        ).getOrThrow()
+        secrets.failBearerWrites = true
+
+        val result = repository.updateServer(
+            added.copy(authorizationType = McpAuthorizationType.BEARER),
+            bearerToken = "new-token",
+        )
+
+        assertTrue(result.isFailure)
+        assertEquals("old-access", secrets.oauth[added.id]?.accessToken)
+        assertNull(secrets.bearer[added.id])
+        assertEquals(McpAuthorizationType.OAUTH, repository.servers.value.single().authorizationType)
+        assertEquals("old-access", repository.oauthCredential(added.id)?.accessToken)
+    }
+
+    /** OAuth 服务器地址变化清理旧令牌与发现状态，持久化失败时恢复。 */
+    @Test
+    fun `修改OAuth地址清除旧授权并可失败回滚`() = runBlocking {
+        val added = repository.addServer(
+            McpServerConfig(
+                name = "A",
+                url = "https://a.example.com/mcp",
+                authorizationType = McpAuthorizationType.OAUTH,
+                lastProtocolVersion = "2026-07-28",
+                toolsExpireAt = 99L,
+            ),
+            oauthCredential = McpOAuthCredential(
+                accessToken = "access",
+                refreshToken = "refresh",
+                resource = "https://a.example.com/mcp",
+                customClientId = "custom-client",
+                customClientSecret = "custom-secret",
+                customScope = "notes:read",
+            ),
+        ).getOrThrow()
+        dataSource.failWrites = true
+
+        val failed = repository.updateServer(added.copy(url = "https://other.example.com/mcp"))
+
+        assertTrue(failed.isFailure)
+        assertEquals("access", repository.oauthCredential(added.id)?.accessToken)
+        assertEquals("https://a.example.com/mcp", repository.servers.value.single().url)
+        assertEquals("2026-07-28", repository.servers.value.single().lastProtocolVersion)
+
+        dataSource.failWrites = false
+        repository.updateServer(added.copy(url = "https://other.example.com/mcp")).getOrThrow()
+
+        val stored = repository.servers.value.single()
+        assertEquals("https://other.example.com/mcp", stored.url)
+        val cleared = assertNotNull(repository.oauthCredential(added.id))
+        assertFalse(cleared.isAuthorized)
+        assertTrue(cleared.needsReauthorization)
+        assertEquals("", cleared.accessToken)
+        assertEquals("", cleared.refreshToken)
+        assertEquals("custom-client", cleared.customClientId)
+        assertEquals("custom-secret", cleared.customClientSecret)
+        assertEquals("notes:read", cleared.customScope)
+        assertNull(stored.lastProtocolVersion)
+        assertNull(stored.toolsExpireAt)
+    }
+
+    /** 切换认证方式后，延迟返回的令牌刷新结果不再写回旧 OAuth 凭据。 */
+    @Test
+    fun `切换认证后拒绝迟到OAuth令牌写回`() = runBlocking {
+        val added = repository.addServer(
+            McpServerConfig(
+                name = "A",
+                url = "https://a.example.com",
+                authorizationType = McpAuthorizationType.OAUTH,
+            ),
+            oauthCredential = McpOAuthCredential(accessToken = "old-access"),
+        ).getOrThrow()
+
+        repository.updateServer(added.copy(authorizationType = McpAuthorizationType.NONE)).getOrThrow()
+        val lateWrite = repository.saveOAuthCredential(added.id, McpOAuthCredential(accessToken = "late-access"))
+
+        assertTrue(lateWrite.isFailure)
+        assertNull(repository.oauthCredential(added.id))
+        // 重新切回 OAuth 时不能恢复已失效的旧令牌，必须重新授权。
+        repository.updateServer(added.copy(authorizationType = McpAuthorizationType.BEARER), bearerToken = "token").getOrThrow()
+        repository.updateServer(added.copy(authorizationType = McpAuthorizationType.OAUTH)).getOrThrow()
+        assertNull(repository.oauthCredential(added.id))
+        assertNull(secrets.bearer[added.id])
+    }
+
     /** 单独保存与清除 OAuth 凭据。 */
     @Test
     fun `保存与清除OAuth凭据`() = runBlocking {
@@ -206,12 +301,14 @@ class McpServerRepositoryImplTest {
 
     /** 凭据安全存储内存替身。 */
     private class FakeSecretStore : McpServerSecretStore {
+        var failBearerWrites = false
         val bearer = mutableMapOf<String, String>()
         val oauth = mutableMapOf<String, McpOAuthCredential>()
 
         override suspend fun readBearerToken(serverId: String): String? = bearer[serverId]
 
         override suspend fun writeBearerToken(serverId: String, token: String): Result<Unit> {
+            if (failBearerWrites) return Result.failure(IllegalStateException("secret write failed"))
             if (token.isBlank()) bearer.remove(serverId) else bearer[serverId] = token.trim()
             return Result.success(Unit)
         }

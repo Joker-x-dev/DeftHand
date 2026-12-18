@@ -7,7 +7,9 @@ import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFakeTransport
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
+import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpRequest
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpResponse
+import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.requestId
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.requestMethod
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.rpcResult
@@ -21,9 +23,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +38,8 @@ import org.junit.Test
  * MCP 服务器发现与刷新编排测试。
  *
  * 覆盖工具目录刷新持久化、启用工具与新目录取交集、刷新时间与 TTL 计算、截断原因记录、失败运行期状态、
- * 新增服务器前发现并保存凭据、草稿令牌测试连接与 OAuth 授权完成后的凭据保存。
+ * 新增服务器前发现并保存凭据、草稿令牌测试连接、OAuth 授权完成后的凭据保存，
+ * 以及刷新过程中用户修改配置时的并发保护。
  *
  * @author Joker.X
  */
@@ -201,9 +207,9 @@ class McpServerManagerTest {
     /** 草稿令牌测试连接不落库；失败时带上 OAuth 挑战。 */
     @Test
     fun `测试连接使用草稿令牌且失败保留OAuth挑战`() = runBlocking {
-        val repository = TestMcpRepository()
+        val repository = TestMcpRepository().apply { bearerTokens["s1"] = "stored" }
         val transport = McpFakeTransport { request ->
-            if (request.headers["Authorization"] == "Bearer draft") {
+            if (request.headers["Authorization"] == "Bearer draft" || request.headers["Authorization"] == "Bearer stored") {
                 rpcResult(requestId(request), toolListResult(listOf(testRemoteTool("t")), resultType = "complete"))
             } else {
                 McpHttpResponse(
@@ -221,6 +227,10 @@ class McpServerManagerTest {
             assertEquals(1, success.toolCount)
             assertTrue(repository.added.isEmpty())
 
+            // 草稿令牌框留空时使用安全存储中的既有 Bearer 令牌测试。
+            val stored = manager.testConnection(config, draftBearerToken = null)
+            assertTrue(stored is McpConnectionTest.Success)
+
             val failure = manager.testConnection(config, draftBearerToken = "wrong")
             assertTrue(failure is McpConnectionTest.Failure)
             assertEquals(McpFailureCode.HTTP_STATUS, failure.code)
@@ -229,6 +239,104 @@ class McpServerManagerTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    /** 刷新网络请求进行期间的用户修改不被旧发现结果覆盖。 */
+    @Test
+    fun `刷新期间的用户修改在写回时保留`() = runBlocking {
+        val repository = TestMcpRepository(listOf(server(enabledToolNames = setOf("t1", "t2"))))
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = object : McpHttpTransport {
+            override suspend fun execute(request: McpHttpRequest): McpHttpResponse {
+                started.complete(Unit)
+                release.await()
+                return rpcResult(
+                    requestId(request),
+                    toolListResult(listOf(testRemoteTool("t1"), testRemoteTool("t2")), resultType = "complete"),
+                )
+            }
+        }
+        val manager = McpServerManager(repository, oauthManager(repository), transport, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val job = async(Dispatchers.Default) { manager.refresh("s1") }
+        started.await()
+        // 网络请求尚未返回时，用户修改名称并关闭一个工具。
+        repository.updateServer(repository.servers.value.single().copy(name = "Renamed"))
+        repository.setToolEnabled("s1", "t2", false)
+        release.complete(Unit)
+
+        val refreshed = job.await().getOrThrow()
+
+        assertEquals("Renamed", refreshed.name)
+        assertEquals(true, refreshed.enabled)
+        assertEquals(setOf("t1"), refreshed.enabledToolNames)
+        assertEquals(listOf("t1", "t2"), refreshed.tools.map(McpToolDefinition::name))
+        assertEquals(refreshed, repository.servers.value.single())
+        assertEquals(McpConnectionStatus.CONNECTED, manager.states.value["s1"]?.status)
+    }
+
+    /** 发现期间服务器被停用时丢弃发现结果并清除连接状态。 */
+    @Test
+    fun `发现期间停用服务器不发布连接结果`() = runBlocking {
+        val repository = TestMcpRepository(listOf(server()))
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = object : McpHttpTransport {
+            override suspend fun execute(request: McpHttpRequest): McpHttpResponse {
+                started.complete(Unit)
+                release.await()
+                return rpcResult(
+                    requestId(request),
+                    toolListResult(listOf(testRemoteTool("t1")), resultType = "complete"),
+                )
+            }
+        }
+        val manager = McpServerManager(repository, oauthManager(repository), transport, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val job = async(Dispatchers.Default) { manager.refresh("s1") }
+        started.await()
+        repository.setServerEnabled("s1", false)
+        release.complete(Unit)
+
+        val refreshed = job.await().getOrThrow()
+
+        assertEquals(false, refreshed.enabled)
+        assertTrue(refreshed.tools.isEmpty())
+        assertEquals(refreshed, repository.servers.value.single())
+        assertNull(manager.states.value["s1"])
+    }
+
+    /** 地址在发现期间变化时丢弃旧结果并按最新地址重新发现。 */
+    @Test
+    fun `发现目标变化时按最新地址重新发现`() = runBlocking {
+        val repository = TestMcpRepository(listOf(server()))
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var blockFirst = true
+        val transport = object : McpHttpTransport {
+            override suspend fun execute(request: McpHttpRequest): McpHttpResponse {
+                if (blockFirst) {
+                    blockFirst = false
+                    started.complete(Unit)
+                    release.await()
+                }
+                return rpcResult(
+                    requestId(request),
+                    toolListResult(listOf(testRemoteTool("t1")), resultType = "complete"),
+                )
+            }
+        }
+        val manager = McpServerManager(repository, oauthManager(repository), transport, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val job = async(Dispatchers.Default) { manager.refresh("s1") }
+        started.await()
+        // 首轮发现期间地址改变，旧地址的发现结果不可写入新配置。
+        repository.updateServer(repository.servers.value.single().copy(url = "https://mcp.example.com/new"))
+        release.complete(Unit)
+
+        val refreshed = job.await().getOrThrow()
+
+        assertEquals("https://mcp.example.com/new", refreshed.url)
+        assertEquals(listOf("t1"), refreshed.tools.map(McpToolDefinition::name))
+        assertEquals(refreshed, repository.servers.value.single())
     }
 
     /** 不发起 OAuth 网络请求的假 HTTP 实现。 */

@@ -11,8 +11,6 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailure
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
-import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpBearerChallenge
-import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthCancellation
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthException
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthManager
@@ -128,57 +126,91 @@ internal class McpServerManager(
      * @author Joker.X
      */
     suspend fun refresh(serverId: String): Result<McpServerConfig> {
-        val config = repository.servers.value.firstOrNull { server -> server.id == serverId }
-            ?: return Result.failure(IllegalStateException("MCP 服务器不存在"))
-        if (!config.ready) return Result.failure(McpFailure.InvalidEndpoint())
-        updateState(McpServerRuntimeState(serverId = serverId, status = McpConnectionStatus.CONNECTING))
-        val result = try {
-            val token = resolveToken(config)
-            val discovery = discover(
-                server = config,
-                bearerToken = token,
-                onUnauthorizedRefresh = { rejected ->
-                    if (config.authorizationType == McpAuthorizationType.OAUTH) {
-                        oauthManager.refreshOnUnauthorized(config, rejected)
-                    } else {
-                        null
-                    }
-                },
-            )
-            val refreshed = applyDiscovery(config, discovery)
-            val saved = repository.updateServer(refreshed)
-            saved.exceptionOrNull()?.let { throw it }
-            updateState(
-                McpServerRuntimeState(
-                    serverId = serverId,
-                    status = McpConnectionStatus.CONNECTED,
-                    protocolVersion = discovery.protocolVersion,
-                    remoteServerName = discovery.serverName,
-                    toolCount = discovery.tools.size,
-                    registeredCount = discovery.tools.size,
-                    truncated = discovery.truncation != null,
-                    truncationReason = discovery.truncation?.wireValue,
-                ),
-            )
-            Result.success(refreshed)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (failure: Exception) {
-            val classified = classify(failure)
-            // 只记录服务器标识与失败类别，配置内容与凭据不进入日志。
-            AppLogger.e("MCP 服务器连接失败：server=" + serverId + ", code=" + classified.first)
-            updateState(
-                McpServerRuntimeState(
-                    serverId = serverId,
-                    status = McpConnectionStatus.FAILED,
-                    failureCode = classified.first,
-                    failureDetail = classified.second,
-                ),
-            )
-            Result.failure(failure)
+        var attempt = 0
+        while (true) {
+            val config = repository.servers.value.firstOrNull { server -> server.id == serverId }
+                ?: return Result.failure(IllegalStateException("MCP 服务器不存在"))
+            if (!config.ready) return Result.failure(McpFailure.InvalidEndpoint())
+            updateState(McpServerRuntimeState(serverId = serverId, status = McpConnectionStatus.CONNECTING))
+            try {
+                val token = resolveToken(config)
+                val discovery = discover(
+                    server = config,
+                    bearerToken = token,
+                    onUnauthorizedRefresh = { rejected ->
+                        if (config.authorizationType == McpAuthorizationType.OAUTH) {
+                            oauthManager.refreshOnUnauthorized(config, rejected)
+                        } else {
+                            null
+                        }
+                    },
+                )
+                // 网络请求期间服务器可能被改名、启停或调整工具开关，发现结果写回前读取最新配置，
+                // 只合入目录与协议元数据，避免覆盖并发发生的用户修改。
+                val latest = repository.servers.value.firstOrNull { server -> server.id == serverId }
+                    ?: return Result.failure(IllegalStateException("MCP 服务器不存在"))
+                if (!sameDiscoveryTarget(config, latest)) {
+                    // 地址、认证方式或协议模式变化后旧发现结果不再适用，按最新配置重新发现一次。
+                    if (attempt++ == 0) continue
+                    throw IllegalStateException("MCP 服务器配置已变化")
+                }
+                if (!latest.enabled) {
+                    // 发现期间服务器被停用：保留最新配置并清除运行期状态，不发布已停用服务器的连接结果。
+                    release(serverId)
+                    return Result.success(latest)
+                }
+                val refreshed = applyDiscovery(latest, discovery)
+                val saved = repository.updateServer(refreshed)
+                saved.exceptionOrNull()?.let { throw it }
+                updateState(
+                    McpServerRuntimeState(
+                        serverId = serverId,
+                        status = McpConnectionStatus.CONNECTED,
+                        protocolVersion = discovery.protocolVersion,
+                        remoteServerName = discovery.serverName,
+                        toolCount = discovery.tools.size,
+                        registeredCount = discovery.tools.size,
+                        truncated = discovery.truncation != null,
+                        truncationReason = discovery.truncation?.wireValue,
+                    ),
+                )
+                return Result.success(refreshed)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                val classified = classify(failure)
+                // 只记录服务器标识与失败类别，配置内容与凭据不进入日志。
+                AppLogger.e("MCP 服务器连接失败：server=" + serverId + ", code=" + classified.first)
+                val latest = repository.servers.value.firstOrNull { server -> server.id == serverId }
+                if (latest != null && !latest.enabled) {
+                    release(serverId)
+                } else {
+                    updateState(
+                        McpServerRuntimeState(
+                            serverId = serverId,
+                            status = McpConnectionStatus.FAILED,
+                            failureCode = classified.first,
+                            failureDetail = classified.second,
+                        ),
+                    )
+                }
+                return Result.failure(failure)
+            }
         }
-        return result
     }
+
+    /**
+     * 判断两次配置快照是否指向同一发现目标。
+     *
+     * @param started 发起发现时的配置
+     * @param latest 写回前的最新配置
+     * @return 地址、认证方式与协议模式均未变化时为 true
+     * @author Joker.X
+     */
+    private fun sameDiscoveryTarget(started: McpServerConfig, latest: McpServerConfig): Boolean =
+        started.url == latest.url &&
+            started.authorizationType == latest.authorizationType &&
+            started.protocolMode == latest.protocolMode
 
     /**
      * 加载本次运行冻结的 MCP 工具快照。

@@ -77,7 +77,10 @@ class McpServerRepositoryImpl @Inject constructor(
         val previousToken = secretStore.readBearerToken(target.id)
         val previousOAuth = secretStore.oauthCredentialCompat(target.id)
         val secretResult = updateSecret(target, bearerToken, oauthCredential)
-        if (secretResult.isFailure) return@withLock Result.failure(secretResult.exceptionOrNull()!!)
+        if (secretResult.isFailure) {
+            runCatching { restoreSecrets(target.id, previousToken, previousOAuth) }
+            return@withLock Result.failure(secretResult.exceptionOrNull() ?: IllegalStateException("MCP 凭据保存失败"))
+        }
         val result = mutate(entries) { current ->
             McpServerConfigEntries(
                 servers = current.servers.filterNot { item -> item.id == target.id } + target,
@@ -105,7 +108,10 @@ class McpServerRepositoryImpl @Inject constructor(
             return@withLock Result.failure(NoSuchElementException("服务器不存在"))
         }
         val authModeChanged = previous.authorizationType != normalized.authorizationType
-        val changesSecret = bearerToken != null || oauthCredential != null || authModeChanged
+        // OAuth 凭据绑定资源地址，端点变化后旧令牌不再适用，按凭据变更清理授权并要求重新授权。
+        val oauthEndpointChanged = previous.url != normalized.url &&
+            (previous.authorizationType == McpAuthorizationType.OAUTH || normalized.authorizationType == McpAuthorizationType.OAUTH)
+        val changesSecret = bearerToken != null || oauthCredential != null || authModeChanged || oauthEndpointChanged
         val updated = if (changesSecret) {
             normalized.copy(lastProtocolVersion = null, toolsExpireAt = null)
         } else {
@@ -114,8 +120,20 @@ class McpServerRepositoryImpl @Inject constructor(
         val previousToken = secretStore.readBearerToken(normalized.id)
         val previousOAuth = secretStore.oauthCredentialCompat(normalized.id)
         if (changesSecret) {
-            val secretResult = updateSecret(updated, bearerToken.orEmpty(), oauthCredential)
-            if (secretResult.isFailure) return@withLock secretResult
+            // OAuth 端点变更后清除令牌但保留客户端高级覆盖项，重新授权时无需重新填写预注册信息。
+            val replacementOAuth = oauthCredential ?: if (oauthEndpointChanged &&
+                updated.authorizationType == McpAuthorizationType.OAUTH && previousOAuth != null
+            ) {
+                previousOAuth.withoutTokens(needsReauth = true)
+            } else {
+                null
+            }
+            val secretResult = updateSecret(updated, bearerToken.orEmpty(), replacementOAuth)
+            if (secretResult.isFailure) {
+                // 认证方式切换中写入失败时恢复先前凭据，避免两侧认证状态丢失。
+                runCatching { restoreSecrets(updated.id, previousToken, previousOAuth) }
+                return@withLock secretResult
+            }
         }
         val result = mutate(entries) { current ->
             McpServerConfigEntries(
@@ -199,9 +217,16 @@ class McpServerRepositoryImpl @Inject constructor(
     override suspend fun oauthCredential(serverId: String): McpOAuthCredential? =
         secretStore.readOAuthCredential(serverId)
 
-    /** 保存 OAuth 凭据快照。 */
+    /** 保存 OAuth 凭据快照；仅当服务器仍处于 OAuth 认证时写入，避免令牌刷新覆盖认证方式切换。 */
     override suspend fun saveOAuthCredential(serverId: String, credential: McpOAuthCredential): Result<Unit> =
-        secretStore.writeOAuthCredential(serverId, credential)
+        mutex.withLock {
+            val current = _entries.value.servers.firstOrNull { server -> server.id == serverId }
+                ?: return@withLock Result.failure(NoSuchElementException("服务器不存在"))
+            if (current.authorizationType != McpAuthorizationType.OAUTH) {
+                return@withLock Result.failure(IllegalStateException("服务器未使用 OAuth 认证"))
+            }
+            secretStore.writeOAuthCredential(serverId, credential)
+        }
 
     /** 清除 OAuth 凭据快照。 */
     override suspend fun clearOAuthCredential(serverId: String): Result<Unit> =
@@ -244,7 +269,8 @@ class McpServerRepositoryImpl @Inject constructor(
             if (oauthCredential != null) {
                 secretStore.writeOAuthCredential(server.id, oauthCredential)
             } else {
-                Result.success(Unit)
+                // 切换为 OAuth 且未提供新凭据时清除旧快照，避免沿用脱离当前认证配置的令牌。
+                secretStore.removeOAuthCredential(server.id)
             }
         }
 
