@@ -19,6 +19,9 @@ import com.joker.defthand.feature.ai.impl.view.SubagentProfilesRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
 import com.joker.defthand.feature.ai.impl.view.ModelRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderEditorRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTaskDetailRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTaskEditorRoute
+import com.joker.defthand.feature.ai.impl.view.ScheduledTasksRoute
 
 /**
  * AI 功能域导航图。
@@ -73,5 +76,14 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.Debug> {
         AgentDebugRoute()
+    }
+    entry<AiRoutes.ScheduledTasks> {
+        ScheduledTasksRoute()
+    }
+    entry<AiRoutes.ScheduledTaskEditor> { key ->
+        ScheduledTaskEditorRoute(navKey = key)
+    }
+    entry<AiRoutes.ScheduledTaskDetail> { key ->
+        ScheduledTaskDetailRoute(navKey = key)
     }
 }

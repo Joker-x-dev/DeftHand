@@ -9,7 +9,24 @@ import com.joker.defthand.feature.ai.api.model.agent.ToolCall
 import com.joker.defthand.feature.ai.api.model.agent.ToolExecutor
 import com.joker.defthand.feature.ai.api.model.agent.ToolResult
 import com.joker.defthand.feature.ai.api.repository.AiWebToolSettingsRepository
+import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
+import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskAlarmSync
+import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskRun
+import com.joker.defthand.feature.ai.api.repository.ScheduledTaskRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunStream
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskArchive
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskArchiveSession
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskEngine
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskEngineOutcome
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskEngineStatus
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskNotifier
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskPlatformEffects
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.ScheduledTaskRunner
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.FakeScheduledTaskAlarmSync
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.FakeScheduledTaskDao
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.FakeScheduledArchive
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.FakeScheduledNotifier
+import com.joker.defthand.feature.ai.impl.runtime.scheduler.FakeScheduledEffects
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistry
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolRequirementRegistry
@@ -139,6 +156,9 @@ class AgentToolExecutorAssemblyTest {
         "skills_inspect_github",
         "skills_install_from_github",
         "manage_automation",
+        "scheduled_tasks",
+        "scheduled_task_update_memo",
+        "scheduled_task_report",
     )
 
     /** 网页工具设置数据源假实现，装配测试不读写真实存储。 */
@@ -204,6 +224,17 @@ class AgentToolExecutorAssemblyTest {
         subscriptionRepository = SubscriptionRepository(
             indexDataSource = FakeSubscriptionIndexDataSource(),
             fileDataSource = FakeSubscriptionFileDataSource(),
+        ),
+        // 定时任务执行器在装配测试中只核对工具名与登记一致性，不触发运行。
+        scheduledTaskRepository = ScheduledTaskRepository(FakeScheduledTaskDao(), dagger.Lazy { FakeScheduledTaskAlarmSync() }),
+        scheduledTaskRunner = ScheduledTaskRunner(
+            repository = ScheduledTaskRepository(FakeScheduledTaskDao(), dagger.Lazy { FakeScheduledTaskAlarmSync() }),
+            engine = ScheduledTaskEngine { _, _, _, _ -> ScheduledTaskEngineOutcome(ScheduledTaskEngineStatus.COMPLETED) },
+            archive = FakeScheduledArchive(),
+            notifier = FakeScheduledNotifier(),
+            effects = FakeScheduledEffects(),
+            alarmSync = FakeScheduledTaskAlarmSync(),
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
         ),
     )
     }
@@ -280,6 +311,9 @@ class AgentToolExecutorAssemblyTest {
             skillGitHubDiscovery = true,
             skillGitHubInstall = true,
             memoryTools = true,
+            // 目录发布同时覆盖主对话管理工具与运行内自作用域工具
+            scheduledTaskManage = true,
+            scheduledTaskSelfRun = true,
         )
         val published = catalog
             .descriptors(
