@@ -72,6 +72,20 @@ internal fun AiChatMessageList(
 ) {
     // 端侧引擎初始化状态：等待首个 token 时区分模型加载与普通生成。
     val localModelStatus by AiLocalModelState.status.collectAsStateWithLifecycle()
+    // 子智能体时间线卡片与详情弹层的交互入口，从消息列表统一提供。
+    val subagentUiActions = remember(actions.onStopSubagent, actions.loadSubagentSnapshot) {
+        SubagentUiActions(
+            onOpen = { snapshot ->
+                SubagentDetailSheet.show(
+                    initial = snapshot,
+                    loadFull = actions.loadSubagentSnapshot,
+                    onStop = actions.onStopSubagent,
+                )
+            },
+            onStop = actions.onStopSubagent,
+            loadFull = actions.loadSubagentSnapshot,
+        )
+    }
     // 会话累计轮数与步数：一轮为一次用户输入，一步为一次模型请求（每轮首次请求与每次工具调用后的请求）。
     val sessionTurns = entries.count { entry -> entry is AiChatEntry.User }
     val sessionSteps = sessionTurns + entries.filterIsInstance<AiChatEntry.Assistant>()
@@ -88,7 +102,10 @@ internal fun AiChatMessageList(
     Box(modifier = modifier.fillMaxSize()) {
         // 关闭 COUI 的列表回弹：条目高度动画（思考块展开/收起）与回弹节点叠加时会
         // 触发 measure on a deactivated node，聊天列表改用无回弹的标准 LazyColumn。
-        CompositionLocalProvider(LocalOverscrollFactory provides null) {
+        CompositionLocalProvider(
+            LocalOverscrollFactory provides null,
+            LocalSubagentUiActions provides subagentUiActions,
+        ) {
             LazyColumn(
                 state = scroll.listState,
             modifier = Modifier.fillMaxSize(),

@@ -95,6 +95,7 @@ internal class AiViewModel @Inject constructor(
     private val aiToolCatalogState: AiToolCatalogState,
     private val subscriptionRepository: SubscriptionRepository,
     private val turnStarter: AiChatTurnStarter,
+    private val subagentSessionStore: com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore,
 ) : BaseViewModel() {
 
     /** 会话与消息状态。 */
@@ -333,6 +334,37 @@ internal class AiViewModel @Inject constructor(
 
     /** 取消当前运行。 */
     fun onCancel() = runControl.cancel()
+
+    /**
+     * 停止单个运行中的子智能体，不影响父运行及同轮其他子智能体。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 命中活跃实例并触发停止时为 true
+     */
+    fun onStopSubagent(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): Boolean = subagentSessionStore.cancelSubagentByUser(
+        parentRunId = snapshot.parentRunId,
+        toolCallId = snapshot.parentToolCallId,
+        subagentId = snapshot.subagentId,
+    )
+
+    /**
+     * 从会话存储读取子智能体未折叠的完整步骤与汇报。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 完整快照，记录不可用时为 null
+     */
+    suspend fun loadSubagentSnapshot(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? {
+        if (snapshot.sessionScopeKey.isBlank() || snapshot.subagentId.isBlank()) return null
+        return subagentSessionStore.loadFullSnapshot(
+            sessionScopeKey = snapshot.sessionScopeKey,
+            subagentId = snapshot.subagentId,
+            parentToolCallId = snapshot.parentToolCallId,
+        )
+    }
 
     /** 暂停当前运行。 */
     fun onPause() = runControl.pause()

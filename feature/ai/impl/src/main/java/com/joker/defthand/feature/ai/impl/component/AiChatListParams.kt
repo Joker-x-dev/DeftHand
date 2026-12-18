@@ -71,6 +71,8 @@ internal data class AiChatListInsets(
  * @param onPrefillSuggestion 把对话建议预填到输入框回调
  * @param onApprove 允许工具审批回调
  * @param onReject 拒绝工具审批回调
+ * @param onStopSubagent 停止单个运行中的子智能体回调
+ * @param loadSubagentSnapshot 读取子智能体完整详情回调
  * @author Joker.X
  */
 @Immutable
@@ -85,6 +87,8 @@ internal data class AiChatListActions(
     val onPrefillSuggestion: (String) -> Unit,
     val onApprove: (String) -> Unit,
     val onReject: (String) -> Unit,
+    val onStopSubagent: (com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot) -> Unit = {},
+    val loadSubagentSnapshot: suspend (com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot) -> com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? = { null },
 )
 
 /**

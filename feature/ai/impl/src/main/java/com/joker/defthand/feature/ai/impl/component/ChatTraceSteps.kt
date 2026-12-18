@@ -64,20 +64,44 @@ internal fun ChatTraceStepList(
     val appLabel = rememberAppLabelResolver()
     val steps = remember(entries, tools) { mergeTraceSteps(entries, tools) }
     AppColumn {
-        steps.forEachIndexed { index, step ->
+        var index = 0
+        while (index < steps.size) {
+            val step = steps[index]
             when (step) {
-                is ChatTraceStep.Thinking -> ThinkingTimelineRow(
-                    entry = step.entry,
-                    index = index,
-                    count = steps.size,
-                )
+                is ChatTraceStep.Thinking -> {
+                    ThinkingTimelineRow(
+                        entry = step.entry,
+                        index = index,
+                        count = steps.size,
+                    )
+                    index += 1
+                }
 
-                is ChatTraceStep.Tool -> ToolTimelineRow(
-                    activity = step.activity,
-                    appLabel = appLabel,
-                    index = index,
-                    count = steps.size,
-                )
+                is ChatTraceStep.Tool -> {
+                    // 连续的同轮子智能体调用合并为一个并行分组，单次调用保持独立节点卡片。
+                    val parallel = mutableListOf(step.activity)
+                    var next = index + 1
+                    if (step.activity.toolName == com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentToolNames.SUBAGENT) {
+                        while (next < steps.size) {
+                            val candidate = steps[next] as? ChatTraceStep.Tool ?: break
+                            if (candidate.activity.toolName != step.activity.toolName) break
+                            parallel += candidate.activity
+                            next += 1
+                        }
+                    }
+                    if (parallel.size > 1) {
+                        SubagentActivityGroupCard(activities = parallel)
+                        index = next
+                    } else {
+                        ToolTimelineRow(
+                            activity = step.activity,
+                            appLabel = appLabel,
+                            index = index,
+                            count = steps.size,
+                        )
+                        index += 1
+                    }
+                }
             }
         }
         if (tools.isNotEmpty()) {
@@ -227,6 +251,10 @@ private fun ToolTimelineRow(
     index: Int,
     count: Int,
 ) {
+    if (activity.toolName == com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentToolNames.SUBAGENT) {
+        SubagentActivityCard(activity = activity)
+        return
+    }
     val failed = activity.state == AiToolState.FAILED
     val running = activity.success == null
     val nodeState = traceNodeState(running = running, failed = failed)

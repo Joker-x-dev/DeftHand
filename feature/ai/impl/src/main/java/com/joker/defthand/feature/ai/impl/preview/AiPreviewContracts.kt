@@ -167,6 +167,16 @@ internal class AiChatPreviewScreenContract(
 
     /** 预览不压缩上下文。 */
     override fun compactCurrentContext() = Unit
+
+    /** 预览不停止子智能体。 */
+    override fun onStopSubagent(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): Boolean = false
+
+    /** 预览不加载子智能体完整详情。 */
+    override suspend fun loadSubagentSnapshot(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? = null
 }
 
 /**

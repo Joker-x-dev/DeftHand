@@ -307,7 +307,7 @@ internal fun AiSettingsToolsCard(
                 )
             }
             item {
-                // 子代理决定模型可委派的任务身份与工具范围，入口与工具列表并列。
+                // 子智能体设置决定模型可委派的独立模型、思考强度与并发步数上限，入口与工具列表并列。
                 AppArrowPreference(
                     title = stringResource(AiImplRes.string.ai_subagent_settings_entry),
                     summary = stringResource(AiImplRes.string.ai_subagent_settings_summary),

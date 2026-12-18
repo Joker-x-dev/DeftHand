@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiToolState
 import com.joker.defthand.feature.ai.impl.model.AiToolTraceFormatter
 import com.joker.defthand.feature.ai.api.model.AiMessage
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
 
 /**
  * 气泡工具详情到过程弹层的适配。
@@ -57,6 +58,34 @@ internal object AiChatProcessAdapter {
      */
     private fun AiChatEntry.Assistant.toProcessMessages(): List<AiMessage> = buildList {
         tools.forEachIndexed { index, activity ->
+            val subagent = subagentSnapshotOf(activity)
+            if (subagent != null) {
+                // 子智能体以状态与汇报摘要进入过程弹层，原始事件载荷不直接展示给用户。
+                add(
+                    AiMessage(
+                        id = activity.key,
+                        conversationId = PREVIEW_CONVERSATION_ID,
+                        seq = size + 1,
+                        role = AiChatRole.ASSISTANT,
+                        kind = AiChatKind.STEP,
+                        content = subagent.description,
+                        action = "子智能体 · " + subagent.subagentType,
+                        toolName = activity.toolName,
+                        result = subagent.error ?: subagent.output.ifBlank { subagent.currentAction },
+                        success = when (subagent.status) {
+                            SubagentActivitySnapshot.STATUS_COMPLETED -> true
+                            SubagentActivitySnapshot.STATUS_FAILED,
+                            SubagentActivitySnapshot.STATUS_CANCELLED,
+                            -> false
+
+                            else -> null
+                        },
+                        stepIndex = index + 1,
+                        actionMs = activity.elapsedMs,
+                    ),
+                )
+                return@forEachIndexed
+            }
             add(
                 AiMessage(
                     id = activity.key,
