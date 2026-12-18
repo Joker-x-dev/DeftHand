@@ -2,7 +2,6 @@ package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -108,7 +107,6 @@ private fun McpServerCallsContent(
     calls: List<McpServerCallRecord>,
     nowMs: Long,
 ) {
-    val context = LocalContext.current
     val okLabel = stringResource(AiImplRes.string.mcp_host_call_ok)
     val errorLabel = stringResource(AiImplRes.string.mcp_host_call_error)
     MiuixPageLazyColumn(contentPadding = contentPadding) {
@@ -118,11 +116,12 @@ private fun McpServerCallsContent(
                     AppBasicComponent(title = stringResource(AiImplRes.string.mcp_host_calls_empty))
                 } else {
                     AppListGroup {
-                        calls.forEach { call ->
-                            item(key = call.atEpochMs.toString() + call.toolName + call.clientName) {
-                                val summary = context.getString(
+                        calls.forEachIndexed { index, call ->
+                            // 列表序号参与行键，同一毫秒内的同名同客户端调用仍各自持有独立状态。
+                            item(key = mcpCallRowKey(index, call)) {
+                                val summary = stringResource(
                                     AiImplRes.string.mcp_host_call_summary,
-                                    formatCallTimestamp(context, call.atEpochMs, nowMs),
+                                    formatCallTimestamp(call.atEpochMs, nowMs),
                                     call.clientName,
                                     if (call.ok) okLabel else call.code ?: errorLabel,
                                     call.durationMs.toInt(),
@@ -140,23 +139,38 @@ private fun McpServerCallsContent(
     }
 }
 
+
+
+/**
+ * 构造调用记录行的组合键。
+ *
+ * 列表序号参与键值，确保同一毫秒内同一客户端对同一工具的重复调用不会共享行状态。
+ *
+ * @param index 记录在列表中的位置
+ * @param call 调用记录
+ * @return 调用记录行的唯一键
+ * @author Joker.X
+ */
+internal fun mcpCallRowKey(index: Int, call: McpServerCallRecord): String =
+    index.toString() + ":" + call.atEpochMs + ":" + call.toolName + ":" + call.clientName
+
 /**
  * 按当前时间格式化调用时间：当天与昨天使用相对日期，其余使用月日与时分。
  *
- * @param context 应用上下文
  * @param epochMs 调用时间毫秒数
  * @param nowMs 当前时间毫秒数
  * @return 展示文本
  */
-private fun formatCallTimestamp(context: android.content.Context, epochMs: Long, nowMs: Long): String {
+@Composable
+private fun formatCallTimestamp(epochMs: Long, nowMs: Long): String {
     val zone = ZoneId.systemDefault()
     val nowDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
     val target = Instant.ofEpochMilli(epochMs).atZone(zone)
     val time = target.format(DateTimeFormatter.ofPattern("HH:mm"))
     return when (target.toLocalDate()) {
-        nowDate -> context.getString(AiImplRes.string.mcp_host_calls_time_today, time)
-        nowDate.minusDays(1) -> context.getString(AiImplRes.string.mcp_host_calls_time_yesterday, time)
-        else -> context.getString(
+        nowDate -> stringResource(AiImplRes.string.mcp_host_calls_time_today, time)
+        nowDate.minusDays(1) -> stringResource(AiImplRes.string.mcp_host_calls_time_yesterday, time)
+        else -> stringResource(
             AiImplRes.string.mcp_host_calls_time_date,
             target.monthValue,
             target.dayOfMonth,
