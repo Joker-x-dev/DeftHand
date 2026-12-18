@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.feature.ai.impl.runtime.browser.AgentBrowserSession
-import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
  * 浏览器 WebView 宿主。
@@ -33,7 +33,7 @@ internal fun BrowserWebViewHost(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
 ) {
-    val backgroundColor = COUITheme.colorScheme.surface.toArgb()
+    val backgroundColor = AppColors.surface.toArgb()
     AndroidView(
         factory = { context ->
             FrameLayout(context).apply {

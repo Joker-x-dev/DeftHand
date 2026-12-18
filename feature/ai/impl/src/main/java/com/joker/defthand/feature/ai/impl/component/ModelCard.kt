@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.loading.AppLinearProgressIndicator
 import com.joker.defthand.feature.ai.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppBox
@@ -48,7 +49,6 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import io.github.suqi8.coui.kmp.basic.Button
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
-import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.api.R as AiRes
@@ -169,7 +169,7 @@ fun ModelCard(
             }
             // 下载中的线性进度条。
             if (progress != null) {
-                LinearProgressIndicator(
+                AppLinearProgressIndicator(
                     progress = progress,
                     modifier = Modifier.fillMaxWidth(),
                 )

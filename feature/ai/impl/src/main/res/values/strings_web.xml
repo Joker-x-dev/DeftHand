@@ -30,8 +30,14 @@
     <string name="ai_browser_reload">Reload</string>
     <string name="ai_browser_stop">Stop</string>
     <string name="ai_browser_loading">Loading %1$d%%</string>
-    <string name="ai_browser_empty">This conversation has no page yet. Pages the agent visits in this conversation appear here.</string>
-    <string name="ai_browser_error">Page error: %1$s</string>
+    <string name="ai_browser_empty_title">No page open yet</string>
+    <string name="ai_browser_empty_subtitle">Enter a web address above, or ask the Agent to open a page in this conversation.</string>
+    <string name="ai_browser_empty_action">Enter a web address</string>
+    <string name="ai_browser_error_title">Couldn\'t open page</string>
+    <string name="ai_browser_error_subtitle">Try again later, or use a different address.</string>
+    <string name="ai_browser_retry">Try again</string>
+    <string name="ai_browser_page_action">Page actions</string>
+    <string name="ai_browser_data_action">Browsing data</string>
     <string name="ai_browser_open_external">Open in another app</string>
     <string name="ai_browser_close_page">Close page</string>
     <string name="ai_browser_clear_data">Clear browsing data</string>

@@ -4,9 +4,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,25 +19,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppDialogState
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.empty.Empty
+import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.empty.EmptyNetwork
+import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -41,8 +52,12 @@ import com.joker.defthand.feature.ai.api.navigation.AiRoutes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.BrowserWebViewHost
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserAddressResolver
+import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserPageStage
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserSnapshot
+import com.joker.defthand.feature.ai.impl.runtime.browser.browserErrorIsNetwork
+import com.joker.defthand.feature.ai.impl.runtime.browser.browserPageHostVisible
 import com.joker.defthand.feature.ai.impl.runtime.browser.browserPageLayers
+import com.joker.defthand.feature.ai.impl.runtime.browser.browserPageStage
 import com.joker.defthand.feature.ai.impl.viewmodel.BrowserViewModel
 
 /**
@@ -101,14 +116,17 @@ internal fun BrowserRoute(
 /**
  * 浏览器页骨架。
  *
- * 顶部只有一行自绘工具栏，页面内容从工具栏下方开始；WebView 宿主在整个页面组合期间常驻，
- * 空态与加载态是覆盖在宿主之上的遮罩，不会替换或重建宿主。
+ * 页面由紧凑标题栏、地址工具卡片和正文组成；WebView 宿主在整个组合期间常驻，
+ * 空态、加载态与错误态是独占正文区域的不透明状态层，只切换宿主可见性，不重建 WebView。
+ * 正文区域消费 Scaffold 内边距后再处理输入法内边距，软键盘弹出时不会遮挡地址栏与空态操作。
  *
  * @param snapshot 页面快照
  * @param actionPending 用户动作是否进行中
  * @param actions 工具栏动作
  * @param onNavigate 地址栏导航回调
  * @param webViewHost 页面内容挂载槽，参数为画面可见性与修饰符；预览传入占位内容，不创建 WebView
+ * @param initiallyEditing 预览用初始编辑态，正式页面由焦点变化驱动
+ * @param initiallyMenuExpanded 预览用初始菜单展开态，正式页面由点击驱动
  * @author Joker.X
  */
 @Composable
@@ -120,32 +138,42 @@ internal fun BrowserScreen(
     webViewHost: @Composable (Boolean, Modifier) -> Unit = { visible, modifier ->
         BrowserPagePlaceholder(modifier, visible)
     },
+    initiallyEditing: Boolean = false,
+    initiallyMenuExpanded: Boolean = false,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val noExternalAppMessage = stringResource(AiImplRes.string.ai_browser_no_external_app)
+    val focusRequester = remember { FocusRequester() }
+    // 地址输入值：非编辑态显示主机名，进入编辑态后还原为完整地址。
     var address by remember { mutableStateOf(TextFieldValue("")) }
-    var addressFocused by remember { mutableStateOf(false) }
-    // 页面错误只做轻提示，不在页面内占用常驻空间。
-    val errorMessage = snapshot.error?.let { reason ->
-        stringResource(AiImplRes.string.ai_browser_error, reason)
-    }
-    LaunchedEffect(errorMessage) {
-        errorMessage?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    // 地址是否处于编辑态，由输入框焦点回调驱动。
+    var addressFocused by remember { mutableStateOf(initiallyEditing) }
+    // 更多菜单展开态提升到页面，便于预览完整展开效果并统一收起时机。
+    var menuExpanded by remember { mutableStateOf(initiallyMenuExpanded) }
+    // 预览用编辑态在首帧后请求真实焦点，使输入框焦点回调进入编辑分支。
+    LaunchedEffect(initiallyEditing) {
+        if (initiallyEditing) {
+            runCatching { focusRequester.requestFocus() }
         }
     }
-    // 进入编辑时还原完整地址并把光标放到末尾，便于用户直接改写。
+    // 进入编辑时还原完整地址并把光标放到末尾，便于直接改写。
     LaunchedEffect(addressFocused) {
         if (addressFocused) {
-            address = TextFieldValue(snapshot.url, TextRange(0, snapshot.url.length))
+            address = TextFieldValue(snapshot.url, TextRange(snapshot.url.length))
         }
     }
-    // 非编辑态只显示主机名；地址或主机名变化时同步刷新显示值。
+    // 非编辑态只显示主机名；地址、主机名或编辑态变化时同步显示值。
     LaunchedEffect(snapshot.host, snapshot.url, addressFocused) {
         if (!addressFocused) {
             address = TextFieldValue(snapshot.host.ifBlank { snapshot.url })
+        }
+    }
+    // 地址输入获得焦点时收起操作菜单，避免弹层遮挡键盘下方的可用操作。
+    LaunchedEffect(addressFocused) {
+        if (addressFocused) {
+            menuExpanded = false
         }
     }
 
@@ -163,7 +191,6 @@ internal fun BrowserScreen(
     }
 
     AppScaffold(
-        // 页面顶部只有自绘工具栏，不再叠加标题栏。
         titleText = null,
         showBackIcon = false,
         useLargeTopBar = false,
@@ -176,6 +203,8 @@ internal fun BrowserScreen(
                 focused = addressFocused,
                 actionPending = actionPending,
                 actions = actions,
+                menuExpanded = menuExpanded,
+                onMenuExpandedChange = { expanded -> menuExpanded = expanded },
                 onAddressChange = { value -> address = value },
                 onFocusChange = { focused -> addressFocused = focused },
                 onSubmit = ::submitAddress,
@@ -188,26 +217,33 @@ internal fun BrowserScreen(
                         }
                     }
                 },
+                focusRequester = focusRequester,
             )
         },
     ) { paddingValues ->
         BrowserContent(
             contentPadding = paddingValues,
             snapshot = snapshot,
+            actionPending = actionPending,
+            actions = actions,
+            onRequestEdit = { focusRequester.requestFocus() },
             webViewHost = webViewHost,
         )
     }
 }
 
 /**
- * 浏览器页内容。
+ * 浏览器页正文。
  *
- * 宿主常驻是页面的结构约束：WebView 在这一层只组合一次，快照任何字段变化都只切换遮罩。
- * 空态遮罩盖住尚未加载的宿主，可见性交给宿主自己处理；加载进度画在工具栏里，
- * 因为原生 WebView 会绘制在 Compose 内容之上，画在宿主上方的进度条会被它挡住。
+ * 宿主常驻是页面的结构约束：WebView 在这一层始终只组合一次，快照字段变化只切换宿主可见性与
+ * 状态层；空态、加载与错误视图均使用不透明表面独占正文区域，不叠加在可见网页之上。
+ * 正文先消费 Scaffold 内边距再追加输入法内边距，键盘出现时剩余正文高度仍可容纳操作入口。
  *
  * @param contentPadding 页面安全区边距，顶部已包含工具栏高度
  * @param snapshot 页面快照
+ * @param actionPending 用户动作是否进行中
+ * @param actions 工具栏动作，供错误态重试
+ * @param onRequestEdit 空态引导动作，请求地址栏获得输入焦点
  * @param webViewHost 页面内容挂载槽，由页面传入可见性
  * @author Joker.X
  */
@@ -215,72 +251,188 @@ internal fun BrowserScreen(
 private fun BrowserContent(
     contentPadding: PaddingValues,
     snapshot: BrowserSnapshot,
+    actionPending: Boolean,
+    actions: BrowserToolbarActions,
+    onRequestEdit: () -> Unit,
     webViewHost: @Composable (Boolean, Modifier) -> Unit,
 ) {
     val layers = browserPageLayers(snapshot)
+    val stage = browserPageStage(snapshot)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding),
+            .padding(contentPadding)
+            // Scaffold 已扣除系统栏与顶栏，交给内部继续扣除剩余输入法插入边距。
+            .consumeWindowInsets(contentPadding)
+            .imePadding(),
     ) {
-        // 宿主常驻分支：图层模型对任何快照都返回 true，因此这里不会把 WebView 移出组合。
-        // 空态只通过可见性传入，宿主本身始终在组合中。
+        // 宿主常驻分支：图层模型对任何快照都返回 true，快照变化不会把 WebView 移出组合。
         if (layers.pageHostMounted) {
-            webViewHost(!layers.showEmptyHint, Modifier.fillMaxSize())
+            webViewHost(browserPageHostVisible(snapshot), Modifier.fillMaxSize())
         }
-        if (layers.showEmptyHint) {
-            BrowserEmptyHint(Modifier.fillMaxSize())
+        when (stage) {
+            BrowserPageStage.EMPTY -> BrowserEmptyState(
+                onStartInput = onRequestEdit,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            BrowserPageStage.LOADING -> BrowserLoadingState(modifier = Modifier.fillMaxSize())
+
+            BrowserPageStage.ERROR -> BrowserErrorState(
+                isNetworkError = browserErrorIsNetwork(snapshot.error),
+                // 只有存在可重新加载的页面且没有其它用户动作时提供重试入口。
+                onRetry = actions.onReload.takeIf { snapshot.available && !actionPending },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            BrowserPageStage.CONTENT -> Unit
         }
     }
 }
 
 /**
- * 空态遮罩。
+ * 空态说明。
  *
- * 覆盖在宿主之上而不是替换宿主：页面一旦加载过，遮罩消失时 WebView 内容已经就绪，
- * 因此不会出现空白跳变。遮罩使用不透明背景，避免透出宿主里的旧画面。
+ * 复用项目缺省态组件，提供网页图标、标题、输入引导与可点击的「输入网址」操作；
+ * 操作只请求地址栏焦点，不创建页面或绕过地址解析。背景不透明，避免透出隐藏宿主中的旧画面。
  *
+ * @param onStartInput 请求编辑地址回调
  * @param modifier 修饰符
  * @author Joker.X
  */
 @Composable
-private fun BrowserEmptyHint(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(AppColors.surface)
-            .padding(horizontal = SpaceHorizontalMedium),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppText(
-            text = stringResource(AiImplRes.string.ai_browser_empty),
-            level = AppTextLevel.SECONDARY,
-            color = AppColors.onSurfaceVariantSummary,
-            textAlign = TextAlign.Center,
+private fun BrowserEmptyState(modifier: Modifier = Modifier, onStartInput: () -> Unit) {
+    Box(modifier = modifier.background(AppColors.surface)) {
+        Empty(
+            modifier = Modifier.fillMaxSize(),
+            message = AiImplRes.string.ai_browser_empty_title,
+            subtitle = AiImplRes.string.ai_browser_empty_subtitle,
+            retryButtonText = AiImplRes.string.ai_browser_empty_action,
+            icon = AiImplRes.drawable.ic_tabler_world,
+            onRetryClick = onStartInput,
         )
     }
 }
 
 /**
- * 预览占位。
+ * 首个页面加载态。
  *
- * 预览不创建 WebView，用一段说明代替宿主内容。
+ * 加载进度由地址栏底部指示器承载，正文展示项目统一的加载视图；不透明背景避免亮暗切换闪烁。
  *
  * @param modifier 修饰符
- * @param visible 是否可见；与真实宿主保持同一套可见性约定
  * @author Joker.X
  */
 @Composable
-private fun BrowserPagePlaceholder(modifier: Modifier = Modifier, visible: Boolean = true) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (visible) {
-            AppText(
-                text = stringResource(AiImplRes.string.ai_browser_preview_placeholder),
-                level = AppTextLevel.LABEL,
-                color = AppColors.onSurfaceVariantSummary,
+private fun BrowserLoadingState(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.background(AppColors.surface)) {
+        PageLoading()
+    }
+}
+
+/**
+ * 页面错误态。
+ *
+ * 网络连接类错误使用网络缺省页与无网图标，其余错误使用通用加载失败缺省页；
+ * 两类状态文案均来自当前语言的资源，重试沿用原有刷新动作。
+ *
+ * @param isNetworkError 是否网络连接类错误
+ * @param onRetry 重试回调，为空时不展示操作
+ * @param modifier 修饰符
+ * @author Joker.X
+ */
+@Composable
+private fun BrowserErrorState(
+    isNetworkError: Boolean,
+    onRetry: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.background(AppColors.surface)) {
+        if (isNetworkError) {
+            EmptyNetwork(
+                modifier = Modifier.fillMaxSize(),
+                onRetryClick = onRetry,
             )
+        } else {
+            EmptyError(
+                modifier = Modifier.fillMaxSize(),
+                message = AiImplRes.string.ai_browser_error_title,
+                subtitle = AiImplRes.string.ai_browser_error_subtitle,
+                retryButtonText = AiImplRes.string.ai_browser_retry,
+                onRetryClick = onRetry,
+            )
+        }
+    }
+}
+
+/**
+ * 预览网页占位。
+ *
+ * 预览不创建 WebView，用一段静态文章结构模拟已加载网页，检查工具栏与正文之间的空间关系。
+ * 占位内容只在预览宿主可见时绘制，与真实宿主共用同一套可见性约定。
+ *
+ * @param modifier 修饰符
+ * @param visible 是否可见
+ * @author Joker.X
+ */
+@Composable
+internal fun BrowserPagePlaceholder(modifier: Modifier = Modifier, visible: Boolean = true) {
+    if (!visible) return
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.surface),
+    ) {
+        AppColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = SpaceHorizontalLarge),
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+        ) {
+            AppText(
+                text = "Example domain",
+                level = AppTextLevel.TITLE,
+                color = AppColors.onSurface,
+                modifier = Modifier.padding(top = SpaceVerticalLarge),
+            )
+            AppText(
+                text = "https://example.com",
+                level = AppTextLevel.CAPTION,
+                color = AppColors.onSurfaceSecondary,
+            )
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppColumn(
+                    modifier = Modifier.padding(SpaceVerticalLarge),
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                ) {
+                    AppText(
+                        text = "A simple page, rendered for preview",
+                        level = AppTextLevel.SUBTITLE,
+                        color = AppColors.onSurface,
+                    )
+                    AppText(
+                        text = "This card stands in for the shared WebView. The live page keeps its own view and scroll position beneath the browser toolbar.",
+                        level = AppTextLevel.SECONDARY,
+                        color = AppColors.onSurfaceContainerVariant,
+                    )
+                }
+            }
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppColumn(
+                    modifier = Modifier.padding(SpaceVerticalLarge),
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                ) {
+                    AppText(
+                        text = "Reading view",
+                        level = AppTextLevel.SUBTITLE,
+                        color = AppColors.onSurface,
+                    )
+                    AppText(
+                        text = "The address bar stays compact on narrow screens. On wider windows the toolbar keeps the same order and only gains breathing room.",
+                        level = AppTextLevel.SECONDARY,
+                        color = AppColors.onSurfaceContainerVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -299,7 +451,7 @@ private fun BrowserScreenPreview() {
 }
 
 /**
- * 浏览器页深色预览（加载中，可后退）。
+ * 浏览器页深色预览（加载中，有页面与进度）。
  *
  * @author Joker.X
  */

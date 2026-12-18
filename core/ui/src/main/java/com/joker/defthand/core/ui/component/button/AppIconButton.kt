@@ -39,6 +39,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param tint 图标颜色，默认 [AppColors.onSurface]
  * @param containerColor 按钮底色，默认 [Color.Unspecified] 不绘制底色
  * @param iconModifier 图标修饰符，用于图标自身的动画或变换
+ * @param material 是否绘制 COUI 材质层；为 false 时使用无材质底的扁平图标样式
  * @author Joker.X
  */
 @Composable
@@ -52,12 +53,14 @@ fun AppIconButton(
     tint: Color = AppColors.onSurface,
     containerColor: Color = Color.Unspecified,
     iconModifier: Modifier = Modifier,
+    material: Boolean = true,
 ) {
     IconButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         backgroundColor = containerColor,
+        material = material,
     ) {
         CommonIcon(
             painter = painter,
@@ -79,6 +82,7 @@ fun AppIconButton(
  * @param modifier 修饰符
  * @param enabled 是否可点击，默认可点击
  * @param containerColor 按钮底色，默认 [Color.Unspecified] 不绘制底色
+ * @param material 是否绘制 COUI 材质层；为 false 时使用无材质底的扁平图标样式
  * @param content 按钮内容
  * @author Joker.X
  */
@@ -88,6 +92,7 @@ fun AppIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     containerColor: Color = Color.Unspecified,
+    material: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     IconButton(
@@ -95,6 +100,7 @@ fun AppIconButton(
         modifier = modifier,
         enabled = enabled,
         backgroundColor = containerColor,
+        material = material,
         content = content,
     )
 }

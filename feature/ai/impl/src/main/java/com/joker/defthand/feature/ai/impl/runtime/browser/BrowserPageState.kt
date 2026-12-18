@@ -77,3 +77,65 @@ internal fun browserPageLayers(snapshot: BrowserSnapshot): BrowserPageLayers = B
     showEmptyHint = !snapshot.available,
     showProgress = snapshot.isLoading,
 )
+
+/**
+ * 浏览器正文的展示阶段。
+ *
+ * 阶段只决定正文上方显示一套说明、加载或错误视图；WebView 宿主始终保留在组合中。
+ */
+internal enum class BrowserPageStage {
+    /** 会话尚无页面，展示输入引导。 */
+    EMPTY,
+
+    /** 首个页面尚未就绪，展示加载中。 */
+    LOADING,
+
+    /** 当前页面加载失败，展示错误与重试。 */
+    ERROR,
+
+    /** 当前页面可展示，WebView 负责正文。 */
+    CONTENT,
+}
+
+/**
+ * 解析浏览器正文的展示阶段。
+ *
+ * 错误优先于加载与内容，避免失败后仍露出 WebView 自带错误页；有页面时归入内容阶段，
+ * 重新加载的进度由工具栏指示器承担，正文不切换为整页加载态以免抖动。
+ *
+ * @param snapshot 页面快照
+ * @return 页面展示阶段
+ */
+internal fun browserPageStage(snapshot: BrowserSnapshot): BrowserPageStage = when {
+    !snapshot.error.isNullOrBlank() -> BrowserPageStage.ERROR
+    snapshot.available -> BrowserPageStage.CONTENT
+    snapshot.isLoading -> BrowserPageStage.LOADING
+    else -> BrowserPageStage.EMPTY
+}
+
+/**
+ * 解析 WebView 宿主是否显示。
+ *
+ * 空态、加载态与错误态都以不透明说明层独占正文区域，宿主只切为不可见而不离开组合；
+ * 有页面且无错误时恢复显示，重新加载时保持当前页面可见。
+ *
+ * @param snapshot 页面快照
+ * @return 宿主是否显示
+ */
+internal fun browserPageHostVisible(snapshot: BrowserSnapshot): Boolean =
+    snapshot.available && browserPageStage(snapshot) != BrowserPageStage.ERROR
+
+/**
+ * 判断页面错误是否属于网络连接类。
+ *
+ * 错误说明由浏览器运行时记录，网络中断与证书错误都会归入同一类；网络类错误使用网络缺省页，
+ * 其余错误使用通用加载失败缺省页，界面文案由各自语言资源决定。
+ *
+ * @param error 页面快照中的错误说明
+ * @return 属于网络连接类错误时为 true
+ */
+internal fun browserErrorIsNetwork(error: String?): Boolean {
+    val value = error ?: return false
+    return value.contains("网络") || value.contains("network", ignoreCase = true) ||
+        value.contains("SSL", ignoreCase = true)
+}

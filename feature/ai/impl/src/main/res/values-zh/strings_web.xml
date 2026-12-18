@@ -30,8 +30,14 @@
     <string name="ai_browser_reload">刷新</string>
     <string name="ai_browser_stop">停止</string>
     <string name="ai_browser_loading">加载中 %1$d%%</string>
-    <string name="ai_browser_empty">当前会话还没有打开过网页。Agent 在这个对话中访问的网页会显示在这里。</string>
-    <string name="ai_browser_error">网页错误：%1$s</string>
+    <string name="ai_browser_empty_title">还没有打开网页</string>
+    <string name="ai_browser_empty_subtitle">输入网址，或让 Agent 在对话里打开网页。</string>
+    <string name="ai_browser_empty_action">输入网址</string>
+    <string name="ai_browser_error_title">网页无法打开</string>
+    <string name="ai_browser_error_subtitle">可以稍后重试，或换一个网址。</string>
+    <string name="ai_browser_retry">重试</string>
+    <string name="ai_browser_page_action">页面操作</string>
+    <string name="ai_browser_data_action">浏览数据</string>
     <string name="ai_browser_open_external">在其它应用打开</string>
     <string name="ai_browser_close_page">关闭页面</string>
     <string name="ai_browser_clear_data">清除浏览数据</string>

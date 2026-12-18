@@ -1,13 +1,9 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -22,9 +19,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,33 +31,28 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.ShapeCircle
-import com.joker.defthand.core.designsystem.theme.SizeIconInline
+import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeTopBarControl
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceDivider
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
-import com.joker.defthand.core.designsystem.theme.SpaceIndicator
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.ui.component.button.AppIconButton
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.loading.AppLinearProgressIndicator
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserSnapshot
 import com.joker.defthand.feature.ai.impl.runtime.browser.browserPageLayers
-import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
-
-/** 工具栏行高：控件高度加上下各一个最小垂直间距。 */
-private val BrowserToolbarHeight = SizeTopBarControl + SpaceVerticalXSmall
-
-/** 地址胶囊高度，与工具栏按钮同高。 */
-private val BrowserAddressCapsuleHeight = SizeTopBarControl
-
-/** 工具栏按钮点击区域边长，工具栏与按钮文件共用。 */
-internal val BrowserToolbarButtonSize = SizeTopBarControl
 
 /**
  * 浏览器工具栏动作集合。
@@ -101,20 +95,24 @@ internal class BrowserToolbarActions(
 }
 
 /**
- * 浏览器自绘工具栏。
+ * 浏览器顶部工具栏。
  *
- * 整页只有这一行导航：返回、历史后退与前进、地址胶囊、刷新或停止、更多操作。
- * 状态栏与横向安全区由工具栏自身消费，页面内容由脚手架从工具栏下方开始布局，因此网页不会被系统栏遮挡。
+ * 标题行沿用项目顶栏的蒙层返回按钮，地址行使用一张全宽卡片组织历史导航、地址输入、
+ * 刷新/停止与更多操作，避免多个圆形按钮挤压输入区域。进度条贴在工具栏底边，
+ * 不占用正文区域，也不依赖正文图层绘制。
  *
  * @param snapshot 页面快照
  * @param address 地址输入值
  * @param focused 地址是否处于编辑态
  * @param actionPending 用户动作是否进行中
  * @param actions 导航与清理动作
+ * @param menuExpanded 更多菜单是否展开
+ * @param onMenuExpandedChange 更多菜单展开状态变化回调
  * @param onAddressChange 地址变化回调
  * @param onFocusChange 编辑态变化回调
  * @param onSubmit 提交地址回调
  * @param onOpenExternal 在外部应用打开回调
+ * @param focusRequester 地址输入焦点请求器，供空态引导动作聚焦地址栏
  * @author Joker.X
  */
 @Composable
@@ -124,12 +122,27 @@ internal fun BrowserToolbar(
     focused: Boolean,
     actionPending: Boolean,
     actions: BrowserToolbarActions,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
     onAddressChange: (TextFieldValue) -> Unit,
     onFocusChange: (Boolean) -> Unit,
     onSubmit: () -> Unit,
     onOpenExternal: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
-    Box(
+    val appTitle = stringResource(AiImplRes.string.ai_browser_title)
+    val title = when {
+        !snapshot.available -> appTitle
+        snapshot.title.isNotBlank() -> snapshot.title
+        snapshot.host.isNotBlank() -> snapshot.host
+        else -> appTitle
+    }
+    val canGoBack = snapshot.canGoBack && !actionPending
+    val canGoForward = snapshot.canGoForward && !actionPending
+    val hasPage = snapshot.available
+    val httpUrl = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://")
+    val progress = browserPageLayers(snapshot)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.surface)
@@ -137,168 +150,154 @@ internal fun BrowserToolbar(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BrowserToolbarHeight)
-                .padding(horizontal = SpaceHorizontalXSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 返回与其它页面一致：直接离开浏览器页，不参与历史导航；动作进行中也可以离开。
-            BrowserControlButton(
-                iconRes = CoreRes.drawable.ic_tabler_chevron_left,
-                description = stringResource(AiImplRes.string.ai_browser_exit),
-                enabled = true,
-                onClick = actions.onExit,
-            )
-            AnimatedVisibility(
-                visible = !focused,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
-            ) {
-                Row {
-                    BrowserControlButton(
-                        iconRes = AiImplRes.drawable.ic_tabler_arrow_left,
-                        description = stringResource(AiImplRes.string.ai_browser_back),
-                        enabled = snapshot.canGoBack && !actionPending,
-                        onClick = actions.onGoBack,
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SizeTopBarControl)
+                        .padding(horizontal = SpaceHorizontalLarge),
+                ) {
+                    AppIconButton(
+                        painter = painterResource(CoreRes.drawable.ic_tabler_chevron_left),
+                        contentDescription = stringResource(AiImplRes.string.ai_browser_exit),
+                        onClick = actions.onExit,
+                        tint = AppColors.onSurface,
                     )
-                    BrowserControlButton(
-                        iconRes = AiImplRes.drawable.ic_tabler_arrow_right,
-                        description = stringResource(AiImplRes.string.ai_browser_forward),
-                        enabled = snapshot.canGoForward && !actionPending,
-                        onClick = actions.onGoForward,
+                    AppText(
+                        text = title,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = SpaceHorizontalSmall),
+                        style = AppTextStyles.headline2,
+                        color = AppColors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                AppCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = SpaceHorizontalLarge,
+                            end = SpaceHorizontalLarge,
+                            top = SpaceVerticalXSmall,
+                            bottom = SpaceVerticalMedium,
+                        ),
+                    cornerRadius = RadiusLarge,
+                    insideMargin = PaddingValues(horizontal = SpaceHorizontalXSmall),
+                ) {
+                    AppRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(SizeTopBarControl),
+                    ) {
+                        BrowserHistoryButton(
+                            iconRes = AiImplRes.drawable.ic_tabler_arrow_left,
+                            description = stringResource(AiImplRes.string.ai_browser_back),
+                            enabled = canGoBack,
+                            onClick = actions.onGoBack,
+                        )
+                        BrowserHistoryButton(
+                            iconRes = AiImplRes.drawable.ic_tabler_arrow_right,
+                            description = stringResource(AiImplRes.string.ai_browser_forward),
+                            enabled = canGoForward,
+                            onClick = actions.onGoForward,
+                        )
+                        // 分组分隔：历史导航与地址输入位于同一张卡片内，细线只作语义分隔。
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = SpaceHorizontalXSmall)
+                                .width(SpaceDivider)
+                                .height(SizeIconCompact)
+                                .background(AppColors.dividerLine),
+                        )
+                        CommonIcon(
+                            resId = when {
+                                snapshot.url.startsWith("https://") -> AiImplRes.drawable.ic_tabler_lock
+                                else -> AiImplRes.drawable.ic_tabler_world
+                            },
+                            contentDescription = null,
+                            size = SizeIconCompact,
+                            tint = if (focused) AppColors.primary else AppColors.onSurfaceVariantSummary,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = SpaceHorizontalSmall),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            val addressLabel = stringResource(AiImplRes.string.ai_browser_address_placeholder)
+                            if (address.text.isEmpty()) {
+                                AppText(
+                                    text = addressLabel,
+                                    level = AppTextLevel.SECONDARY,
+                                    color = AppColors.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = address,
+                                onValueChange = onAddressChange,
+                                singleLine = true,
+                                textStyle = AppTextStyles.body2.copy(color = AppColors.onSurface),
+                                cursorBrush = SolidColor(AppColors.primary),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Go,
+                                ),
+                                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequester)
+                                    .semantics { contentDescription = addressLabel }
+                                    .onFocusChanged { state -> onFocusChange(state.isFocused) },
+                            )
+                        }
+                        if (focused) {
+                            BrowserSubmitAction(
+                                canSubmit = address.text.isNotBlank() && !actionPending,
+                                onSubmit = onSubmit,
+                            )
+                        } else {
+                            BrowserRefreshButton(
+                                loading = snapshot.isLoading,
+                                enabled = hasPage && (snapshot.isLoading || !actionPending),
+                                onClick = if (snapshot.isLoading) actions.onStop else actions.onReload,
+                            )
+                        }
+                        BrowserOverflowMenu(
+                            expanded = menuExpanded,
+                            onExpandedChange = onMenuExpandedChange,
+                            openExternalEnabled = !actionPending && httpUrl,
+                            closePageEnabled = hasPage && !actionPending,
+                            clearDataEnabled = !actionPending,
+                            onOpenExternal = {
+                                onMenuExpandedChange(false)
+                                onOpenExternal()
+                            },
+                            onClosePage = {
+                                onMenuExpandedChange(false)
+                                actions.onClosePage()
+                            },
+                            onClearData = {
+                                onMenuExpandedChange(false)
+                                actions.onClearData()
+                            },
+                        )
+                    }
+                }
             }
-            BrowserAddressCapsule(
-                modifier = Modifier.weight(1f),
-                snapshot = snapshot,
-                address = address,
-                focused = focused,
-                actionPending = actionPending,
-                onAddressChange = onAddressChange,
-                onFocusChange = onFocusChange,
-                onSubmit = onSubmit,
-            )
-            AnimatedVisibility(
-                visible = !focused,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
-            ) {
-                BrowserRefreshButton(
-                    loading = snapshot.isLoading,
-                    enabled = snapshot.available && (snapshot.isLoading || !actionPending),
-                    onClick = if (snapshot.isLoading) actions.onStop else actions.onReload,
+            // 进度指示器位于工具栏底边，不出界进入正文区域。
+            if (progress.showProgress) {
+                AppLinearProgressIndicator(
+                    progress = snapshot.progress.coerceIn(0, 100) / 100f,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter),
                 )
             }
-            BrowserOverflowMenu(
-                openExternalEnabled = !actionPending &&
-                    (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://")),
-                closePageEnabled = snapshot.available && !actionPending,
-                clearDataEnabled = !actionPending,
-                onOpenExternal = onOpenExternal,
-                onClosePage = actions.onClosePage,
-                onClearData = actions.onClearData,
-    
-        )
-    }
-        // 进度条画在工具栏内：原生 WebView 会盖住 Compose 内容，画在页面区域里的进度条不可见。
-        if (browserPageLayers(snapshot).showProgress) {
-            LinearProgressIndicator(
-                progress = snapshot.progress.coerceIn(0, 100) / 100f,
-                height = SpaceIndicator,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter),
-            )
         }
-    }
-}
-
-/**
- * 地址胶囊。
- *
- * 非编辑态只显示主机名与站点安全标识，进入编辑态时由页面把完整地址写入输入值；
- * 提交按钮固定在胶囊右端，只在编辑态出现，输入与图标动画都不改变网页布局尺寸。
- *
- * @param modifier 修饰符，由工具栏分配剩余宽度
- * @param snapshot 页面快照
- * @param address 地址输入值
- * @param focused 地址是否处于编辑态
- * @param actionPending 用户动作是否进行中
- * @param onAddressChange 地址变化回调
- * @param onFocusChange 编辑态变化回调
- * @param onSubmit 提交地址回调
- * @author Joker.X
- */
-@Composable
-private fun BrowserAddressCapsule(
-    modifier: Modifier = Modifier,
-    snapshot: BrowserSnapshot,
-    address: TextFieldValue,
-    focused: Boolean,
-    actionPending: Boolean,
-    onAddressChange: (TextFieldValue) -> Unit,
-    onFocusChange: (Boolean) -> Unit,
-    onSubmit: () -> Unit,
-) {
-    val addressLabel = stringResource(AiImplRes.string.ai_browser_address_placeholder)
-    Row(
-        modifier = modifier
-            .padding(horizontal = SpaceHorizontalXSmall)
-            .height(BrowserAddressCapsuleHeight)
-            .clip(ShapeCircle)
-            .background(AppColors.surfaceContainerHigh)
-            .padding(start = SpaceHorizontalMedium, end = SpaceHorizontalXSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CommonIcon(
-            resId = if (snapshot.url.startsWith("https://")) {
-                AiImplRes.drawable.ic_tabler_lock
-            } else {
-                AiImplRes.drawable.ic_tabler_world
-            },
-            contentDescription = null,
-            size = SizeIconInline,
-            tint = AppColors.onSurfaceVariantSummary,
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = SpaceHorizontalSmall),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (address.text.isEmpty()) {
-                AppText(
-                    text = addressLabel,
-                    level = AppTextLevel.SECONDARY,
-                    color = AppColors.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = address,
-                onValueChange = onAddressChange,
-                singleLine = true,
-                textStyle = AppTextStyles.body2.copy(color = AppColors.onSurface),
-                cursorBrush = SolidColor(AppColors.primary),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = addressLabel }
-                    .onFocusChanged { state -> onFocusChange(state.isFocused) },
-            )
-        }
-        BrowserSubmitAction(
-            focused = focused,
-            canSubmit = address.text.isNotBlank() && !actionPending,
-            onSubmit = onSubmit,
-        )
     }
 }
