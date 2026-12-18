@@ -79,7 +79,7 @@ class ScheduledTaskToolCatalogTest {
     fun defaultCatalogHidesScheduledToolsAndMainManageOptionPublishesOnlyManageTool() {
         val defaults = catalog.descriptors(capabilities, defaultOptions())
         assertTrue(defaults.none { it.name in ScheduledTaskToolCatalog.ALL })
-        assertEquals(51, defaults.count { it.enabled })
+        assertEquals(50, defaults.count { it.enabled })
 
         val manageOptions = defaultOptions().copy(scheduledTaskManage = true)
         val withManage = catalog.descriptors(capabilities, manageOptions)
@@ -88,8 +88,8 @@ class ScheduledTaskToolCatalogTest {
         assertEquals(AgentToolCategory.SCHEDULED.label, manage.group)
         assertNotNull(manage.schema)
         assertTrue(withManage.none { it.name == "scheduled_task_update_memo" || it.name == "scheduled_task_report" })
-        assertEquals(52, withManage.count { it.enabled })
-        assertEquals(52, catalog.schemas(capabilities, manageOptions).size)
+        assertEquals(51, withManage.count { it.enabled })
+        assertEquals(51, catalog.schemas(capabilities, manageOptions).size)
         assertTrue(AgentToolSchemaTestSupport.byName(catalog.schemas(capabilities, manageOptions)).containsKey("scheduled_tasks"))
     }
 
@@ -100,8 +100,8 @@ class ScheduledTaskToolCatalogTest {
         val scheduled = descriptors.filter { it.name in ScheduledTaskToolCatalog.ALL }
         assertEquals(setOf("scheduled_task_update_memo", "scheduled_task_report"), scheduled.map { it.name }.toSet())
         assertTrue(scheduled.all { it.enabled && it.group == AgentToolCategory.SCHEDULED.label && it.schema != null })
-        assertEquals(53, descriptors.count { it.enabled })
-        assertEquals(53, catalog.schemas(capabilities, selfOptions).size)
+        assertEquals(52, descriptors.count { it.enabled })
+        assertEquals(52, catalog.schemas(capabilities, selfOptions).size)
         // 同时开启时三个工具并存且无重名
         val both = catalog.descriptors(capabilities, defaultOptions().copy(scheduledTaskManage = true, scheduledTaskSelfRun = true))
         assertEquals(ScheduledTaskToolCatalog.ALL, both.filter { it.name in ScheduledTaskToolCatalog.ALL }.map { it.name }.toSet())

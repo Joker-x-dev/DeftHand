@@ -41,8 +41,10 @@ class DefaultAgentToolRequirementRegistryTest {
 
         assertEquals(PARTIAL_TOOLS, partial.toSet())
         assertEquals(REQUIRED_TOOLS, required.toSet())
-        // 生图与定时任务管理工具均不依赖 Root，计入 NONE 分组。
-        assertEquals(62, none.size, "不需要 Root 的工具数量与清单不一致")
+        // 单一 subagent 委派工具与生图、定时任务管理工具均不依赖 Root，计入 NONE 分组。
+        assertEquals(61, none.size, "不需要 Root 的工具数量与清单不一致")
+        assertTrue("subagent" in none)
+        assertFalse("subagent_run" in none)
         assertTrue("generate_image" in none)
         assertTrue("scheduled_tasks" in none)
         assertTrue("scheduled_task_update_memo" in none)

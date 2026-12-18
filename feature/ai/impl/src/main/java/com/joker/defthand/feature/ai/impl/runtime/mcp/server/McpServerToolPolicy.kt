@@ -74,6 +74,8 @@ internal object McpServerToolPolicy {
     val excludedToolNames: Set<String> = setOf(
         "memory_get", "memory_write", "skills_list", "skills_read", "skills_read_resource",
         "skills_list_curated", "skills_inspect_github", "skills_install_from_github", "manage_automation",
+        "subagent", "generate_image",
+        "scheduled_tasks", "scheduled_task_update_memo", "scheduled_task_report",
         "subagent_run", "subagent_profile",
     )
 

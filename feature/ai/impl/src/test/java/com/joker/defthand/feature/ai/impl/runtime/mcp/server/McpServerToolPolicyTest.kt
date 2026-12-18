@@ -131,7 +131,11 @@ class McpServerToolPolicyTest {
         assertTrue(names.any { McpServerToolPolicy.tierOf(it) == McpExposureTier.SYSTEM_MODIFY })
         assertTrue(names.any { McpServerToolPolicy.tierOf(it) == McpExposureTier.WEB })
         McpServerToolPolicy.excludedToolNames.forEach { excluded -> assertFalse(excluded in names) }
-        listOf("memory_get", "memory_write", "skills_list", "skills_read", "manage_automation", "subagent_run", "subagent_profile").forEach {
+        listOf(
+            "memory_get", "memory_write", "skills_list", "skills_read", "manage_automation",
+            "subagent", "generate_image", "scheduled_tasks", "scheduled_task_update_memo", "scheduled_task_report",
+            "subagent_run", "subagent_profile",
+        ).forEach {
             assertFalse(it in names, "不应发布未归类或排除的工具：$it")
         }
         assertNull(McpServerToolPolicy.tierOf("mcp_weather"))

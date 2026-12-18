@@ -36,10 +36,10 @@ class AiToolCatalogLayoutTest {
     fun `枚举全部分区与工具`() {
         val groups = layout.groups(AiToolCatalogSettings())
         // 工具总数与工具目录组装器发布的条目保持一致。
-        // 含定时任务管理分组的 3 个工具
-        assertEquals(84, layout.totalToolCount)
-        assertEquals(84, groups.sumOf { group -> group.tools.size })
-        assertEquals(84, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
+        // 含单一 subagent 委派、生图和定时任务管理分组。
+        assertEquals(83, layout.totalToolCount)
+        assertEquals(83, groups.sumOf { group -> group.tools.size })
+        assertEquals(83, groups.flatMap { group -> group.tools }.map { tool -> tool.name }.distinct().size)
         assertEquals(16, groups.size)
         assertEquals(AgentToolCategory.SCREEN, groups.first().category)
         assertEquals(AgentToolCategory.SCHEDULED, groups.last().category)

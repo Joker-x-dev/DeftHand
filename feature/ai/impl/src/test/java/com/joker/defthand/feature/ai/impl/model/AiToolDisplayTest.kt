@@ -31,7 +31,7 @@ class AiToolDisplayTest {
     /** 已发布工具都有中文名、无重复、无遗漏。 */
     @Test
     fun `已发布工具显示名全覆盖且无重复`() {
-        assertEquals(84, publishedTools.size)
+        assertEquals(83, publishedTools.size)
         assertEquals(publishedTools, AiToolDisplay.nameToolIds())
         assertEquals(publishedTools.size, AiToolDisplay.nameToolIds().size)
 

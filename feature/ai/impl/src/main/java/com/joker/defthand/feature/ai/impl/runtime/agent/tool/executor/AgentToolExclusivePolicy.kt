@@ -28,7 +28,6 @@ internal object AgentToolExclusivePolicy {
         // 子智能体派发入口自身不占用屏幕或设备；子智能体内部每次工具调用都再次经过本判定，
         // 派发等待期间释放共享闸门，避免并发子任务的受保护工具等待父入口持有的互斥量。
         "subagent",
-        "subagent_run",
     )
 
     /**
