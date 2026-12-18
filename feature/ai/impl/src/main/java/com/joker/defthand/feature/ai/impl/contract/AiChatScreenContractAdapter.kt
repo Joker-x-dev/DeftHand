@@ -153,4 +153,15 @@ internal class AiChatScreenContractAdapter(
 
     /** 消费生图卡片操作提示。 */
     override fun onConsumeImageGenNotice() = viewModel.consumeImageGenNotice()
+
+    /** 停止单个运行中的子智能体。 */
+    override fun onStopSubagent(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): Boolean = viewModel.onStopSubagent(snapshot)
+
+    /** 读取子智能体完整详情。 */
+    override suspend fun loadSubagentSnapshot(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? =
+        viewModel.loadSubagentSnapshot(snapshot)
 }

@@ -104,6 +104,7 @@ internal class AiViewModel @Inject constructor(
     private val turnStarter: AiChatTurnStarter,
     private val generatedImageRepository: GeneratedImageRepository,
     @param:ApplicationContext private val appContext: Context,
+    private val subagentSessionStore: com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore,
 ) : BaseViewModel() {
 
     /** 生图卡片操作的一次性提示。 */
@@ -113,7 +114,13 @@ internal class AiViewModel @Inject constructor(
     val imageGenNotice: StateFlow<String?> = _imageGenNotice.asStateFlow()
 
     /** 会话与消息状态。 */
-    private val session = AiChatSessionCoordinator(viewModelScope, chatController, transcriptRecorder, imageRepository)
+    private val session = AiChatSessionCoordinator(
+        viewModelScope,
+        chatController,
+        transcriptRecorder,
+        imageRepository,
+        subagentSessionStore,
+    )
 
     /** 轮次提交与消息动作。 */
     private val turns = AiChatTurnCoordinator(viewModelScope, session, chatController, transcriptRecorder, turnStarter)
@@ -408,6 +415,36 @@ internal class AiViewModel @Inject constructor(
 
     /** 取消当前运行。 */
     fun onCancel() = runControl.cancel()
+
+    /**
+     * 停止单个运行中的子智能体，不影响父运行及同轮其他子智能体。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 命中活跃实例并触发停止时为 true
+     */
+    fun onStopSubagent(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): Boolean = subagentSessionStore.cancelSubagentByUser(
+        parentRunId = snapshot.parentRunId,
+        toolCallId = snapshot.parentToolCallId,
+        subagentId = snapshot.subagentId,
+    )
+
+    /**
+     * 从会话存储读取子智能体未折叠的完整步骤与汇报。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 完整快照，记录不可用时为 null
+     */
+    suspend fun loadSubagentSnapshot(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? {
+        if (snapshot.sessionScopeKey.isBlank() || snapshot.subagentId.isBlank()) return null
+        return subagentSessionStore.loadFullSnapshot(
+            sessionScopeKey = snapshot.sessionScopeKey,
+            subagentId = snapshot.subagentId,
+        )
+    }
 
     /** 暂停当前运行。 */
     fun onPause() = runControl.pause()

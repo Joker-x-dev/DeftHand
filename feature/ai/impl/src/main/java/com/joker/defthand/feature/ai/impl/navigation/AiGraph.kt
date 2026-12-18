@@ -20,7 +20,7 @@ import com.joker.defthand.feature.ai.impl.view.BrowserRoute
 import com.joker.defthand.feature.ai.impl.view.McpServerCallsRoute
 import com.joker.defthand.feature.ai.impl.view.McpServerHostRoute
 import com.joker.defthand.feature.ai.impl.view.McpServersRoute
-import com.joker.defthand.feature.ai.impl.view.SubagentProfilesRoute
+import com.joker.defthand.feature.ai.impl.view.SubagentSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
 import com.joker.defthand.feature.ai.impl.view.ModelRoute
 import com.joker.defthand.feature.ai.impl.view.ProviderEditorRoute
@@ -76,7 +76,7 @@ fun EntryProviderScope<NavKey>.aiGraph() {
         AiSkillsRoute()
     }
     entry<AiRoutes.Subagents> {
-        SubagentProfilesRoute()
+        SubagentSettingsRoute()
     }
     entry<AiRoutes.SpeechInput> {
         AiSpeechInputSettingsRoute()

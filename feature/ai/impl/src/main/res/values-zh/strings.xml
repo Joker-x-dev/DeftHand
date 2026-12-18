@@ -96,7 +96,7 @@
     <string name="ai_tools_group_memory">记忆</string>
     <string name="ai_tools_group_automation">录制与规则</string>
     <string name="ai_tools_group_skill">技能</string>
-    <string name="ai_tools_group_subagent">子代理</string>
+    <string name="ai_tools_group_subagent">子智能体</string>
     <string name="ai_tools_group_notification">通知</string>
     <string name="ai_tools_group_title">%1$s · %2$d/%3$d</string>
     <string name="ai_tools_enable_all">全部启用</string>

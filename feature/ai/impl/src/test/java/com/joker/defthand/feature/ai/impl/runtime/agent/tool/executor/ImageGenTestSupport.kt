@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageBatchIn
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRepository
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
+import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,4 +100,9 @@ internal class FakeAiProviderConfigRepository(
     override suspend fun selectConfig(configId: String): Result<Unit> = Result.success(Unit)
     override suspend fun restoreDefault(): Result<Unit> = Result.success(Unit)
     override suspend fun reload(): Result<List<AiProviderConfig>> = Result.success(_configs.value)
+    override suspend fun saveModel(configId: String, model: ProviderModel, select: Boolean): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteModel(configId: String, modelKey: String): Result<Unit> = Result.success(Unit)
+    override suspend fun importModels(configId: String, models: List<ProviderModel>, selectFirst: Boolean): Result<Int> = Result.success(models.size)
+    override suspend fun selectModel(configId: String, modelKey: String): Result<Unit> = Result.success(Unit)
+    override suspend fun setModelEnabled(configId: String, modelKey: String, enabled: Boolean): Result<Unit> = Result.success(Unit)
 }

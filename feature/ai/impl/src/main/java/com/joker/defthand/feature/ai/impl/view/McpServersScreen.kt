@@ -17,10 +17,6 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTablet
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTabletDark
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon

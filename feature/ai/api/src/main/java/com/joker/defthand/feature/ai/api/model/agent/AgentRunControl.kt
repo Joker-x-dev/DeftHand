@@ -108,4 +108,15 @@ interface AgentRunControl {
      * @author Joker.X
      */
     fun resolveApproval(requestId: String, decision: AgentApprovalDecision): Boolean
+
+    /**
+     * 注册取消监听。
+     *
+     * 取消发生时同步调用监听器，用于把父运行取消传播到正在执行的子任务与外部资源；
+     * 默认实现不观察取消，需要传播的运行时实现应覆盖。
+     *
+     * @param listener 取消监听器
+     * @return 注销句柄，关闭后不再收到通知
+     */
+    fun addCancelListener(listener: () -> Unit): AutoCloseable = AutoCloseable {}
 }

@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.api.database.dao.AiMessageDao
 import com.joker.defthand.feature.ai.api.database.dao.AiSettingsDao
 import com.joker.defthand.feature.ai.api.database.dao.AiStepDao
 import com.joker.defthand.feature.ai.api.database.dao.ScheduledTaskDao
+import com.joker.defthand.feature.ai.api.database.dao.SubagentSessionDao
 import com.joker.defthand.feature.demo.api.database.dao.DemoDao
 import com.joker.defthand.feature.rule.api.database.dao.RuleA11yEventLogDao
 import com.joker.defthand.feature.rule.api.database.dao.RuleActionLogDao
@@ -29,6 +30,7 @@ import com.joker.defthand.feature.ai.api.database.entity.AiSettingsEntity
 import com.joker.defthand.feature.ai.api.database.entity.AiStepEntity
 import com.joker.defthand.feature.ai.api.database.entity.ScheduledTaskEntity
 import com.joker.defthand.feature.ai.api.database.entity.ScheduledTaskRunEntity
+import com.joker.defthand.feature.ai.api.database.entity.SubagentSessionEntity
 import com.joker.defthand.feature.demo.api.database.entity.DemoEntity
 import com.joker.defthand.feature.rule.api.database.entity.RuleA11yEventLogEntity
 import com.joker.defthand.feature.rule.api.database.entity.RuleActionLogEntity
@@ -66,6 +68,7 @@ import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
         AiMessageEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        SubagentSessionEntity::class,
     ],
     version = 10,
     exportSchema = false
@@ -214,6 +217,13 @@ abstract class AppDatabase : RoomDatabase() {
      * @author Joker.X
      */
     abstract fun aiMessageDao(): AiMessageDao
+
+    /**
+     * 子智能体会话 DAO
+     *
+     * @return 子智能体会话 DAO
+     */
+    abstract fun subagentSessionDao(): SubagentSessionDao
 
     companion object {
         /** 数据库文件名 */

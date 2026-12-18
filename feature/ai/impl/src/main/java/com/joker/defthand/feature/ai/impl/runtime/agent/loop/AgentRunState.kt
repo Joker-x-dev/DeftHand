@@ -64,6 +64,9 @@ internal class AgentRunState(
     /** 是否启用精简工具模式。 */
     var compactMode: Boolean = false
 
+    /** 截至当前轮开始前已完成的历史消息快照，供继承上下文子智能体读取。 */
+    var forkHistory: List<ConversationMessage> = emptyList()
+
     /** 本轮完整工具 Schema 映射，按工具名索引。 */
     var allToolSchemas: Map<String, JsonObject> = emptyMap()
 

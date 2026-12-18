@@ -180,10 +180,9 @@ internal object AgentToolRequirementDefinitions {
     /** AI 生图工具。 */
     private val IMAGE_GEN_TOOLS = listOf("generate_image")
 
-    /** 子代理派发与档案管理工具。 */
+    /** 子智能体委派工具。 */
     private val SUBAGENT_TOOLS = listOf(
-        "subagent_run",
-        "subagent_profile",
+        "subagent",
     )
 
     /** 定时任务管理工具与自作用域工具，均为无 Root 要求的域内工具。 */
@@ -280,8 +279,7 @@ internal object AgentToolRequirementDefinitions {
             root = RootRequirement.NONE,
             names = SCREEN_TOOLS + GESTURE_TOOLS + TEXT_SYSTEM_TOOLS + LEGACY_TEXT_TOOLS +
                 DEVICE_DIRECT_TOOLS + DEVICE_READ_TOOLS + WEB_TOOLS + BROWSER_TOOLS + FILE_TOOLS +
-                PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS + IMAGE_GEN_TOOLS,
-                PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS + SCHEDULED_TOOLS,
+                PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS + IMAGE_GEN_TOOLS + SCHEDULED_TOOLS,
         )
         register(
             root = RootRequirement.PARTIAL,

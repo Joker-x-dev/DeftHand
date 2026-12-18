@@ -281,6 +281,52 @@ class AgentLoopTest {
     }
 
     @Test
+    fun compactionEmbedsSubagentsDigestFromRequestProvider() = runBlocking {
+        var chatCalls = 0
+        val digest = "<subagents>- build-fix (full, completed, tools=3): 修复构建</subagents>"
+        val client = ScriptedAgentProviderClient { request, onEvent ->
+            if (request.purpose == ProviderRequestPurpose.COMPACTION) {
+                summaryResponse("压缩摘要")
+            } else {
+                onEvent(ProviderEvent.Usage(AgentTokenUsage(contextTokens = 900, inputTokens = 900), 900))
+                chatCalls += 1
+                if (chatCalls == 1) {
+                    assistantToolCalls(ToolCall("call-a", "echo", "{}"))
+                } else {
+                    assistantText("完成")
+                }
+            }
+        }
+        val loop = newAgentLoop(client, loopTool("echo"))
+        var digestReads = 0
+        val request = loopRequest(
+            history = longHistory(),
+            config = loopConfig(contextWindow = 1_000, autoCompactionEnabled = true),
+        ).copy(
+            subagentsDigestProvider = {
+                digestReads += 1
+                digest
+            },
+        )
+        loop.run(request).toList()
+
+        assertTrue(digestReads >= 1, "达到压缩条件后应读取索引")
+        val followUp = client.requests.last { it.purpose != ProviderRequestPurpose.COMPACTION }
+        assertTrue(followUp.allText().contains(digest), "压缩后的下一轮请求应保留可续接索引")
+    }
+
+    @Test
+    fun digestProviderIsNotReadWithoutCompaction() = runBlocking {
+        val loop = newAgentLoop(ScriptedAgentProviderClient { _, _ -> assistantText("完成") })
+        var digestReads = 0
+        val request = loopRequest(config = loopConfig())
+            .copy(subagentsDigestProvider = { digestReads += 1; "<subagents/>" })
+        loop.run(request).toList()
+
+        assertEquals(0, digestReads)
+    }
+
+    @Test
     fun compactionFailureKeepsConversationRunning() = runBlocking {
         var chatCalls = 0
         val client = ScriptedAgentProviderClient { request, onEvent ->

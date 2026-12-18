@@ -14,7 +14,6 @@ import com.joker.defthand.feature.ai.impl.runtime.skill.SkillGitHubDiscovery
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillPackageInstaller
 import com.joker.defthand.feature.ai.impl.runtime.skill.OkHttpSkillGitHubTransport
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillRegistry
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileToolHandler
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunToolHandler
 import dagger.Module
 import dagger.Provides
@@ -208,8 +207,7 @@ internal object AgentToolExecutorModule {
      * @param appController 应用检索与启动能力
      * @param clock 系统时钟应用读写能力
      * @param skills 技能数据来源
-     * @param subagentRun 子代理派发工具执行器
-     * @param subagentProfile 子代理档案管理工具执行器
+     * @param subagentRun 子智能体委派工具执行器
      * @param webSearch 网页搜索执行器
      * @param fetchUrl 网页正文读取执行器
      * @param browserUse 共享浏览器执行器
@@ -316,7 +314,6 @@ internal object AgentToolExecutorModule {
         clock: AgentClockController,
         skills: AgentSkillSource,
         subagentRun: SubagentRunToolHandler,
-        subagentProfile: SubagentProfileToolHandler,
         webSearch: WebSearchToolHandler,
         fetchUrl: FetchUrlToolHandler,
         browserUse: BrowserUseToolHandler,
@@ -438,7 +435,6 @@ internal object AgentToolExecutorModule {
                 // 结果呈现
                 PresentToUserToolHandler(appController, displayHandover),
                 subagentRun,
-                subagentProfile,
                 webSearch,
                 fetchUrl,
                 browserUse,

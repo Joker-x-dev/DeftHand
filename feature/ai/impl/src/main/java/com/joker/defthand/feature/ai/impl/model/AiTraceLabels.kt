@@ -26,7 +26,7 @@ internal data class TraceField(
  */
 internal object AiTraceLabels {
 
-    /** 动作参数值到中文短语：覆盖浏览器、媒体、应用状态与子代理档案。 */
+    /** 动作参数值到中文短语：覆盖浏览器、媒体与应用状态。 */
     val ACTION_VALUES: Map<String, String> = mapOf(
         "navigate" to "打开网页",
         "get_readable" to "提取正文",
@@ -113,9 +113,8 @@ internal object AiTraceLabels {
         "skills_inspect_github" to "查看技能详情",
         "skills_install_from_github" to "安装技能",
         "manage_automation" to "管理录制与规则",
-        // 子代理与通知
-        "subagent_run" to "派发子代理",
-        "subagent_profile" to "管理子代理档案",
+        // 子智能体与通知
+        "subagent" to "子智能体",
         "recent_notifications" to "读取通知",
         "search_notification_history" to "搜索通知历史",
         // 设备直接控制

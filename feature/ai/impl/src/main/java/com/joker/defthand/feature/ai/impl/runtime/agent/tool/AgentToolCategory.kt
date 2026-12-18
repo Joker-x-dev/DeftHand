@@ -52,7 +52,7 @@ internal enum class AgentToolCategory {
     /** 通知历史检索。 */
     NOTIFICATION,
 
-    /** 子代理派发与档案管理。 */
+    /** 子智能体派发与委派边界控制。 */
     SUBAGENT,
 
     /** AI 生图与图像编辑。 */
@@ -78,7 +78,7 @@ internal enum class AgentToolCategory {
             AUTOMATION -> "自动化"
             SKILL -> "技能"
             NOTIFICATION -> "通知"
-            SUBAGENT -> "子代理"
+            SUBAGENT -> "子智能体"
             IMAGE_GEN -> "AI 生图"
             SCHEDULED -> "定时任务"
         }

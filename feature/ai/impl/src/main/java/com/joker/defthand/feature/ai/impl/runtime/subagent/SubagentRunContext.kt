@@ -2,7 +2,11 @@ package com.joker.defthand.feature.ai.impl.runtime.subagent
 
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
+import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
+import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
 import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentSettings
+import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptExtensions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,48 +14,70 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 主运行向子代理传递的继承上下文。
+ * 主运行向子智能体工具传递的运行上下文。
  *
- * 子代理沿用主运行的模型配置、设备能力快照与工具目录开关：能力快照决定哪些工具可用，
- * 目录开关决定哪些工具分组参与发布。子代理只能在此基础上收窄，不能提升权限，
- * 写入与终端能力由档案另行声明。
+ * 上下文在受理主运行时冻结一次：主模型配置、能力快照、目录开关、系统提示扩展与父历史提供者
+ * 都来自同一份运行输入；独立模型解析在派发时按最新启用配置完成，仍收窄到主运行的权限与目录开关。
  *
- * @param config 主运行的模型配置
- * @param capabilities 主运行的设备能力快照
- * @param catalogOptions 主运行的工具目录开关
- * @author Joker.X
+ * @param parentRunId 父运行标识
+ * @param parentControl 父运行控制，用于取消传播
+ * @param sessionScopeKey 会话作用域键，同时作为子智能体续接存储与浏览器隔离的命名空间
+ * @param conversationId 对话标识，可为空
+ * @param sessionId 父 Provider 会话标识
+ * @param config 主运行模型配置
+ * @param capabilities 主运行设备能力快照
+ * @param catalogOptions 主运行工具目录开关
+ * @param extensions 主运行系统提示扩展段落
+ * @param capabilitiesProvider 设备能力刷新入口
+ * @param resolveConfig 按当前设置与是否为继承上下文解析子智能体模型配置
+ * @param forkHistoryProvider 读取父运行当前已完成历史的入口
  */
 internal data class SubagentRunContext(
+    val parentRunId: String,
+    val parentControl: AgentRunControl,
+    val sessionScopeKey: String,
+    val conversationId: String?,
+    val sessionId: String,
     val config: ModelConfig,
     val capabilities: AgentToolCapabilities,
     val catalogOptions: AgentToolCatalogOptions,
+    val extensions: AgentPromptExtensions,
+    val capabilitiesProvider: (() -> AgentToolCapabilities)?,
+    val resolveConfig: (SubagentSettings, Boolean) -> ModelConfig,
+    val forkHistoryProvider: () -> List<ConversationMessage>,
 )
 
 /**
- * 继承上下文持有者。
+ * 运行上下文持有者。
  *
- * 工具执行入口拿不到单次运行的输入，因此主运行在受理时把继承上下文发布到本持有者，
- * 子代理执行器按当前快照构造嵌套运行。只保留最近一次发布值：同一时刻只有一个主运行，
- * 并发子代理共享同一份继承上下文。
- *
- * @author Joker.X
+ * 主运行受理时发布上下文，运行结束或启动失败时清空；子智能体派发按当前快照构造子运行。
  */
 @Singleton
 internal class SubagentRunContextHolder @Inject constructor() {
 
-    /** 继承上下文状态源。 */
+    /** 上下文状态源。 */
     private val _current = MutableStateFlow<SubagentRunContext?>(null)
 
-    /** 对外暴露的继承上下文，未开始运行时为 null。 */
+    /** 对外暴露的当前上下文。 */
     val current: StateFlow<SubagentRunContext?> = _current.asStateFlow()
 
     /**
-     * 发布继承上下文。
+     * 发布运行上下文。
      *
-     * @param context 继承上下文，null 表示清空
-     * @author Joker.X
+     * @param context 运行上下文，null 表示当前没有活动主运行
      */
     fun publish(context: SubagentRunContext?) {
         _current.value = context
+    }
+
+    /**
+     * 判断当前上下文是否仍属于指定父运行。
+     *
+     * @param parentRunId 发起调用的父运行标识
+     * @return 属于该父运行时返回上下文，否则为 null
+     */
+    fun contextFor(parentRunId: String): SubagentRunContext? {
+        val context = _current.value ?: return null
+        return context.takeIf { parentRunId.isBlank() || it.parentRunId == parentRunId }
     }
 }

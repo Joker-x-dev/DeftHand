@@ -39,14 +39,17 @@ import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
 import com.joker.defthand.feature.rule.api.file.SubscriptionFileDataSource
 import com.joker.defthand.feature.rule.api.model.RawSubscription
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
-import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentProfileRepository
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentActivityRegistry
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentConcurrencyGate
+import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSessionRepository
+import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSettingsDataSource
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentConcurrencyPool
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentExecutor
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileCatalog
-import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentProfileToolHandler
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunContextHolder
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentRunToolHandler
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
+import com.joker.defthand.feature.ai.impl.runtime.subagent.newSubagentSettingsState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.joker.defthand.feature.ai.impl.runtime.web.AgentWebRuntime
 import java.io.File
 import java.nio.file.Files
@@ -135,8 +138,7 @@ class AgentToolExecutorAssemblyTest {
         "skills_read",
         "skills_read_resource",
         "skills_list_curated",
-        "subagent_run",
-        "subagent_profile",
+        "subagent",
         "web_search",
         "fetch_url",
         "browser_use",
@@ -200,7 +202,6 @@ class AgentToolExecutorAssemblyTest {
         skills = FakeAgentSkillSource(),
         // 子代理工具只核对装配结果，执行器在此不参与运行。
         subagentRun = subagentRunHandler(registry),
-        subagentProfile = subagentProfileHandler(),
         // 网页工具只核对装配结果，浏览器会话在装配测试中不会被创建。
         webSearch = WebSearchToolHandler(webRuntime, webSettings),
         fetchUrl = FetchUrlToolHandler(webRuntime, webSettings),
@@ -265,28 +266,17 @@ class AgentToolExecutorAssemblyTest {
     private fun subagentRunHandler(
         registry: DefaultAgentToolRequirementRegistry,
     ): SubagentRunToolHandler {
-        val profiles = FakeSubagentProfileRepository()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val executor = SubagentExecutor(
             runStream = AgentRunStream { emptyFlow() },
-            toolCatalog = DefaultAgentToolCatalog(registry, DefaultAgentToolCatalog.defaultSections()),
-            profileCatalog = SubagentProfileCatalog(profiles),
+            sessionStore = SubagentSessionStore(FakeSubagentSessionRepository()),
+            concurrencyPool = SubagentConcurrencyPool(),
             runContextHolder = SubagentRunContextHolder(),
-            activities = SubagentActivityRegistry(),
-            concurrencyGate = SubagentConcurrencyGate(),
+            settingsState = newSubagentSettingsState(scope, FakeSubagentSettingsDataSource()),
+            requirementRegistry = registry,
             baseToolExecutor = Provider { ToolExecutor { ToolResult(content = "{}") } },
         )
         return SubagentRunToolHandler(executor)
-    }
-
-    /**
-     * 构造装配测试用的子代理档案管理工具。
-     *
-     * @return 档案管理工具执行器
-     * @author Joker.X
-     */
-    private fun subagentProfileHandler(): SubagentProfileToolHandler {
-        val profiles = FakeSubagentProfileRepository()
-        return SubagentProfileToolHandler(profiles, SubagentProfileCatalog(profiles))
     }
 
     /**

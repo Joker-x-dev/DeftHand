@@ -158,7 +158,7 @@ object AiNavigator {
     fun toSkills() = navigate(AiRoutes.Skills)
 
     /**
-     * 打开子代理档案页。
+     * 打开子智能体设置页。
      *
      * @author Joker.X
      */

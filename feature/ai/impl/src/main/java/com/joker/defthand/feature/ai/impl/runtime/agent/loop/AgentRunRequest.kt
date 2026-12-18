@@ -44,6 +44,8 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.prompt.AgentPromptExtens
  * @param parallelToolCalls 是否允许同一轮内并行执行互不依赖的工具调用
  * @param onCompleted 运行正常结束时交付最终结果
  * @param taskVerifyEnabled 是否在自动化运行结束前执行完成校验
+ * @param onTranscriptChanged 本次运行产生的转写变化回调，用于中断时保留已完成的部分上下文
+ * @param subagentsDigestProvider 上下文压缩时提供可续接子智能体索引，为空时不附带索引
  * @author Joker.X
  */
 internal data class AgentRunRequest(
@@ -80,6 +82,14 @@ internal data class AgentRunRequest(
 
     /** 运行结束时调用一次的清理回调，用于释放本次运行持有的外部工具客户端。 */
     val onDispose: (() -> Unit)? = null,
+    /** 本次运行转写变化回调；参数为包含本轮用户输入与已完成助手、工具消息的转写副本。 */
+    val onTranscriptChanged: ((List<ConversationMessage>) -> Unit)? = null,
+
+    /** 父历史提供者就绪回调；参数读取截至当前轮开始前已完成的历史消息，供继承上下文子智能体取种子。 */
+    val onForkHistoryProviderReady: (((() -> List<ConversationMessage>)) -> Unit)? = null,
+
+    /** 上下文压缩时提供已持久化的子智能体索引；仅在真正执行压缩时读取，为空时不附带索引。 */
+    val subagentsDigestProvider: (suspend () -> String)? = null,
 ) {
 
     companion object {

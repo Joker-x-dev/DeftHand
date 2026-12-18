@@ -183,4 +183,22 @@ internal interface AiChatScreenContract {
 
     /** 消费生图卡片操作提示。 */
     fun onConsumeImageGenNotice()
+
+    /**
+     * 停止单个运行中的子智能体。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 命中活跃实例并触发停止时为 true
+     */
+    fun onStopSubagent(snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot): Boolean
+
+    /**
+     * 读取子智能体完整详情。
+     *
+     * @param snapshot 时间线中的子智能体快照
+     * @return 完整快照，记录不可用时为 null
+     */
+    suspend fun loadSubagentSnapshot(
+        snapshot: com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot,
+    ): com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot?
 }

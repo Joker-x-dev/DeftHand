@@ -7,6 +7,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.loop.AgentSteeringSource
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import com.joker.defthand.feature.ai.impl.markdown.text
 
@@ -40,6 +41,9 @@ internal class CoordinatedRunControl : AgentRunControl, AgentSteeringSource {
     /** 工具调用标识到审批请求标识的索引。 */
     private val requestIds = ConcurrentHashMap<String, String>()
 
+    /** 取消监听器集合，取消时同步通知并清空。 */
+    private val cancelListeners = CopyOnWriteArrayList<() -> Unit>()
+
     /** 运行是否已取消。 */
     override val isCancelled: Boolean
         get() = cancelled.get()
@@ -56,9 +60,37 @@ internal class CoordinatedRunControl : AgentRunControl, AgentSteeringSource {
     override val hasPendingSteering: Boolean
         get() = supplements.isNotEmpty()
 
-    /** 取消运行。 */
+    /**
+     * 取消运行并通知登记的监听器。
+     *
+     * 重复取消不重复触发监听器，避免子任务与资源回收被多次执行。
+     */
     override fun cancel() {
-        cancelled.set(true)
+        val alreadyCancelled = cancelled.getAndSet(true)
+        if (alreadyCancelled) return
+        val listeners = cancelListeners.toList()
+        cancelListeners.clear()
+        listeners.forEach { listener -> runCatching { listener() } }
+    }
+
+    /**
+     * 注册取消监听。
+     *
+     * 已取消时立即执行监听器；正常注销只移除对应监听器，不影响其他子任务。
+     *
+     * @param listener 取消监听器
+     * @return 注销句柄
+     */
+    override fun addCancelListener(listener: () -> Unit): AutoCloseable {
+        if (cancelled.get()) {
+            runCatching { listener() }
+            return AutoCloseable {}
+        }
+        cancelListeners += listener
+        if (cancelled.get() && cancelListeners.remove(listener)) {
+            runCatching { listener() }
+        }
+        return AutoCloseable { cancelListeners.remove(listener) }
     }
 
     /** 暂停运行。 */

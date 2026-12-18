@@ -25,7 +25,9 @@ internal object AgentToolExclusivePolicy {
         "app_usage_summary", "recent_app_activity", "recent_notifications", "search_notification_history",
         "top_memory_apps", "top_storage_apps", "read_sms_code", "wifi_credentials",
         "list_alarms", "list_active_timers",
-        // 子代理派发入口本身不操作屏幕或设备，子代理内部的每次工具调用同样经过本判定
+        // 子智能体派发入口自身不占用屏幕或设备；子智能体内部每次工具调用都再次经过本判定，
+        // 派发等待期间释放共享闸门，避免并发子任务的受保护工具等待父入口持有的互斥量。
+        "subagent",
         "subagent_run",
     )
 

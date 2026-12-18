@@ -162,9 +162,9 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
 
 
 /**
- * 9 → 10：定时任务与运行记录表。
+ * 9 → 10：定时任务、运行记录与子智能体会话表。
  *
- * 新增任务配置表与运行时间线表，运行记录按任务外键级联删除；历史 AI 会话与设置数据保持不变。
+ * 新增任务配置表、运行时间线表与子智能体会话表；运行记录按任务外键级联删除，子智能体会话不保留旧档案配置；历史 AI 会话与设置数据保持不变。
  */
 val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -224,6 +224,31 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS index_scheduled_task_runs_status " +
                 "ON scheduled_task_runs (status)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `subagent_sessions` (" +
+                "`sessionScopeKey` TEXT NOT NULL, " +
+                "`subagentId` TEXT NOT NULL, " +
+                "`conversationId` TEXT, " +
+                "`parentToolCallId` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, " +
+                "`prompt` TEXT NOT NULL, " +
+                "`readonlyMode` INTEGER NOT NULL, " +
+                "`forkedContext` INTEGER NOT NULL, " +
+                "`modelId` TEXT NOT NULL, " +
+                "`modelDisplayName` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`stopReason` TEXT NOT NULL, " +
+                "`transcriptJson` TEXT NOT NULL, " +
+                "`stepsJson` TEXT NOT NULL, " +
+                "`outputText` TEXT NOT NULL, " +
+                "`errorText` TEXT, " +
+                "`usageJson` TEXT NOT NULL, " +
+                "`totalToolSteps` INTEGER NOT NULL, " +
+                "`hasSensitiveReads` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sessionScopeKey`, `subagentId`))"
         )
     }
 }

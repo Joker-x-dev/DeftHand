@@ -32,6 +32,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import com.joker.defthand.feature.ai.impl.component.message
 import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentToolNames
 
 /**
  * Agent 工具批次执行。
@@ -86,8 +87,11 @@ internal class AgentToolBatchRunner(
         val availableNames = state.availableToolNames()
         val parallel = !state.compactMode &&
             state.request.parallelToolCalls &&
-            state.provider.capabilities.parallelToolCalls &&
             toolCalls.size > 1 &&
+            (
+                state.provider.capabilities.parallelToolCalls ||
+                    toolCalls.all { call -> call.name == SubagentToolNames.SUBAGENT }
+                ) &&
             toolCalls.all { call -> call.name in availableNames } &&
             toolCalls.none { call ->
                 call.name !in state.approvedTools &&
@@ -397,7 +401,16 @@ internal class AgentToolBatchRunner(
         recordTool(state, "调用 " + call.name, call.argumentsJson)
         val startedAtMillis = System.currentTimeMillis()
         val startedNanos = System.nanoTime()
-        val result = executeToolSafely(state, call)
+        val result = withContext(
+            ToolInvocationScope(
+                round = call.round,
+                toolCallId = call.id,
+                toolName = call.name,
+                emit = state.emit,
+            ),
+        ) {
+            executeToolSafely(state, call)
+        }
         val elapsedMs = ((System.nanoTime() - startedNanos) / NANOS_PER_MILLI).coerceAtLeast(0L)
         val screenshotPath = if (state.request.recordScreenshots) {
             screenshots.capture(
@@ -441,13 +454,7 @@ internal class AgentToolBatchRunner(
         state: AgentRunState,
         call: ToolCall,
     ): ToolResult = try {
-        val executor = state.request.toolExecutor
-        if (executor is AgentSuspendingToolExecutor) {
-            // 协程入口让等待共享闸门与工具挂起操作都响应运行取消
-            executor.runTool(call)
-        } else {
-            withContext(Dispatchers.IO) { executor.execute(call) }
-        }
+        state.request.toolExecutor.executeSuspend(call)
     } catch (cancel: CancellationException) {
         throw cancel
     } catch (failure: Exception) {

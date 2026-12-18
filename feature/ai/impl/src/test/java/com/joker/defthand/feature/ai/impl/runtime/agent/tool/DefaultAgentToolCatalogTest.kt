@@ -45,16 +45,16 @@ class DefaultAgentToolCatalogTest {
         val schemas = AgentToolSchemaTestSupport.byName(catalog.schemas(fullCapabilities, ALL_OPTIONS))
         assertEquals(ALL_PUBLISHED_TOOLS, schemas.keys)
         assertEquals(ALL_PUBLISHED_TOOLS.size, schemas.keys.size)
-        assertEquals(83, schemas.size)
+        assertEquals(82, schemas.size)
     }
 
     /** 默认条件与全条件发布的工具数量固定且无重名。 */
     @Test
     fun `发布数量与唯一性固定`() {
-        assertEquals(51, catalog.schemas(fullCapabilities).size)
+        assertEquals(50, catalog.schemas(fullCapabilities).size)
 
         val descriptors = catalog.descriptors(fullCapabilities, ALL_OPTIONS)
-        assertEquals(83, descriptors.size)
+        assertEquals(82, descriptors.size)
         assertEquals(descriptors.size, descriptors.map { it.name }.distinct().size)
     }
 
@@ -368,8 +368,8 @@ class DefaultAgentToolCatalogTest {
         /** 基础技能工具。 */
         val BASE_SKILL_TOOLS = setOf("skills_list", "skills_read", "skills_read_resource")
 
-        /** 子代理工具。 */
-        val SUBAGENT_TOOLS = setOf("subagent_run", "subagent_profile")
+        /** 子智能体工具。 */
+        val SUBAGENT_TOOLS = setOf("subagent")
 
         /** 录制与规则管理工具。 */
         val AUTOMATION_TOOLS = setOf("manage_automation")

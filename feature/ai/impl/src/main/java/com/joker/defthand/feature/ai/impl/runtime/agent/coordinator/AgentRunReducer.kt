@@ -5,6 +5,7 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentEvent.AssistantBlockKi
 import com.joker.defthand.feature.ai.impl.component.message
 import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.api.model.agent.ModelResponse
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
 
 /**
  * Agent 运行事件归约。
@@ -88,6 +89,7 @@ internal fun AgentRunSnapshot.reduce(event: AgentEvent): AgentRunSnapshot {
             retry = null,
             compaction = null,
             error = null,
+            subagents = emptyMap(),
         )
 
         is AgentEvent.RoundStarted -> copy(
@@ -243,6 +245,17 @@ internal fun AgentRunSnapshot.reduce(event: AgentEvent): AgentRunSnapshot {
             ),
             phase = AgentRunPhase.AWAITING_APPROVAL,
         )
+
+        is AgentEvent.SubagentProgress -> {
+            val snapshot = SubagentActivitySnapshot.decode(event.snapshotJson) ?: return this
+            copy(
+                subagents = subagents + (event.toolCallId to snapshot),
+                // 进行中子智能体把最新快照写入工具调用命令，时间线与终态归档共用同一解码入口。
+                runningTools = runningTools.map { tool ->
+                    if (tool.toolCallId == event.toolCallId) tool.copy(command = event.snapshotJson) else tool
+                },
+            )
+        }
 
         is AgentEvent.UsageReceived -> {
             // 本轮用量同时挂到对应助手消息：连续轮次与历史回看都以轮为单位，不会互相覆盖。

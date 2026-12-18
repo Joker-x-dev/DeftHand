@@ -36,8 +36,12 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialsStoreDataS
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialsStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettingsStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettingsStoreDataSourceImpl
-import com.joker.defthand.feature.ai.api.datastore.SubagentProfileStoreDataSource
-import com.joker.defthand.feature.ai.api.datastore.SubagentProfileStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.database.SubagentSessionDataSource
+import com.joker.defthand.feature.ai.api.database.SubagentSessionDataSourceImpl
+import com.joker.defthand.feature.ai.api.datastore.SubagentSettingsStoreDataSource
+import com.joker.defthand.feature.ai.api.datastore.SubagentSettingsStoreDataSourceImpl
+import com.joker.defthand.feature.ai.api.repository.SubagentSessionRepository
+import com.joker.defthand.feature.ai.api.repository.SubagentSessionRepositoryImpl
 import com.joker.defthand.feature.ai.api.datastore.AiTaskVerifyStoreDataSource
 import com.joker.defthand.feature.ai.api.datastore.AiTaskVerifyStoreDataSourceImpl
 import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogStoreDataSource
@@ -240,17 +244,40 @@ internal abstract class AiStoreModule {
     ): AiSkillSettingsStoreDataSource
 
     /**
-     * 绑定子代理档案数据源。
+     * 绑定子智能体设置数据源。
      *
-     * @param impl 子代理档案数据源实现
-     * @return 子代理档案数据源契约
-     * @author Joker.X
+     * @param impl 子智能体设置数据源实现
+     * @return 子智能体设置数据源契约
      */
     @Binds
     @Singleton
-    abstract fun bindSubagentProfileStoreDataSource(
-        impl: SubagentProfileStoreDataSourceImpl,
-    ): SubagentProfileStoreDataSource
+    abstract fun bindSubagentSettingsStoreDataSource(
+        impl: SubagentSettingsStoreDataSourceImpl,
+    ): SubagentSettingsStoreDataSource
+
+    /**
+     * 绑定子智能体会话数据源。
+     *
+     * @param impl 子智能体会话数据源实现
+     * @return 子智能体会话数据源契约
+     */
+    @Binds
+    @Singleton
+    abstract fun bindSubagentSessionDataSource(
+        impl: SubagentSessionDataSourceImpl,
+    ): SubagentSessionDataSource
+
+    /**
+     * 绑定子智能体会话仓库。
+     *
+     * @param impl 子智能体会话仓库实现
+     * @return 子智能体会话仓库契约
+     */
+    @Binds
+    @Singleton
+    abstract fun bindSubagentSessionRepository(
+        impl: SubagentSessionRepositoryImpl,
+    ): SubagentSessionRepository
 
     /**
      * 绑定语音设置数据源。

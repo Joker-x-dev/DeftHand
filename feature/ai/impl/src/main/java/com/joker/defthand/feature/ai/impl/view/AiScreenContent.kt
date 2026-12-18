@@ -182,6 +182,8 @@ internal fun AiScreenContent(
             onSaveGeneratedImages = contract::onSaveGeneratedImages,
             onShareGeneratedImage = contract::onShareGeneratedImage,
             onEditGeneratedImage = contract::onEditGeneratedImage,
+            onStopSubagent = contract::onStopSubagent,
+            loadSubagentSnapshot = contract::loadSubagentSnapshot,
         )
     }
     val listTts = remember(tts.available, tts.activeId, tts.spokenText, contract.ttsController) {

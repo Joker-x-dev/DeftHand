@@ -112,9 +112,8 @@ internal object AiToolDisplay {
         "skills_inspect_github" to "检查 GitHub 技能",
         "skills_install_from_github" to "安装 GitHub 技能",
         "manage_automation" to "管理录制与规则",
-        // 子代理
-        "subagent_run" to "派发子代理",
-        "subagent_profile" to "管理子代理档案",
+        // 子智能体
+        "subagent" to "子智能体",
         // 通知
         "recent_notifications" to "读取通知",
         "search_notification_history" to "通知历史",
@@ -214,9 +213,8 @@ internal object AiToolDisplay {
         "skills_inspect_github" to AiImplRes.drawable.ic_tabler_puzzle,
         "skills_install_from_github" to AiImplRes.drawable.ic_tabler_puzzle,
         "manage_automation" to AiImplRes.drawable.ic_tabler_tool,
-        // 子代理
-        "subagent_run" to AiImplRes.drawable.ic_tabler_ai_agent,
-        "subagent_profile" to AiImplRes.drawable.ic_tabler_users,
+        // 子智能体
+        "subagent" to AiImplRes.drawable.ic_tabler_ai_agent,
         // 通知
         "recent_notifications" to AiImplRes.drawable.ic_tabler_bell,
         "search_notification_history" to CoreRes.drawable.ic_tabler_search,

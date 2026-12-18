@@ -74,6 +74,8 @@ internal data class AiChatListInsets(
  * @param onSaveGeneratedImages 保存生成图片到系统相册回调
  * @param onShareGeneratedImage 分享生成图片回调
  * @param onEditGeneratedImage 把生成图片载入输入栏继续改图回调
+ * @param onStopSubagent 停止单个运行中的子智能体回调
+ * @param loadSubagentSnapshot 读取子智能体完整详情回调
  * @author Joker.X
  */
 @Immutable
@@ -91,6 +93,8 @@ internal data class AiChatListActions(
     val onSaveGeneratedImages: (List<String>) -> Unit = {},
     val onShareGeneratedImage: (String) -> Unit = {},
     val onEditGeneratedImage: (String) -> Unit = {},
+    val onStopSubagent: (com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot) -> Unit = {},
+    val loadSubagentSnapshot: suspend (com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot) -> com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot? = { null },
 )
 
 /**

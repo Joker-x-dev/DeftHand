@@ -181,8 +181,10 @@ internal class AgentLoop(
             val initialMessage = promptBuilder.userMessage(request.prompt, request.images)
             state.session.append(initialMessage)
             state.transcript += initialMessage
+            request.onTranscriptChanged?.invoke(state.transcript.toList())
         }
         state.observeTranscriptSize()
+        request.onForkHistoryProviderReady?.invoke { state.forkHistory }
         emit(
             AgentEvent.RunStarted(
                 initialImages = request.images.size,
@@ -223,6 +225,8 @@ internal class AgentLoop(
                 if (appendSteering(state)) {
                     state.observeTranscriptSize()
                 }
+                // 记录本轮请求发出前的已完成历史，作为继承上下文子智能体的种子。
+                state.forkHistory = state.session.messages()
                 val reasoningLengthBeforeRound = state.reasoning.length
                 val completed = modelRetry.complete(
                     initialRound = state.round,
@@ -290,6 +294,7 @@ internal class AgentLoop(
                 }
                 state.session.appendNormalizedMessage(assistant)
                 state.transcript += AgentConversationCodec.fromProviderMessage(assistant)
+                request.onTranscriptChanged?.invoke(state.transcript.toList())
                 // 原始 tool_calls 非空但解析不出任何调用，视为非法返回；连续三次终止。
                 if (!rawToolCalls.isNullOrEmpty() && toolCalls.isEmpty()) {
                     invalidResponseCount += 1
@@ -326,6 +331,7 @@ internal class AgentLoop(
                         state.session.append(toolMessage)
                         state.transcript += toolMessage
                     }
+                    request.onTranscriptChanged?.invoke(state.transcript.toList())
                     toolRunner.appendToolImages(state, outcomes)
                     appendIneffectiveFeedback(state, outcomes)
                     // 连续观察同一界面视为无进展；三次后终止，避免模型重复观察/空转。
@@ -803,15 +809,27 @@ internal class AgentLoop(
      * @throws CancellationException 运行已取消时
      * @author Joker.X
      */
-    private fun compact(state: AgentRunState, force: Boolean = false) {
+    private suspend fun compact(state: AgentRunState, force: Boolean = false) {
         // 压缩事件即时下发：开始事件必须立刻可见，否则界面在摘要请求期间没有任何进行态。
         try {
+            // 仅在确认触发压缩后读取子智能体索引，避免每轮阈值判断都查询会话存储。
+            val subagentsDigest = if (force || state.session.needsCompaction(state.request.config)) {
+                runCatching { state.request.subagentsDigestProvider?.invoke().orEmpty() }
+                    .getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        ""
+                    }
+                    .trim()
+            } else {
+                ""
+            }
             state.session.compact(
                 config = state.request.config,
                 sessionId = state.sessionId,
                 runControl = state.control,
                 force = force,
                 onEvent = state.emit,
+                subagentsDigest = subagentsDigest,
             )
         } catch (cancel: CancellationException) {
             throw cancel

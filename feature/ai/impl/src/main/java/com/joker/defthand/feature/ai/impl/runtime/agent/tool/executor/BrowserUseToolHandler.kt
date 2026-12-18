@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
 import com.joker.defthand.feature.ai.api.repository.AiWebToolSettingsRepository
+import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserSessionRegistry
 import com.joker.defthand.feature.ai.impl.runtime.browser.AgentBrowserSession
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserActionRequest
 import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserPageLauncher
@@ -13,6 +14,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentResourceScope
+import com.joker.defthand.feature.ai.impl.runtime.subagent.currentSubagentToolScope
 
 /**
  * browser_use 工具参数。
@@ -63,12 +66,16 @@ internal data class BrowserUseArguments(
  *
  * @param sessionProvider 共享浏览器会话来源，会话在每次调用时按会话键获取
  * @param sessionKeyProvider 当前运行使用的浏览器会话键，拉起页面时一并携带
+ * @param subagentSessionProvider 子智能体专属浏览器会话来源，按作用域绑定的会话键创建隔离页面
  * @param settingsRepository 网页工具设置仓库
  * @author Joker.X
  */
 internal class BrowserUseToolHandler(
     private val sessionProvider: () -> AgentBrowserSession,
     private val sessionKeyProvider: () -> String,
+    private val subagentSessionProvider: (SubagentResourceScope) -> AgentBrowserSession = { scope ->
+        sessionProvider()
+    },
     private val settingsRepository: AiWebToolSettingsRepository,
 ) : AgentToolHandler<BrowserUseArguments>(
     name = NAME,
@@ -84,7 +91,15 @@ internal class BrowserUseToolHandler(
      */
     override suspend fun invoke(arguments: BrowserUseArguments): AgentToolOutcome {
         val settings = settingsRepository.getSettings()
-        val session: AgentBrowserSession = sessionProvider()
+        // 子智能体运行使用专属会话键与会话实例，避免与父会话及其他子智能体共享页面状态。
+        val subagentScope = currentSubagentToolScope()
+        val session: AgentBrowserSession = if (subagentScope != null) {
+            subagentScope.markBrowserUsed()
+            subagentSessionProvider(subagentScope)
+        } else {
+            sessionProvider()
+        }
+        val effectiveSessionKey = subagentScope?.let { scope -> scope.browserRunId } ?: sessionKeyProvider()
         // 模型只给关键词时按搜索处理，仍走同一个浏览器会话。
         val action = arguments.action.trim().ifEmpty {
             if (!arguments.query.isNullOrBlank()) "search" else ""
@@ -119,10 +134,10 @@ internal class BrowserUseToolHandler(
         }
         val succeeded = (result.payload["ok"] as? JsonPrimitive)?.content?.toBoolean() ?: false
         // 自动拉起默认关闭：只有用户在网页工具设置中显式开启才会抢占界面。
-        if (succeeded && request.action.trim().equals("navigate", ignoreCase = true) &&
+        if (subagentScope == null && succeeded && request.action.trim().equals("navigate", ignoreCase = true) &&
             settings.openBrowserPageOnUse
         ) {
-            BrowserPageLauncher.requestOpen(sessionKeyProvider())
+            BrowserPageLauncher.requestOpen(effectiveSessionKey)
         }
         return AgentToolOutcome(
             payload = result.payload,

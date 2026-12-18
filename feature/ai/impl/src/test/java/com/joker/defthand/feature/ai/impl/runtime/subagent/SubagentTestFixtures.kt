@@ -1,59 +1,101 @@
 package com.joker.defthand.feature.ai.impl.runtime.subagent
 
-import com.joker.defthand.feature.ai.api.model.subagent.SubagentProfile
-import com.joker.defthand.feature.ai.api.repository.SubagentProfileRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import com.joker.defthand.core.state.di.ApplicationScope
+import com.joker.defthand.feature.ai.api.database.entity.SubagentSessionEntity
+import com.joker.defthand.feature.ai.api.model.subagent.SubagentSettings
+import com.joker.defthand.feature.ai.api.repository.SubagentSessionRepository
+import com.joker.defthand.feature.ai.api.repository.SubagentSettingsRepository
+import com.joker.defthand.feature.ai.impl.state.SubagentSettingsState
+import kotlinx.coroutines.CoroutineScope
 
 /**
- * 子代理测试用的档案仓库。
- *
- * 以内存状态模拟持久化仓库，内置档案由测试显式传入，覆盖默认档案、增删改与启停，
- * 使执行器与工具处理器测试不依赖键值存储。
- *
- * @param initial 初始档案列表
- * @author Joker.X
+ * 测试用子智能体设置数据源，读写均落在内存字段。
  */
-internal class FakeSubagentProfileRepository(
-    initial: List<SubagentProfile> = SubagentBuiltinProfiles.ALL,
-) : SubagentProfileRepository {
+internal class FakeSubagentSettingsDataSource(
+    initial: SubagentSettings? = null,
+) : com.joker.defthand.feature.ai.api.datastore.SubagentSettingsStoreDataSource {
 
-    /** 当前档案列表。 */
-    private val state = MutableStateFlow(initial)
+    /** 当前保存的设置。 */
+    var stored: SubagentSettings? = initial
 
-    /** 对外暴露的档案列表。 */
-    override val profiles: StateFlow<List<SubagentProfile>> = state
+    /** 是否模拟读取失败。 */
+    var failReads: Boolean = false
 
-    override suspend fun addProfile(profile: SubagentProfile): Result<SubagentProfile> {
-        state.value = state.value + profile.copy(builtin = false)
-        return Result.success(profile)
+    override suspend fun readSettings(): SubagentSettings? {
+        if (failReads) error("读取设置失败")
+        return stored
     }
 
-    override suspend fun updateProfile(profile: SubagentProfile): Result<Unit> {
-        if (state.value.none { item -> item.name == profile.name }) {
-            return Result.failure(NoSuchElementException("档案不存在"))
-        }
-        state.value = state.value.map { item -> if (item.name == profile.name) profile else item }
+    override suspend fun writeSettings(settings: SubagentSettings): Result<Unit> {
+        stored = settings.normalized()
         return Result.success(Unit)
     }
-
-    override suspend fun deleteProfile(name: String): Result<Unit> {
-        if (name in SubagentBuiltinProfiles.NAMES) {
-            return Result.failure(IllegalArgumentException("内置档案不可删除"))
-        }
-        state.value = state.value.filterNot { item -> item.name == name }
-        return Result.success(Unit)
-    }
-
-    override suspend fun setProfileEnabled(name: String, enabled: Boolean): Result<Unit> {
-        if (state.value.none { item -> item.name == name }) {
-            return Result.failure(NoSuchElementException("档案不存在"))
-        }
-        state.value = state.value.map { item ->
-            if (item.name == name) item.copy(enabled = enabled) else item
-        }
-        return Result.success(Unit)
-    }
-
-    override suspend fun reload(): Result<List<SubagentProfile>> = Result.success(state.value)
 }
+
+/**
+ * 测试用子智能体会话仓库，使用有序映射模拟联合主键存储。
+ */
+internal class FakeSubagentSessionRepository : SubagentSessionRepository {
+
+    /** 会话存储，键为作用域与实例标识。 */
+    val rows = LinkedHashMap<String, SubagentSessionEntity>()
+
+    /** 是否模拟所有操作失败。 */
+    var failAll: Boolean = false
+
+    /** 持久化调用次数。 */
+    var upsertCount: Int = 0
+
+    private fun key(scope: String, id: String): String = scope + "::" + id
+
+    override suspend fun findSession(sessionScopeKey: String, subagentId: String): SubagentSessionEntity? {
+        if (failAll) error("读取会话失败")
+        return rows[key(sessionScopeKey, subagentId)]
+    }
+
+    override suspend fun listSubagentIds(sessionScopeKey: String): List<String> {
+        if (failAll) error("读取会话失败")
+        return rows.values
+            .filter { row -> row.sessionScopeKey == sessionScopeKey }
+            .sortedBy { row -> row.createdAt }
+            .map { row -> row.subagentId }
+    }
+
+    override suspend fun listDigests(sessionScopeKey: String, limit: Int): List<SubagentSessionEntity> {
+        if (failAll) error("读取会话失败")
+        return rows.values
+            .filter { row -> row.sessionScopeKey == sessionScopeKey }
+            .sortedByDescending { row -> row.updatedAt }
+            .take(limit)
+    }
+
+    override suspend fun upsert(entity: SubagentSessionEntity) {
+        if (failAll) error("写入会话失败")
+        upsertCount += 1
+        rows[key(entity.sessionScopeKey, entity.subagentId)] = entity
+    }
+
+    override suspend fun delete(sessionScopeKey: String, subagentId: String) {
+        if (failAll) error("删除会话失败")
+        rows.remove(key(sessionScopeKey, subagentId))
+    }
+
+    override suspend fun deleteByScope(sessionScopeKey: String) {
+        if (failAll) error("删除会话失败")
+        rows.keys.filter { key -> key.startsWith(sessionScopeKey + "::") }.forEach { key -> rows.remove(key) }
+    }
+}
+
+/**
+ * 构造已关闭持久化读取的水合状态，便于同步判断。
+ *
+ * @param scope 应用级作用域
+ * @param dataSource 设置数据源
+ */
+internal fun newSubagentSettingsState(
+    scope: CoroutineScope,
+    dataSource: FakeSubagentSettingsDataSource = FakeSubagentSettingsDataSource(),
+): SubagentSettingsState = SubagentSettingsState(
+    repository = SubagentSettingsRepository(dataSource),
+    applicationScope = scope,
+)

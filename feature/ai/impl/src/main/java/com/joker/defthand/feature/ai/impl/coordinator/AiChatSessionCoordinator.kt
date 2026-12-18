@@ -7,6 +7,7 @@ import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiChatSnapshotMapper
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
 import com.joker.defthand.feature.ai.impl.runtime.chat.AiChatTranscriptRecorder
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param chatController 对话运行接入层
  * @param transcriptRecorder 对话消息落库器
  * @param imageRepository 会话截图仓库
+ * @param subagentSessionStore 子智能体会话仓库，会话删除时同步清理所属子智能体
  * @author Joker.X
  */
 internal class AiChatSessionCoordinator(
@@ -36,6 +38,7 @@ internal class AiChatSessionCoordinator(
     private val chatController: AiAgentChatController,
     private val transcriptRecorder: AiChatTranscriptRecorder,
     private val imageRepository: AiImageRepository,
+    private val subagentSessionStore: SubagentSessionStore,
 ) {
 
     /** 已完成轮次的消息，连续运行之间保留。 */
@@ -316,7 +319,10 @@ internal class AiChatSessionCoordinator(
      */
     fun deleteConversation(id: String) {
         AiConversationState.deleteConversation(id)
-        // 会话删除时同步清理该会话的步骤截图，避免私有目录残留。
-        scope.launch { imageRepository.deleteConversation(id) }
+        // 会话删除时同步清理该会话的步骤截图与子智能体会话，避免私有目录与数据库残留。
+        scope.launch {
+            imageRepository.deleteConversation(id)
+            subagentSessionStore.clearConversation(id)
+        }
     }
 }
