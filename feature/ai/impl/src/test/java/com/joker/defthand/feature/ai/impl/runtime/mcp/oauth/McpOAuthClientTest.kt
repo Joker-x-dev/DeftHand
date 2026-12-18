@@ -356,7 +356,7 @@ class McpOAuthClientTest {
         }
     }
 
-    /** 取消信号立即拒绝后续步骤并执行已注册清理动作。 */
+    /** 取消信号后立即拒绝新步骤并执行已注册清理动作。 */
     @Test
     fun `取消信号执行清理并拒绝后续步骤`() {
         val cancellation = McpOAuthCancellation()

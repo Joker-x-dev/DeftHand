@@ -173,7 +173,7 @@ class McpServerManagerTest {
         }
     }
 
-    /** OAuth 授权完成后以新令牌发现工具并保存凭据，后续刷新保留 TTL。 */
+    /** OAuth 授权完成后以新令牌发现工具并保存凭据，保留 TTL。 */
     @Test
     fun `OAuth授权完成后发现工具并保存凭据`() = runBlocking {
         val repository = TestMcpRepository(listOf(server(authorizationType = McpAuthorizationType.BEARER)))

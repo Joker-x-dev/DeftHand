@@ -124,11 +124,7 @@
     <string name="ai_mcp_notice_oauth_options_saved">OAuth options saved</string>
     <string name="ai_mcp_notice_profile_saved">Server settings saved</string>
     <string name="ai_mcp_profile_save">Save changes</string>
-    <string name="ai_mcp_oauth_advanced_saved">Saved</string>
     <string name="ai_mcp_tool_count_total">%1$d tools</string>
     <string name="ai_mcp_last_refreshed">Last refreshed: %1$s</string>
     <string name="ai_mcp_never_refreshed">Never refreshed</string>
-    <string name="ai_mcp_tool_input_schema">Input schema</string>
-    <string name="ai_mcp_tool_show_schema">Show input schema</string>
-    <string name="ai_mcp_tool_hide_schema">Hide input schema</string>
 </resources>

@@ -12,7 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 /**
  * OAuth 浏览器授权的本地回环回调接收器。
  *
- * 只监听 127.0.0.1 的临时端口，接收预注册路径 /auth/callback 的 GET 请求；校验 Host 与请求行，
+ * 只监听 127.0.0.1 的系统分配端口，接收预注册路径 /auth/callback 的 GET 请求；校验 Host 与请求行，
  * 校验 state 精确一致、RFC 9207 iss 参数要求以及授权码长度，向浏览器返回简单结果页。
  * 取消时立即关闭监听与当前连接，等待超时为 10 分钟。
  *

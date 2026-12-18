@@ -124,11 +124,7 @@
     <string name="ai_mcp_notice_oauth_options_saved">OAuth 选项已保存</string>
     <string name="ai_mcp_notice_profile_saved">服务器设置已保存</string>
     <string name="ai_mcp_profile_save">保存修改</string>
-    <string name="ai_mcp_oauth_advanced_saved">已保存</string>
     <string name="ai_mcp_tool_count_total">%1$d 个工具</string>
     <string name="ai_mcp_last_refreshed">上次刷新：%1$s</string>
     <string name="ai_mcp_never_refreshed">尚未刷新</string>
-    <string name="ai_mcp_tool_input_schema">输入参数</string>
-    <string name="ai_mcp_tool_show_schema">查看参数</string>
-    <string name="ai_mcp_tool_hide_schema">收起参数</string>
 </resources>
