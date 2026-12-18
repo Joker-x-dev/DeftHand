@@ -26,6 +26,7 @@ internal fun providerProfiles(customName: String): List<ProviderProfile> = build
                 authMode = provider.authMode,
                 openAiEndpointMode = provider.openAiEndpointMode,
                 systemPrompt = provider.defaultSystemPrompt,
+                protocol = provider.toProviderConfig().effectiveProtocol,
             ),
         )
     }

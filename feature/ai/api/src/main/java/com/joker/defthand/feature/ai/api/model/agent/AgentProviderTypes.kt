@@ -53,6 +53,36 @@ object OpenAiEndpointMode {
 }
 
 /**
+ * Gemini 协议族的端点形态。
+ *
+ * 同一 Gemini 协议类型由端点形态区分 AI Studio Interactions、GenerateContent 与 Vertex AI；
+ * 未识别的持久化取值回落为 AI Studio Interactions。
+ */
+object GeminiEndpointMode {
+
+    /** AI Studio Interactions 端点。 */
+    const val AI_STUDIO = "ai_studio"
+
+    /** AI Studio GenerateContent 端点。 */
+    const val GENERATE_CONTENT = "generate_content"
+
+    /** Vertex AI GenerateContent 端点。 */
+    const val VERTEX_AI = "vertex_ai"
+
+    /**
+     * 规范化端点形态。
+     *
+     * @param value 持久化取值
+     * @return 已注册的端点形态，未知取值回落为 AI Studio Interactions
+     */
+    fun normalize(value: String?): String = when (value?.trim()?.lowercase()) {
+        VERTEX_AI -> VERTEX_AI
+        GENERATE_CONTENT -> GENERATE_CONTENT
+        else -> AI_STUDIO
+    }
+}
+
+/**
  * 服务商认证方式。
  *
  * @author Joker.X
@@ -125,6 +155,18 @@ object ProviderSourceTypes {
 
     /** OpenRouter。 */
     const val OPENROUTER = "openrouter"
+
+    /** 火山方舟。 */
+    const val VOLCENGINE = "volcengine"
+
+    /** 智谱 AI。 */
+    const val ZHIPU = "zhipu"
+
+    /** 腾讯混元。 */
+    const val HUNYUAN = "hunyuan"
+
+    /** Mistral AI。 */
+    const val MISTRAL = "mistral"
 }
 
 /**

@@ -15,6 +15,8 @@ import org.junit.Test
  *
  * @author Joker.X
  */
+private fun testAuthorizer() = SubscriptionRequestAuthorizer(com.joker.defthand.feature.ai.impl.runtime.agent.auth.SubscriptionCredentialSessions(com.joker.defthand.feature.ai.impl.runtime.agent.auth.SubscriptionOAuthClient(OkHttpClient())))
+
 class LocalAgentProviderRegistrationTest {
 
     /** 端侧协议类型已注册且解析到端侧客户端。 */
@@ -38,14 +40,15 @@ class LocalAgentProviderRegistrationTest {
     /** 构造与宿主一致的 Provider 注册表。 */
     private fun registry() = AgentProviderModule.provideAgentProviderRegistry(
         openAiCompatibleFactory = OpenAiCompatibleProviderFactory(
-            OpenAiChatCompletionsProvider(AgentHttpClient(OkHttpClient())),
-            OpenAiResponsesProvider(AgentHttpClient(OkHttpClient())),
+            OpenAiChatCompletionsProvider(AgentHttpClient(OkHttpClient()), testAuthorizer()),
+            OpenAiResponsesProvider(AgentHttpClient(OkHttpClient()), testAuthorizer()),
         ),
         anthropicFactory = AnthropicProviderFactory(
             AnthropicMessagesProvider(AgentHttpClient(OkHttpClient())),
         ),
         geminiFactory = GeminiProviderFactory(
             GeminiInteractionsProvider(AgentHttpClient(OkHttpClient())),
+            GeminiGenerateContentProvider(AgentHttpClient(OkHttpClient())),
         ),
         localAgentProviderFactory = LocalAgentProviderFactory(
             LocalAgentProviderClient(FakeLocalAgentEngine()),

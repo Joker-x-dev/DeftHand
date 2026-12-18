@@ -6,8 +6,7 @@ import kotlinx.serialization.Serializable
  * Agent 推理链路的共享数据契约。
  *
  * 集中定义模型配置、对话消息、工具调用、工具结果与模型响应的稳定结构，供 Provider 协议、
- * Agent 主循环、上下文压缩与持久化层共同引用。字段与 Eta `AgentModelClient` 的公开数据结构
- * 保持一致，便于直接同步 Eta 的实现更新。
+ * Agent 主循环、上下文压缩与持久化层共同引用，字段语义保持稳定，供各协议实现与上层循环共享。
  *
  * 本项目所有 JSON 处理统一使用 kotlinx.serialization，禁止引入 org.json 等其他 JSON 库。
  *
@@ -16,6 +15,7 @@ import kotlinx.serialization.Serializable
  * 用于驱动思考开关、思考深度与服务商能力约束。
  *
  * @param providerId 服务商标识，内置服务商使用固定 ID
+ * @param configId 所属供应商连接标识，用于绑定订阅凭据会话
  * @param providerName 服务商显示名称
  * @param providerType 服务商协议类型，取值见 [ProviderTypes]
  * @param providerSourceType 服务商来源类型，取值见 [ProviderSourceTypes]，空字符串表示待解析
@@ -27,6 +27,9 @@ import kotlinx.serialization.Serializable
  * @param systemPrompt 系统提示
  * @param anthropicVersion Anthropic 协议版本
  * @param openAiEndpointMode OpenAI 兼容协议的端点形态，取值见 [OpenAiEndpointMode]
+ * @param geminiEndpointMode Gemini 协议族的端点形态，取值见 [GeminiEndpointMode]
+ * @param vertexProject Vertex AI 的 Google Cloud 项目标识
+ * @param vertexLocation Vertex AI 的地域，空字符串表示 global
  * @param hostedWebSearchEnabled 是否启用服务商托管的联网搜索
  * @param supportsSearchSuggestions 是否支持服务端返回搜索建议
  * @param terminalTools 是否发布文件与终端类工具
@@ -48,6 +51,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ModelConfig(
     val providerId: String = "",
+    val configId: String = "",
     val providerName: String = "",
     val providerType: String = ProviderTypes.OPENAI_COMPATIBLE,
     val providerSourceType: String = "",
@@ -61,6 +65,9 @@ data class ModelConfig(
     val systemPrompt: String,
     val anthropicVersion: String = DEFAULT_ANTHROPIC_VERSION,
     val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,
+    val geminiEndpointMode: String = GeminiEndpointMode.AI_STUDIO,
+    val vertexProject: String = "",
+    val vertexLocation: String = "global",
     val hostedWebSearchEnabled: Boolean = false,
     val supportsSearchSuggestions: Boolean = false,
     val terminalTools: Boolean = false,
@@ -87,6 +94,26 @@ data class ModelConfig(
     val effectiveReasoningEffort: ReasoningEffort
         get() = reasoningEffort ?: ReasoningEffort.fromLegacy(thinkingEnabled)
 
+    /** 订阅凭据会话键：按连接配置隔离账号，无配置实例的调用回落到服务商标识。 */
+    val credentialKey: String
+        get() = configId.ifBlank { providerId }
+
+    /**
+     * 实际生效的线协议。
+     *
+     * 存量配置只保存协议族与端点形态，统一由 [ApiProtocol.fromStorage] 解析为六种线协议之一。
+     */
+    val apiProtocol: ApiProtocol
+        get() = ApiProtocol.fromStorage(providerType, openAiEndpointMode, geminiEndpointMode)
+
+    /**
+     * 是否允许把工具结果附带的图片回传给模型。
+     *
+     * 仅在模型支持图片输入且协议实现声明支持工具结果图片时生效。
+     */
+    val toolResultImages: Boolean
+        get() = supportsVision && apiProtocol in TOOL_RESULT_IMAGE_PROTOCOLS
+
     /**
      * 已知的上下文窗口。
      *
@@ -96,6 +123,12 @@ data class ModelConfig(
         get() = contextWindow?.takeIf { it > 0 }
 
     companion object {
+
+        /** 支持工具结果图片的协议集合。 */
+        private val TOOL_RESULT_IMAGE_PROTOCOLS: Set<ApiProtocol> = setOf(
+            ApiProtocol.GEMINI_GENERATE_CONTENT,
+            ApiProtocol.GEMINI_VERTEX_AI,
+        )
 
         /** Anthropic 协议的默认版本。 */
         const val DEFAULT_ANTHROPIC_VERSION = "2023-06-01"
@@ -293,7 +326,7 @@ data class AgentTokenUsage(
 /**
  * Agent 一次运行的模型响应。
  *
- * 与 Eta 一致，失败通过异常上抛而非响应分支表达，成功时只返回文本型响应。
+ * 失败通过异常上抛而非响应分支表达，成功时只返回文本型响应。
  *
  * @author Joker.X
  */

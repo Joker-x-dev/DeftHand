@@ -18,6 +18,7 @@ package com.joker.defthand.feature.ai.api.model.agent
  * @param sortOrder 目录展示顺序
  * @param authMode 认证方式，取值见 [ProviderAuthModes]
  * @param isBuiltIn 是否为内置项
+ * @param accountAuthMode 内置服务商可选的账号登录方式，空字符串表示仅 API Key
  * @author Joker.X
  */
 data class BuiltinProvider(
@@ -31,6 +32,7 @@ data class BuiltinProvider(
     val sortOrder: Int = 0,
     val authMode: String = ProviderAuthModes.API_KEY,
     val isBuiltIn: Boolean = true,
+    val accountAuthMode: String = "",
 ) {
 
     /**
@@ -44,4 +46,50 @@ data class BuiltinProvider(
             AgentEndpointKind.RESPONSES -> OpenAiEndpointMode.RESPONSES
             else -> OpenAiEndpointMode.CHAT_COMPLETIONS
         }
+
+    /**
+     * Gemini 协议族的端点形态。
+     *
+     * 由端点形态推导，非 Gemini Interactions 与 GenerateContent 内置项统一按 Interactions 处理。
+     */
+    val geminiEndpointMode: String
+        get() = when (endpointKind) {
+            AgentEndpointKind.GEMINI_GENERATE_CONTENT -> GeminiEndpointMode.GENERATE_CONTENT
+            AgentEndpointKind.GEMINI_VERTEX_AI -> GeminiEndpointMode.VERTEX_AI
+            else -> GeminiEndpointMode.AI_STUDIO
+        }
+
+    /** 是否为 Gemini 专属协议族的内置服务商。 */
+    val isGeminiFamily: Boolean
+        get() = providerType == ProviderTypes.GEMINI
+
+    /**
+     * 该服务商当前连接允许选择的线协议。
+     *
+     * @param isNew 是否为尚未保存的新增连接
+     * @return 可选协议列表
+     */
+    fun allowedProtocols(isNew: Boolean): List<ApiProtocol> = when {
+        isNew || !isBuiltIn -> ApiProtocol.entries
+        id == BuiltinProviders.GEMINI_ID -> ApiProtocol.GEMINI
+        else -> ApiProtocol.UNIVERSAL
+    }
+
+    /**
+     * 构造预填该服务商连接默认值的配置。
+     *
+     * @return 供应商配置
+     */
+    fun toProviderConfig(): AiProviderConfig = AiProviderConfig(
+        configId = "",
+        providerId = id,
+        providerName = name,
+        providerType = providerType,
+        providerSourceType = providerSourceType,
+        baseUrl = baseUrl,
+        authMode = authMode,
+        openAiEndpointMode = openAiEndpointMode,
+        geminiEndpointMode = geminiEndpointMode,
+        systemPrompt = defaultSystemPrompt,
+    )
 }

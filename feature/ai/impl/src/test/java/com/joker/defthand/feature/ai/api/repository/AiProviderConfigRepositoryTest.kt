@@ -15,7 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import com.joker.defthand.feature.ai.impl.component.providerName
-import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepositoryImpl
+
 
 /**
  * 模型供应商配置仓库测试。
@@ -226,7 +226,7 @@ class AiProviderConfigRepositoryTest {
 
     /** 构造使用无界调度的仓库，构造期完成首次读取。 */
     private fun repository(store: AiProviderConfigStoreDataSource): AiProviderConfigRepositoryImpl =
-        AiProviderConfigRepositoryImpl(store, CoroutineScope(Dispatchers.Unconfined + SupervisorJob()))
+        AiProviderConfigRepositoryImpl(store, ProviderModelCatalog(), CoroutineScope(Dispatchers.Unconfined + SupervisorJob()))
 
     /**
      * 构造测试用配置。

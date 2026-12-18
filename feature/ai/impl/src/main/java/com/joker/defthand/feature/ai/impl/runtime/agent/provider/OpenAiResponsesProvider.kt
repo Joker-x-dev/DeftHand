@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.provider
 
 import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
 import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
+import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.OpenAiEndpointMode
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.api.model.agent.AgentEndpointKind
@@ -32,6 +33,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
 @Singleton
 internal class OpenAiResponsesProvider @Inject constructor(
     private val agentHttpClient: AgentHttpClient,
+    private val authorizer: SubscriptionRequestAuthorizer,
 ) : AgentProviderClient {
 
     /** 协议类型。 */
@@ -71,7 +73,7 @@ internal class OpenAiResponsesProvider @Inject constructor(
             .add("Content-Type", JSON_MEDIA_TYPE_HEADER)
             .add("Accept", "text/event-stream")
             .apply {
-                if (config.apiKey.isNotBlank()) {
+                if (config.apiKey.isNotBlank() && !ProviderAuthModes.isOAuth(config.authMode)) {
                     add("Authorization", "Bearer ${config.apiKey}")
                 }
             }
@@ -81,6 +83,8 @@ internal class OpenAiResponsesProvider @Inject constructor(
                     config.baseUrl,
                     config.customHeaders,
                     request.sessionId,
+                    authMode = config.authMode,
+                    model = config.model,
                 )
             }
             .build()
@@ -99,7 +103,10 @@ internal class OpenAiResponsesProvider @Inject constructor(
         runControl.throwIfCancelled()
         onEvent(ProviderEvent.RequestStarted)
         val client = agentHttpClient.modelClient(request.purpose)
-        return client.newCall(httpRequest).execute().use { response ->
+        return authorizer.execute(
+            providerId = config.credentialKey, authMode = config.authMode, request = httpRequest,
+            controller = runControl, client = client,
+        ) { response ->
             onEvent(ProviderEvent.ResponseHeaders(response.code))
             if (!response.isSuccessful) {
                 throw AgentModelFailure.http(

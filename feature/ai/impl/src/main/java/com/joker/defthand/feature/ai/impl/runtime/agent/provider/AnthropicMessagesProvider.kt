@@ -76,6 +76,8 @@ internal class AnthropicMessagesProvider @Inject constructor(
                     config.baseUrl,
                     config.customHeaders,
                     request.sessionId,
+                    authMode = config.authMode,
+                    model = config.model,
                 )
             }
             .build()

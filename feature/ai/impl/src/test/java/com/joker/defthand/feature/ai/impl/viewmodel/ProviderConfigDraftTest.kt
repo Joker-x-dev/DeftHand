@@ -1,454 +1,342 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
-import com.joker.defthand.feature.ai.api.model.agent.LocalModelPreference
-import com.joker.defthand.feature.ai.api.model.agent.ModelReasoningCapabilities
-import com.joker.defthand.feature.ai.api.model.agent.OpenAiEndpointMode
+import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
+import com.joker.defthand.feature.ai.api.model.agent.BuiltinProviders
+import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
+import com.joker.defthand.feature.ai.api.model.agent.toModelConfig
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
+import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBody
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
-import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
-import com.joker.defthand.feature.ai.api.model.agent.BuiltinProviders
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
-import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigIssue
+import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
 import com.joker.defthand.feature.ai.impl.model.ProviderProfile
 import com.joker.defthand.feature.ai.impl.model.isHttpUrl
-import com.joker.defthand.feature.ai.impl.component.providerName
-import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.base
 
 /**
- * 供应商配置草稿测试。
+ * 供应商连接表单草稿测试。
  *
- * 覆盖草稿与持久化配置的双向转换、必填项与地址格式校验、自定义请求头过滤、思考强度能力约束、
- * 接口格式与来源类型收敛、启用状态保留，以及切换服务商后的字段保留规则；表单不暴露的设置项必须
- * 沿用已保存配置的取值。
- *
- * @author Joker.X
+ * 覆盖六种线协议切换与条件收敛、认证方式与订阅绑定、请求头与请求体校验、Vertex AI 参数，
+ * 以及从已保存配置还原草稿的无损往返。
  */
 class ProviderConfigDraftTest {
 
-    /** 已保存配置转换为草稿后保留表单可编辑字段。 */
+    /** 已保存配置转换为草稿后保留连接级字段。 */
     @Test
-    fun `已保存配置转换为草稿保留可编辑字段`() {
+    fun `已保存配置转换为草稿保留连接字段`() {
         val config = AiProviderConfig(
             configId = "cfg-1",
             providerId = "builtin-deepseek",
             providerName = "DeepSeek 主账号",
-            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerType = ProviderTypes.ANTHROPIC,
             providerSourceType = ProviderSourceTypes.DEEPSEEK,
-            baseUrl = "https://api.deepseek.com",
+            baseUrl = "https://api.deepseek.com/anthropic",
             apiKey = "secret",
-            model = "deepseek-chat",
-            contextWindow = 64000,
-            openAiEndpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
             anthropicVersion = "2024-01-01",
-            thinkingEnabled = true,
-            reasoningEffort = ReasoningEffort.HIGH,
             systemPrompt = "系统提示",
-            hostedWebSearchEnabled = true,
             customHeaders = listOf(ProviderCustomHeader("X-Api-Version", "1")),
+            customBody = listOf(ProviderCustomBody("temperature", JsonPrimitive(0.7))),
             enabled = false,
         )
         val draft = ProviderConfigDraft.fromConfig(config)
         assertEquals("cfg-1", draft.configId)
         assertEquals("DeepSeek 主账号", draft.providerName)
-        assertEquals("https://api.deepseek.com", draft.baseUrl)
+        assertEquals(ApiProtocol.ANTHROPIC_MESSAGES, draft.protocol)
+        assertEquals("https://api.deepseek.com/anthropic", draft.baseUrl)
         assertEquals("secret", draft.apiKey)
-        assertEquals("64000", draft.contextWindow)
         assertEquals("2024-01-01", draft.anthropicVersion)
-        assertEquals(ReasoningEffort.HIGH, draft.reasoningEffort)
-        assertTrue(draft.thinkingEnabled)
-        assertTrue(draft.hostedWebSearchEnabled)
+        assertTrue(draft.customBodyJson.contains("temperature"))
         assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), draft.customHeaders)
         assertEquals("系统提示", draft.systemPrompt)
         assertFalse(draft.enabled)
     }
 
-    /** 通过校验的草稿转换为配置并写入请求头与启用状态。 */
+    /** 校验通过的连接草稿保留未展示的模型与运行字段。 */
     @Test
-    fun `校验通过的草稿转换为配置`() {
-        val draft = configuredDraft()
-        val parsed = draft.toConfig(AiProviderConfig())
-        val success = assertIs<ProviderConfigParseResult.Success>(parsed)
-        val config = success.config
-        assertEquals("builtin-deepseek", config.providerId)
-        assertEquals("DeepSeek", config.providerName)
-        assertEquals("deepseek-chat", config.model)
-        assertEquals("secret", config.apiKey)
-        assertEquals(128000, config.contextWindow)
-        assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), config.customHeaders)
-        assertEquals(ReasoningEffort.MEDIUM, config.reasoningEffort)
-        assertTrue(config.thinkingEnabled)
-        assertTrue(config.enabled)
-    }
-
-    /** 表单不暴露的设置项沿用已保存配置，新建配置保持字段默认值。 */
-    @Test
-    fun `隐藏设置项沿用已保存取值`() {
-        val saved = AiProviderConfig(
-            providerId = "builtin-deepseek",
-            baseUrl = "https://api.deepseek.com",
+    fun `校验通过的草稿沿用已保存模型`() {
+        val base = AiProviderConfig(
+            configId = "cfg-1",
+            providerId = "builtin-openai",
+            providerName = "OpenAI",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.OPENAI,
+            baseUrl = "https://api.openai.com/v1",
             apiKey = "secret",
-            model = "deepseek-chat",
-            providerName = "DeepSeek",
-            maxOutputTokens = 4096,
-            extraBodyJson = "{\"store\":false}",
+            model = "gpt-6.1-sol",
+            openAiEndpointMode = "responses",
             autoCompactionEnabled = false,
-            toolGroups = com.joker.defthand.feature.ai.api.model.agent.AgentToolGroupSwitches(
-                terminalTools = true,
-            ),
+            toolGroups = com.joker.defthand.feature.ai.api.model.agent.AgentToolGroupSwitches(terminalTools = true),
         )
-        val edited = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(providerId = saved.providerId).toConfig(saved),
-        ).config
-        assertEquals(4096, edited.maxOutputTokens)
-        assertEquals("{\"store\":false}", edited.extraBodyJson)
-        assertFalse(edited.autoCompactionEnabled)
-        assertTrue(edited.toolGroups.terminalTools)
-
-        val created = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().toConfig(AiProviderConfig()),
-        ).config
-        assertNull(created.maxOutputTokens)
-        assertEquals("", created.extraBodyJson)
-        assertTrue(created.autoCompactionEnabled)
-        assertTrue(created.toolGroups.browserTools)
+        val draft = ProviderConfigDraft.fromConfig(base).copy(providerName = "我的 OpenAI")
+        val parsed = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(base))
+        val config = parsed.config
+        assertEquals("我的 OpenAI", config.providerName)
+        assertEquals("gpt-6.1-sol", config.model)
+        assertEquals("secret", config.apiKey)
+        assertFalse(config.autoCompactionEnabled)
+        assertTrue(config.toolGroups.terminalTools)
+        assertEquals(ProviderSourceTypes.OPENAI, config.providerSourceType)
     }
 
-    /** 名称、接口地址与模型名为必填项。 */
+    /** 必填项与地址格式按顺序返回首个失败原因。 */
     @Test
     fun `缺少必填项时返回对应失败原因`() {
-        assertEquals(
-            ProviderConfigIssue.NAME_MISSING,
-            failureIssue(configuredDraft().copy(providerName = " ")),
-        )
-        assertEquals(
-            ProviderConfigIssue.BASE_URL_MISSING,
-            failureIssue(configuredDraft().copy(baseUrl = " ")),
-        )
-        assertEquals(
-            ProviderConfigIssue.MODEL_MISSING,
-            failureIssue(configuredDraft().copy(model = "")),
-        )
-        assertEquals(
-            ProviderConfigIssue.API_KEY_MISSING,
-            failureIssue(configuredDraft().copy(apiKey = "")),
-        )
+        val base = AiProviderConfig()
+        assertIs<ProviderConfigParseResult.Failure>(ProviderConfigDraft().toConfig(base)).let {
+            assertEquals(ProviderConfigIssue.NAME_MISSING, it.issue)
+        }
+        val noUrl = ProviderConfigDraft(providerName = "X").toConfig(base)
+        assertEquals(ProviderConfigIssue.BASE_URL_MISSING, assertIs<ProviderConfigParseResult.Failure>(noUrl).issue)
+        val invalid = ProviderConfigDraft(providerName = "X", baseUrl = "ftp://bad").toConfig(base)
+        assertEquals(ProviderConfigIssue.BASE_URL_INVALID, assertIs<ProviderConfigParseResult.Failure>(invalid).issue)
+        val noKey = ProviderConfigDraft(providerName = "X", baseUrl = "https://x.test/v1").toConfig(base)
+        assertEquals(ProviderConfigIssue.API_KEY_MISSING, assertIs<ProviderConfigParseResult.Failure>(noKey).issue)
     }
 
-    /** 接口地址必须是 http(s) 地址。 */
+    /** 账号订阅认证不要求 API Key，且地址强制为官方订阅端点。 */
     @Test
-    fun `接口地址必须为 http 地址`() {
-        assertEquals(
-            ProviderConfigIssue.BASE_URL_INVALID,
-            failureIssue(configuredDraft().copy(baseUrl = "api.deepseek.com")),
-        )
-        assertEquals(
-            ProviderConfigIssue.BASE_URL_INVALID,
-            failureIssue(configuredDraft().copy(baseUrl = "ftp://api.deepseek.com")),
-        )
-        assertEquals(
-            ProviderConfigIssue.BASE_URL_INVALID,
-            failureIssue(configuredDraft().copy(baseUrl = "https://")),
-        )
-        assertTrue("http://localhost:11434/v1".isHttpUrl())
-        assertTrue("https://api.deepseek.com".isHttpUrl())
-        assertFalse("api.deepseek.com".isHttpUrl())
+    fun `账号订阅认证不要求密钥并绑定官方端点`() {
+        val draft = ProviderConfigDraft(
+            providerId = "builtin-openai",
+            providerName = "Codex",
+            baseUrl = "https://api.openai.com/v1",
+            protocol = ApiProtocol.OPENAI_RESPONSES,
+        ).withAuthMode(ProviderAuthModes.OPENAI_CHATGPT)
+        assertEquals("https://chatgpt.com/backend-api/codex", draft.baseUrl)
+        assertFalse(draft.apiKeyRequired)
+        val parsed = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
+        assertEquals("https://chatgpt.com/backend-api/codex", parsed.config.baseUrl)
+        assertEquals("", parsed.config.apiKey)
+        assertEquals(ProviderAuthModes.OPENAI_CHATGPT, parsed.config.authMode)
+        // 订阅连接不开放单模型协议覆写。
+        assertFalse(parsed.config.supportsModelProtocolOverride)
     }
 
-    /** 账号订阅认证不要求 API Key，且保存时清空密钥。 */
+    /** 切换协议只替换已知官方默认地址，自定义中转地址保持不变。 */
     @Test
-    fun `账号订阅认证不要求密钥`() {
-        val draft = configuredDraft().copy(
-            authMode = ProviderAuthModes.OPENAI_CHATGPT,
-            apiKey = "stale",
-        )
-        val success = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
-        assertEquals("", success.config.apiKey)
+    fun `切换协议替换官方默认地址并保留自定义地址`() {
+        val builtin = ProviderConfigDraft.fromProfile(ProviderProfile(
+            id = BuiltinProviders.KIMI_ID,
+            name = "Kimi",
+            providerType = ProviderTypes.ANTHROPIC,
+            providerSourceType = ProviderSourceTypes.MOONSHOT,
+            baseUrl = "https://api.moonshot.cn/anthropic",
+            authMode = ProviderAuthModes.API_KEY,
+            openAiEndpointMode = "chat_completions",
+            systemPrompt = "",
+            protocol = ApiProtocol.ANTHROPIC_MESSAGES,
+        )).withProtocol(ApiProtocol.OPENAI_CHAT_COMPLETIONS, BuiltinProviders.KIMI_ID)
+        assertEquals("https://api.moonshot.cn/v1", builtin.baseUrl)
+        assertEquals(ProviderTypes.OPENAI_COMPATIBLE, builtin.providerType)
+
+        val custom = builtin.copy(baseUrl = "https://my-gateway.example/v1").withProtocol(ApiProtocol.OPENAI_RESPONSES, BuiltinProviders.KIMI_ID)
+        assertEquals("https://my-gateway.example/v1", custom.baseUrl)
     }
 
-    /** 上下文窗口必须是正整数，留空表示使用模型默认值。 */
+    /** 托管搜索只在 Gemini Interactions 与 OpenAI Responses 下显示并保持开启。 */
     @Test
-    fun `上下文窗口非法时返回失败原因`() {
-        assertEquals(
-            ProviderConfigIssue.CONTEXT_WINDOW_INVALID,
-            failureIssue(configuredDraft().copy(contextWindow = "0")),
-        )
-        assertEquals(
-            ProviderConfigIssue.CONTEXT_WINDOW_INVALID,
-            failureIssue(configuredDraft().copy(contextWindow = "12a")),
-        )
-        val success = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(contextWindow = "").toConfig(AiProviderConfig()),
-        )
-        assertNull(success.config.contextWindow)
+    fun `托管搜索按协议收敛`() {
+        val responses = ProviderConfigDraft(protocol = ApiProtocol.OPENAI_RESPONSES, hostedWebSearchEnabled = true)
+        assertTrue(responses.supportsHostedWebSearch)
+        val chat = responses.withProtocol(ApiProtocol.OPENAI_CHAT_COMPLETIONS)
+        assertFalse(chat.supportsHostedWebSearch)
+        assertFalse(chat.hostedWebSearchEnabled)
+        val interactions = ProviderConfigDraft(protocol = ApiProtocol.GEMINI_INTERACTIONS, hostedWebSearchEnabled = true)
+        assertTrue(interactions.supportsHostedWebSearch)
+        val generate = interactions.withProtocol(ApiProtocol.GEMINI_GENERATE_CONTENT)
+        assertFalse(generate.supportsHostedWebSearch)
+        assertFalse(generate.hostedWebSearchEnabled)
+        val vertex = interactions.withProtocol(ApiProtocol.GEMINI_VERTEX_AI)
+        assertFalse(vertex.supportsHostedWebSearch)
+        assertFalse(vertex.hostedWebSearchEnabled)
+        assertTrue(vertex.supportsVertexConfig)
     }
 
-    /** 请求头名称为空但取值非空时按格式错误处理，空行被丢弃。 */
+    /** Anthropic 版本仅在 Anthropic Messages 下显示。 */
     @Test
-    fun `请求头校验与空行过滤`() {
-        assertEquals(
-            ProviderConfigIssue.CUSTOM_HEADERS_INVALID,
-            failureIssue(
-                configuredDraft().copy(
-                    customHeaders = listOf(ProviderCustomHeader(name = " ", value = "1")),
-                ),
+    fun `Anthropic 版本只对 Messages 协议显示`() {
+        assertTrue(ProviderConfigDraft(protocol = ApiProtocol.ANTHROPIC_MESSAGES).supportsAnthropicVersion)
+        assertFalse(ProviderConfigDraft(protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS).supportsAnthropicVersion)
+        assertFalse(ProviderConfigDraft(protocol = ApiProtocol.GEMINI_INTERACTIONS).supportsAnthropicVersion)
+    }
+
+    /** 内置 Gemini 连接只开放 Gemini 协议族；新增与其他内置连接开放全部协议。 */
+    @Test
+    fun `可选协议由内置身份与新增状态决定`() {
+        val gemini = ProviderConfigDraft(providerId = BuiltinProviders.GEMINI_ID, configId = "saved", protocol = ApiProtocol.GEMINI_INTERACTIONS)
+        assertEquals(ApiProtocol.GEMINI, gemini.allowedProtocols)
+        val newGemini = gemini.copy(configId = "")
+        assertEquals(ApiProtocol.entries, newGemini.allowedProtocols)
+        val kimi = ProviderConfigDraft(providerId = BuiltinProviders.KIMI_ID, configId = "saved", protocol = ApiProtocol.ANTHROPIC_MESSAGES)
+        assertEquals(ApiProtocol.UNIVERSAL, kimi.allowedProtocols)
+        assertEquals(ApiProtocol.entries, ProviderConfigDraft(protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS).allowedProtocols)
+    }
+
+    /** 自定义请求头空行被过滤，非法名称与取值返回失败。 */
+    @Test
+    fun `自定义请求头校验与空行过滤`() {
+        val base = AiProviderConfig()
+        val valid = ProviderConfigDraft(
+            providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k",
+            customHeaders = listOf(
+                ProviderCustomHeader(" ", " "),
+                ProviderCustomHeader(" X-Api-Version ", " 1 "),
             ),
         )
-        val success = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(
-                customHeaders = listOf(
-                    ProviderCustomHeader(name = " X-Trace ", value = " abc "),
-                    ProviderCustomHeader(name = "", value = ""),
-                ),
-            ).toConfig(AiProviderConfig()),
-        )
-        assertEquals(listOf(ProviderCustomHeader("X-Trace", "abc")), success.config.customHeaders)
+        val parsed = assertIs<ProviderConfigParseResult.Success>(valid.toConfig(base))
+        assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), parsed.config.customHeaders)
+
+        listOf(
+            ProviderCustomHeader("", "v"),
+            ProviderCustomHeader("Authorization", "Bearer x"),
+            ProviderCustomHeader("Bad Name", "v"),
+            ProviderCustomHeader("X-A", "中文"),
+        ).forEach { header ->
+            val failure = assertIs<ProviderConfigParseResult.Failure>(
+                valid.copy(customHeaders = listOf(header)).toConfig(base),
+            )
+            assertEquals(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, failure.issue)
+            assertEquals("headers", "headers")
+        }
+        val duplicate = valid.copy(customHeaders = listOf(ProviderCustomHeader("X-A", "1"), ProviderCustomHeader("x-a", "2")))
+        assertEquals(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, assertIs<ProviderConfigParseResult.Failure>(duplicate.toConfig(base)).issue)
     }
 
-    /** 切换服务商时按目录项预填名称与地址，密钥与模型从空值开始。 */
+    /** 自定义请求体接受合法 JSON 对象，拒绝非法 JSON、非对象与保留字段。 */
+    @Test
+    fun `自定义请求体校验与保留字段`() {
+        val base = AiProviderConfig()
+        val draft = ProviderConfigDraft(providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k")
+        val ok = assertIs<ProviderConfigParseResult.Success>(
+            draft.copy(customBodyJson = """{"temperature": 0.7, "nested": {"a": 1}}""").toConfig(base),
+        )
+        assertEquals(listOf("temperature", "nested"), ok.config.customBody.map { it.key })
+
+        listOf(
+            "not json",
+            "[1,2]",
+            """{"model": "other"}""",
+            """{"tools": []}""",
+            """{ " ": 1 }""",
+        ).forEach { json ->
+            val failure = draft.copy(customBodyJson = json).toConfig(base)
+            assertEquals(ProviderConfigIssue.CUSTOM_BODY_INVALID, assertIs<ProviderConfigParseResult.Failure>(failure).issue, json)
+        }
+        val large = "{\"a\":\"" + "x".repeat(17 * 1024) + "\"}"
+        val failure = draft.copy(customBodyJson = large).toConfig(base)
+        assertEquals(ProviderConfigIssue.CUSTOM_BODY_INVALID, assertIs<ProviderConfigParseResult.Failure>(failure).issue)
+    }
+
+    /** Vertex AI 项目与地域校验在转换草稿时生效。 */
+    @Test
+    fun `Vertex AI 官方地址要求合法项目与地域`() {
+        val base = AiProviderConfig()
+        val draft = ProviderConfigDraft(
+            providerName = "V",
+            protocol = ApiProtocol.GEMINI_VERTEX_AI,
+            baseUrl = "https://aiplatform.googleapis.com/v1beta1",
+            apiKey = "k",
+            vertexProject = "",
+            vertexLocation = "global",
+        )
+        assertEquals(ProviderConfigIssue.VERTEX_INVALID, assertIs<ProviderConfigParseResult.Failure>(draft.toConfig(base)).issue)
+        val valid = draft.copy(vertexProject = "demo-project", vertexLocation = "us-central1").toConfig(base)
+        val config = assertIs<ProviderConfigParseResult.Success>(valid).config
+        assertEquals(ProviderTypes.GEMINI, config.providerType)
+        assertEquals(com.joker.defthand.feature.ai.api.model.agent.GeminiEndpointMode.VERTEX_AI, config.geminiEndpointMode)
+        assertEquals("demo-project", config.vertexProject)
+    }
+
+    /** 思考覆写与模型能力校验：强制思考的模型不能关闭思考。 */
+    @Test
+    fun `模型协议与思考覆写生成有效运行配置`() {
+        val config = AiProviderConfig(
+            configId = "cfg",
+            providerId = "custom-id",
+            providerName = "Gateway",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.CUSTOM,
+            baseUrl = "https://gateway.test/v1",
+            apiKey = "key",
+            model = "model-a",
+            openAiEndpointMode = "chat_completions",
+            models = listOf(
+                com.joker.defthand.feature.ai.api.model.agent.ProviderModel(
+                    modelKey = "m1",
+                    modelId = "claude-x",
+                    apiProtocolOverride = ApiProtocol.ANTHROPIC_MESSAGES.wireId,
+                    baseUrlOverride = "https://gateway.test/anthropic",
+                    reasoningOverride = true,
+                    reasoningCapabilitiesOverride = com.joker.defthand.feature.ai.api.model.agent.ModelReasoningCapabilities(
+                        supportedEfforts = listOf(com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort.HIGH),
+                        mandatory = true,
+                    ),
+                ),
+            ),
+            selectedModelKey = "m1",
+        )
+        val runtime = config.toModelConfig("default")
+        assertEquals(ProviderTypes.ANTHROPIC, runtime.providerType)
+        assertEquals("https://gateway.test/anthropic", runtime.baseUrl)
+        assertEquals(ApiProtocol.ANTHROPIC_MESSAGES, runtime.apiProtocol)
+        assertEquals(com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort.DEFAULT, runtime.effectiveReasoningEffort)
+        assertTrue(runtime.reasoningCapabilities?.mandatory == true)
+    }
+
+    /** 地址校验只接受带主机的 HTTP(S) 地址。 */
+    @Test
+    fun `地址必须为 http 地址`() {
+        assertTrue("https://api.example.com/v1".isHttpUrl())
+        assertFalse("ftp://api.example.com".isHttpUrl())
+        assertFalse("https://".isHttpUrl())
+    }
+
+    /** 目录项生成的新建草稿保留认证与协议。 */
     @Test
     fun `目录项生成新建草稿`() {
-        val provider = BuiltinProviders.PROVIDERS.first()
         val profile = ProviderProfile(
-            id = provider.id,
-            name = provider.name,
-            providerType = provider.providerType,
-            providerSourceType = provider.providerSourceType,
-            baseUrl = provider.baseUrl,
-            authMode = provider.authMode,
-            openAiEndpointMode = provider.openAiEndpointMode,
-            systemPrompt = provider.defaultSystemPrompt,
+            id = "builtin-openai",
+            name = "OpenAI",
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.OPENAI,
+            baseUrl = "https://api.openai.com/v1",
+            authMode = ProviderAuthModes.API_KEY,
+            openAiEndpointMode = "responses",
+            systemPrompt = "",
+            protocol = ApiProtocol.OPENAI_RESPONSES,
         )
         val draft = ProviderConfigDraft.fromProfile(profile)
-        assertEquals(profile.id, draft.providerId)
-        assertEquals(profile.name, draft.providerName)
-        assertEquals(profile.baseUrl, draft.baseUrl)
-        assertEquals(profile.providerType, draft.providerType)
-        assertEquals(profile.authMode, draft.authMode)
-        assertEquals(profile.openAiEndpointMode, draft.openAiEndpointMode)
-        assertEquals(profile.systemPrompt, draft.systemPrompt)
-        assertEquals("", draft.apiKey)
-        assertEquals("", draft.model)
-        assertNull(draft.reasoningCapabilities)
-        assertTrue(draft.enabled)
+        assertEquals(ApiProtocol.OPENAI_RESPONSES, draft.protocol)
+        assertEquals(ProviderAuthModes.OPENAI_CHATGPT, draft.accountAuthMode)
+        assertFalse(draft.isNew.not())
     }
 
-    /** 强制思考的模型在关闭开关时仍按能力收敛为可接受强度。 */
+    /** 认证方式切回 API Key 时恢复原地址与原协议。 */
     @Test
-    fun `强制思考模型不接受关闭`() {
-        val draft = configuredDraft().copy(
-            thinkingEnabled = false,
-            reasoningEffort = ReasoningEffort.OFF,
-            reasoningCapabilities = ModelReasoningCapabilities(
-                supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM),
-                defaultEffort = ReasoningEffort.LOW,
-                mandatory = true,
-            ),
+    fun `认证方式切换恢复原始 API Key 连接`() {
+        val original = ProviderConfigDraft(
+            providerId = BuiltinProviders.XAI_ID,
+            providerName = "xAI",
+            protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
+            baseUrl = "https://api.x.ai/v1",
         )
-        assertTrue(draft.thinkingLocked)
-        val success = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
-        assertTrue(success.config.thinkingEnabled)
-        assertEquals(ReasoningEffort.DEFAULT, success.config.reasoningEffort)
-    }
-
-    /** 超出模型能力的强度收敛到不超过请求值的最大可选项。 */
-    @Test
-    fun `思考强度按模型能力收敛`() {
-        val capabilities = ModelReasoningCapabilities(
-            supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM),
-            canDisable = true,
-        )
-        val draft = configuredDraft().copy(
-            thinkingEnabled = true,
-            reasoningEffort = ReasoningEffort.MAX,
-            reasoningCapabilities = capabilities,
-        )
-        val success = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
-        assertEquals(ReasoningEffort.MEDIUM, success.config.reasoningEffort)
-        assertEquals(
-            listOf(
-                ReasoningEffort.OFF,
-                ReasoningEffort.DEFAULT,
-                ReasoningEffort.LOW,
-                ReasoningEffort.MEDIUM,
-            ),
-            draft.selectableReasoningEfforts,
-        )
-    }
-
-    /** 切换服务商后旧模型的显示名与搜索能力不再保留，运行期无关字段仍沿用原配置。 */
-    @Test
-    fun `切换服务商清除旧模型字段`() {
-        val base = AiProviderConfig(
-            providerId = "builtin-openai",
-            modelDisplayName = "GPT",
-            hostedWebSearchEnabled = true,
-            supportsSearchSuggestions = true,
-            anthropicVersion = "2023-06-01",
-            localModel = LocalModelPreference(selectedModelId = "gemma"),
-        )
-        val switched = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().toConfig(base),
-        ).config
-        assertEquals("", switched.modelDisplayName)
-        assertFalse(switched.hostedWebSearchEnabled)
-        assertFalse(switched.supportsSearchSuggestions)
-        assertEquals("2023-06-01", switched.anthropicVersion)
-        assertEquals("gemma", switched.localModel.selectedModelId)
-
-        // 同一服务商保留模型显示名；联网搜索只在 Responses 端点生效，Chat Completions 下被关闭。
-        val sameProvider = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(providerId = base.providerId).toConfig(base),
-        ).config
-        assertEquals("GPT", sameProvider.modelDisplayName)
-        assertFalse(sameProvider.hostedWebSearchEnabled)
-
-        val responses = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(
-                providerId = base.providerId,
-                openAiEndpointMode = OpenAiEndpointMode.RESPONSES,
-                hostedWebSearchEnabled = true,
-            ).toConfig(base),
-        ).config
-        assertTrue(responses.hostedWebSearchEnabled)
-    }
-
-    /** 接口格式决定端点形态、Anthropic 版本与联网搜索等协议相关字段的可见性。 */
-    @Test
-    fun `接口格式决定协议相关字段`() {
-        val openAi = ProviderConfigDraft(providerType = ProviderTypes.OPENAI_COMPATIBLE)
-        assertTrue(openAi.supportsEndpointMode)
-        assertTrue(openAi.supportsConnectionTest)
-        assertFalse(openAi.supportsAnthropicVersion)
-        assertFalse(openAi.supportsHostedWebSearch)
-
-        val responses = openAi.copy(openAiEndpointMode = OpenAiEndpointMode.RESPONSES)
-        assertTrue(responses.supportsHostedWebSearch)
-
-        val anthropic = ProviderConfigDraft(providerType = ProviderTypes.ANTHROPIC)
-        assertFalse(anthropic.supportsEndpointMode)
-        assertFalse(anthropic.supportsConnectionTest)
-        assertTrue(anthropic.supportsAnthropicVersion)
-        assertFalse(anthropic.supportsHostedWebSearch)
-
-        val gemini = ProviderConfigDraft(providerType = ProviderTypes.GEMINI)
-        assertFalse(gemini.supportsEndpointMode)
-        assertFalse(gemini.supportsConnectionTest)
-        assertTrue(gemini.supportsHostedWebSearch)
-    }
-
-    /** 接口格式随草稿写入配置，并收敛为与协议匹配的来源类型。 */
-    @Test
-    fun `接口格式随草稿写入配置`() {
-        val draft = configuredDraft().copy(providerType = ProviderTypes.ANTHROPIC)
-        val success = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
-        assertEquals(ProviderTypes.ANTHROPIC, success.config.providerType)
-        // 协议切换后品牌级来源不再适用，收敛为与协议匹配的来源类型。
-        assertEquals(ProviderSourceTypes.ANTHROPIC, success.config.providerSourceType)
-
-        val gemini = configuredDraft().copy(providerType = ProviderTypes.GEMINI)
-        val geminiConfig = assertIs<ProviderConfigParseResult.Success>(
-            gemini.toConfig(AiProviderConfig()),
-        ).config
-        assertEquals(ProviderTypes.GEMINI, geminiConfig.providerType)
-        assertEquals(ProviderSourceTypes.GEMINI, geminiConfig.providerSourceType)
-
-        // OpenAI 兼容格式保留品牌来源，用于同义请求字段的差异处理。
-        val openAi = configuredDraft().copy(providerType = ProviderTypes.OPENAI_COMPATIBLE)
-        val openAiConfig = assertIs<ProviderConfigParseResult.Success>(
-            openAi.toConfig(AiProviderConfig()),
-        ).config
-        assertEquals(ProviderSourceTypes.DEEPSEEK, openAiConfig.providerSourceType)
-    }
-
-    /** 编辑态保留配置标识与启用状态，新增态标识为空并由仓库分配。 */
-    @Test
-    fun `编辑态保留配置标识`() {
-        val config = AiProviderConfig(
-            configId = "cfg-1",
-            providerId = "builtin-deepseek",
-            providerName = "DeepSeek",
-            baseUrl = "https://api.deepseek.com",
-            apiKey = "secret",
-            model = "deepseek-chat",
-        )
-        val draft = ProviderConfigDraft.fromConfig(config)
-        assertEquals("cfg-1", draft.configId)
-        assertTrue(draft.enabled)
-        val success = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(config))
-        assertEquals("cfg-1", success.config.configId)
-        assertTrue(success.config.enabled)
-
-        val disabled = assertIs<ProviderConfigParseResult.Success>(
-            draft.copy(enabled = false).toConfig(config),
-        ).config
-        assertFalse(disabled.enabled)
-
-        val newDraft = ProviderConfigDraft.fromProfile(ProviderProfile.custom("自定义配置"))
-        assertEquals("", newDraft.configId)
-        assertEquals("", newDraft.providerId)
-        assertEquals("", newDraft.baseUrl)
-        assertEquals("", newDraft.model)
-    }
-
-    /** 新建配置按全局默认值初始化思考开关。 */
-    @Test
-    fun `深度思考默认值应用新建草稿`() {
-        val base = ProviderConfigDraft.fromProfile(ProviderProfile.custom("自定义配置"))
-        assertFalse(base.thinkingEnabled)
-
-        val enabled = base.withThinkingDefault(true)
-        assertTrue(enabled.thinkingEnabled)
-        assertEquals(ReasoningEffort.DEFAULT, enabled.reasoningEffort)
-
-        val disabled = base.withThinkingDefault(false)
-        assertFalse(disabled.thinkingEnabled)
-        assertEquals(ReasoningEffort.OFF, disabled.reasoningEffort)
-    }
-
-    /** 图片能力默认开启，并随草稿写入配置。 */
-    @Test
-    fun `图片能力默认开启`() {
-        val draft = ProviderConfigDraft()
-        assertTrue(draft.supportsVision)
-        val config = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().toConfig(AiProviderConfig()),
-        ).config
-        assertTrue(config.supportsVision)
-        val disabled = assertIs<ProviderConfigParseResult.Success>(
-            configuredDraft().copy(supportsVision = false).toConfig(AiProviderConfig()),
-        ).config
-        assertFalse(disabled.supportsVision)
-    }
-
-    /** 构造通过校验的草稿。 */
-    private fun configuredDraft(): ProviderConfigDraft = ProviderConfigDraft(
-        providerId = "builtin-deepseek",
-        providerName = "DeepSeek",
-        providerType = ProviderTypes.OPENAI_COMPATIBLE,
-        providerSourceType = ProviderSourceTypes.DEEPSEEK,
-        baseUrl = "https://api.deepseek.com",
-        apiKey = "secret",
-        model = "deepseek-chat",
-        contextWindow = "128000",
-        openAiEndpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
-        thinkingEnabled = true,
-        reasoningEffort = ReasoningEffort.MEDIUM,
-        customHeaders = listOf(ProviderCustomHeader("X-Api-Version", "1")),
-    )
-
-    /** 断言转换失败并返回失败原因。 */
-    private fun failureIssue(draft: ProviderConfigDraft): ProviderConfigIssue {
-        val failure = assertIs<ProviderConfigParseResult.Failure>(draft.toConfig(AiProviderConfig()))
-        return failure.issue
+        val oauth = original.withAuthMode(ProviderAuthModes.XAI_GROK, original)
+        assertEquals("https://cli-chat-proxy.grok.com/v1", oauth.baseUrl)
+        assertEquals(ApiProtocol.OPENAI_RESPONSES, oauth.protocol)
+        assertEquals(ProviderSourceTypes.XAI, oauth.providerSourceType)
+        val restored = oauth.withAuthMode(ProviderAuthModes.API_KEY, original)
+        assertEquals("https://api.x.ai/v1", restored.baseUrl)
+        assertEquals(ApiProtocol.OPENAI_CHAT_COMPLETIONS, restored.protocol)
     }
 }

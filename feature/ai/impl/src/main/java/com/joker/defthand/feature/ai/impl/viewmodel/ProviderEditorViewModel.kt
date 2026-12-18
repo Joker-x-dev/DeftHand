@@ -8,14 +8,26 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
-import com.joker.defthand.feature.ai.api.model.agent.OpenAiEndpointMode
+import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
+import com.joker.defthand.feature.ai.api.model.agent.BuiltinProviders
+import com.joker.defthand.feature.ai.api.model.agent.ProviderAccountSummary
+import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
-import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
-import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
+import com.joker.defthand.feature.ai.api.model.agent.ProviderLoginPrompt
+import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
-import com.joker.defthand.feature.ai.api.repository.CloudModelRepository
-import com.joker.defthand.feature.ai.impl.runtime.local.AiLocalModelState
+import com.joker.defthand.feature.ai.api.repository.ProviderModelCatalog
+import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
+import com.joker.defthand.feature.ai.impl.model.ProviderConfigIssue
+import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
+import com.joker.defthand.feature.ai.impl.model.ProviderFormNotice
+import com.joker.defthand.feature.ai.impl.model.customBodyError
+import com.joker.defthand.feature.ai.impl.model.providerProfiles
+import com.joker.defthand.feature.ai.impl.runtime.agent.auth.ProviderCredentialRepository
+import com.joker.defthand.feature.ai.impl.runtime.agent.auth.openProviderAccountLink
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.CoordinatedRunControl
+import com.joker.defthand.feature.ai.impl.runtime.agent.provider.RemoteModelCatalogRepository
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
 import com.joker.defthand.feature.ai.impl.state.ProviderEditorUiState
@@ -23,40 +35,39 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
-import com.joker.defthand.feature.ai.impl.model.providerProfiles
-import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
-import com.joker.defthand.feature.ai.impl.model.ProviderConfigIssue
-import com.joker.defthand.feature.ai.impl.model.requiresEndpointMode
-import com.joker.defthand.feature.ai.impl.model.ProviderFormNotice
 
 /**
- * 供应商表单页 ViewModel。
+ * 供应商连接表单页 ViewModel。
  *
- * 表单页承载单条供应商配置的新增与编辑：新增时由导航参数中的服务商标识预填目录默认值，编辑时按
- * 配置标识回填已保存内容。页面阶段由 [uiState] 承载；草稿、保存与测试状态都是独立业务状态。
+ * 连接表单负责名称、线协议、认证方式、地址、密钥、自定义请求字段与启用状态；模型列表和模型参数
+ * 读写独立的模型页面。页面阶段由 [uiState] 承载，草稿、保存、连接测试与账号登录状态均为独立状态流。
  *
- * 保存成功后写入 [AiProviderConfigRepository] 并返回列表页，列表通过仓库状态流自动刷新；测试连接
- * 复用云端模型探测仓库，只支持 OpenAI 兼容格式。
- *
- * @param navKey 导航参数，携带待编辑配置标识或新增时的服务商标识
+ * @param navKey 导航参数
  * @param providerConfigRepository 供应商配置仓库
- * @param cloudModelRepository 云端模型接口探测仓库，用于测试连接
- * @param settingsState AI 设置状态，保存成功后切回云端模型来源
- * @param agentDefaultsState 新建配置默认值状态
- * @author Joker.X
+ * @param credentialRepository 订阅账号登录仓库
+ * @param remoteCatalogRepository 远端模型目录仓库
+ * @param modelCatalog 官方模型目录
+ * @param settingsState AI 设置状态
+ * @param agentDefaultsState 新建配置默认值
  */
 @HiltViewModel(assistedFactory = ProviderEditorViewModel.Factory::class)
 internal class ProviderEditorViewModel @AssistedInject constructor(
     @Assisted private val navKey: AiRoutes.ProviderEditor,
     private val providerConfigRepository: AiProviderConfigRepository,
-    private val cloudModelRepository: CloudModelRepository,
+    private val credentialRepository: ProviderCredentialRepository,
+    private val remoteCatalogRepository: RemoteModelCatalogRepository,
+    private val modelCatalog: ProviderModelCatalog,
     private val settingsState: AiSettingsState,
     private val agentDefaultsState: AiAgentDefaultsState,
 ) : BaseViewModel() {
@@ -67,7 +78,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     /** 对外暴露的页面阶段。 */
     val uiState: StateFlow<ProviderEditorUiState> = _uiState.asStateFlow()
 
-    /** 是否为新增模式：配置标识为空表示新增。 */
+    /** 是否为新增模式。 */
     val isNew: Boolean = navKey.configId.isEmpty()
 
     /** 表单草稿可变状态源。 */
@@ -75,6 +86,9 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 对外暴露的表单草稿。 */
     val draft: StateFlow<ProviderConfigDraft> = _draft.asStateFlow()
+
+    /** 打开表单时的初始草稿，用于认证方式切回时恢复。 */
+    private var originalDraft: ProviderConfigDraft = ProviderConfigDraft()
 
     /** 保存进行中可变状态源。 */
     private val _isSaving = MutableStateFlow(false)
@@ -88,430 +102,308 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     /** 对外暴露的连接测试进行中标记。 */
     val isTesting: StateFlow<Boolean> = _isTesting.asStateFlow()
 
-    /** 表单内提示可变状态源，承载校验失败与连接测试结果。 */
+    /** 表单内提示可变状态源。 */
     private val _notice = MutableStateFlow<ProviderFormNotice?>(null)
 
     /** 对外暴露的表单内提示。 */
     val notice: StateFlow<ProviderFormNotice?> = _notice.asStateFlow()
 
-    /** 已拉取的模型标识列表可变状态源。 */
-    private val _models = MutableStateFlow<List<String>>(emptyList())
+    /** 草稿校验错误位置可变状态源，key 为字段名。 */
+    private val _fieldErrors = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** 对外暴露的已拉取模型标识列表，供模型名选择使用。 */
-    val models: StateFlow<List<String>> = _models.asStateFlow()
+    /** 对外暴露的字段级校验错误。 */
+    val fieldErrors: StateFlow<Map<String, String>> = _fieldErrors.asStateFlow()
 
-    /** 模型列表拉取中可变状态源。 */
-    private val _isFetchingModels = MutableStateFlow(false)
+    /** 订阅账号可变状态源。 */
+    private val _account = MutableStateFlow<ProviderAccountSummary?>(null)
 
-    /** 对外暴露的模型列表拉取中标记。 */
-    val isFetchingModels: StateFlow<Boolean> = _isFetchingModels.asStateFlow()
+    /** 对外暴露的订阅账号摘要。 */
+    val account: StateFlow<ProviderAccountSummary?> = _account.asStateFlow()
 
-    /** 新建配置使用的自动压缩默认值，随草稿准备一起读取。 */
-    private var autoCompactionDefault: Boolean = DEFAULT_AUTO_COMPACTION_ENABLED
+    /** 账号登录阶段可变状态源。 */
+    private val _loginPhase = MutableStateFlow<ProviderLoginPhase>(ProviderLoginPhase.IDLE)
+
+    /** 对外暴露的账号登录阶段。 */
+    val loginPhase: StateFlow<ProviderLoginPhase> = _loginPhase.asStateFlow()
+
+    /** 账号登录提示可变状态源。 */
+    private val _loginPrompt = MutableStateFlow<ProviderLoginPrompt?>(null)
+
+    /** 对外暴露的待完成授权提示。 */
+    val loginPrompt: StateFlow<ProviderLoginPrompt?> = _loginPrompt.asStateFlow()
+
+    /** 账号状态说明可变状态源。 */
+    private val _loginMessage = MutableStateFlow<String?>(null)
+
+    /** 对外暴露的账号状态说明。 */
+    val loginMessage: StateFlow<String?> = _loginMessage.asStateFlow()
+
+    /** 当前订阅登录取消控制器。 */
+    private var loginControl: CoordinatedRunControl? = null
+
+    /** 登录流程代次，用于丢弃过期回调。 */
+    private var loginGeneration = 0L
+
+    /** 当前连接的模型计数状态：已启用数量与总数，随仓库变化刷新。 */
+    val modelCounts: StateFlow<Pair<Int, Int>> = providerConfigRepository.configs
+        .map { configs ->
+            val current = configs.firstOrNull { it.configId == _draft.value.configId }
+            (current?.models?.count { it.enabled } ?: 0) to (current?.models?.size ?: 0)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0 to 0)
+
+    /** 正在编辑的连接标识，新增时为仓库待分配为空。 */
+    private var providerId: String = navKey.configId
+
+    /** 新建配置使用的自动压缩默认值。 */
+    private var autoCompactionDefault: Boolean = true
 
     init {
         prepareDraft()
     }
 
-    /** 重新准备表单草稿，用于读取失败后的重试。 */
+    /** 读取失败后的重试。 */
     fun onRetry() {
         prepareDraft()
     }
 
-    /**
-     * 更新配置名称。
-     *
-     * @param value 名称
-     * @author Joker.X
-     */
+    /** 更新配置名称。 */
     fun onNameChange(value: String) = updateDraft { it.copy(providerName = value) }
 
-    /**
-     * 更新接口格式。
-     *
-     * 接口格式决定请求编解码实现与协议相关的可选字段；切到非 OpenAI 格式时把端点形态收敛为
-     * Chat Completions，避免隐藏取值继续影响请求路径。
-     *
-     * @param providerType 协议类型
-     * @author Joker.X
-     */
-    fun onFormatChange(providerType: String) = updateDraft { draft ->
-        draft.copy(
-            providerType = providerType,
-            openAiEndpointMode = if (providerType.requiresEndpointMode()) {
-                draft.openAiEndpointMode
-            } else {
-                OpenAiEndpointMode.CHAT_COMPLETIONS
-            },
-            hostedWebSearchEnabled = if (providerType == ProviderTypes.GEMINI) {
-                draft.hostedWebSearchEnabled
-            } else {
-                false
-            },
-        )
+    /** 更新线协议，内置官方地址按目标协议替换，搜索开关按能力收敛。 */
+    fun onProtocolChange(next: ApiProtocol) = updateDraft { current ->
+        current.withProtocol(next, providerId.takeIf { BuiltinProviders.providerById(it)?.isBuiltIn == true })
     }
 
-    /**
-     * 更新接口地址。
-     *
-     * @param value 接口地址
-     * @author Joker.X
-     */
+    /** 更新接口地址。 */
     fun onBaseUrlChange(value: String) = updateDraft { it.copy(baseUrl = value) }
 
-    /**
-     * 更新 API Key。
-     *
-     * @param value API Key
-     * @author Joker.X
-     */
+    /** 更新 API Key。 */
     fun onApiKeyChange(value: String) = updateDraft { it.copy(apiKey = value) }
 
-    /**
-     * 更新端点形态。
-     *
-     * @param mode 端点形态
-     * @author Joker.X
-     */
-    fun onEndpointModeChange(mode: String) = updateDraft { draft ->
-        draft.copy(
-            openAiEndpointMode = mode,
-            // 联网搜索只在 Responses 端点可用，切回 Chat Completions 时同步关闭。
-            hostedWebSearchEnabled = draft.hostedWebSearchEnabled &&
-                (draft.providerType == ProviderTypes.GEMINI || mode == OpenAiEndpointMode.RESPONSES),
-        )
+    /** 更新认证方式，订阅方式绑定官方地址与协议。 */
+    fun onAuthModeChange(mode: String) {
+        updateDraft { it.withAuthMode(mode, originalDraft) }
+        refreshAccount()
     }
 
-    /**
-     * 更新 Anthropic 协议版本。
-     *
-     * @param value 协议版本
-     * @author Joker.X
-     */
+    /** 更新 Vertex AI 项目标识。 */
+    fun onVertexProjectChange(value: String) = updateDraft { it.copy(vertexProject = value) }
+
+    /** 更新 Vertex AI 地域。 */
+    fun onVertexLocationChange(value: String) = updateDraft { it.copy(vertexLocation = value) }
+
+    /** 更新 Anthropic 协议版本。 */
     fun onAnthropicVersionChange(value: String) = updateDraft { it.copy(anthropicVersion = value) }
 
-    /**
-     * 更新服务端联网搜索开关。
-     *
-     * @param enabled 是否启用
-     * @author Joker.X
-     */
+    /** 更新托管联网搜索开关。 */
     fun onWebSearchChange(enabled: Boolean) = updateDraft { it.copy(hostedWebSearchEnabled = enabled) }
 
-    /** 追加一个空的自定义请求头。 */
-    fun onAddHeader() = updateDraft { draft ->
-        draft.copy(customHeaders = draft.customHeaders + ProviderCustomHeader(name = "", value = ""))
+    /** 追加一个空的请求头。 */
+    fun onAddHeader() = updateDraft { it.copy(customHeaders = it.customHeaders + ProviderCustomHeader("", "")) }
+
+    /** 删除指定位置请求头。 */
+    fun onRemoveHeader(index: Int) = updateDraft { it.copy(customHeaders = it.customHeaders.filterIndexed { i, _ -> i != index }) }
+
+    /** 更新指定位置请求头名称。 */
+    fun onHeaderNameChange(index: Int, value: String) = updateHeader(index) { it.copy(name = value) }
+
+    /** 更新指定位置请求头取值。 */
+    fun onHeaderValueChange(index: Int, value: String) = updateHeader(index) { it.copy(value = value) }
+
+    /** 更新自定义请求体 JSON 文本。 */
+    fun onCustomBodyChange(value: String) = updateDraft { it.copy(customBodyJson = value) }
+
+    /** 将合法 JSON 请求体格式化为缩进文本。 */
+    fun onFormatCustomBody() = updateDraft { current ->
+        val parsed = current.customBodyParsed
+        if (parsed is com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBodyCodec.ParseResult.Valid) {
+            current.copy(customBodyJson = com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBodyCodec.formatJsonObject(parsed.entries))
+        } else {
+            current
+        }
     }
 
-    /**
-     * 删除指定位置的自定义请求头。
-     *
-     * @param index 请求头下标
-     * @author Joker.X
-     */
-    fun onRemoveHeader(index: Int) = updateDraft { draft ->
-        draft.copy(customHeaders = draft.customHeaders.filterIndexed { itemIndex, _ -> itemIndex != index })
-    }
+    /** 更新系统提示。 */
+    fun onSystemPromptChange(value: String) = updateDraft { it.copy(systemPrompt = value) }
 
-    /**
-     * 更新自定义请求头名称。
-     *
-     * @param index 请求头下标
-     * @param value 名称
-     * @author Joker.X
-     */
-    fun onHeaderNameChange(index: Int, value: String) = updateHeader(index) { header ->
-        header.copy(name = value)
-    }
+    /** 更新启用状态。 */
+    fun onEnabledChange(enabled: Boolean) = updateDraft { it.copy(enabled = enabled) }
 
-    /**
-     * 更新自定义请求头取值。
-     *
-     * @param index 请求头下标
-     * @param value 取值
-     * @author Joker.X
-     */
-    fun onHeaderValueChange(index: Int, value: String) = updateHeader(index) { header ->
-        header.copy(value = value)
-    }
-
-    /**
-     * 更新模型名。
-     *
-     * @param value 模型标识
-     * @author Joker.X
-     */
-    fun onModelChange(value: String) = updateDraft { it.copy(model = value) }
-
-    /**
-     * 选择已拉取的模型标识。
-     *
-     * @param model 模型标识
-     * @author Joker.X
-     */
-    fun onSelectModel(model: String) = updateDraft { it.copy(model = model.trim()) }
-
-    /**
-     * 拉取当前接口地址下的模型标识列表。
-     *
-     * 只对支持连接测试的格式生效：OpenAI 兼容格式以 `/models` 端点获取列表；
-     * 其他格式没有等价端点，明确提示而不静默返回空列表。
-     *
-     * @author Joker.X
-     */
-    fun onFetchModels() {
-        if (_isFetchingModels.value) return
-        val draft = _draft.value
-        val baseUrl = draft.baseUrl.trim()
-        if (baseUrl.isEmpty()) {
-            _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_err_base_url), false)
+    /** 发起订阅账号登录并同步模型目录。 */
+    fun onLogin() {
+        if (_loginPhase.value != ProviderLoginPhase.IDLE) return
+        val authMode = _draft.value.authMode
+        if (!ProviderAuthModes.isOAuth(authMode)) return
+        if (!_draft.value.accountLoginSupported) {
+            _loginMessage.value = string(AiImplRes.string.ai_provider_login_unavailable)
             return
         }
-        if (!draft.supportsConnectionTest) {
-            _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_test_unsupported), false)
-            return
-        }
+        val saved = persistDraftForLogin() ?: return
+        val control = CoordinatedRunControl()
+        loginControl = control
+        val attempt = ++loginGeneration
+        _loginPhase.value = ProviderLoginPhase.SAVING
+        _loginMessage.value = null
+        _loginPrompt.value = null
         viewModelScope.launch {
-            _isFetchingModels.value = true
-            runCatching { cloudModelRepository.fetchModelIds(baseUrl, draft.apiKey.trim()) }
-                .onSuccess { ids ->
-                    _models.value = ids
-                    // 拉取成功由下拉列表本身反馈，不额外占用页面文案。
-                    _notice.value = if (ids.isEmpty()) {
-                        ProviderFormNotice(
-                            string(
-                                AiImplRes.string.ai_provider_model_fetch_failed,
-                                string(AiImplRes.string.ai_provider_test_unknown),
-                            ),
-                            false,
-                        )
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    if (saved.configId.isEmpty()) {
+                        val added = providerConfigRepository.addConfig(saved).getOrThrow()
+                        providerId = added.configId
+                        _draft.value = _draft.value.copy(configId = added.configId)
                     } else {
-                        null
+                        providerConfigRepository.updateConfig(saved).getOrThrow()
                     }
+                    _loginPhase.value = ProviderLoginPhase.AUTHORIZING
+                    val summary = credentialRepository.login(providerId, authMode, control) { prompt ->
+                        if (loginGeneration == attempt && !control.isCancelled) _loginPrompt.value = prompt
+                    }
+                    _account.value = summary
+                    _loginPrompt.value = null
+                    _loginPhase.value = ProviderLoginPhase.SYNCING
+                    syncModels(providerId, authMode)
                 }
-                .onFailure { error ->
-                    _notice.value = ProviderFormNotice(
-                        string(
-                            AiImplRes.string.ai_provider_model_fetch_failed,
-                            error.message ?: string(AiImplRes.string.ai_provider_test_unknown),
-                        ),
-                        false,
-                    )
+            }
+            if (loginGeneration == attempt) {
+                result.onFailure { error ->
+                    if (!control.isCancelled && error !is java.util.concurrent.CancellationException) {
+                        _loginMessage.value = error.message ?: string(AiImplRes.string.ai_provider_login_failed)
+                    }
+                }.onSuccess { count ->
+                    _loginMessage.value = string(AiImplRes.string.ai_provider_login_synced, count)
                 }
-            _isFetchingModels.value = false
-        }
-    }
-
-    /**
-     * 更新上下文窗口，只保留数字字符。
-     *
-     * @param value 上下文窗口输入
-     * @author Joker.X
-     */
-    fun onContextWindowChange(value: String) =
-        updateDraft { it.copy(contextWindow = value.filter { char -> char.isDigit() }) }
-
-    /**
-     * 更新思考开关。
-     *
-     * 开启时回落到模型默认强度，关闭时回落为 OFF；模型强制思考时不响应关闭操作。
-     *
-     * @param enabled 是否启用思考
-     * @author Joker.X
-     */
-    /**
-     * 更新模型是否支持图片输入。
-     *
-     * @param enabled 是否支持图片
-     * @author Joker.X
-     */
-    fun onSupportsVisionChange(enabled: Boolean) = updateDraft { it.copy(supportsVision = enabled) }
-
-    fun onThinkingChange(enabled: Boolean) {
-        if (!enabled && _draft.value.thinkingLocked) return
-        updateDraft { draft ->
-            if (!enabled) {
-                draft.copy(thinkingEnabled = false, reasoningEffort = ReasoningEffort.OFF)
-            } else {
-                val preferred = draft.reasoningCapabilities?.defaultEffort
-                val effort = preferred?.takeIf { it.enablesReasoning } ?: ReasoningEffort.DEFAULT
-                draft.copy(thinkingEnabled = true, reasoningEffort = effort)
+                loginControl = null
+                _loginPhase.value = ProviderLoginPhase.IDLE
+                _loginPrompt.value = null
             }
         }
     }
 
-    /**
-     * 更新思考强度。
-     *
-     * 选择 OFF 时同步关闭思考开关，其余强度开启思考；模型强制思考时不接受关闭。
-     *
-     * @param effort 思考强度
-     * @author Joker.X
-     */
-    fun onReasoningEffortChange(effort: ReasoningEffort) {
-        if (!effort.enablesReasoning && _draft.value.thinkingLocked) return
-        updateDraft { draft ->
-            draft.copy(thinkingEnabled = effort.enablesReasoning, reasoningEffort = effort)
+    /** 取消进行中的账号登录。 */
+    fun onCancelLogin() {
+        loginGeneration++
+        loginControl?.cancel()
+        loginControl = null
+        _loginPhase.value = ProviderLoginPhase.IDLE
+        _loginPrompt.value = null
+        _loginMessage.value = null
+    }
+
+    /** 断开订阅账号，清除本地令牌并尽力撤销远端令牌。 */
+    fun onDisconnect() {
+        if (_loginPhase.value != ProviderLoginPhase.IDLE) return
+        val authMode = _draft.value.authMode
+        if (!ProviderAuthModes.isOAuth(authMode)) return
+        val control = CoordinatedRunControl()
+        _loginPhase.value = ProviderLoginPhase.DISCONNECTING
+        _loginMessage.value = null
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val revoked = credentialRepository.disconnect(providerId, authMode, control)
+                    if (revoked == false) {
+                        string(AiImplRes.string.ai_provider_logout_unconfirmed)
+                    } else {
+                        string(AiImplRes.string.ai_provider_logout_done)
+                    }
+                }
+            }
+            result.onSuccess { message -> _account.value = null; _loginMessage.value = message }
+                .onFailure { _loginMessage.value = it.message ?: string(AiImplRes.string.ai_provider_logout_failed) }
+            _loginPhase.value = ProviderLoginPhase.IDLE
         }
     }
 
-    /**
-     * 更新系统提示。
-     *
-     * @param value 系统提示文本
-     * @author Joker.X
-     */
-    fun onSystemPromptChange(value: String) = updateDraft { it.copy(systemPrompt = value) }
+    /** 打开订阅账号的用量管理页面，地址由服务商官方网页决定。 */
+    fun onManageUsage() {
+        val target = if (_draft.value.authMode == ProviderAuthModes.XAI_GROK) "https://accounts.x.ai" else "https://chatgpt.com"
+        openProviderAccountLink(target)?.let { _loginMessage.value = it }
+    }
 
-    /**
-     * 更新配置的启用状态。
-     *
-     * 停用后该配置不再出现在对话页的模型菜单中，运行期配置回落到其他启用项。
-     *
-     * @param enabled 是否启用
-     * @author Joker.X
-     */
-    fun onEnabledChange(enabled: Boolean) = updateDraft { it.copy(enabled = enabled) }
+    /** 打开待完成的浏览器授权链接。 */
+    fun onOpenBrowser() {
+        val url = _loginPrompt.value?.authorizationUrl ?: return
+        openProviderAccountLink(url)?.let { _loginMessage.value = it }
+    }
 
-    /**
-     * 测试当前草稿的连接可用性。
-     *
-     * OpenAI 兼容格式以 `/models` 端点探测接口与密钥；Anthropic 与 Gemini 格式没有等价的探测端点，
-     * 明确提示暂不支持，不静默返回。
-     *
-     * @author Joker.X
-     */
+    /** 测试当前草稿的连接：Vertex AI 使用 token 计数探测，其余协议拉取模型目录。 */
     fun onTestConnection() {
         if (_isTesting.value) return
         val draft = _draft.value
-        val baseUrl = draft.baseUrl.trim()
-        if (baseUrl.isEmpty()) {
-            _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_err_base_url), false)
-            return
-        }
-        if (!draft.supportsConnectionTest) {
-            _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_test_unsupported), false)
-            return
+        // 测试沿用当前连接标识，使已登录的订阅账号能读取绑定在此连接上的凭据。
+        val config = when (val parsed = draft.toConfig(baseConfig())) {
+            is ProviderConfigParseResult.Failure -> {
+                applyValidationFailure(parsed)
+                return
+            }
+            is ProviderConfigParseResult.Success -> parsed.config
         }
         viewModelScope.launch {
             _isTesting.value = true
-            runCatching { cloudModelRepository.fetchModelIds(baseUrl, draft.apiKey.trim()) }
-                .onSuccess { ids ->
-                    // 探测成功即视为可用模型列表，直接填充下拉，省去再点一次拉取。
-                    _models.value = ids
-                    _notice.value = null
-                    AppSnackbar.show(
-                        message = AppSnackbar.resolveString(
-                            AiImplRes.string.ai_provider_test_ok,
-                            ids.size,
-                        ),
-                    )
-                }
-                .onFailure { error ->
-                    _notice.value = null
-                    AppSnackbar.show(
-                        message = AppSnackbar.resolveString(
-                            AiImplRes.string.ai_provider_test_failed,
-                            error.message ?: string(AiImplRes.string.ai_provider_test_unknown),
-                        ),
-                    )
-                }
-            _isTesting.value = false
+            _notice.value = null
+            try {
+                withContext(Dispatchers.IO) { remoteCatalogRepository.testConnection(config) }
+                    .onSuccess { summary -> AppSnackbar.show(summary) }
+                    .onFailure { error ->
+                        _notice.value = ProviderFormNotice(
+                            string(AiImplRes.string.ai_provider_test_failed, error.message ?: string(AiImplRes.string.ai_provider_test_unknown)),
+                            success = false,
+                        )
+                    }
+            } finally {
+                _isTesting.value = false
+            }
         }
     }
 
-    /**
-     * 校验并保存当前草稿。
-     *
-     * 新增时由仓库分配配置标识并自动选中，随后返回列表页；编辑时按配置标识原位替换。
-     *
-     * @author Joker.X
-     */
+    /** 校验草稿、补齐官方模型目录（新增时）并保存后返回。 */
     fun onSave() {
         if (_isSaving.value) return
-        val draft = _draft.value
-        // 编辑态沿用原配置作为未编辑字段的来源；新增态从全局默认值开始。
-        val base = if (draft.configId.isEmpty()) {
-            AiProviderConfig(autoCompactionEnabled = autoCompactionDefault)
-        } else {
-            providerConfigRepository.configs.value.firstOrNull { it.configId == draft.configId }
-                ?: AiProviderConfig(configId = draft.configId)
-        }
-        when (val parsed = draft.toConfig(base)) {
-            is ProviderConfigParseResult.Failure -> {
-                _notice.value = ProviderFormNotice(
-                    message = string(parsed.issue.messageRes()),
-                    success = false,
-                )
+        val current = _draft.value
+        val base = baseConfig()
+        when (val parsed = current.toConfig(base)) {
+            is ProviderConfigParseResult.Failure -> applyValidationFailure(parsed)
+            is ProviderConfigParseResult.Success -> viewModelScope.launch {
+                _isSaving.value = true
+                val config = parsed.config
+                val withCatalog = if (config.models.isEmpty() && !ProviderAuthModes.isOAuth(config.authMode)) {
+                    val seeded = modelCatalog.modelsForProvider(config)
+                    if (seeded.isEmpty()) config else config.copy(models = seeded, selectedModelKey = seeded.first().modelKey, model = seeded.first().modelId)
+                } else config
+                val result = if (config.configId.isEmpty()) {
+                    providerConfigRepository.addConfig(withCatalog).map { }
+                } else {
+                    providerConfigRepository.updateConfig(withCatalog)
+                }
+                result.onSuccess {
+                    settingsState.updateUseLocalModel(false)
+                    com.joker.defthand.feature.ai.impl.runtime.local.AiLocalModelState.reset()
+                    AppSnackbar.show(AiImplRes.string.ai_provider_saved)
+                    navigateBack()
+                }.onFailure {
+                    _notice.value = ProviderFormNotice(string(AiImplRes.string.ai_provider_save_failed), false)
+                }
+                _isSaving.value = false
             }
-
-            is ProviderConfigParseResult.Success -> saveConfig(parsed.config)
         }
     }
 
-    /**
-     * 等待默认值水合后准备表单草稿。
-     *
-     * 新建配置需要读取全局默认值，水合完成前不渲染表单，避免首次进入时使用字段默认值。
-     *
-     * @author Joker.X
-     */
-    private fun prepareDraft() {
-        viewModelScope.launch {
-            agentDefaultsState.awaitHydrated()
-            loadDraft()
-        }
-    }
-
-    /** 准备表单草稿并进入对应页面阶段。 */
-    private fun loadDraft() {
-        _uiState.value = ProviderEditorUiState.Loading
-        val resolved = if (navKey.configId.isEmpty()) {
-            // 新增模式按目录项预填，空标识对应自定义配置。
-            val customName = string(AiImplRes.string.ai_provider_custom)
-            val profiles = providerProfiles(customName)
-            val profile = profiles.firstOrNull { it.id == navKey.providerId } ?: profiles.first()
-            // 新建配置的思考与自动压缩开关以全局默认值作为初始值；编辑已有配置保留已保存取值。
-            autoCompactionDefault = agentDefaultsState.autoCompactionEnabled.value
-            // 内置服务商按目录预填，自定义配置使用占位名称，编辑已有配置展示已保存取值。
-            ProviderConfigDraft.fromProfile(profile)
-                .withThinkingDefault(agentDefaultsState.thinkingEnabled.value)
-        } else {
-            providerConfigRepository.configs.value
-                .firstOrNull { it.configId == navKey.configId }
-                ?.let(ProviderConfigDraft::fromConfig)
-        }
-        if (resolved == null) {
-            _uiState.value = ProviderEditorUiState.Error
-            return
-        }
-        _draft.value = resolved
-        _uiState.value = ProviderEditorUiState.Success
-    }
-
-    /**
-     * 删除当前正在编辑的配置。
-     *
-     * 删除前由全局确认弹窗二次确认；删除成功后返回列表页。删除的若是当前选中项，仓库会回落到
-     * 剩余首项或清空选中项，运行期配置不会悬空。
-     *
-     * @author Joker.X
-     */
+    /** 删除当前正在编辑的连接，先二次确认。 */
     fun onDelete() {
         val draft = _draft.value
         if (draft.configId.isEmpty()) return
-        val name = draft.providerName.ifBlank { draft.model }.ifBlank {
-            string(AiImplRes.string.ai_provider_custom)
-        }
         AppDialogState.confirm(
             title = string(AiImplRes.string.ai_provider_delete_title),
-            summary = string(AiImplRes.string.ai_provider_delete_summary, name),
+            summary = string(AiImplRes.string.ai_provider_delete_summary, draft.providerName.ifBlank { string(AiImplRes.string.ai_provider_custom) }),
             confirmText = string(AiImplRes.string.ai_provider_delete),
             cancelText = string(AiRes.string.ai_action_cancel),
             onConfirm = {
                 viewModelScope.launch {
                     providerConfigRepository.deleteConfig(draft.configId)
                         .onSuccess {
+                            credentialRepository.forget(draft.configId)
                             AppSnackbar.show(AiImplRes.string.ai_provider_deleted)
                             navigateBack()
                         }
@@ -522,65 +414,126 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * 写入配置并返回列表页。
+     * 应用字段级校验失败。
      *
-     * @param config 已通过校验的配置
-     * @author Joker.X
+     * @param failure 校验失败结果
      */
-    private fun saveConfig(config: AiProviderConfig) {
-        viewModelScope.launch {
-            _isSaving.value = true
-            val result = if (config.configId.isEmpty()) {
-                providerConfigRepository.addConfig(config).map { }
-            } else {
-                providerConfigRepository.updateConfig(config)
+    private fun applyValidationFailure(failure: ProviderConfigParseResult.Failure) {
+        val detail = failure.detail
+        when (failure.issue) {
+            ProviderConfigIssue.CUSTOM_BODY_INVALID -> {
+                val parsed = _draft.value.customBodyParsed
+                val message = if (parsed is com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBodyCodec.ParseResult.Invalid) {
+                    customBodyError(parsed.error)
+                } else detail
+                _fieldErrors.value = mapOf("customBody" to (message ?: string(AiImplRes.string.ai_provider_custom_body_invalid)))
+                _notice.value = ProviderFormNotice(message ?: string(AiImplRes.string.ai_provider_custom_body_invalid), false)
             }
-            result
-                .onSuccess {
-                    // 新建或保存后当前配置即为选中项，同步切回云端模型来源，使输入栏标签与实际请求一致。
-                    settingsState.updateUseLocalModel(false)
-                    AiLocalModelState.reset()
-                    AppSnackbar.show(AiImplRes.string.ai_provider_saved)
-                    // 保存与返回绑定：写入成功后关闭表单页，列表由仓库状态流刷新。
-                    navigateBack()
-                }
-                .onFailure {
-                    _notice.value = ProviderFormNotice(
-                        message = string(AiImplRes.string.ai_provider_save_failed),
-                        success = false,
-                    )
-                }
-            _isSaving.value = false
+            ProviderConfigIssue.CUSTOM_HEADERS_INVALID -> {
+                _fieldErrors.value = mapOf("headers" to (detail ?: string(AiImplRes.string.ai_provider_err_headers)))
+                _notice.value = ProviderFormNotice(detail ?: string(AiImplRes.string.ai_provider_err_headers), false)
+            }
+            else -> {
+                val message = detail ?: string(failure.issue.messageRes())
+                _fieldErrors.value = if (failure.issue == ProviderConfigIssue.VERTEX_INVALID) mapOf("vertex" to message) else emptyMap()
+                _notice.value = ProviderFormNotice(message, false)
+            }
+        }
+    }
+
+    /** 水合默认值后准备草稿。 */
+    private fun prepareDraft() {
+        viewModelScope.launch {
+            agentDefaultsState.awaitHydrated()
+            autoCompactionDefault = agentDefaultsState.autoCompactionEnabled.value
+            val resolved = if (navKey.configId.isEmpty()) {
+                val customName = string(AiImplRes.string.ai_provider_custom)
+                val profiles = providerProfiles(customName)
+                val profile = profiles.firstOrNull { it.id == navKey.providerId } ?: profiles.first()
+                ProviderConfigDraft.fromProfile(profile)
+            } else {
+                providerConfigRepository.configs.value.firstOrNull { it.configId == navKey.configId }
+                    ?.let(ProviderConfigDraft::fromConfig)
+            }
+            if (resolved == null) {
+                _uiState.value = ProviderEditorUiState.Error
+                return@launch
+            }
+            originalDraft = resolved
+            _draft.value = resolved
+            _uiState.value = ProviderEditorUiState.Success
+            refreshAccount()
+        }
+    }
+
+    /** 刷新订阅账号状态。 */
+    private fun refreshAccount() {
+        val draft = _draft.value
+        if (!ProviderAuthModes.isOAuth(draft.authMode) || providerId.isEmpty()) {
+            _account.value = null
+            return
+        }
+        val mode = draft.authMode
+        viewModelScope.launch {
+            _account.value = runCatching { withContext(Dispatchers.IO) { credentialRepository.account(providerId, mode) } }.getOrNull()
+        }
+    }
+
+    /** 登录前保存连接表单，使凭据绑定到稳定连接标识。 */
+    private fun persistDraftForLogin(): AiProviderConfig? {
+        val base = baseConfig()
+        return when (val parsed = _draft.value.toConfig(base)) {
+            is ProviderConfigParseResult.Failure -> {
+                applyValidationFailure(parsed)
+                null
+            }
+            is ProviderConfigParseResult.Success -> parsed.config
         }
     }
 
     /**
-     * 更新指定位置的请求头。
+     * 登录后同步远端模型到该连接。
      *
-     * @param index 请求头下标
-     * @param transform 请求头变换
-     * @author Joker.X
+     * @param configId 连接标识
+     * @param authMode 发起登录时的认证方式
+     * @return 同步的模型数量
+     */
+    private suspend fun syncModels(configId: String, authMode: String): Int {
+        val config = providerConfigRepository.configs.value.firstOrNull { it.configId == configId }
+            ?: error("服务商连接不存在")
+        if (config.authMode != authMode) error("服务商登录方式已变更，请重新拉取模型")
+        val models = remoteCatalogRepository.fetchModels(config).getOrThrow()
+        providerConfigRepository.importModels(configId, models, selectFirst = config.models.isEmpty()).getOrThrow()
+        return models.size
+    }
+
+    /** 读取当前已持久化配置作为未展示字段来源。 */
+    private fun baseConfig(): AiProviderConfig = providerConfigRepository.configs.value
+        .firstOrNull { it.configId == _draft.value.configId }
+        ?: AiProviderConfig(configId = _draft.value.configId, autoCompactionEnabled = autoCompactionDefault)
+
+    /**
+     * 更新指定位置请求头。
+     *
+     * @param index 下标
+     * @param transform 变换
      */
     private inline fun updateHeader(index: Int, transform: (ProviderCustomHeader) -> ProviderCustomHeader) {
         updateDraft { draft ->
             if (index !in draft.customHeaders.indices) return@updateDraft draft
-            draft.copy(
-                customHeaders = draft.customHeaders.mapIndexed { itemIndex, header ->
-                    if (itemIndex == index) transform(header) else header
-                },
-            )
+            draft.copy(customHeaders = draft.customHeaders.mapIndexed { i, item -> if (i == index) transform(item) else item })
         }
     }
 
     /**
-     * 以变换方式更新草稿，并清除上一次提示。
+     * 以变换方式更新草稿并清除上一次提示。
      *
      * @param transform 草稿变换
-     * @author Joker.X
      */
     private inline fun updateDraft(transform: (ProviderConfigDraft) -> ProviderConfigDraft) {
         _draft.value = transform(_draft.value)
         _notice.value = null
+        _fieldErrors.value = emptyMap()
     }
 
     /**
@@ -589,42 +542,32 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
      * @param resId 字符串资源 ID
      * @param formatArgs 格式化参数
      * @return 解析后的文本
-     * @author Joker.X
      */
     private fun string(@StringRes resId: Int, vararg formatArgs: Any): String =
         AppRuntimeContext.application.getString(resId, *formatArgs)
 
-    private companion object {
-
-        /** 自动压缩默认值，与供应商配置字段默认值一致。 */
-        const val DEFAULT_AUTO_COMPACTION_ENABLED = true
-    }
-
-    /**
-     * 供应商表单页 ViewModel 工厂。
-     *
-     * @author Joker.X
-     */
+    /** 供应商表单页 ViewModel 工厂。 */
     @AssistedFactory
     interface Factory {
-
         /**
          * 创建表单页 ViewModel。
          *
          * @param navKey 导航参数
          * @return ViewModel 实例
-         * @author Joker.X
          */
         fun create(navKey: AiRoutes.ProviderEditor): ProviderEditorViewModel
     }
 }
 
+/**
+ * 订阅账号登录阶段。
+ */
+internal enum class ProviderLoginPhase { IDLE, SAVING, AUTHORIZING, SYNCING, DISCONNECTING }
 
 /**
  * 校验失败原因对应的提示文案资源。
  *
  * @return 字符串资源 ID
- * @author Joker.X
  */
 @StringRes
 private fun ProviderConfigIssue.messageRes(): Int = when (this) {
@@ -635,4 +578,6 @@ private fun ProviderConfigIssue.messageRes(): Int = when (this) {
     ProviderConfigIssue.API_KEY_MISSING -> AiImplRes.string.ai_provider_err_api_key
     ProviderConfigIssue.CONTEXT_WINDOW_INVALID -> AiImplRes.string.ai_provider_err_context_window
     ProviderConfigIssue.CUSTOM_HEADERS_INVALID -> AiImplRes.string.ai_provider_err_headers
+    ProviderConfigIssue.CUSTOM_BODY_INVALID -> AiImplRes.string.ai_provider_custom_body_invalid
+    ProviderConfigIssue.VERTEX_INVALID -> AiImplRes.string.ai_provider_err_vertex
 }

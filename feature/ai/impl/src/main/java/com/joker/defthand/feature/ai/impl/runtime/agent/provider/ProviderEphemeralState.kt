@@ -43,6 +43,27 @@ internal object ProviderEphemeralState {
     /** Gemini 待展示搜索建议的内部字段名。 */
     private const val GEMINI_PENDING_SUGGESTIONS = "_gemini_pending_suggestions"
 
+    /** Gemini GenerateContent 与 Vertex AI 原生响应部件的内部字段名。 */
+    private const val GEMINI_GENERATE_PARTS = "_gemini_generate_parts"
+
+    /**
+     * 读取 GenerateContent 原生响应部件。
+     *
+     * @param message 会话消息
+     * @return 原生部件数组，未携带时为 null
+     */
+    fun geminiGenerateParts(message: JsonObject): JsonArray? = message.arrayValue(GEMINI_GENERATE_PARTS)
+
+    /**
+     * 附加 GenerateContent 原生响应部件。
+     *
+     * @param message 会话消息
+     * @param parts 原生部件
+     * @return 附加后的消息
+     */
+    fun attachGeminiGenerateParts(message: JsonObject, parts: JsonArray): JsonObject =
+        message.with(GEMINI_GENERATE_PARTS, parts)
+
     /**
      * 读取 Responses 输出条目。
      *
