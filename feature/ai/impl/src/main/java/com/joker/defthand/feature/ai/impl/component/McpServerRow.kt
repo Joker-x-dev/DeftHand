@@ -16,7 +16,6 @@ import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.runtime.mcp.runtime.McpConnectionStatus
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * MCP 服务器列表项。

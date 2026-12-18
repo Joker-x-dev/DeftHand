@@ -3,7 +3,6 @@ package com.joker.defthand.feature.ai.impl.runtime.mcp.runtime
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.takeUtf8Bytes
 import java.util.Locale
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull

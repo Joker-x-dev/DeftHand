@@ -11,18 +11,15 @@ import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.api.repository.McpServerRepository
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpToolResultFormatter
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthException
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthManager
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -254,12 +251,6 @@ internal class McpRunSnapshotLoader(
         transport: McpHttpTransport,
     ) : this(repository, oauthManager, transport, System::currentTimeMillis)
 
-    /**
-     * 加载本次运行的冻结快照。
-     *
-     * @return 冻结快照
-     * @author Joker.X
-     */
     /**
      * 为冻结快照创建本次运行专属的执行器。
      *

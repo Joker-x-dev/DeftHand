@@ -2,7 +2,6 @@ package com.joker.defthand.feature.ai.impl.runtime.mcp.oauth
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

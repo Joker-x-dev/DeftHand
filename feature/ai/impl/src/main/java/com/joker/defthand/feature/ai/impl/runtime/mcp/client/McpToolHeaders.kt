@@ -3,12 +3,10 @@ package com.joker.defthand.feature.ai.impl.runtime.mcp.client
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Base64
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * 将现代 MCP schema 中可直接定位的 x-mcp-header 参数映射到请求头。
