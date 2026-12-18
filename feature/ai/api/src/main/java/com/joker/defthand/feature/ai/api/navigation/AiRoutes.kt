@@ -200,4 +200,24 @@ object AiRoutes {
      */
     @Serializable
     data object Debug : NavKey
+
+    /**
+     * AI 生图设置页路由。
+     *
+     * 承载生图渠道、模型与密钥来源配置、默认生成偏好、试画测试与图库入口。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object ImageGenSettings : NavKey
+
+    /**
+     * AI 生图图库页路由。
+     *
+     * 展示本地已生成图片、占用容量与删除、清空、保存相册、分享操作。
+     *
+     * @author Joker.X
+     */
+    @Serializable
+    data object ImageGenGallery : NavKey
 }

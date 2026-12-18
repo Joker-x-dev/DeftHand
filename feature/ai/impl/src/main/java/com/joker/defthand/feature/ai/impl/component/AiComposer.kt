@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import com.hjq.permissions.permission.PermissionLists
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.permission.RuntimePermission
@@ -79,6 +80,17 @@ internal fun AiComposer(
     val task by contract.taskDraft.collectAsStateWithLifecycle()
     // 待发送附件：图片进入多模态输入，文件、文件夹与路径写入请求正文的附件清单。
     val attachments = remember { mutableStateListOf<AiComposerAttachment>() }
+    // 生图卡片投递的继续改图图片，收集后追加为输入附件并清空通道。
+    LaunchedEffect(Unit) {
+        AiComposerPendingAttachments.pending.collect { pending ->
+            if (pending.isNotEmpty()) {
+                pending.forEach { attachment ->
+                    if (attachments.none { existing -> existing.id == attachment.id }) attachments.add(attachment)
+                }
+                AiComposerPendingAttachments.clear()
+            }
+        }
+    }
     // 手动输入路径的弹窗输入值。
     var pathInput by remember { mutableStateOf("") }
     var pathDialogVisible by remember { mutableStateOf(false) }

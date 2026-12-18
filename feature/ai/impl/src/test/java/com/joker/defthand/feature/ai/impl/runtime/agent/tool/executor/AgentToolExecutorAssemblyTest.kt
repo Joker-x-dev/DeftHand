@@ -139,6 +139,7 @@ class AgentToolExecutorAssemblyTest {
         "skills_inspect_github",
         "skills_install_from_github",
         "manage_automation",
+        "generate_image",
     )
 
     /** 网页工具设置数据源假实现，装配测试不读写真实存储。 */
@@ -204,6 +205,20 @@ class AgentToolExecutorAssemblyTest {
         subscriptionRepository = SubscriptionRepository(
             indexDataSource = FakeSubscriptionIndexDataSource(),
             fileDataSource = FakeSubscriptionFileDataSource(),
+        ),
+        // 生图工具只核对装配结果，执行器在装配测试中不会被调用。
+        generateImage = GenerateImageToolHandler(
+            settingsRepository = com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository(
+                FakeImageGenSettingsStore(),
+                FakeImageGenCredentialsStore(),
+                FakeAiProviderConfigRepository(),
+            ),
+            generatedImageRepository = FakeGeneratedImageRepository(),
+            messageRepository = object : com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenConversationHistory {
+                override suspend fun messages(conversationId: String) = emptyList<com.joker.defthand.feature.ai.api.database.entity.AiMessageEntity>()
+            },
+            runContextHolder = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder(),
+            httpClients = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenHttpClients(okhttp3.OkHttpClient()),
         ),
     )
     }
@@ -280,6 +295,7 @@ class AgentToolExecutorAssemblyTest {
             skillGitHubDiscovery = true,
             skillGitHubInstall = true,
             memoryTools = true,
+            imageGenTools = true,
         )
         val published = catalog
             .descriptors(

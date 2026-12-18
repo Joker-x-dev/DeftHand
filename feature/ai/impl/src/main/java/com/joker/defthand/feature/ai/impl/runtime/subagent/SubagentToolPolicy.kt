@@ -30,6 +30,8 @@ internal object SubagentToolPolicy {
         if (toolName in SubagentToolNames.ALL) return false
         // 独占前台交互的工具在并发子代理之间会互相干扰，任何档案都不能开放。
         if (toolName in SubagentToolNames.GUI_FORBIDDEN) return false
+        // 生图依赖主对话的本轮用户附件与会话历史，不向并发子代理开放。
+        if (toolName in SubagentToolNames.MAIN_RUN_ONLY) return false
         if (toolName in profile.disabledTools) return false
         if (!profile.allowsAllTools) {
             // 显式工具集是封闭白名单：未列出的工具一律不发布。

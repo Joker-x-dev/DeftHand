@@ -179,6 +179,9 @@ internal fun AiScreenContent(
             onPrefillSuggestion = composerContract::onTaskChange,
             onApprove = contract::onApprove,
             onReject = contract::onReject,
+            onSaveGeneratedImages = contract::onSaveGeneratedImages,
+            onShareGeneratedImage = contract::onShareGeneratedImage,
+            onEditGeneratedImage = contract::onEditGeneratedImage,
         )
     }
     val listTts = remember(tts.available, tts.activeId, tts.spokenText, contract.ttsController) {

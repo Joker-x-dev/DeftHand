@@ -73,6 +73,9 @@ internal data class AiBubbleTts(
  * @param onRegenerate 重新生成回调
  * @param onDelete 删除本轮回调
  * @param onBranch 创建分支回调
+ * @param onSaveGeneratedImages 保存生成图片到系统相册回调
+ * @param onShareGeneratedImage 分享生成图片回调
+ * @param onEditGeneratedImage 把生成图片载入输入栏继续改图回调
  * @author Joker.X
  */
 @Composable
@@ -86,6 +89,9 @@ internal fun AssistantBubble(
     onRegenerate: () -> Unit,
     onDelete: () -> Unit,
     onBranch: () -> Unit,
+    onSaveGeneratedImages: (List<String>) -> Unit = {},
+    onShareGeneratedImage: (String) -> Unit = {},
+    onEditGeneratedImage: (String) -> Unit = {},
 ) {
     if (!entry.hasVisibleContent) return
     DisposableEffect(streamingState) {
@@ -108,6 +114,7 @@ internal fun AssistantBubble(
     val hasBody = entry.body.text.isNotBlank()
     val hasTrace = entry.hasTrace
     val hasError = entry.body.failed || entry.error != null
+    val generatedImages = entry.generatedImageTools
     AppColumn(
         modifier = Modifier.padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalSmall),
     ) {
@@ -115,11 +122,20 @@ internal fun AssistantBubble(
         if (hasTrace) {
             ChatThinkingBlock(
                 entries = entry.thinkingEntries,
-                tools = entry.tools,
+                tools = entry.traceTools,
                 status = entry.status,
                 totalMs = entry.stats?.let { stats -> stats.llmMs + stats.toolMs },
-                contentStarted = hasBody,
+                contentStarted = hasBody || generatedImages.isNotEmpty(),
                 onOpenDetails = onOpenDetails,
+            )
+        }
+        // 生图结果直接渲染在对话正文中，不折叠进过程时间线；失败卡片同样保留失败原因。
+        generatedImages.forEach { activity ->
+            GeneratedImageMessageCard(
+                activity = activity,
+                onSaveImages = onSaveGeneratedImages,
+                onShareImage = onShareGeneratedImage,
+                onEditImage = onEditGeneratedImage,
             )
         }
         if (hasBody) {

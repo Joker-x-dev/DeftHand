@@ -58,6 +58,9 @@ internal object SubagentToolNames {
         "media_control",
     )
 
+    /** 仅允许主对话运行调用的工具：依赖主运行的用户附件与会话上下文。 */
+    val MAIN_RUN_ONLY: Set<String> = linkedSetOf("generate_image")
+
     /** 默认开放给子代理的只读工具。 */
     val READ_ONLY: Set<String> = linkedSetOf(
         "read_file",

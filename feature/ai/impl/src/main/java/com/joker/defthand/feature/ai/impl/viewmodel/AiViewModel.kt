@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.automation.privilege.PrivilegeUiState
@@ -7,6 +8,7 @@ import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.runtime.convert.AiToolTraceConverter
 import com.joker.defthand.feature.record.api.state.RecordMacroState
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
@@ -34,6 +36,11 @@ import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiUiState
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.joker.defthand.feature.ai.impl.component.AiComposerPendingAttachments
+import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -95,7 +102,15 @@ internal class AiViewModel @Inject constructor(
     private val aiToolCatalogState: AiToolCatalogState,
     private val subscriptionRepository: SubscriptionRepository,
     private val turnStarter: AiChatTurnStarter,
+    private val generatedImageRepository: GeneratedImageRepository,
+    @param:ApplicationContext private val appContext: Context,
 ) : BaseViewModel() {
+
+    /** 生图卡片操作的一次性提示。 */
+    private val _imageGenNotice = MutableStateFlow<String?>(null)
+
+    /** 对外暴露的生图卡片操作提示，消费后清空。 */
+    val imageGenNotice: StateFlow<String?> = _imageGenNotice.asStateFlow()
 
     /** 会话与消息状态。 */
     private val session = AiChatSessionCoordinator(viewModelScope, chatController, transcriptRecorder, imageRepository)
@@ -130,6 +145,66 @@ internal class AiViewModel @Inject constructor(
 
     /** 推荐回复只读状态流，页面收集后展示在列表尾部。 */
     val replySuggestions: StateFlow<AiReplySuggestions> = suggestions.replySuggestions
+
+
+    /**
+     * 保存生成图片到系统相册并给出结果提示。
+     *
+     * @param paths 受管图片绝对路径列表
+     * @author Joker.X
+     */
+    fun onSaveGeneratedImages(paths: List<String>) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            val savedCount = withContext(Dispatchers.IO) {
+                paths.count { path -> generatedImageRepository.saveToSystemGallery(path).isSuccess }
+            }
+            _imageGenNotice.value = when {
+                savedCount <= 0 -> appContext.getString(ImplRes.string.imagegen_card_save_failed)
+                savedCount == 1 -> appContext.getString(ImplRes.string.imagegen_card_saved_single)
+                else -> appContext.getString(ImplRes.string.imagegen_card_saved_multiple, savedCount)
+            }
+        }
+    }
+
+    /**
+     * 分享生成图片并给出失败提示。
+     *
+     * @param path 受管图片绝对路径
+     * @author Joker.X
+     */
+    fun onShareGeneratedImage(path: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { generatedImageRepository.shareImage(path) }
+            if (result.isFailure) _imageGenNotice.value = appContext.getString(ImplRes.string.imagegen_card_share_failed)
+        }
+    }
+
+    /**
+     * 把生成图片载入输入栏作为下一轮改图参考图。
+     *
+     * @param path 受管图片绝对路径
+     * @author Joker.X
+     */
+    fun onEditGeneratedImage(path: String) {
+        viewModelScope.launch {
+            val attachment = withContext(Dispatchers.IO) {
+                generatedImageRepository.listRecords().firstOrNull { record -> record.filePath == path }
+                    ?.let { record -> generatedImageRepository.toComposerAttachment(record) }
+            }
+            if (attachment == null) {
+                _imageGenNotice.value = appContext.getString(ImplRes.string.imagegen_card_image_missing)
+                return@launch
+            }
+            AiComposerPendingAttachments.post(attachment)
+            _imageGenNotice.value = appContext.getString(ImplRes.string.imagegen_card_edit_loaded_hint)
+        }
+    }
+
+    /** 消费生图卡片操作提示。 */
+    fun consumeImageGenNotice() {
+        _imageGenNotice.value = null
+    }
 
     /** 当前会话的消息列表：历史消息之后跟随本轮运行产生的消息。 */
     val messages: StateFlow<List<AiChatEntry>> = session.messages

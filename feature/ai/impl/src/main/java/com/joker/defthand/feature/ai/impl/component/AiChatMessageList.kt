@@ -148,6 +148,9 @@ internal fun AiChatMessageList(
                             onRegenerate = actions.onRegenerate,
                             onDelete = actions.onDelete,
                             onBranch = actions.onBranch,
+                            onSaveGeneratedImages = actions.onSaveGeneratedImages,
+                            onShareGeneratedImage = actions.onShareGeneratedImage,
+                            onEditGeneratedImage = actions.onEditGeneratedImage,
                         )
                     }
                 }

@@ -168,4 +168,19 @@ internal interface AiChatScreenContract {
 
     /** 压缩当前上下文。 */
     fun compactCurrentContext()
+
+    /** 生图卡片操作的一次性提示。 */
+    val imageGenNotice: StateFlow<String?>
+
+    /** 保存生成图片到系统相册。 */
+    fun onSaveGeneratedImages(paths: List<String>)
+
+    /** 分享生成图片。 */
+    fun onShareGeneratedImage(path: String)
+
+    /** 把生成图片载入输入栏继续改图。 */
+    fun onEditGeneratedImage(path: String)
+
+    /** 消费生图卡片操作提示。 */
+    fun onConsumeImageGenNotice()
 }

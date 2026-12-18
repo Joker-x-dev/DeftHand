@@ -4,4 +4,8 @@
     <external-files-path
         name="update_apk"
         path="Download/" />
+    <!-- AI 生成图片分享缓存：仅暴露待分享的临时图片副本。 -->
+    <cache-path
+        name="image_gen_share"
+        path="shared_images/" />
 </paths>

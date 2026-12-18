@@ -86,6 +86,7 @@ internal object AiTraceLabels {
         "web_search" to "搜索网页",
         "fetch_url" to "读取网页",
         "browser_use" to "浏览器操作",
+        "generate_image" to "AI 生图",
         "open_uri" to "用应用打开",
         // 文件与图片
         "read_image" to "查看图片",

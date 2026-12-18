@@ -272,6 +272,33 @@ internal object AgentToolExecutorModule {
     ): AgentSkillInstallWorkspace = AndroidAgentSkillInstallWorkspace(context)
 
 
+    /**
+     * 提供生图工具执行器。
+     *
+     * @param imageGenSettingsRepository 生图设置仓库
+     * @param generatedImageRepository 受管生成图片仓库
+     * @param conversationMessageRepository 对话消息仓库
+     * @param runContextHolder 生图运行上下文
+     * @param httpClients 生图 HTTP 客户端
+     * @return 生图工具执行器
+     * @author Joker.X
+     */
+    @Provides
+    @Singleton
+    fun provideGenerateImageToolHandler(
+        imageGenSettingsRepository: com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository,
+        generatedImageRepository: com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRepository,
+        conversationMessageRepository: com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenConversationHistory,
+        runContextHolder: com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder,
+        httpClients: com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenHttpClients,
+    ): GenerateImageToolHandler = GenerateImageToolHandler(
+        settingsRepository = imageGenSettingsRepository,
+        generatedImageRepository = generatedImageRepository,
+        messageRepository = conversationMessageRepository,
+        runContextHolder = runContextHolder,
+        httpClients = httpClients,
+    )
+
     @Provides
     @Singleton
     fun provideAgentToolDispatcher(
@@ -301,6 +328,7 @@ internal object AgentToolExecutorModule {
         skillWorkspace: AgentSkillInstallWorkspace,
         displayHandover: AgentDisplayHandover,
         subscriptionRepository: com.joker.defthand.feature.rule.api.repository.SubscriptionRepository,
+        generateImage: GenerateImageToolHandler,
     ): AgentToolDispatcher {
         val coordinates = AgentCoordinateResolver(gateway, observations)
         val targets = AgentNodeTargetResolver(gateway, observations)
@@ -407,6 +435,7 @@ internal object AgentToolExecutorModule {
                 webSearch,
                 fetchUrl,
                 browserUse,
+                generateImage,
             ),
             registry = registry,
             gateway = gateway,

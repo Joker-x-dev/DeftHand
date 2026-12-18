@@ -384,10 +384,25 @@ internal object AiChatTranscriptMapper {
                 imagePath = screenshotPath,
                 // 敏感工具的原始参数与结果不落库，过程弹层只保留脱敏摘要。
                 contentJson = if (sensitive) "" else resultContent,
-                argumentsSummary = if (sensitive) null else argumentsJson,
+                argumentsSummary = if (sensitive) null else sanitizeToolArguments(toolName, argumentsJson),
                 elapsedSeconds = (elapsedMs / 1_000L).coerceAtLeast(0L).toInt(),
                 createdAt = now,
             )
         }
     }
+
+    /**
+     * 按工具类型脱敏待持久化的参数摘要。
+     *
+     * @param toolName 工具名
+     * @param argumentsJson 原始参数 JSON
+     * @return 可写入会话记录的参数摘要
+     * @author Joker.X
+     */
+    private fun sanitizeToolArguments(toolName: String, argumentsJson: String): String =
+        if (toolName == com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenToolCatalog.TOOL_NAME) {
+            com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenTranscriptSanitizer.sanitize(argumentsJson) ?: ""
+        } else {
+            argumentsJson
+        }
 }

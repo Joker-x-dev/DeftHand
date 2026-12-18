@@ -25,7 +25,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import com.joker.defthand.feature.ai.impl.component.message
@@ -100,7 +99,7 @@ internal class AgentToolBatchRunner(
                         toolCallId = call.id,
                         name = call.name,
                         argsPreview = argsPreview(call),
-                        command = null,
+                        command = imageGenStartedCommand(call.name, call.argumentsJson),
                     ),
                 )
             }
@@ -194,7 +193,7 @@ internal class AgentToolBatchRunner(
                 toolCallId = call.id,
                 name = call.name,
                 argsPreview = argsPreview(call),
-                command = null,
+                command = imageGenStartedCommand(call.name, call.argumentsJson),
             ),
         )
         val outcome = runToolWithScreenshot(state, call)
@@ -220,7 +219,7 @@ internal class AgentToolBatchRunner(
                 toolCallId = call.id,
                 name = call.name,
                 argsPreview = argsPreview(call),
-                command = null,
+                command = imageGenStartedCommand(call.name, call.argumentsJson),
             ),
         )
         val arguments = runCatching { Json.parseToJsonElement(call.argumentsJson).jsonObject }
@@ -474,7 +473,7 @@ internal class AgentToolBatchRunner(
                 toolCallId = call.id,
                 name = call.name,
                 argsPreview = argsPreview(call),
-                command = null,
+                command = imageGenStartedCommand(call.name, call.argumentsJson),
             ),
         )
         val outcome = AgentToolOutcome(call, ToolResult(content = errorContent(code, message)))
@@ -495,6 +494,22 @@ internal class AgentToolBatchRunner(
      * @return 工具结束事件
      * @author Joker.X
      */
+    /**
+     * 生图工具启动时的初始展示负载，使聊天在结果返回前即可展示占位卡片与提示词摘要。
+     *
+     * @param toolName 工具名
+     * @param argumentsJson 工具参数 JSON
+     * @return 生图初始负载文本，非生图工具或参数非法时为 null
+     * @author Joker.X
+     */
+    private fun imageGenStartedCommand(toolName: String, argumentsJson: String): String? =
+        if (toolName == com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenToolCatalog.TOOL_NAME) {
+            com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageActivityPayload
+                .initialFromArguments(argumentsJson)?.encode()
+        } else {
+            null
+        }
+
     internal fun toolFinishedEvent(
         round: Int,
         outcome: AgentToolOutcome,

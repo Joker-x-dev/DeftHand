@@ -6,6 +6,8 @@ import com.joker.defthand.feature.ai.api.navigation.AiRoutes
 import com.joker.defthand.feature.ai.impl.view.AgentDebugRoute
 import com.joker.defthand.feature.ai.impl.view.AgentToolsRoute
 import com.joker.defthand.feature.ai.impl.view.AiIslandSettingsRoute
+import com.joker.defthand.feature.ai.impl.view.ImageGenGalleryRoute
+import com.joker.defthand.feature.ai.impl.view.ImageGenSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiMemoryRoute
 import com.joker.defthand.feature.ai.impl.view.AiConversationTitleSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.AiSettingsRoute
@@ -85,5 +87,11 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.Debug> {
         AgentDebugRoute()
+    }
+    entry<AiRoutes.ImageGenSettings> {
+        ImageGenSettingsRoute()
+    }
+    entry<AiRoutes.ImageGenGallery> {
+        ImageGenGalleryRoute()
     }
 }

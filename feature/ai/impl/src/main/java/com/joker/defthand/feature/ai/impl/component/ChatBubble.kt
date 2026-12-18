@@ -34,6 +34,9 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param onRegenerate 重新生成回调
  * @param onDelete 删除本轮回调
  * @param onBranch 创建分支回调
+ * @param onSaveGeneratedImages 保存生成图片到系统相册回调
+ * @param onShareGeneratedImage 分享生成图片回调
+ * @param onEditGeneratedImage 把生成图片载入输入栏继续改图回调
  * @author Joker.X
  */
 @Composable
@@ -48,6 +51,9 @@ internal fun ChatBubble(
     onRegenerate: (AiChatEntry.Assistant) -> Unit = {},
     onDelete: (AiChatEntry.Assistant) -> Unit = {},
     onBranch: (AiChatEntry.Assistant) -> Unit = {},
+    onSaveGeneratedImages: (List<String>) -> Unit = {},
+    onShareGeneratedImage: (String) -> Unit = {},
+    onEditGeneratedImage: (String) -> Unit = {},
 ) {
     when (entry) {
         is AiChatEntry.User -> UserBubble(
@@ -68,6 +74,9 @@ internal fun ChatBubble(
             onRegenerate = { onRegenerate(entry) },
             onDelete = { onDelete(entry) },
             onBranch = { onBranch(entry) },
+            onSaveGeneratedImages = onSaveGeneratedImages,
+            onShareGeneratedImage = onShareGeneratedImage,
+            onEditGeneratedImage = onEditGeneratedImage,
         )
     }
 }

@@ -175,6 +175,7 @@ data class AgentToolDescriptor(
  * @param subagentTools 是否发布子代理工具
  * @param disabledTools 运行时禁用的单工具名集合
  * @param compactMode 是否只下发元工具和工具目录，其余工具按需加载
+ * @param imageGenTools 是否发布生图工具，由 AI 生图开关决定
  * @author Joker.X
  */
 data class AgentToolCatalogOptions(
@@ -191,6 +192,7 @@ data class AgentToolCatalogOptions(
     val subagentTools: Boolean = true,
     val disabledTools: Set<String> = emptySet(),
     val compactMode: Boolean = false,
+    val imageGenTools: Boolean = false,
 ) {
 
     /**

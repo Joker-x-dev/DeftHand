@@ -167,6 +167,21 @@ internal class AiChatPreviewScreenContract(
 
     /** 预览不压缩上下文。 */
     override fun compactCurrentContext() = Unit
+
+    /** 预览不展示生图卡片提示。 */
+    override val imageGenNotice: StateFlow<String?> = MutableStateFlow<String?>(null).asStateFlow()
+
+    /** 预览不保存生成图片。 */
+    override fun onSaveGeneratedImages(paths: List<String>) = Unit
+
+    /** 预览不分享生成图片。 */
+    override fun onShareGeneratedImage(path: String) = Unit
+
+    /** 预览不改图。 */
+    override fun onEditGeneratedImage(path: String) = Unit
+
+    /** 预览不消费生图提示。 */
+    override fun onConsumeImageGenNotice() = Unit
 }
 
 /**

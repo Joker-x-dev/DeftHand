@@ -323,6 +323,15 @@ internal fun AiSettingsToolsCard(
                     onClick = { AiNavigator.toWebTools() },
                 )
             }
+            item {
+                // 生图渠道、密钥来源与默认偏好决定 generate_image 是否发布以及使用哪个模型。
+                AppArrowPreference(
+                    title = stringResource(AiImplRes.string.imagegen_settings_entry),
+                    summary = stringResource(AiImplRes.string.imagegen_settings_summary),
+                    startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
+                    onClick = { AiNavigator.toImageGenSettings() },
+                )
+            }
         }
     }
 }

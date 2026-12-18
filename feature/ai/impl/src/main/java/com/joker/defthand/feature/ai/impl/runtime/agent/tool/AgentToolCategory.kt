@@ -54,6 +54,9 @@ internal enum class AgentToolCategory {
 
     /** 子代理派发与档案管理。 */
     SUBAGENT,
+
+    /** AI 生图与图像编辑。 */
+    IMAGE_GEN,
     ;
 
     /** 工具目录索引展示的分组名称。 */
@@ -74,5 +77,6 @@ internal enum class AgentToolCategory {
             SKILL -> "技能"
             NOTIFICATION -> "通知"
             SUBAGENT -> "子代理"
+            IMAGE_GEN -> "AI 生图"
         }
 }
