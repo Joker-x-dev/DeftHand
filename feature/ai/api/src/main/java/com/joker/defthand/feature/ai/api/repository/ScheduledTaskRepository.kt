@@ -197,6 +197,72 @@ class ScheduledTaskRepository @Inject constructor(
         dao.updateRunNotified(runId, notified)
     }
 
+    /**
+     * 原子认领一次已到期的计划触发。
+     *
+     * 仅当任务仍启用且下次触发时间等于 [scheduledForAt] 时成功；成功后立即推进下次触发时间，
+     * 一次性任务随即停用并清空下次触发。后续触发时刻沿用原计划节拍，并从 [scheduledForAt]
+     * 向后跳过所有不晚于 [nowMs] 的时刻，执行耗时不会改变间隔任务的相位。
+     * 调用方在认领成功后负责对账主闹钟，运行期间不会再次到期同一触发时刻。
+     *
+     * @param taskId 任务标识
+     * @param scheduledForAt 本次被认领的计划触发时刻
+     * @param nowMs 认领发生时刻，也作为后续触发必须晚于的基准
+     * @param defaultZone 设备时区
+     * @return 排期已推进的任务快照；任务不存在、已停用或触发时刻已变化时返回 null
+     */
+    suspend fun claimDueTask(
+        taskId: String,
+        scheduledForAt: Long,
+        nowMs: Long = scheduledForAt,
+        defaultZone: ZoneId = ZoneId.systemDefault(),
+    ): ScheduledTask? = writeMutex.withLock {
+        val current = dao.getTask(taskId)?.toDomain() ?: return@withLock null
+        // 只有仍启用、已到期且计划触发时刻未变化的任务才能被本次唤醒认领
+        if (!current.enabled || current.nextRunAt != scheduledForAt || scheduledForAt > nowMs) return@withLock null
+        val isOnce = current.schedule.kind == ScheduledTaskTriggerKind.ONCE
+        val nextRunAt = if (isOnce) null else computeClaimedNextRunAt(current, scheduledForAt, nowMs, defaultZone)
+        val updated = current.copy(
+            enabled = if (isOnce) false else current.enabled,
+            nextRunAt = nextRunAt,
+            updatedAt = nowMs,
+        )
+        dao.upsertTask(updated.toEntity())
+        updated
+    }
+
+    /**
+     * 计算认领后的下一次触发。
+     *
+     * 从原定计划时刻开始寻找晚于当前时刻的触发点：固定间隔与 Cron 保持原相位，
+     * 长时间补跑也不会落在已过去的时刻。
+     *
+     * @param task 已认领的任务配置
+     * @param scheduledForAt 本次认领的计划触发时刻
+     * @param nowMs 认领发生时刻
+     * @param defaultZone 设备时区
+     * @return 晚于当前时刻的下一次触发；无后续触发时为空
+     */
+    private fun computeClaimedNextRunAt(
+        task: ScheduledTask,
+        scheduledForAt: Long,
+        nowMs: Long,
+        defaultZone: ZoneId,
+    ): Long? {
+        if (task.schedule.kind == ScheduledTaskTriggerKind.ONCE) return null
+        var anchor = scheduledForAt
+        var next: Long? = null
+        var steps = 0
+        while (steps < MAX_CLAIM_LOOKAHEAD_STEPS) {
+            next = computeNextRunAt(task, anchor, defaultZone)
+            if (next == null || next > nowMs) return next
+            anchor = next
+            steps++
+        }
+        // 极端长窗口排期兜底：直接求当前时刻之后的最近触发
+        return computeNextRunAt(task, nowMs, defaultZone)
+    }
+
     /** 记录一次运行开始：写入进行中记录并把任务最近状态标为运行中。 */
     suspend fun recordRunStarted(run: ScheduledTaskRun) = writeMutex.withLock {
         dao.upsertRun(run.toEntity())
@@ -447,5 +513,7 @@ class ScheduledTaskRepository @Inject constructor(
         const val MAX_KEPT_RUNS = 100
         /** 最近摘要最大字符数。 */
         const val MAX_SUMMARY_CHARS = 300
+        /** 认领排期时向前跳过的最大触发次数，覆盖 24 小时内的每分钟 Cron。 */
+        const val MAX_CLAIM_LOOKAHEAD_STEPS = 2_000
     }
 }

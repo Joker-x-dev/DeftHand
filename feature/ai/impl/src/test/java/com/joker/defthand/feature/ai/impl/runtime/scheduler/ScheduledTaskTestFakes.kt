@@ -156,9 +156,13 @@ internal class FakeScheduledEffects : ScheduledTaskPlatformEffects {
     /** 释放租约的任务与运行标识。 */
     val released = mutableListOf<Pair<String, String>>()
 
+    /** 取得租约前的挂起钩子，用于模拟前台服务启动耗时与移交时序。 */
+    var acquireHook: (suspend () -> Unit)? = null
+
     override fun isDeviceLocked(): Boolean = locked
 
     override suspend fun acquireRunLease(task: ScheduledTask, runId: String, startedAt: Long): Boolean {
+        acquireHook?.invoke()
         if (!leaseGranted) return false
         acquired += task.id to runId
         return true

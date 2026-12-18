@@ -415,6 +415,45 @@ class ScheduledTaskRepositoryTest {
     }
 
     @Test
+    fun claimDueTaskAtomicallyAdvancesRecurringScheduleAndConsumesOnce() = runBlocking {
+        val intervalSchedule = ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.INTERVAL, intervalMinutes = 60)
+        val saved = repository.saveTask(baseTask(id = "interval", schedule = intervalSchedule), now, zone)
+        val dueAt = saved.nextRunAt!!
+        val firedAt = dueAt + 500
+        val claimed = repository.claimDueTask("interval", scheduledForAt = dueAt, nowMs = firedAt, defaultZone = zone)
+        assertNotNull(claimed)
+        assertTrue(claimed.enabled)
+        // 认领立即把下次触发推进一个间隔，保持原相位
+        assertEquals(dueAt + 60 * 60_000, claimed.nextRunAt)
+        assertTrue(alarm.calls.last() == now)
+        // 同一触发时刻不能被再次认领；未来时刻也不能提前认领
+        assertNull(repository.claimDueTask("interval", scheduledForAt = dueAt, nowMs = firedAt, defaultZone = zone))
+        assertNull(repository.claimDueTask("interval", scheduledForAt = claimed.nextRunAt!!, nowMs = firedAt, defaultZone = zone))
+        assertNull(repository.claimDueTask("missing", scheduledForAt = dueAt, nowMs = firedAt, defaultZone = zone))
+
+        // 长时间补跑跳过多段已过去的触发，下一触发仍落在原节拍上
+        repository.saveTask(baseTask(id = "phase", schedule = intervalSchedule), now, zone)
+        val phaseDue = repository.getTask("phase")!!.nextRunAt!!
+        val lateNow = phaseDue + 150 * 60_000 + 17
+        val phaseClaim = repository.claimDueTask("phase", scheduledForAt = phaseDue, nowMs = lateNow, defaultZone = zone)
+        assertEquals(phaseDue + 180 * 60_000, phaseClaim!!.nextRunAt)
+
+        val onceSchedule = ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.ONCE, triggerAtEpochMs = now + 120_000)
+        val once = repository.saveTask(baseTask(id = "once", schedule = onceSchedule), now, zone)
+        val onceDue = once.nextRunAt!!
+        val onceClaim = repository.claimDueTask("once", scheduledForAt = onceDue, nowMs = onceDue + 10, defaultZone = zone)
+        assertNotNull(onceClaim)
+        assertFalse(onceClaim.enabled)
+        assertNull(onceClaim.nextRunAt)
+        assertNull(repository.claimDueTask("once", scheduledForAt = onceDue, nowMs = onceDue + 20, defaultZone = zone))
+
+        // 停用任务不被认领
+        repository.saveTask(baseTask(id = "disabled", schedule = intervalSchedule, enabled = false), now, zone)
+        dao.upsertTask(dao.tasks.value.getValue("disabled").copy(nextRunAt = dueAt))
+        assertNull(repository.claimDueTask("disabled", scheduledForAt = dueAt, nowMs = firedAt, defaultZone = zone))
+    }
+
+    @Test
     fun historyIsTrimmedToLatestHundredRecords() = runBlocking {
         repository.saveTask(baseTask(id = "t"), now, zone)
         for (index in 0 until 110) {

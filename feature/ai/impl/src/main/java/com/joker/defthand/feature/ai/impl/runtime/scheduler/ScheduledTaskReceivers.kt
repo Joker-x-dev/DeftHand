@@ -29,6 +29,7 @@ internal interface ScheduledTaskEntryPoint {
  *
  * 处理系统闹钟触发、通知上的立即执行与停止操作。广播需在系统限制时间内返回，
  * 因此使用 goAsync 将实际工作转入应用级协程，并在工作结束后归还广播。
+ * 闹钟分支等待到期认领、前台服务与唤醒锁移交完成或失败跳过落库后即归还广播，不等待模型执行结束。
  */
 class ScheduledTaskActionReceiver : BroadcastReceiver() {
 
@@ -41,6 +42,7 @@ class ScheduledTaskActionReceiver : BroadcastReceiver() {
             try {
                 val entry = EntryPointAccessors.fromApplication(application, ScheduledTaskEntryPoint::class.java)
                 when (action) {
+                    // onAlarmFired 在本次到期任务取得前台租约或记录启动失败后返回，随后才归还广播
                     ACTION_ALARM_FIRE -> entry.scheduledTaskRunner().onAlarmFired(System.currentTimeMillis())
                     ACTION_RUN_TASK_NOW -> {
                         val taskId = intent.getStringExtra(EXTRA_TASK_ID).orEmpty()

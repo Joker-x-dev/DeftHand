@@ -18,6 +18,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
@@ -31,8 +32,8 @@ import org.junit.After
  * 定时任务运行编排测试。
  *
  * 使用真实仓库搭配内存数据访问对象、可编排引擎与记录型通知和平台副作用，
- * 覆盖手动试跑、到期执行、漏跑补跑与跳过、重叠去重、锁屏与租约拒绝、
- * 交付模式、失败自动停用、超时、用户取消、清理与前台租约释放。
+ * 覆盖手动试跑、到期执行、原子认领与长时运行、漏跑补跑与跳过、重叠去重、锁屏与租约拒绝、
+ * 唤醒等待前台租约移交、交付模式、失败自动停用、超时、用户取消、清理与前台租约释放。
  */
 class ScheduledTaskRunnerTest {
 
@@ -229,6 +230,168 @@ class ScheduledTaskRunnerTest {
         withTimeout(15_000) {
             while (runner.isTaskRunning(taskId)) delay(10)
         }
+    }
+
+    @Test
+    fun alarmWakeupWaitsForLeaseHandoffButNotForWholeRun() = runBlocking {
+        val saved = seed(task())
+        val dueAt = saved.nextRunAt!!
+        forceDue(saved.id, dueAt)
+        val acquireEntered = CompletableDeferred<Unit>()
+        val leaseGate = CompletableDeferred<Unit>()
+        effects.acquireHook = {
+            acquireEntered.complete(Unit)
+            leaseGate.await()
+        }
+        val engineEntered = CompletableDeferred<Unit>()
+        val engineGate = CompletableDeferred<Unit>()
+        engine.behavior = { _, _, _, _ ->
+            engineEntered.complete(Unit)
+            engineGate.await()
+            ScheduledTaskEngineOutcome(ScheduledTaskEngineStatus.COMPLETED, content = "done", modelLabel = "m")
+        }
+        // 模拟广播接收器等待 onAlarmFired 完成
+        val wakeup = async(kotlinx.coroutines.Dispatchers.Default) { runner.onAlarmFired(dueAt + 500) }
+        withTimeout(5_000) { acquireEntered.await() }
+        delay(100)
+        // 前台租约尚未取得，唤醒调用方不能认为已移交完成
+        assertFalse(wakeup.isCompleted)
+        assertTrue(runner.isTaskRunning(saved.id))
+        leaseGate.complete(Unit)
+        // 租约取得且运行记录落库后返回；引擎仍被闸门挂起，说明未等待整个运行结束
+        withTimeout(5_000) { wakeup.await() }
+        withTimeout(5_000) { engineEntered.await() }
+        assertFalse(engineGate.isCompleted)
+        assertTrue(runner.isTaskRunning(saved.id))
+        val running = repository.listRuns(saved.id).single()
+        assertEquals(ScheduledTaskRunStatus.RUNNING, running.status)
+        assertEquals(1, engine.calls)
+        engineGate.complete(Unit)
+        awaitIdle()
+        assertEquals(ScheduledTaskRunStatus.DELIVERED, repository.listRuns(saved.id).single().status)
+    }
+
+    @Test
+    fun longRunningIntervalTaskIsClaimedOnceAndKeepsNextRunPhase() = runBlocking {
+        val saved = seed(task(id = "interval", schedule = ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.INTERVAL, intervalMinutes = 60)))
+        val dueAt = saved.nextRunAt!!
+        forceDue(saved.id, dueAt)
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        engine.behavior = { _, _, _, _ ->
+            entered.complete(Unit)
+            gate.await()
+            ScheduledTaskEngineOutcome(ScheduledTaskEngineStatus.COMPLETED, content = "ok", modelLabel = "m")
+        }
+        val firedAt = dueAt + 500
+        runner.onAlarmFired(firedAt)
+        withTimeout(5_000) { entered.await() }
+        // 认领后立即推进下一触发，并保持固定间隔的原相位
+        assertEquals(dueAt + 60 * 60_000, repository.getTask(saved.id)!!.nextRunAt)
+        // 引擎挂起超过 5 秒，期间系统按旧逻辑会重挂的主闹钟再次触发
+        delay(5_100)
+        runner.onAlarmFired(firedAt + 5_000)
+        assertTrue(runner.isTaskRunning(saved.id))
+        assertEquals(1, engine.calls)
+        val duringRun = repository.listRuns(saved.id)
+        assertEquals(1, duringRun.size)
+        assertEquals(ScheduledTaskRunStatus.RUNNING, duringRun.single().status)
+        assertEquals(0, repository.getTask(saved.id)!!.consecutiveFailures)
+        gate.complete(Unit)
+        awaitIdle(saved.id)
+        val done = repository.getTask(saved.id)!!
+        assertEquals(dueAt + 60 * 60_000, done.nextRunAt)
+        assertEquals(0, done.consecutiveFailures)
+        val runs = repository.listRuns(saved.id)
+        assertEquals(1, runs.size)
+        assertEquals(ScheduledTaskRunStatus.DELIVERED, runs.single().status)
+        assertEquals(dueAt, runs.single().scheduledForAt)
+        assertEquals(1, engine.calls)
+        assertTrue(notifier.failures.isEmpty())
+        assertTrue(notifier.results.size == 1)
+    }
+
+    @Test
+    fun scheduledFailuresKeepCountingAfterClaimAndAutoDisableAtThreshold() = runBlocking {
+        val saved = seed(task(id = "failing"))
+        val base = saved.nextRunAt!!
+        engine.behavior = { _, _, _, _ ->
+            ScheduledTaskEngineOutcome(ScheduledTaskEngineStatus.FAILED, message = "model error", modelLabel = "m")
+        }
+        for (index in 0 until ScheduledTask.MAX_CONSECUTIVE_FAILURES) {
+            val dueAt = base + index * 86_400_000L
+            forceDue(saved.id, dueAt)
+            runner.onAlarmFired(dueAt + 500)
+            awaitIdle(saved.id)
+            val task = repository.getTask(saved.id)!!
+            assertEquals(index + 1, task.consecutiveFailures)
+            if (index < ScheduledTask.MAX_CONSECUTIVE_FAILURES - 1) {
+                assertTrue(task.enabled)
+                // 排期在认领时推进一次，结束时不会按完成时刻再次漂移
+                assertEquals(dueAt + 86_400_000, task.nextRunAt)
+            } else {
+                assertFalse(task.enabled)
+                assertNull(task.nextRunAt)
+                assertNotNull(task.autoDisabledReason)
+            }
+        }
+        assertEquals(ScheduledTask.MAX_CONSECUTIVE_FAILURES, engine.calls)
+        val runs = repository.listRuns(saved.id)
+        assertEquals(ScheduledTask.MAX_CONSECUTIVE_FAILURES, runs.size)
+        assertTrue(runs.all { it.status == ScheduledTaskRunStatus.FAILED })
+        assertTrue(runs.none { it.status == ScheduledTaskRunStatus.SKIPPED })
+        val last = notifier.failures.last()
+        assertTrue(last.third)
+    }
+
+    @Test
+    fun oneTimeTaskIsConsumedOnClaimAndDoesNotRunAgain() = runBlocking {
+        val schedule = ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.ONCE, triggerAtEpochMs = System.currentTimeMillis() + 3_600_000)
+        val saved = seed(task(id = "once", schedule = schedule))
+        val dueAt = saved.nextRunAt!!
+        forceDue(saved.id, dueAt)
+        runner.onAlarmFired(dueAt + 500)
+        awaitIdle(saved.id)
+        val done = repository.getTask(saved.id)!!
+        assertFalse(done.enabled)
+        assertNull(done.nextRunAt)
+        val runs = repository.listRuns(saved.id)
+        assertEquals(1, runs.size)
+        assertEquals(ScheduledTaskRunStatus.DELIVERED, runs.single().status)
+        assertEquals(dueAt, runs.single().scheduledForAt)
+        assertEquals(1, engine.calls)
+        // 再次唤醒不会命中已消费的一次性任务，也不会追加虚假跳过
+        runner.onAlarmFired(dueAt + 10_000)
+        assertEquals(1, engine.calls)
+        assertEquals(1, repository.listRuns(saved.id).size)
+    }
+
+    @Test
+    fun deniedLeaseDuringAlarmReturnsAfterSkippedRunIsDurable() = runBlocking {
+        val saved = seed(task())
+        val dueAt = saved.nextRunAt!!
+        forceDue(saved.id, dueAt)
+        effects.leaseGranted = false
+        val acquireEntered = CompletableDeferred<Unit>()
+        val leaseGate = CompletableDeferred<Unit>()
+        effects.acquireHook = {
+            acquireEntered.complete(Unit)
+            leaseGate.await()
+        }
+        val wakeup = async(kotlinx.coroutines.Dispatchers.Default) { runner.onAlarmFired(dueAt + 500) }
+        withTimeout(5_000) { acquireEntered.await() }
+        delay(100)
+        assertFalse(wakeup.isCompleted)
+        leaseGate.complete(Unit)
+        withTimeout(5_000) { wakeup.await() }
+        // 返回时失败跳过记录已经落库，且下一次触发仍为认领推进后的时刻
+        val run = repository.listRuns(saved.id).single()
+        assertEquals(ScheduledTaskRunStatus.SKIPPED, run.status)
+        assertEquals(dueAt, run.scheduledForAt)
+        assertEquals(0, engine.calls)
+        assertEquals(dueAt + 86_400_000, repository.getTask(saved.id)!!.nextRunAt)
+        awaitIdle()
+        assertTrue(runner.activeTaskIds.value.isEmpty())
     }
 
     @Test

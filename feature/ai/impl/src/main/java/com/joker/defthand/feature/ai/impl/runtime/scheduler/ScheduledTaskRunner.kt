@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -124,24 +127,34 @@ internal class ScheduledTaskRunner @Inject constructor(
     private val activeByTaskId = ConcurrentHashMap<String, ActiveExecution>()
 
     /** 一次进行中运行的持有信息。 */
-    private class ActiveExecution(val task: ScheduledTask, val runId: String) {
+    private class ActiveExecution(var task: ScheduledTask, val runId: String) {
         val control = ScheduledTaskRunControl()
         val userCancelled = AtomicBoolean(false)
+        /** 前台租约取得或明确失败落库后完成，供广播与闹钟唤醒等待本次移交。 */
+        val handoff = CompletableDeferred<Unit>()
+        /** 是否已释放运行占位与平台资源，保证取消与正常结束只清理一次。 */
+        val cleaned = AtomicBoolean(false)
         @Volatile
         var job: Job? = null
     }
+
+    /** 串行化闹钟唤醒处理，避免并发唤醒把同一次到期误判为重叠运行。 */
+    private val alarmMutex = Mutex()
 
     /**
      * 处理一次闹钟唤醒。
      *
      * 读取全部到期任务，对每个任务按重叠、漏跑策略逐一裁决：正常执行、窗口内补跑或记录跳过并推进排期。
-     * 处理结束后重新对账唯一的系统主闹钟，保证下一次唤醒仍有注册。
+     * 可执行的到期任务在启动运行前原子认领并推进排期，随后重新对账唯一的系统主闹钟。
+     * 挂起函数在本次唤醒启动的各运行已取得前台租约，或已明确记录失败后返回；引擎执行可以继续进行。
      *
      * @param nowMs 当前时刻
      */
-    suspend fun onAlarmFired(nowMs: Long = System.currentTimeMillis()) {
+    suspend fun onAlarmFired(nowMs: Long = System.currentTimeMillis()) = alarmMutex.withLock {
         val texts = ScheduledTaskTexts.default()
         val due = repository.dueTasks(nowMs)
+        // 本次唤醒启动的运行，在前台租约移交或失败落库后完成
+        val handoffs = mutableListOf<CompletableDeferred<Unit>>()
         for (task in due) {
             val scheduledFor = task.nextRunAt ?: continue
             if (isTaskRunning(task.id)) {
@@ -157,10 +170,10 @@ internal class ScheduledTaskRunner @Inject constructor(
             }
             when (val decision = ScheduledTaskScheduleCalculator.evaluateMisfire(task, scheduledFor, nowMs, texts = texts)) {
                 ScheduledTaskScheduleCalculator.MisfireDecision.RunNow -> {
-                    startExecution(task, ScheduledTaskTriggerSource.SCHEDULE, scheduledFor, true)
+                    startScheduledExecution(task, ScheduledTaskTriggerSource.SCHEDULE, scheduledFor, nowMs)?.let(handoffs::add)
                 }
                 ScheduledTaskScheduleCalculator.MisfireDecision.RunCatchUp -> {
-                    startExecution(task, ScheduledTaskTriggerSource.MISFIRE_CATCHUP, scheduledFor, true)
+                    startScheduledExecution(task, ScheduledTaskTriggerSource.MISFIRE_CATCHUP, scheduledFor, nowMs)?.let(handoffs::add)
                 }
                 is ScheduledTaskScheduleCalculator.MisfireDecision.Skip -> {
                     recordSkipped(
@@ -174,13 +187,20 @@ internal class ScheduledTaskRunner @Inject constructor(
                 }
             }
         }
-        alarmSync.syncNextAlarm(nowMs)
+        // 认领已推进排期，主闹钟指针不会再指向本次已认领的触发时刻
+        try {
+            alarmSync.syncNextAlarm(nowMs)
+        } finally {
+            // 无论闹钟对账成功与否，都要等本次启动的运行完成租约移交或失败落库
+            handoffs.forEach { it.await() }
+        }
     }
 
     /**
      * 手动试跑任务。
      *
      * 试跑不受安静时段与漏跑策略限制，不修改原定排期与下次触发时间。
+     * 返回已受理表示前台租约已取得或失败跳过已落库，模型执行仍在后台继续。
      *
      * @param taskId 任务标识
      * @return 受理结果
@@ -188,8 +208,10 @@ internal class ScheduledTaskRunner @Inject constructor(
     suspend fun requestRunNow(taskId: String): ScheduledTaskManualTriggerResult {
         val task = repository.getTask(taskId) ?: return ScheduledTaskManualTriggerResult.NotFound
         if (isTaskRunning(taskId)) return ScheduledTaskManualTriggerResult.AlreadyRunning
-        val started = startExecution(task, ScheduledTaskTriggerSource.MANUAL, null, advanceSchedule = false)
-        return if (started) ScheduledTaskManualTriggerResult.Started else ScheduledTaskManualTriggerResult.AlreadyRunning
+        val active = startExecution(task, ScheduledTaskTriggerSource.MANUAL, null) ?: return ScheduledTaskManualTriggerResult.AlreadyRunning
+        // 等前台租约取得或失败跳过已落库后再返回，调用方不必一直持有唤醒或广播资源
+        active.handoff.await()
+        return ScheduledTaskManualTriggerResult.Started
     }
 
     /**
@@ -212,39 +234,105 @@ internal class ScheduledTaskRunner @Inject constructor(
     fun isTaskRunning(taskId: String): Boolean = activeByTaskId.containsKey(taskId)
 
     /**
-     * 启动一次运行。
+     * 启动一次手动试跑。
      *
      * 先以任务标识原子占位再在应用作用域内启动协程，占位失败视为已有运行进行中。
+     *
+     * @param task 待试跑任务快照
+     * @param triggerSource 触发来源
+     * @param scheduledForAt 计划触发时刻，手动试跑为空
+     * @return 占位成功的运行上下文，已有运行进行中时为空
      */
     private fun startExecution(
         task: ScheduledTask,
         triggerSource: ScheduledTaskTriggerSource,
         scheduledForAt: Long?,
-        advanceSchedule: Boolean,
-    ): Boolean {
-        val runId = "sched-" + UUID.randomUUID()
-        val active = ActiveExecution(task, runId)
-        if (activeByTaskId.putIfAbsent(task.id, active) != null) return false
+    ): ActiveExecution? {
+        val active = ActiveExecution(task, "sched-" + UUID.randomUUID())
+        if (activeByTaskId.putIfAbsent(task.id, active) != null) return null
         publishActive()
+        launchExecution(active, task, triggerSource, scheduledForAt)
+        return active
+    }
+
+    /**
+     * 启动一次到期触发的运行。
+     *
+     * 先占用任务运行槽位，再在仓库互斥下确认任务仍到期并原子推进排期；认领失败时释放槽位。
+     * 认领成功后立即启动协程，返回用于等待前台租约移交的信号。
+     *
+     * @param task 到期待执行的任务快照
+     * @param triggerSource 触发来源，正常唤醒或窗口内补跑
+     * @param scheduledForAt 本次被认领的计划触发时刻
+     * @param nowMs 当前唤醒时刻，用于计算后续排期
+     * @return 等待前台租约移交或失败落库的信号；任务已被其他触发受理时为空
+     */
+    private suspend fun startScheduledExecution(
+        task: ScheduledTask,
+        triggerSource: ScheduledTaskTriggerSource,
+        scheduledForAt: Long,
+        nowMs: Long,
+    ): CompletableDeferred<Unit>? {
+        val active = ActiveExecution(task, "sched-" + UUID.randomUUID())
+        if (activeByTaskId.putIfAbsent(task.id, active) != null) return null
+        publishActive()
+        val claimed = runCatching {
+            repository.claimDueTask(task.id, scheduledForAt = scheduledForAt, nowMs = nowMs)
+        }.onFailure { failure -> AppLogger.e("定时任务认领到期排期失败", failure) }.getOrNull()
+        if (claimed == null) {
+            // 排期已被其他触发认领、任务已停用或已删除时收回占位，不产生运行记录
+            activeByTaskId.remove(task.id, active)
+            publishActive()
+            return null
+        }
+        active.task = claimed
+        launchExecution(active, claimed, triggerSource, scheduledForAt)
+        return active.handoff
+    }
+
+    /**
+     * 在应用作用域内启动作业，并在退出时保证移交信号一定完成。
+     *
+     * @param active 已占位的运行上下文
+     * @param task 本次运行使用的任务快照
+     * @param triggerSource 触发来源
+     * @param scheduledForAt 计划触发时刻，手动试跑为空
+     */
+    private fun launchExecution(
+        active: ActiveExecution,
+        task: ScheduledTask,
+        triggerSource: ScheduledTaskTriggerSource,
+        scheduledForAt: Long?,
+    ) {
         val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             try {
-                execute(task, triggerSource, scheduledForAt, advanceSchedule, active)
+                execute(task, triggerSource, scheduledForAt, active)
             } catch (cancel: CancellationException) {
                 // 取消已由执行体落库，协程按结构化并发约定结束
                 if (!active.userCancelled.get()) throw cancel
             } catch (failure: Throwable) {
                 AppLogger.e("定时任务运行编排异常", failure)
             } finally {
+                // 提前终止的路径也必须释放等待中的唤醒广播
+                if (!active.handoff.isCompleted) active.handoff.complete(Unit)
                 withContext(NonCancellable) { cleanup(active) }
             }
         }
         active.job = job
+        job.invokeOnCompletion {
+            // 作业在进入执行体前被取消时也结束等待，避免唤醒调用永久挂起
+            active.handoff.complete(Unit)
+            // 执行体未运行时不经过 finally，由完成回调补做一次占位与租约清理
+            scope.launch(Dispatchers.IO) { cleanup(active) }
+        }
         job.start()
-        return true
+        // 占位发布后、作业启动前收到的停止请求在这里补发取消，由执行体的收尾释放租约与占位
+        if (active.userCancelled.get()) job.cancel()
     }
 
-    /** 释放占位与运行上下文。 */
+    /** 释放占位与运行上下文；同一运行只执行一次。 */
     private suspend fun cleanup(active: ActiveExecution) {
+        if (!active.cleaned.compareAndSet(false, true)) return
         val runId = active.runId
         ScheduledTaskRunContextHolder.clear(runId)
         ScheduledTaskRunReportRegistry.clear(runId)
@@ -259,12 +347,18 @@ internal class ScheduledTaskRunner @Inject constructor(
         _activeTaskIds.value = activeByTaskId.keys.toSet()
     }
 
-    /** 执行一次已受理的运行并提交全部结果。 */
+    /**
+     * 执行一次已受理的运行并提交全部结果。
+     *
+     * @param task 本次运行使用的任务快照
+     * @param triggerSource 触发来源
+     * @param scheduledForAt 计划触发时刻，手动试跑为空
+     * @param active 对应运行上下文
+     */
     private suspend fun execute(
         task: ScheduledTask,
         triggerSource: ScheduledTaskTriggerSource,
         scheduledForAt: Long?,
-        advanceSchedule: Boolean,
         active: ActiveExecution,
     ) {
         val texts = ScheduledTaskTexts.default()
@@ -276,7 +370,7 @@ internal class ScheduledTaskRunner @Inject constructor(
             effects.isDeviceLocked()
         ) {
             val reason = texts.get(AiApiRes.string.ai_scheduled_skip_locked_gui_deferred)
-            val skipped = recordSkipped(task, scheduledForAt, triggerSource, reason, advanceSchedule, startedAt)
+            val skipped = recordSkipped(task, scheduledForAt, triggerSource, reason, advanceSchedule = false, startedAt)
             if (skipped != null) {
                 val notified = runCatching { notifier.notifyGuiReadyForUser(skipped.task, reason) }.getOrDefault(false)
                 if (notified) runCatching { repository.markRunNotified(skipped.runId, true) }
@@ -293,11 +387,13 @@ internal class ScheduledTaskRunner @Inject constructor(
                 scheduledForAt = scheduledForAt,
                 triggerSource = triggerSource,
                 reason = texts.get(AiApiRes.string.ai_scheduled_skip_fgs_denied),
-                advanceSchedule = advanceSchedule,
+                advanceSchedule = false,
                 nowMs = startedAt,
             )
             return
         }
+        // 前台服务已启动且唤醒锁已持有，后续归档与模型执行不再依赖广播接收器的存活时间
+        active.handoff.complete(Unit)
         val archiveSession = runCatching { archive.open(task, runId, startedAt) }
             .onFailure { failure -> AppLogger.e("定时任务归档会话打开失败", failure) }
             .getOrNull()
@@ -400,7 +496,8 @@ internal class ScheduledTaskRunner @Inject constructor(
             archiveConversationKey = archiveSession?.conversationId,
             modelLabel = label,
         )
-        val commit = repository.recordRunFinished(run, advanceSchedule, finishedAt, texts = texts)
+        // 计划触发的排期已在认领时推进，结束只提交状态与结果
+        val commit = repository.recordRunFinished(run, advanceSchedule = false, finishedAt, texts = texts)
         if (archiveSession != null) {
             runCatching {
                 archive.close(archiveSession, task, status, outcome?.content.orEmpty(), run.summary)
