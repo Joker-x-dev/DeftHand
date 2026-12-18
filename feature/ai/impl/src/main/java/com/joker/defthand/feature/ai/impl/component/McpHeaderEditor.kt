@@ -71,6 +71,7 @@ internal fun McpHeaderEditor(
                 } else {
                     stringResource(AiImplRes.string.ai_mcp_headers_count, headers.size)
                 },
+                summary = stringResource(AiImplRes.string.ai_mcp_headers_summary),
                 expanded = expanded,
                 onExpandedChange = onExpandedChange,
                 enabled = enabled,
@@ -96,6 +97,13 @@ internal fun McpHeaderEditor(
                         titleColor = AppColors.primary,
                         enabled = enabled,
                         onClick = onAdd,
+                        startAction = {
+                            CommonIcon(
+                                painter = painterResource(CoreRes.drawable.ic_tabler_plus),
+                                contentDescription = null,
+                                tint = AppColors.primary,
+                            )
+                        },
                     )
                 }
             }

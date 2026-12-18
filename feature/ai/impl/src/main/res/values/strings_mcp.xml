@@ -19,6 +19,7 @@
     <string name="ai_mcp_conceal">Hide</string>
     <string name="ai_mcp_headers_empty">Custom headers (optional)</string>
     <string name="ai_mcp_headers_count">Custom headers (%1$d)</string>
+    <string name="ai_mcp_headers_summary">Extra headers sent with every request to this server</string>
     <string name="ai_mcp_header_name">Name</string>
     <string name="ai_mcp_header_value">Value</string>
     <string name="ai_mcp_header_add">Add header</string>

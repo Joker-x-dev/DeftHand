@@ -20,7 +20,12 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.model.McpOAuthCredentialSummary
@@ -31,7 +36,8 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * OAuth 客户端高级选项输入区。
  *
  * 包含预注册 Client ID、Client Secret 与 Scope 覆盖三项，Secret 以密码输入并支持显隐查看。
- * 展开状态由调用方托管，输入值通过回调上抛到 ViewModel 草稿或凭据存储。
+ * 说明文字放在分组标题行，展开后输入卡片与页面基础输入卡片同宽对齐；展开状态由调用方托管，
+ * 输入值通过回调上抛到 ViewModel 草稿或凭据存储。
  *
  * @param expanded 是否展开输入项
  * @param onToggleExpanded 切换展开状态
@@ -58,44 +64,104 @@ internal fun McpOAuthAdvancedFields(
 ) {
     AppColumn(
         fillMaxWidth = true,
-        verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
     ) {
-        AppTextButton(
-            text = stringResource(AiImplRes.string.ai_mcp_oauth_advanced),
-            onClick = onToggleExpanded,
-            enabled = enabled,
-        )
-        if (expanded) {
-            AppText(
-                text = stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
-                level = AppTextLevel.CAPTION,
-                color = AppColors.onSurfaceVariantSummary,
-            )
-            AppInputView(
-                value = clientId,
-                onValueChange = onClientIdChange,
-                title = stringResource(AiImplRes.string.ai_mcp_oauth_client_id),
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            AppExpandableGroupHeader(
+                title = stringResource(AiImplRes.string.ai_mcp_oauth_advanced),
+                summary = stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
+                expanded = expanded,
+                onExpandedChange = { onToggleExpanded() },
                 enabled = enabled,
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                arrowColor = AppColors.onSurfaceVariantActions,
             )
-            AppInputView(
-                value = clientSecret,
-                onValueChange = onClientSecretChange,
-                title = stringResource(AiImplRes.string.ai_mcp_oauth_client_secret),
-                enabled = enabled,
-                showClearButton = true,
-                showPasswordToggle = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            )
-            AppInputView(
-                value = scope,
-                onValueChange = onScopeChange,
-                title = stringResource(AiImplRes.string.ai_mcp_oauth_scope),
-                enabled = enabled,
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            )
+        }
+        AppExpandableGroupContent(expanded = expanded) {
+            AppColumn(
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+            ) {
+                AppInputView(
+                    value = clientId,
+                    onValueChange = onClientIdChange,
+                    title = stringResource(AiImplRes.string.ai_mcp_oauth_client_id),
+                    enabled = enabled,
+                    showClearButton = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                )
+                AppInputView(
+                    value = clientSecret,
+                    onValueChange = onClientSecretChange,
+                    title = stringResource(AiImplRes.string.ai_mcp_oauth_client_secret),
+                    enabled = enabled,
+                    showClearButton = true,
+                    showPasswordToggle = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                )
+                AppInputView(
+                    value = scope,
+                    onValueChange = onScopeChange,
+                    title = stringResource(AiImplRes.string.ai_mcp_oauth_scope),
+                    enabled = enabled,
+                    showClearButton = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 编辑器内的 OAuth 授权流程状态卡。
+ *
+ * 状态说明与可执行操作按设置行分组：发现授权服务或失败时只保留取消，等待浏览器回调时提供
+ * 重新打开浏览器与取消；失败说明使用错误色。操作回调沿用编辑器传入的授权流程事件。
+ *
+ * @param flow 当前授权流程状态
+ * @param enabled 是否允许操作
+ * @param onOpenBrowser 重新打开浏览器
+ * @param onCancel 取消授权
+ * @author Joker.X
+ */
+@Composable
+internal fun McpOAuthEditorFlowCard(
+    flow: McpOAuthFlowState,
+    enabled: Boolean,
+    onOpenBrowser: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val statusText = when (flow) {
+        McpOAuthFlowState.Idle -> return
+        McpOAuthFlowState.Discovering -> stringResource(AiImplRes.string.ai_mcp_oauth_discovering)
+        is McpOAuthFlowState.WaitingForBrowser -> stringResource(AiImplRes.string.ai_mcp_oauth_waiting_browser)
+        is McpOAuthFlowState.Failed -> stringResource(AiImplRes.string.ai_mcp_oauth_failed, flow.message)
+    }
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        AppListGroup {
+            item(key = "mcp-oauth-flow-status") {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_mcp_oauth_status_title),
+                    summary = statusText,
+                    summaryColor = if (flow is McpOAuthFlowState.Failed) AppColors.error else null,
+                )
+            }
+            if (flow is McpOAuthFlowState.WaitingForBrowser) {
+                item(key = "mcp-oauth-flow-open-browser") {
+                    AppBasicComponent(
+                        title = stringResource(AiImplRes.string.ai_mcp_oauth_open_browser),
+                        titleColor = AppColors.primary,
+                        enabled = enabled,
+                        onClick = onOpenBrowser,
+                    )
+                }
+            }
+            item(key = "mcp-oauth-flow-cancel") {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_mcp_cancel),
+                    titleColor = AppColors.primary,
+                    enabled = enabled,
+                    onClick = onCancel,
+                )
+            }
         }
     }
 }
@@ -266,7 +332,7 @@ internal fun McpOAuthAccountControls(
 /**
  * OAuth 高级选项浅色与深色预览。
  *
- * 展示展开状态下的三个输入项与说明，用于检查密码显隐、输入间距与说明排版。
+ * 展示分组标题的说明与展开后的三个输入项，用于检查密码显隐、输入间距与说明换行。
  *
  * @author Joker.X
  */
@@ -288,6 +354,44 @@ private fun McpOAuthAdvancedFieldsPreview() {
                 scope = scope,
                 onScopeChange = { scope = it },
                 enabled = true,
+            )
+        }
+    }
+}
+
+/**
+ * 编辑器 OAuth 流程状态卡浅色与深色预览。
+ *
+ * 同时展示发现授权服务、等待浏览器与授权失败三种非空闲状态，用于检查状态说明、
+ * 错误色与可执行设置行的排布。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpOAuthEditorFlowCardPreview() {
+    AppTheme {
+        AppColumn(
+            padding = SpacePaddingLarge,
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+        ) {
+            McpOAuthEditorFlowCard(
+                flow = McpOAuthFlowState.Discovering,
+                enabled = true,
+                onOpenBrowser = {},
+                onCancel = {},
+            )
+            McpOAuthEditorFlowCard(
+                flow = McpOAuthFlowState.WaitingForBrowser("https://auth.example.com/authorize"),
+                enabled = true,
+                onOpenBrowser = {},
+                onCancel = {},
+            )
+            McpOAuthEditorFlowCard(
+                flow = McpOAuthFlowState.Failed("授权服务暂时不可用"),
+                enabled = true,
+                onOpenBrowser = {},
+                onCancel = {},
             )
         }
     }

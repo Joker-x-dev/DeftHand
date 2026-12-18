@@ -1,25 +1,27 @@
 package com.joker.defthand.feature.ai.impl.component
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
+import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
+import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * MCP 服务器连接测试区。
  *
- * 提供测试入口并就地展示结果：成功时给出协商后的协议版本与工具数量，使用户在保存前确认地址、
- * 凭据与工具清单可用；失败时展示分类后的原因与服务端说明摘要。
+ * 测试入口采用表单的设置行卡片，标题保持动作名称，摘要就地显示结果：运行中显示进度说明，
+ * 成功时给出协商后的协议版本与工具数量，失败时以错误色展示分类后的原因与服务端说明摘要。
  *
  * @param state 测试状态
  * @param enabled 是否允许发起测试
@@ -58,33 +60,65 @@ internal fun McpTestSection(
             }
         }
     }
-    AppColumn {
-        AppTextButton(
-            text = stringResource(
-                if (running) {
-                    AiImplRes.string.ai_mcp_testing
-                } else {
-                    AiImplRes.string.ai_mcp_test
-                },
-            ),
-            onClick = onTest,
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        AppBasicComponent(
+            title = stringResource(AiImplRes.string.ai_mcp_test),
+            summary = resultText,
+            summaryColor = when {
+                state is McpServerTestState.Failure -> AppColors.error
+                resultText != null -> AppColors.onSurfaceVariantSummary
+                else -> null
+            },
             enabled = enabled && !running,
-            tone = AppTextButtonTone.FILLED,
+            onClick = onTest,
         )
-        if (resultText != null) {
-            AppText(
-                text = resultText,
-                level = AppTextLevel.CAPTION,
-                color = if (state is McpServerTestState.Failure) {
-                    AppColors.error
-                } else {
-                    AppColors.onSurfaceVariantSummary
-                },
-                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
-            )
-        }
     }
 }
 
 /** 测试失败说明最大展示字符数。 */
 private const val MAX_TEST_DETAIL_CHARS = 120
+
+/**
+ * 连接测试结果浅色与深色预览。
+ *
+ * 展示成功、失败与检测到 OAuth 要求三种摘要，用于检查结果文字的颜色、换行与设置行对齐。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpTestSectionPreview() {
+    AppTheme {
+        AppColumn(
+            padding = SpacePaddingLarge,
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+        ) {
+            McpTestSection(
+                state = McpServerTestState.Success(
+                    protocolVersion = "2026-07-28",
+                    serverName = "Weather API",
+                    toolCount = 12,
+                ),
+                enabled = true,
+                onTest = {},
+            )
+            McpTestSection(
+                state = McpServerTestState.Failure(
+                    code = McpFailureCode.HTTP_STATUS,
+                    detail = "HTTP 401",
+                ),
+                enabled = true,
+                onTest = {},
+            )
+            McpTestSection(
+                state = McpServerTestState.Failure(
+                    code = McpFailureCode.OAUTH_REAUTH_REQUIRED,
+                    detail = "auth required",
+                    oauthDetected = true,
+                ),
+                enabled = true,
+                onTest = {},
+            )
+        }
+    }
+}
