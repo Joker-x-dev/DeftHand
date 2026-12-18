@@ -23,14 +23,16 @@ internal data class McpHttpRequest(
  * MCP 传输层响应。
  *
  * @param statusCode HTTP 状态码
- * @param headers 响应头，名称大小写不敏感
+ * @param headers 响应头，名称大小写不敏感；多值头按换行拼接
  * @param body 响应正文
+ * @param statusMessage HTTP 状态说明
  * @author Joker.X
  */
 internal data class McpHttpResponse(
     val statusCode: Int,
     val headers: Map<String, String> = emptyMap(),
     val body: String = "",
+    val statusMessage: String = "",
 ) {
 
     /**
@@ -42,6 +44,18 @@ internal data class McpHttpResponse(
      */
     fun header(name: String): String? =
         headers.entries.firstOrNull { entry -> entry.key.equals(name, ignoreCase = true) }?.value
+
+    /**
+     * 按名称读取多值响应头。
+     *
+     * @param name 请求头名称，大小写不敏感
+     * @return 取值列表，缺失时为空列表
+     * @author Joker.X
+     */
+    fun headerValues(name: String): List<String> =
+        headers.entries.filter { entry -> entry.key.equals(name, ignoreCase = true) }
+            .flatMap { entry -> entry.value.split('\n') }
+            .filter { it.isNotBlank() }
 
     /** 响应内容类型。 */
     val contentType: String

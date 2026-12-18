@@ -36,6 +36,9 @@ internal enum class McpFailureCode {
     /** 客户端已关闭，不能再发起请求。 */
     CLOSED,
 
+    /** OAuth 授权失效或未完成，需要用户重新授权。 */
+    OAUTH_REAUTH_REQUIRED,
+
     /** 未归类的失败，仅在异常类型无法映射时使用。 */
     UNKNOWN,
 }
@@ -89,6 +92,8 @@ internal sealed class McpFailure(
     class HttpStatus(
         val statusCode: Int,
         detail: String,
+        val jsonRpcCode: Int? = null,
+        val wwwAuthenticate: String? = null,
     ) : McpFailure(
         code = McpFailureCode.HTTP_STATUS,
         message = "MCP 服务器返回 HTTP " + statusCode + summarize(detail),

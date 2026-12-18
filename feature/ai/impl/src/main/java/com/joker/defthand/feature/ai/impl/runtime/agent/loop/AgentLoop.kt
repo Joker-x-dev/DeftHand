@@ -119,6 +119,8 @@ internal class AgentLoop(
                 execute(request) { event -> events.trySend(event) }
             } finally {
                 events.close()
+                // 本次运行持有的外部工具客户端在运行结束后统一释放。
+                runCatching { request.onDispose?.invoke() }
             }
         }
         try {
@@ -155,8 +157,12 @@ internal class AgentLoop(
         )
         applyToolExposure(
             state = state,
-            descriptors = toolCatalog.descriptors(request.capabilities, request.catalogOptions),
-            schemas = toolCatalog.schemas(request.capabilities, request.catalogOptions),
+            descriptors = toolCatalog.descriptors(request.capabilities, request.catalogOptions) + request.runDynamicTools,
+            schemas = combineSchemas(
+                request.capabilities,
+                request.catalogOptions,
+                request.runDynamicTools,
+            ),
         )
         state.session.begin(
             operationId = operationId,
@@ -618,6 +624,26 @@ internal class AgentLoop(
     }
 
     /**
+     * 合并内置工具与本次运行专属外部工具的 Schema。
+     *
+     * @param capabilities 当前能力快照
+     * @param options 目录开关
+     * @param runDynamicTools 本次运行冻结的外部工具条目
+     * @return 完整工具 Schema 数组
+     * @author Joker.X
+     */
+    private fun combineSchemas(
+        capabilities: com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities,
+        options: com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions,
+        runDynamicTools: List<com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor>,
+    ): JsonArray = buildJsonArray {
+        toolCatalog.schemas(capabilities, options).forEach { add(it) }
+        runDynamicTools.forEach { descriptor ->
+            if (descriptor.enabled) descriptor.schema?.let { add(it) }
+        }
+    }
+
+    /**
      * 按刷新后的设备能力重建系统提示与工具目录。
      *
      * 能力快照变化时重建系统消息前缀与工具目录；上下文历史通过快照重新装载，Provider 协议不透明字段
@@ -636,8 +662,8 @@ internal class AgentLoop(
         state.capabilities = refreshed
         applyToolExposure(
             state = state,
-            descriptors = toolCatalog.descriptors(refreshed, state.request.catalogOptions),
-            schemas = toolCatalog.schemas(refreshed, state.request.catalogOptions),
+            descriptors = toolCatalog.descriptors(refreshed, state.request.catalogOptions) + state.request.runDynamicTools,
+            schemas = combineSchemas(refreshed, state.request.catalogOptions, state.request.runDynamicTools),
         )
         val snapshot = state.session.checkpoint()
         state.session.begin(

@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
@@ -47,11 +46,17 @@ internal fun McpTestSection(
             ""
         }
 
-        is McpServerTestState.Failure -> stringResource(
-            AiImplRes.string.ai_mcp_test_failure,
-            stringResource(mcpFailureTextRes(state.code)),
-            state.detail.take(MAX_TEST_DETAIL_CHARS),
-        )
+        is McpServerTestState.Failure -> {
+            if (state.oauthDetected) {
+                stringResource(AiImplRes.string.ai_mcp_oauth_detected_hint)
+            } else {
+                stringResource(
+                    AiImplRes.string.ai_mcp_test_failure,
+                    stringResource(mcpFailureTextRes(state.code)),
+                    state.detail.take(MAX_TEST_DETAIL_CHARS),
+                )
+            }
+        }
     }
     AppColumn {
         AppTextButton(

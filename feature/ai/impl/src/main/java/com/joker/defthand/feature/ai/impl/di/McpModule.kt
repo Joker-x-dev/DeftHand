@@ -4,6 +4,9 @@ import com.joker.defthand.core.network.annotation.ExternalApi
 import com.joker.defthand.feature.ai.api.repository.McpServerRepository
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.OkHttpMcpHttpTransport
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthHttp
+import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.OkHttpMcpOAuthHttp
 import com.joker.defthand.feature.ai.impl.runtime.mcp.registration.McpToolRegistrar
 import com.joker.defthand.feature.ai.api.repository.McpServerRepositoryImpl
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentDynamicToolRegistry
@@ -60,6 +63,43 @@ internal object McpNetworkModule {
             .build()
         return OkHttpMcpHttpTransport(client)
     }
+
+    /**
+     * 提供 OAuth 流程 HTTP 实现。
+     *
+     * 独立客户端禁止重定向与自动重试，响应正文有大小上限，避免授权码或令牌被带到其他主机。
+     *
+     * @param baseClient 外部端点共享客户端，仅复用其连接池与调度器
+     * @return OAuth HTTP 实现
+     * @author Joker.X
+     */
+    @Provides
+    @Singleton
+    fun provideMcpOAuthHttp(@ExternalApi baseClient: OkHttpClient): McpOAuthHttp {
+        val client = OkHttpClient.Builder()
+            .connectionPool(baseClient.connectionPool)
+            .dispatcher(baseClient.dispatcher)
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .build()
+        return OkHttpMcpOAuthHttp(client)
+    }
+
+    /**
+     * 提供 OAuth 客户端。
+     *
+     * @param http OAuth 流程 HTTP 实现
+     * @return OAuth 2.1 客户端
+     * @author Joker.X
+     */
+    @Provides
+    @Singleton
+    fun provideMcpOAuthClient(http: McpOAuthHttp): McpOAuthClient = McpOAuthClient(http)
 
     /**
      * 提供远端工具登记器。

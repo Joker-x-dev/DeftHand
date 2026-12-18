@@ -19,11 +19,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpSize
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.core.state.LocalAppSettings
@@ -31,12 +33,16 @@ import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.segment.AppSegmentButton
 import com.joker.defthand.core.ui.component.sheet.sheetBottomSpace
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
+import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
+import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.impl.model.McpEditorError
 import com.joker.defthand.feature.ai.impl.model.McpEditorErrorCode
+import com.joker.defthand.feature.ai.impl.model.McpOAuthFlowState
 import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import io.github.suqi8.coui.kmp.utils.overScrollVertical
@@ -48,7 +54,7 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * MCP 服务器编辑弹层的表单快照。
  *
  * 弹层内容由全局宿主在 Scaffold 域渲染，与发起编辑的页面组合树分离；快照保存最近一次组合传入的
- * 草稿、校验状态、测试状态与回调，弹层内容每次组合读取快照，因此始终展示最新草稿。
+ * 草稿、校验状态、测试状态、OAuth 流程状态与回调，弹层内容每次组合读取快照，因此始终展示最新草稿。
  *
  * @author Joker.X
  */
@@ -61,6 +67,12 @@ private class McpEditorSheetState {
 
     /** 连接测试状态。 */
     var testState: McpServerTestState by mutableStateOf(McpServerTestState.Idle)
+
+    /** OAuth 授权流程状态。 */
+    var oauthFlow: McpOAuthFlowState by mutableStateOf(McpOAuthFlowState.Idle)
+
+    /** OAuth 高级选项区是否展开。 */
+    var oauthAdvancedExpanded: Boolean by mutableStateOf(false)
 
     /** 是否正在保存。 */
     var saving: Boolean by mutableStateOf(false)
@@ -77,8 +89,26 @@ private class McpEditorSheetState {
     /** 地址变化回调。 */
     var onUrlChange: (String) -> Unit = {}
 
+    /** 协议模式变化回调。 */
+    var onProtocolModeChange: (String) -> Unit = {}
+
+    /** 认证方式变化回调。 */
+    var onAuthorizationTypeChange: (String) -> Unit = {}
+
     /** Token 变化回调。 */
     var onTokenChange: (String) -> Unit = {}
+
+    /** OAuth Client ID 变化回调。 */
+    var onOAuthClientIdChange: (String) -> Unit = {}
+
+    /** OAuth Client Secret 变化回调。 */
+    var onOAuthClientSecretChange: (String) -> Unit = {}
+
+    /** OAuth Scope 变化回调。 */
+    var onOAuthScopeChange: (String) -> Unit = {}
+
+    /** 切换 OAuth 高级选项展开状态。 */
+    var onOAuthAdvancedToggle: () -> Unit = {}
 
     /** 添加请求头回调。 */
     var onHeaderAdd: () -> Unit = {}
@@ -100,23 +130,39 @@ private class McpEditorSheetState {
 
     /** 删除回调。 */
     var onDelete: () -> Unit = {}
+
+    /** 重新打开 OAuth 浏览器。 */
+    var onOpenOAuthBrowser: () -> Unit = {}
+
+    /** 取消 OAuth 授权。 */
+    var onCancelOAuth: () -> Unit = {}
 }
 
 /**
- * MCP 服务器编辑弹层。
+ * MCP 服务器新增与编辑弹层。
  *
- * 新增与编辑共用同一套输入：名称、端点地址、Bearer Token 与可选请求头。多字段表单由全局底部弹层
- * 承载，标题栏左侧关闭、右侧保存；Token 由输入卡片的密码显隐提供明文查看，保存前可测试连接，
- * 成功时展示协议版本与工具数量。
+ * 表单字段顺序：名称、端点地址、协议模式（自动/现代无状态/兼容会话）、认证方式（无认证/Bearer/OAuth）、
+ * 随认证方式出现的令牌或 OAuth 授权信息与高级选项、可选自定义请求头、校验错误、连接测试与删除入口。
+ * 标题栏左侧关闭、右侧保存；保存 OAuth 服务器时先由 ViewModel 完成浏览器授权再发现并保存。
  *
  * @param draft 编辑草稿，null 表示弹层关闭
  * @param error 表单校验错误
  * @param testState 连接测试状态
+ * @param oauthFlow OAuth 授权流程状态
+ * @param oauthAdvancedExpanded OAuth 高级选项区是否展开
  * @param saving 是否正在保存
  * @param onDismiss 关闭回调
  * @param onNameChange 名称变化回调
  * @param onUrlChange 地址变化回调
+ * @param onProtocolModeChange 协议模式变化回调
+ * @param onAuthorizationTypeChange 认证方式变化回调
  * @param onTokenChange Token 变化回调
+ * @param onOAuthClientIdChange OAuth Client ID 变化回调
+ * @param onOAuthClientSecretChange OAuth Client Secret 变化回调
+ * @param onOAuthScopeChange OAuth Scope 变化回调
+ * @param onOAuthAdvancedToggle 切换 OAuth 高级选项展开状态
+ * @param onOpenOAuthBrowser 重新打开浏览器
+ * @param onCancelOAuth 取消 OAuth 授权
  * @param onHeaderAdd 添加请求头回调
  * @param onHeaderRemove 删除请求头回调
  * @param onHeaderNameChange 请求头名称变化回调
@@ -131,11 +177,21 @@ internal fun McpServerEditorDialog(
     draft: McpServerEditorDraft?,
     error: McpEditorError?,
     testState: McpServerTestState,
+    oauthFlow: McpOAuthFlowState = McpOAuthFlowState.Idle,
+    oauthAdvancedExpanded: Boolean = false,
     saving: Boolean,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
+    onProtocolModeChange: (String) -> Unit = {},
+    onAuthorizationTypeChange: (String) -> Unit = {},
     onTokenChange: (String) -> Unit,
+    onOAuthClientIdChange: (String) -> Unit = {},
+    onOAuthClientSecretChange: (String) -> Unit = {},
+    onOAuthScopeChange: (String) -> Unit = {},
+    onOAuthAdvancedToggle: () -> Unit = {},
+    onOpenOAuthBrowser: () -> Unit = {},
+    onCancelOAuth: () -> Unit = {},
     onHeaderAdd: () -> Unit,
     onHeaderRemove: (Int) -> Unit,
     onHeaderNameChange: (Int, String) -> Unit,
@@ -149,11 +205,21 @@ internal fun McpServerEditorDialog(
     state.draft = draft
     state.error = error
     state.testState = testState
+    state.oauthFlow = oauthFlow
+    state.oauthAdvancedExpanded = oauthAdvancedExpanded
     state.saving = saving
     state.onDismiss = onDismiss
     state.onNameChange = onNameChange
     state.onUrlChange = onUrlChange
+    state.onProtocolModeChange = onProtocolModeChange
+    state.onAuthorizationTypeChange = onAuthorizationTypeChange
     state.onTokenChange = onTokenChange
+    state.onOAuthClientIdChange = onOAuthClientIdChange
+    state.onOAuthClientSecretChange = onOAuthClientSecretChange
+    state.onOAuthScopeChange = onOAuthScopeChange
+    state.onOAuthAdvancedToggle = onOAuthAdvancedToggle
+    state.onOpenOAuthBrowser = onOpenOAuthBrowser
+    state.onCancelOAuth = onCancelOAuth
     state.onHeaderAdd = onHeaderAdd
     state.onHeaderRemove = onHeaderRemove
     state.onHeaderNameChange = onHeaderNameChange
@@ -206,7 +272,7 @@ internal fun McpServerEditorDialog(
                     outsideMargin = DpSize.Zero,
                     insideMargin = DpSize.Zero,
                 ),
-                onDismissRequest = { state.onDismiss() },
+                onDismissRequest = { if (!state.saving) state.onDismiss() },
                 content = { McpServerEditorSheetContent(state = state) },
             )
         } else {
@@ -226,7 +292,8 @@ internal fun McpServerEditorDialog(
 /**
  * MCP 服务器编辑弹层内容。
  *
- * 字段顺序与保存校验一致：基础连接信息、自定义请求头、测试结果与删除入口。
+ * 字段顺序与保存校验一致：基础连接信息、协议模式、认证方式与对应凭据区域、自定义请求头、
+ * 测试结果与删除入口。非当前认证方式的输入项不展示，避免向服务器发送无关凭据。
  *
  * @param state 表单快照
  * @author Joker.X
@@ -248,7 +315,7 @@ private fun McpServerEditorSheetContent(state: McpEditorSheetState) {
         ),
         verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
     ) {
-        item {
+        item(key = "mcp-editor-name") {
             AppInputView(
                 value = draft.name,
                 onValueChange = state.onNameChange,
@@ -257,7 +324,7 @@ private fun McpServerEditorSheetContent(state: McpEditorSheetState) {
                 showClearButton = true,
             )
         }
-        item {
+        item(key = "mcp-editor-url") {
             AppInputView(
                 value = draft.url,
                 onValueChange = state.onUrlChange,
@@ -267,17 +334,109 @@ private fun McpServerEditorSheetContent(state: McpEditorSheetState) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
         }
-        item {
-            AppInputView(
-                value = draft.token,
-                onValueChange = state.onTokenChange,
-                title = stringResource(AiImplRes.string.ai_mcp_token),
-                enabled = !state.saving,
-                showClearButton = true,
-                showPasswordToggle = true,
-            )
+        item(key = "mcp-editor-protocol") {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_mcp_protocol_mode),
+                    level = AppTextLevel.LABEL,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
+                AppSegmentButton(
+                    items = listOf(
+                        stringResource(AiImplRes.string.ai_mcp_protocol_auto),
+                        stringResource(AiImplRes.string.ai_mcp_protocol_latest),
+                        stringResource(AiImplRes.string.ai_mcp_protocol_legacy),
+                    ),
+                    selectedIndex = McpProtocolMode.values.indexOf(draft.protocolMode).coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        McpProtocolMode.values.getOrNull(index)?.let(state.onProtocolModeChange)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.saving,
+                )
+            }
         }
-        item {
+        item(key = "mcp-editor-auth") {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_mcp_auth_method),
+                    level = AppTextLevel.LABEL,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
+                AppSegmentButton(
+                    items = listOf(
+                        stringResource(AiImplRes.string.ai_mcp_auth_none),
+                        stringResource(AiImplRes.string.ai_mcp_auth_bearer),
+                        stringResource(AiImplRes.string.ai_mcp_auth_oauth),
+                    ),
+                    selectedIndex = McpAuthorizationType.values.indexOf(draft.authorizationType).coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        McpAuthorizationType.values.getOrNull(index)?.let(state.onAuthorizationTypeChange)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.saving && state.oauthFlow !is McpOAuthFlowState.Discovering &&
+                        state.oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
+                )
+            }
+        }
+        if (draft.authorizationType == McpAuthorizationType.BEARER) {
+            item(key = "mcp-editor-token") {
+                AppInputView(
+                    value = draft.token,
+                    onValueChange = state.onTokenChange,
+                    title = stringResource(
+                        if (draft.isNew) AiImplRes.string.ai_mcp_token else AiImplRes.string.ai_mcp_update_token,
+                    ),
+                    enabled = !state.saving,
+                    showClearButton = true,
+                    showPasswordToggle = true,
+                )
+            }
+        }
+        if (draft.authorizationType == McpAuthorizationType.OAUTH) {
+            item(key = "mcp-editor-oauth-hint") {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_mcp_oauth_add_hint),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
+            }
+            if (state.oauthFlow !is McpOAuthFlowState.Idle) {
+                item(key = "mcp-editor-oauth-flow") {
+                    AppColumn(
+                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                    ) {
+                        McpOAuthFlowSection(
+                            flow = state.oauthFlow,
+                            enabled = true,
+                            onOpenBrowser = state.onOpenOAuthBrowser,
+                            onCancel = state.onCancelOAuth,
+                        )
+                    }
+                }
+            }
+            item(key = "mcp-editor-oauth-advanced") {
+                AppColumn(modifier = Modifier.padding(horizontal = SpaceHorizontalMedium)) {
+                    McpOAuthAdvancedFields(
+                        expanded = state.oauthAdvancedExpanded,
+                        onToggleExpanded = state.onOAuthAdvancedToggle,
+                        clientId = draft.oauthClientId,
+                        onClientIdChange = state.onOAuthClientIdChange,
+                        clientSecret = draft.oauthClientSecret,
+                        onClientSecretChange = state.onOAuthClientSecretChange,
+                        scope = draft.oauthScope,
+                        onScopeChange = state.onOAuthScopeChange,
+                        enabled = !state.saving && state.oauthFlow !is McpOAuthFlowState.Discovering &&
+                            state.oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
+                    )
+                }
+            }
+        }
+        item(key = "mcp-editor-headers") {
             McpHeaderEditor(
                 headers = draft.headers,
                 errorIndex = state.error?.headerIndex ?: -1,
@@ -291,15 +450,16 @@ private fun McpServerEditorSheetContent(state: McpEditorSheetState) {
             )
         }
         state.error?.let { failure ->
-            item {
+            item(key = "mcp-editor-error") {
                 AppText(
                     text = mcpEditorErrorText(failure),
                     level = AppTextLevel.CAPTION,
                     color = AppColors.error,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                 )
             }
         }
-        item {
+        item(key = "mcp-editor-test") {
             McpTestSection(
                 state = state.testState,
                 enabled = !state.saving,
@@ -307,7 +467,7 @@ private fun McpServerEditorSheetContent(state: McpEditorSheetState) {
             )
         }
         if (!draft.isNew) {
-            item {
+            item(key = "mcp-editor-delete") {
                 AppTextButton(
                     text = stringResource(AiImplRes.string.ai_mcp_delete),
                     onClick = state.onDelete,
@@ -353,7 +513,7 @@ internal fun mcpEditorErrorText(error: McpEditorError): String {
 /**
  * 编辑弹层浅色与深色预览。
  *
- * 展示已填写名称、地址、Token 与请求头的编辑形态，用于检查输入卡片、请求头分组、测试入口与删除入口排布。
+ * 展示 Bearer 认证编辑形态，用于检查输入卡片、协议与认证分段、请求头分组、测试入口与删除入口排布。
  *
  * @author Joker.X
  */
@@ -368,9 +528,66 @@ private fun McpServerEditorDialogPreview() {
                     name = "Weather API",
                     url = "https://mcp.example.com/mcp",
                     token = "preview-token",
+                    authorizationType = McpAuthorizationType.BEARER,
                     headers = listOf(ProviderCustomHeader(name = "X-Tenant", value = "acme")),
                 )
                 headersExpanded = true
+                testState = McpServerTestState.Success(
+                    protocolVersion = McpProtocolMode.LATEST,
+                    serverName = "Weather API",
+                    toolCount = 4,
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 编辑弹层 OAuth 高级选项预览。
+ *
+ * 展示新增 OAuth 服务器的授权提示与展开的高级选项，用于检查说明、输入区与保存错误提示排布。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerEditorDialogOAuthPreview() {
+    AppTheme {
+        McpServerEditorSheetContent(
+            state = McpEditorSheetState().apply {
+                draft = McpServerEditorDraft(
+                    name = "Notes",
+                    url = "https://notes.example.com/mcp",
+                    authorizationType = McpAuthorizationType.OAUTH,
+                    oauthScope = "notes:read notes:write",
+                )
+                oauthAdvancedExpanded = true
+                oauthFlow = McpOAuthFlowState.Idle
+                error = McpEditorError(McpEditorErrorCode.INVALID_URL)
+            },
+        )
+    }
+}
+
+/**
+ * 编辑弹层 OAuth 授权等待预览。
+ *
+ * 展示等待浏览器回调时的进度提示、重新打开浏览器、取消与禁用高级选项的形态。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun McpServerEditorDialogOAuthWaitingPreview() {
+    AppTheme {
+        McpServerEditorSheetContent(
+            state = McpEditorSheetState().apply {
+                draft = McpServerEditorDraft(
+                    name = "Notes",
+                    url = "https://notes.example.com/mcp",
+                    authorizationType = McpAuthorizationType.OAUTH,
+                )
+                oauthFlow = McpOAuthFlowState.WaitingForBrowser("https://notes.example.com/oauth/authorize")
             },
         )
     }
