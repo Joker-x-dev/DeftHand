@@ -68,3 +68,9 @@
 # AAR 未内置 consumer 规则，需由应用侧整体保留该包。
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+# ==================== WebRTC ====================
+# WebRTC 原生层在 JNI_OnLoad 中按类名加载 Java 类，R8 裁剪或混淆后会导致 JNI 加载失败。
+-keep class org.webrtc.** { *; }
+-keep class org.jni_zero.** { *; }
+# JniZeroJni 为 JniZero 生成类且未随 WebRTC 打包，仅需消除缺失类告警。
+-dontwarn org.jni_zero.JniZeroJni
