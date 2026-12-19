@@ -14,6 +14,7 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpTransport
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthException
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthManager
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -63,6 +64,9 @@ internal class McpServerManager(
     /** 是否已启动首次刷新。 */
     private var started: Boolean = false
 
+    /** 是否已有进行中的全量刷新任务。 */
+    private val refreshAllInFlight = AtomicBoolean(false)
+
     /**
      * 启动首次刷新。
      *
@@ -76,7 +80,25 @@ internal class McpServerManager(
         started = true
         applicationScope.launch {
             repository.reload()
-            refreshEnabled()
+            scheduleRefreshEnabled()
+        }
+    }
+
+    /**
+     * 在应用级作用域内安排启用服务器的目录刷新。
+     *
+     * 仅在当前没有进行中的全量刷新任务时启动，避免发送消息等调用路径重复排队。
+     *
+     * @author Joker.X
+     */
+    fun scheduleRefreshEnabled() {
+        if (!refreshAllInFlight.compareAndSet(false, true)) return
+        applicationScope.launch {
+            try {
+                refreshEnabled()
+            } finally {
+                refreshAllInFlight.set(false)
+            }
         }
     }
 
@@ -215,13 +237,18 @@ internal class McpServerManager(
     /**
      * 加载本次运行冻结的 MCP 工具快照。
      *
+     * 仅使用本地缓存的工具目录构建快照，远端目录发现转入后台刷新，消息受理不等待网络。
+     *
      * @return 冻结快照，不包含可变全局登记表
      * @author Joker.X
      */
     suspend fun loadRunSnapshot(): McpRunSnapshot {
         // 进程重启后受理运行前先确保仓库已从持久化存储读取配置。
         repository.reload()
-        return McpRunSnapshotLoader(repository, oauthManager, transport, nowMillis).load()
+        val snapshot = McpRunSnapshotLoader(repository).load()
+        // 目录缺失或过期的服务器转入应用级后台刷新，结果供后续运行使用。
+        scheduleRefreshEnabled()
+        return snapshot
     }
 
     /**

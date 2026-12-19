@@ -8,13 +8,9 @@ import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFakeTransport
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpResponse
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpProtocol
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.requestId
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.requestMethod
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.rpcResult
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.testRemoteTool
-import com.joker.defthand.feature.ai.impl.runtime.mcp.client.toolListResult
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthHttp
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthHttpResponse
@@ -42,7 +38,7 @@ import org.junit.Test
  * MCP 运行快照与执行器测试。
  *
  * 覆盖直接模式阈值、目录模式元工具与全量可达、哈希命名稳定性、运行快照冻结不随配置变化、
- * 懒加载与 TTL 刷新持久化、工具路由、真实图片回传、歧义消解与 OAuth 未授权失败码。
+ * 本地目录投影、工具路由、真实图片回传、歧义消解与 OAuth 未授权失败码。
  *
  * @author Joker.X
  */
@@ -139,7 +135,7 @@ class McpRunContextTest {
                 ),
             ),
         )
-        val loader = McpRunSnapshotLoader(repository, oauthManager(repository), McpFakeTransport { error("不应刷新") }, { 1_000L })
+        val loader = McpRunSnapshotLoader(repository)
         val frozen = loader.load()
         assertEquals(listOf("t1"), frozen.tools.map { it.definition.name })
 
@@ -156,63 +152,32 @@ class McpRunContextTest {
         assertEquals("Weather", resolved.server.name)
     }
 
-    /** 首次目录缺失时按已启用服务器发现并持久化，TTL 未过期时不重复请求，过期后刷新。 */
+    /** 运行快照只投影本地已保存目录，目录缺失或过期的服务器不在加载阶段写回配置。 */
     @Test
-    fun `加载时发现工具并持久化协议版本与TTL`() = runBlocking {
+    fun `加载快照只使用本地目录且不触发远端发现`() = runBlocking {
         val repository = TestMcpRepository(
             listOf(
                 server(
                     id = "s1",
-                    tools = listOf(tool("t1")),
+                    tools = listOf(tool("t1"), tool("t2")),
                     enabledToolNames = setOf("t1"),
                     lastProtocolVersion = null,
                 ),
                 server(id = "disabled", lastProtocolVersion = null, enabled = false),
-                server(id = "legacy", protocolMode = McpProtocolMode.LEGACY, lastProtocolVersion = McpProtocolMode.LEGACY, tools = listOf(tool("legacy_tool"))),
+                server(
+                    id = "legacy",
+                    protocolMode = McpProtocolMode.LEGACY,
+                    lastProtocolVersion = McpProtocolMode.LEGACY,
+                    tools = listOf(tool("legacy_tool")),
+                ),
             ),
         )
-        var now = 10_000L
-        var calls = 0
-        val transport = McpFakeTransport { request ->
-            assertEquals("tools/list", requestMethod(request))
-            calls++
-            rpcResult(
-                requestId(request),
-                toolListResult(
-                    tools = listOf(testRemoteTool("t1"), testRemoteTool("t2")),
-                    resultType = "complete",
-                    ttlMs = 5_000L,
-                ),
-            )
-        }
-        val loader = McpRunSnapshotLoader(repository, oauthManager(repository), transport, { now })
 
-        val first = loader.load()
-        assertEquals(setOf("t1", "legacy_tool"), first.tools.map { it.definition.name }.toSet())
-        assertEquals(1, calls)
-        val updated = repository.servers.value.first { it.id == "s1" }
-        assertEquals(McpProtocolMode.LATEST, updated.lastProtocolVersion)
-        assertEquals(15_000L, updated.toolsExpireAt)
-        assertEquals(10_000L, updated.lastRefreshedAt)
-        assertEquals(listOf("t1", "t2"), updated.tools.map { it.name })
-        assertEquals(setOf("t1"), updated.enabledToolNames)
-
-        // TTL 内不重新发现。
-        now = 14_999L
-        loader.load()
-        assertEquals(1, calls)
-
-        // 过期后重新发现，并保留仍然存在的启用工具。
-        now = 15_000L
-        val refreshed = loader.load()
-        assertEquals(2, calls)
-        // 重新发现得到 t1 与 t2，但先前禁用的 t2 不会因刷新被自动启用，快照仍只包含已启用的 t1 与旧协议工具。
-        assertEquals(2, refreshed.tools.size)
-        assertEquals(setOf("t1", "legacy_tool"), refreshed.tools.map { it.definition.name }.toSet())
-
-        // 停用服务器不触发发现且不进入快照。
-        assertFalse(repository.updated.any { it.id == "disabled" })
-        assertFalse(first.tools.any { it.server.id == "disabled" })
+        val snapshot = McpRunSnapshotLoader(repository).load()
+        assertEquals(setOf("t1", "legacy_tool"), snapshot.tools.map { it.definition.name }.toSet())
+        // 加载阶段不触发发现：未发现服务器的协议版本与工具目录保持不变。
+        assertFalse(repository.updated.any { it.id == "s1" || it.id == "disabled" })
+        assertFalse(snapshot.tools.any { it.server.id == "disabled" })
     }
 
     /** 执行器调用远端工具并返回文本与真实图片附件，路由层保持本地工具不受影响。 */

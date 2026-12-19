@@ -5,7 +5,6 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
 import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
-import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.api.repository.McpServerRepository
@@ -226,40 +225,16 @@ internal class McpRunSnapshot(
 /**
  * 运行期 MCP 快照加载器。
  *
- * 在受理运行时读取已启用服务器，解析认证令牌；目录尚未发现或现代协议目录 TTL 已过期时先刷新并写回配置。
- * OAuth 凭据不可用时尝试使用已有目录，但不以缺失令牌发起刷新；加载结果作为单次运行冻结的快照。
+ * 只从本地已保存的服务器配置与工具目录投影运行快照，不在运行受理链路发起远端发现或 OAuth 刷新；
+ * 启用工具来自服务器配置中最近一次发现的目录，加载结果作为单次运行冻结的快照。
  *
  * @param repository 服务器配置与凭据仓库
- * @param oauthManager OAuth 令牌协调器
- * @param transport 传输层实现
- * @param nowMillis 当前时间来源
  * @author Joker.X
  */
 @Singleton
-internal class McpRunSnapshotLoader(
+internal class McpRunSnapshotLoader @Inject constructor(
     private val repository: McpServerRepository,
-    private val oauthManager: McpOAuthManager,
-    private val transport: McpHttpTransport,
-    private val nowMillis: () -> Long,
 ) {
-
-    /** 依赖注入入口，使用系统时钟。 */
-    @Inject
-    constructor(
-        repository: McpServerRepository,
-        oauthManager: McpOAuthManager,
-        transport: McpHttpTransport,
-    ) : this(repository, oauthManager, transport, System::currentTimeMillis)
-
-    /**
-     * 为冻结快照创建本次运行专属的执行器。
-     *
-     * @param snapshot 运行快照
-     * @return MCP 工具执行器
-     * @author Joker.X
-     */
-    fun createExecutor(snapshot: McpRunSnapshot): McpRunToolExecutor =
-        McpRunToolExecutor(snapshot, transport, oauthManager)
 
     /**
      * 加载本次运行的冻结快照。
@@ -268,71 +243,29 @@ internal class McpRunSnapshotLoader(
      * @author Joker.X
      */
     suspend fun load(): McpRunSnapshot {
-        val loaded = mutableListOf<Pair<McpServerConfig, String?>>()
-        val now = nowMillis()
-        repository.servers.value.filter { it.enabled }.forEach { configured ->
-            val bearerToken = runCatching { oauthManager.resolveAccessToken(configured) }.getOrNull()
-            val expireAt = configured.toolsExpireAt
-            val needsRefresh = configured.lastProtocolVersion == null ||
-                (configured.lastProtocolVersion == McpProtocolMode.LATEST &&
-                    (expireAt == null || expireAt <= now))
-            val canAttemptRefresh = configured.authorizationType != McpAuthorizationType.OAUTH ||
-                !bearerToken.isNullOrBlank()
-            val server = if (needsRefresh && canAttemptRefresh) {
-                runCatching {
-                    discoverAndPersist(configured, bearerToken)
-                }.getOrNull()
-                    ?: if (configured.tools.isNotEmpty()) configured else return@forEach
-            } else {
-                configured
-            }
-            loaded += server to bearerToken
+        val loaded = repository.servers.value.filter { it.enabled }.map { configured ->
+            configured to localAccessToken(configured)
         }
         return McpRunSnapshot.fromServers(loaded)
     }
 
     /**
-     * 发现工具目录并写回服务器配置。
+     * 读取本地已保存的访问令牌。
      *
-     * @param configured 已保存配置
-     * @param bearerToken 访问令牌
-     * @return 更新后的配置
+     * 只读取凭据存储，不触发远端令牌刷新；过期或未授权的 OAuth 凭据返回空令牌，
+     * 由工具调用阶段按失败结果提示重新授权。
+     *
+     * @param server 服务器配置
+     * @return 访问令牌，无认证方式或未保存时为 null
      * @author Joker.X
      */
-    private suspend fun discoverAndPersist(configured: McpServerConfig, bearerToken: String?): McpServerConfig {
-        val client = McpHttpClient(
-            server = configured,
-            transport = transport,
-            bearerToken = bearerToken,
-            onUnauthorizedRefresh = { rejected ->
-                if (configured.authorizationType == McpAuthorizationType.OAUTH) {
-                    oauthManager.refreshOnUnauthorized(configured, rejected)
-                } else {
-                    null
-                }
-            },
-        )
-        val discovery = try {
-            client.discoverTools()
-        } catch (failure: Exception) {
-            runCatching { client.close() }
-            throw failure
-        }
-        runCatching { client.close() }
-        val refreshedAt = nowMillis()
-        val available = discovery.tools.mapTo(mutableSetOf()) { tool -> tool.name }
-        val refreshed = configured.copy(
-            tools = discovery.tools,
-            enabledToolNames = configured.enabledToolNames.intersect(available),
-            lastRefreshedAt = refreshedAt,
-            lastProtocolVersion = discovery.protocolVersion,
-            toolsExpireAt = discovery.cacheTtlMs?.let { ttl ->
-                if (ttl > Long.MAX_VALUE - refreshedAt) Long.MAX_VALUE else refreshedAt + ttl
-            },
-            toolsTruncationReason = discovery.truncation,
-        )
-        repository.updateServer(refreshed).getOrThrow()
-        return refreshed
+    private suspend fun localAccessToken(server: McpServerConfig): String? = when (server.authorizationType) {
+        McpAuthorizationType.BEARER -> repository.bearerToken(server.id)
+        McpAuthorizationType.OAUTH -> repository.oauthCredential(server.id)
+            ?.takeIf { credential -> credential.isAuthorized }
+            ?.accessToken
+            ?.takeIf { token -> token.isNotBlank() }
+        else -> null
     }
 }
 
