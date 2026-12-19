@@ -12,7 +12,7 @@ import com.joker.defthand.feature.ai.api.R
 import com.joker.defthand.feature.ai.impl.component.AiPipWindow
 import com.joker.defthand.feature.ai.impl.runtime.display.AiDisplaySession
 import com.joker.defthand.feature.ai.impl.runtime.display.AiPipUiState
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunOverlayBridge
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import kotlinx.coroutines.launch
 import com.joker.defthand.feature.ai.impl.markdown.text
 
@@ -60,12 +60,10 @@ class AiPipWindowService : BaseWindowService(POSITION_KEY) {
 
     @Composable
     override fun ComposeContent() {
-        val bridge = AiOverlayController.bridge
-            ?: return AiPipWindowNoOpContent()
         AiPipWindow(
             onClose = {
                 // 关闭小窗等价于结束当前任务：先请求停止，再释放画面与窗口。
-                bridge.requestStop()
+                AutomationOverlayGateway.requestStop()
                 appScope.launch { AiDisplaySession.release() }
                 stopSelf()
             },

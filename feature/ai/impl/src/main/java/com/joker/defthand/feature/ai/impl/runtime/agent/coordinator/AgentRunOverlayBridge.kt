@@ -1,6 +1,10 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.coordinator
 
 import com.joker.defthand.feature.ai.api.model.AiRunSnapshot
+import com.joker.defthand.feature.ai.api.runtime.AutomationCompletionTone
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayControls
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
+import com.joker.defthand.feature.ai.api.runtime.AutomationOwner
 import com.joker.defthand.feature.ai.api.model.AiRunOutcome
 import com.joker.defthand.feature.ai.api.model.PendingConfirm
 import com.joker.defthand.feature.ai.api.model.AiIslandNotice
@@ -14,7 +18,6 @@ import com.joker.defthand.feature.ai.impl.runtime.browser.BrowserSessionRegistry
 import com.joker.defthand.feature.ai.impl.runtime.display.AiRunScreenSession
 import com.joker.defthand.feature.ai.impl.model.AiToolDisplay
 import com.joker.defthand.feature.ai.api.R as AiRes
-import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,46 +28,14 @@ import com.joker.defthand.feature.ai.impl.component.message
 import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
- * 任务结束光效的语气。
- *
- * @author Joker.X
- */
-enum class AgentRunCompletionTone {
-
-    /** 任务成功：绿色完成光效。 */
-    SUCCESS,
-
-    /** 任务失败或被取消：红色光效。 */
-    FAILURE,
-}
-
-/**
- * 一次任务结束光效。
- *
- * 携带自增标识，覆盖层按标识判断是否已播放，避免同一结果被重复播放。
- *
- * @param tone 结束语气
- * @param id 光效标识，每次任务结束自增
- * @author Joker.X
- */
-data class AgentRunCompletion(
-    val tone: AgentRunCompletionTone,
-    val id: Long,
-)
-
-/**
  * 新引擎运行快照到旧悬浮窗格式的桥梁。
  *
- * 四周光圈、灵动岛、小窗等覆盖层订阅 [state] 提供的 [AiRunSnapshot]，
+ * 四周光圈、灵动岛、小窗等覆盖层订阅共享网关提供的 [AiRunSnapshot]，
  * 内部把 [AgentRunCoordinator] 的 [AgentRunSnapshot] 归约到兼容字段，
- * 并提供 [requestStop]、[requestPause]、[requestResume]、[requestApproveConfirm]、
- * [requestRejectConfirm] 等旧回调入口，使覆盖层的控制逻辑无需改动。
+ * 并通过共享覆盖层网关注册普通 AI 的停止、暂停、继续与确认操作回调。
  *
- * [taskActive] 表达「本轮是否在运行」：聊天、工具调用与自动化操作都属于运行态。
- * 只有纯压缩运行（[AgentRunSnapshot.isCompactRun]）不产生运行态，避免压缩历史时误点亮光圈。
- *
- * [completion] 在任务进入终态时给出一次结束光效：成功为绿色、失败或取消为红色，
- * 覆盖层播放完再收起光圈。
+ * 任务进入终态时给出一次结束光效：成功为绿色、失败或取消为红色，覆盖层播放完再收起光圈。
+ * 纯问答与纯压缩运行不产生运行态与结果提示。
  *
  * @param coordinator Agent 运行协调器
  * @param screen 本轮屏幕目标会话
@@ -76,39 +47,57 @@ class AgentRunOverlayBridge internal constructor(
     private val screen: AiRunScreenSession,
 ) {
 
-    /** 映射后的运行快照；覆盖层订阅此流。 */
-    private val _state = MutableStateFlow(AiRunSnapshot())
-    val state: StateFlow<AiRunSnapshot> = _state.asStateFlow()
-
-    /** 本轮是否正在执行任务（运行中且已执行过工具调用）。 */
-    private val _taskActive = MutableStateFlow(false)
-    val taskActive: StateFlow<Boolean> = _taskActive.asStateFlow()
-
-    /** 最近一次任务结束光效，未结束或纯问答时为 null。 */
-    private val _completion = MutableStateFlow<AgentRunCompletion?>(null)
-    val completion: StateFlow<AgentRunCompletion?> = _completion.asStateFlow()
-
-    /** 结束光效标识序列，用于去重播放。 */
-    private val completionSequence = AtomicLong(0L)
-
     /** 协程作用域，用于在快照变化时执行副作用（如发布通知）。 */
     private val scope: CoroutineScope = appScope
 
     init {
-        // 订阅协调器快照，按状态变化更新映射并触发通知副作用。
+        // 注册普通 AI 的覆盖层控制回调，转发到协调器。
+        AutomationOverlayGateway.registerControls(AutomationOwner.AI, object : AutomationOverlayControls {
+            override fun requestStop() = stopRun()
+            override fun requestPause() = coordinator.pause()
+            override fun requestResume() = coordinator.resume()
+            override fun requestApproveConfirm() = approvePending()
+            override fun requestRejectConfirm() = rejectPending()
+        })
+        // 订阅协调器快照，按状态变化更新共享覆盖层并触发通知副作用。
         scope.launch {
             coordinator.snapshot.collect { agentSnapshot ->
-                _state.value = agentSnapshot.toOverlaySnapshot()
+                AutomationOverlayGateway.publish(AutomationOwner.AI, agentSnapshot.toOverlaySnapshot())
                 if (agentSnapshot.phase in ACTIVE_PHASES) {
-                    // 新一轮开始：清掉上一轮的结束光效，避免复用旧结果。
-                    _completion.value = null
+                    // 新一轮开始：清除上一轮的结束光效，避免复用旧结果。
+                    AutomationOverlayGateway.clearCompletion()
                 }
-                _taskActive.value = agentSnapshot.taskInProgress()
+                AutomationOverlayGateway.publishTaskActive(
+                    AutomationOwner.AI,
+                    agentSnapshot.taskInProgress(),
+                )
                 if (agentSnapshot.phase.isTerminal) {
                     onRunTerminal(agentSnapshot)
                 }
             }
         }
+    }
+
+    /**
+     * 结束当前普通 AI 任务。
+     *
+     * @author Joker.X
+     */
+    private fun stopRun() {
+        coordinator.cancel()
+        coordinator.finish()
+    }
+
+    /** 允许执行待确认的敏感动作。 */
+    private fun approvePending() {
+        val pending = AutomationOverlayGateway.state.value.pendingConfirm ?: return
+        coordinator.approve(pending.step.toString())
+    }
+
+    /** 拒绝执行待确认的敏感动作。 */
+    private fun rejectPending() {
+        val pending = AutomationOverlayGateway.state.value.pendingConfirm ?: return
+        coordinator.reject(pending.step.toString(), reason = "用户拒绝")
     }
 
     /**
@@ -121,7 +110,7 @@ class AgentRunOverlayBridge internal constructor(
      * @author Joker.X
      */
     private fun onRunTerminal(snapshot: AgentRunSnapshot) {
-        _taskActive.value = false
+        AutomationOverlayGateway.publishTaskActive(AutomationOwner.AI, false)
         scope.launch {
             screen.release()
             // 运行结束复位浏览器会话键，并回收超过空闲阈值的页面，避免常驻 WebView 累积。
@@ -141,54 +130,7 @@ class AgentRunOverlayBridge internal constructor(
                 tone = if (success) AiIslandNoticeTone.SUCCESS else AiIslandNoticeTone.FAILURE,
             ),
         )
-        _completion.value = AgentRunCompletion(
-            tone = if (success) AgentRunCompletionTone.SUCCESS else AgentRunCompletionTone.FAILURE,
-            id = completionSequence.incrementAndGet(),
-        )
-    }
-
-    /**
-     * 请求停止当前任务。
-     *
-     * @author Joker.X
-     */
-    fun requestStop() {
-        coordinator.cancel()
-        coordinator.finish()
-    }
-
-    /**
-     * 请求暂停当前任务（用户接管）。
-     *
-     * @author Joker.X
-     */
-    fun requestPause() = coordinator.pause()
-
-    /**
-     * 请求继续当前任务。
-     *
-     * @author Joker.X
-     */
-    fun requestResume() = coordinator.resume()
-
-    /**
-     * 允许执行待确认的敏感动作。
-     *
-     * @author Joker.X
-     */
-    fun requestApproveConfirm() {
-        val pending = _state.value.pendingConfirm ?: return
-        coordinator.approve(pending.step.toString())
-    }
-
-    /**
-     * 拒绝执行待确认的敏感动作。
-     *
-     * @author Joker.X
-     */
-    fun requestRejectConfirm() {
-        val pending = _state.value.pendingConfirm ?: return
-        coordinator.reject(pending.step.toString(), reason = "用户拒绝")
+        AutomationOverlayGateway.complete(success)
     }
 }
 

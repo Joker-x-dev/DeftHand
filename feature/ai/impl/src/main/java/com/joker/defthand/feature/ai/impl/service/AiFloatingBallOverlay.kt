@@ -46,7 +46,7 @@ import com.joker.defthand.feature.ai.impl.component.AiFloatingBallBounds
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallCardActions
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallLayout
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallWindow
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunOverlayBridge
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.feature.ai.impl.state.AiFloatingBallState
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -86,7 +86,6 @@ object AiFloatingBallOverlay {
     private var initialized = false
     private var ballState: AiFloatingBallState? = null
     private var runtime: AiFloatingBallRuntime? = null
-    private var overlayBridge: AgentRunOverlayBridge? = null
     private var host: A11yWindowHost? = null
     private var lifecycleOwner: WindowLifecycleOwner? = null
     private var stageView: ComposeView? = null
@@ -133,13 +132,11 @@ object AiFloatingBallOverlay {
      * @author Joker.X
      */
     fun initialize(
-        bridge: AgentRunOverlayBridge,
         state: AiFloatingBallState,
         runtime: AiFloatingBallRuntime,
     ) {
         if (initialized) return
         initialized = true
-        overlayBridge = bridge
         ballState = state
         this.runtime = runtime
         registerConfigurationCallback()
@@ -199,7 +196,6 @@ object AiFloatingBallOverlay {
     private fun createOverlay() {
         if (stageView != null || proxyView != null) return
         val service = A11yRuntime.windowHost ?: return
-        val bridge = overlayBridge ?: return
         val ballRuntime = runtime ?: return
 
         val metrics = AppRuntimeContext.application.resources.displayMetrics
@@ -230,7 +226,7 @@ object AiFloatingBallOverlay {
                 AppTheme {
                     val uiState by ballRuntime.uiState.collectAsState()
                     val cardState by ballRuntime.cardState.collectAsState()
-                    val snapshot by bridge.state.collectAsState()
+                    val snapshot by AutomationOverlayGateway.state.collectAsState()
                     val hidden by WindowRuntime.contentHiddenFlow.collectAsState()
                     val actions = AiFloatingBallCardActions(
                         onCollapse = { ballRuntime.collapse() },

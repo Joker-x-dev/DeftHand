@@ -35,4 +35,6 @@
 <string name="workspace_mode_rule_desc">订阅与条件-动作规则</string>
 <string name="workspace_mode_record">录制模式</string>
 <string name="workspace_mode_record_desc">录一遍操作存成宏</string>
+<string name="workspace_mode_voice_control">语音操控</string>
+<string name="workspace_mode_voice_control_desc">连续语音操控手机</string>
 </resources>

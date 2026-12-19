@@ -310,6 +310,7 @@ private fun MainContent(
             WorkspaceMode.AI -> WorkspaceContent.ai?.invoke(topInset, imeEnabled)
             WorkspaceMode.RULE -> WorkspaceContent.rule?.invoke(topInset)
             WorkspaceMode.RECORD -> WorkspaceContent.record?.invoke(topInset)
+            WorkspaceMode.VOICE_CONTROL -> WorkspaceContent.voiceControl?.invoke(topInset)
         }
     }
 }
@@ -317,7 +318,7 @@ private fun MainContent(
 /**
  * 首页顶栏。
  *
- * 左侧为菜单入口与当前模式胶囊，右侧放当前模式专属动作：AI 模式为新对话与设置，其余为市场入口。
+ * 左侧为菜单入口与当前模式胶囊，右侧放当前模式专属动作：AI 模式为新对话与设置，规则与录制为市场入口，语音操控不展示动作。
  *
  * @param mode 当前工作模式
  * @param onOpenMenu 打开侧边栏回调
@@ -442,6 +443,8 @@ private fun WorkspaceTopBar(
                 WorkspaceMode.AI -> AiTopBarActions(onNewConversation = onCreateConversation)
                 WorkspaceMode.RULE -> RuleTopBarActions()
                 WorkspaceMode.RECORD -> RecordTopBarActions()
+                // 语音操控页不展示市场入口，也不沿用新建聊天动作。
+                WorkspaceMode.VOICE_CONTROL -> Unit
             }
         }
     }

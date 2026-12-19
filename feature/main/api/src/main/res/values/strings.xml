@@ -35,4 +35,6 @@
 <string name="workspace_mode_rule_desc">Subscriptions and rules</string>
 <string name="workspace_mode_record">Record Mode</string>
 <string name="workspace_mode_record_desc">Record once as a macro</string>
+<string name="workspace_mode_voice_control">Voice Control</string>
+<string name="workspace_mode_voice_control_desc">Operate the phone by voice</string>
 </resources>

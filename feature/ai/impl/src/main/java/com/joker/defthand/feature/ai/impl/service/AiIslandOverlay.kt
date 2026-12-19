@@ -34,7 +34,7 @@ import com.joker.defthand.feature.ai.api.model.AiIslandNotice
 import com.joker.defthand.feature.ai.api.model.AiIslandNoticeCenter
 import com.joker.defthand.feature.ai.api.model.AiIslandNoticeTone
 import com.joker.defthand.feature.ai.api.model.AiRunSnapshot
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunOverlayBridge
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.foundation.scope.appScope
@@ -107,16 +107,15 @@ object AiIslandOverlay {
     /**
      * 启动状态观察。
      *
-     * @param bridge 新引擎运行快照桥梁
      * @author Joker.X
      */
-    internal fun initialize(bridge: AgentRunOverlayBridge) {
+    internal fun initialize() {
         if (initialized) return
         initialized = true
         // 建/移除窗口与 ComposeView 必须在主线程，否则 LifecycleRegistry 抛「必须在主线程」。
         // 任务结束通知由 AgentRunOverlayBridge 统一发布；这里只在新任务开始的时候收起旧通知。
         appScope.launch(Dispatchers.Main.immediate) {
-            bridge.state.collectLatest { snapshot ->
+            AutomationOverlayGateway.state.collectLatest { snapshot ->
                 if (snapshot.running) AiIslandNoticeCenter.dismiss()
             }
         }
@@ -124,7 +123,7 @@ object AiIslandOverlay {
         appScope.launch(Dispatchers.Main.immediate) {
             combine(
                 A11yRuntime.windowRunning,
-                bridge.state.map { it.running || it.pendingConfirm != null },
+                AutomationOverlayGateway.state.map { it.running || it.pendingConfirm != null },
                 AiIslandPreviewState.active,
                 AiIslandNoticeCenter.current.map { it != null },
             ) { connected, active, preview, notice -> connected && (active || preview || notice) }
@@ -132,7 +131,7 @@ object AiIslandOverlay {
                 .collect { needed ->
                     if (needed) {
                         islandVisible = true
-                        createIsland(bridge)
+                        createIsland()
                     } else if (islandView != null) {
                         // 与出现对称的收回动画播完后再移除窗口。
                         islandVisible = false
@@ -146,7 +145,7 @@ object AiIslandOverlay {
         // 运行状态、预览、前后台变化时刷新位置与可见性。
         appScope.launch(Dispatchers.Main.immediate) {
             combine(
-                bridge.state,
+                AutomationOverlayGateway.state,
                 AiIslandPreviewState.active,
                 AiIslandPreviewState.mode,
                 WindowRuntime.appForegroundFlow,
@@ -157,10 +156,9 @@ object AiIslandOverlay {
     /**
      * 创建灵动岛窗口。
      *
-     * @param bridge 新引擎运行快照桥梁
-     * @author Joker.X
+         * @author Joker.X
      */
-    private fun createIsland(bridge: AgentRunOverlayBridge) {
+    private fun createIsland() {
         if (islandView != null) return
         val service = A11yRuntime.windowHost ?: return
         val owner = WindowLifecycleOwner().apply { onCreate() }
@@ -175,7 +173,6 @@ object AiIslandOverlay {
                         expanded = { expanded },
                         onExpandedChange = { expanded = it },
                         onFrameSize = ::onFrameSize,
-                        bridge = bridge,
                         onOpenApp = ::openApp,
                     )
                 }
@@ -277,7 +274,7 @@ object AiIslandOverlay {
      */
     private fun shouldShow(): Boolean {
         val foreground = WindowRuntime.appForegroundFlow.value
-        val snapshot = AiOverlayController.bridge?.state?.value ?: return false
+        val snapshot = AutomationOverlayGateway.state.value
         return when {
             // 灵动岛通知：无论前后台都展示，便于用户看到（任务完成/失败或其它通知）。
             AiIslandNoticeCenter.current.value != null -> true
@@ -328,10 +325,9 @@ private fun IslandOverlayContent(
     expanded: () -> Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onFrameSize: (Int) -> Unit,
-    bridge: AgentRunOverlayBridge,
     onOpenApp: () -> Unit,
 ) {
-    val runSnapshot by bridge.state.collectAsState()
+    val runSnapshot by AutomationOverlayGateway.state.collectAsState()
     val previewActive by AiIslandPreviewState.active.collectAsState()
     val previewMode by AiIslandPreviewState.mode.collectAsState()
     val config by AiIslandConfigState.config.collectAsState()
@@ -402,20 +398,20 @@ private fun IslandOverlayContent(
                     }
                 },
                 onOpenApp = onOpenApp,
-                onResume = { bridge.requestResume() },
-                onEnd = { bridge.requestStop() },
+                onResume = { AutomationOverlayGateway.requestResume() },
+                onEnd = { AutomationOverlayGateway.requestStop() },
                 onApproveConfirm = {
                     if (showPreview) {
                         AiIslandPreviewState.setMode(AiIslandPreviewMode.COLLAPSED)
                     } else {
-                        bridge.requestApproveConfirm()
+                        AutomationOverlayGateway.requestApproveConfirm()
                     }
                 },
                 onRejectConfirm = {
                     if (showPreview) {
                         AiIslandPreviewState.setMode(AiIslandPreviewMode.COLLAPSED)
                     } else {
-                        bridge.requestRejectConfirm()
+                        AutomationOverlayGateway.requestRejectConfirm()
                     }
                 },
             )

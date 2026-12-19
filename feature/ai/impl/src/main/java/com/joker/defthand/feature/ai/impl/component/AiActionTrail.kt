@@ -15,8 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import com.joker.defthand.core.foundation.util.log.AppLogger
-import com.joker.defthand.feature.ai.impl.runtime.action.AiActionMarker
-import com.joker.defthand.feature.ai.impl.runtime.action.AiActionMarkerBus
+import com.joker.defthand.feature.ai.api.runtime.AutomationActionMarker
+import com.joker.defthand.feature.ai.api.runtime.AutomationActionMarkerBus
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.core.service.window.feedback.ActionFeedbackKind
 import com.joker.defthand.core.service.window.feedback.ActionFeedbackMark
 import com.joker.defthand.core.service.window.feedback.ActionFeedbackMarkView
@@ -24,7 +25,7 @@ import com.joker.defthand.core.service.window.feedback.aiFeedbackPalette
 import java.util.concurrent.atomic.AtomicLong
 
 /** 携带唯一标识的轨迹标记，用于列表差分与逐项动画。 */
-private data class TrailMark(val id: Long, val marker: AiActionMarker)
+private data class TrailMark(val id: Long, val marker: AutomationActionMarker)
 
 /**
  * AI 动作轨迹。
@@ -55,7 +56,9 @@ fun AiActionTrail(transform: ((Offset) -> Offset)? = null) {
     val currentTransform by rememberUpdatedState(transform)
     val isMapped = transform != null
     LaunchedEffect(Unit) {
-        AiActionMarkerBus.markers.collect { marker ->
+        AutomationActionMarkerBus.markers.collect { marker ->
+            // 只绘制当前活跃所有者的标记，避免普通 AI 与语音会话互相消费。
+            if (marker.owner != AutomationOverlayGateway.owner.value) return@collect
             AppLogger.d("动作标记接收", "kind=", marker.kind, "points=", marker.points)
             // 小窗内先按「目标屏坐标 → 卡片坐标」换算，全屏层沿用屏幕原点偏移。
             val mapped = currentTransform?.let { it.toMappedMarker(marker) } ?: marker
@@ -82,10 +85,10 @@ fun AiActionTrail(transform: ((Offset) -> Offset)? = null) {
  * @return 操作反馈
  * @author Joker.X
  */
-private fun ((Offset) -> Offset).toMappedMarker(marker: AiActionMarker): AiActionMarker =
+private fun ((Offset) -> Offset).toMappedMarker(marker: AutomationActionMarker): AutomationActionMarker =
     marker.copy(points = marker.points.map { this(it) })
 
-private fun AiActionMarker.toFeedbackMark(): ActionFeedbackMark = ActionFeedbackMark(
+private fun AutomationActionMarker.toFeedbackMark(): ActionFeedbackMark = ActionFeedbackMark(
     kind = kind.toFeedbackKind(),
     points = points,
     // AI 不显示编号：动作类型由反馈形状本身表达。

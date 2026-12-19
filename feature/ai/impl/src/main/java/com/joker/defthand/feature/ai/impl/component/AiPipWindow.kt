@@ -61,8 +61,8 @@ import com.joker.defthand.feature.ai.impl.R as AiPipRes
 import com.joker.defthand.feature.ai.impl.runtime.display.AiDisplaySession
 import com.joker.defthand.feature.ai.impl.runtime.display.AiPipSizeStore
 import com.joker.defthand.feature.ai.impl.runtime.display.AiPipUiState
-import com.joker.defthand.feature.ai.impl.service.AiOverlayController
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunCompletionTone
+import com.joker.defthand.feature.ai.api.runtime.AutomationCompletionTone
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import io.github.suqi8.coui.kmp.squircle.squircleBorder
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import kotlinx.coroutines.delay
@@ -89,16 +89,13 @@ fun AiPipWindow(
     val displayId by AiDisplaySession.displayId.collectAsState()
     val targetPackage by AiDisplaySession.targetPackage.collectAsState()
     val barExpanded by AiPipUiState.barExpanded.collectAsState()
-    val bridge = remember { AiOverlayController.bridge }
-    // 小窗内光圈只跟随任务：执行过工具调用才点亮，纯问答不点亮；结束时转绿或转红。
-    val taskActive by (bridge?.taskActive ?: kotlinx.coroutines.flow.flowOf(false))
-        .collectAsState(false)
-    val completion by (bridge?.completion ?: kotlinx.coroutines.flow.flowOf(null))
-        .collectAsState(null)
+    // 小窗内光圈跟随当前活跃任务：执行过工具调用才点亮，纯问答不点亮；结束时转绿或转红。
+    val taskActive by AutomationOverlayGateway.taskActive.collectAsState()
+    val completion by AutomationOverlayGateway.completion.collectAsState()
     val glowState = when {
         taskActive -> AiGlowState.NORMAL
-        completion?.tone == AgentRunCompletionTone.SUCCESS -> AiGlowState.SUCCESS
-        completion?.tone == AgentRunCompletionTone.FAILURE -> AiGlowState.FAILURE
+        completion?.tone == AutomationCompletionTone.SUCCESS -> AiGlowState.SUCCESS
+        completion?.tone == AutomationCompletionTone.FAILURE -> AiGlowState.FAILURE
         else -> AiGlowState.NORMAL
     }
     // 胶囊展开后一段时间没有操作就自动收回，避免长时间盖住画面。

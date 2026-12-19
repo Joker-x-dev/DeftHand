@@ -28,6 +28,7 @@ internal object BootstrapModule {
      * @param overlay 悬浮窗与常驻通知引导器
      * @param record 录制模块引导器
      * @param ai AI 模块引导器
+     * @param voiceControl 语音操控模块引导器
      * @param scheduledTasks 定时任务模块引导器
      * @return 启动引导器列表
      * @author Joker.X
@@ -42,6 +43,7 @@ internal object BootstrapModule {
         overlay: OverlayBootstrapper,
         record: RecordBootstrapper,
         ai: AiBootstrapper,
+        voiceControl: VoiceControlBootstrapper,
         scheduledTasks: ScheduledTaskAppBootstrapper,
-    ): List<AppBootstrapper> = listOf(platform, network, session, rule, overlay, record, ai, scheduledTasks)
+    ): List<AppBootstrapper> = listOf(platform, network, session, rule, overlay, record, ai, voiceControl, scheduledTasks)
 }

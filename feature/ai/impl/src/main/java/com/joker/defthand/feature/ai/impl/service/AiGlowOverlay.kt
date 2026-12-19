@@ -19,9 +19,9 @@ import com.joker.defthand.core.service.window.WindowRuntime
 import com.joker.defthand.feature.ai.impl.component.AiActionTrail
 import com.joker.defthand.feature.ai.impl.component.AiEdgeGlow
 import com.joker.defthand.feature.ai.impl.component.AiGlowState
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunCompletion
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunCompletionTone
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunOverlayBridge
+import com.joker.defthand.feature.ai.api.runtime.AutomationCompletion
+import com.joker.defthand.feature.ai.api.runtime.AutomationCompletionTone
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.feature.ai.impl.runtime.display.AiDisplaySession
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
@@ -97,18 +97,17 @@ object AiGlowOverlay {
     /**
      * 启动状态观察。
      *
-     * @param bridge 新引擎运行快照桥梁
      * @author Joker.X
      */
-    internal fun initialize(bridge: AgentRunOverlayBridge) {
+    internal fun initialize() {
         if (initialized) return
         initialized = true
         // 窗口创建与移除必须在主线程，否则 LifecycleRegistry 抛「必须在主线程」。
         appScope.launch(Dispatchers.Main.immediate) {
             combine(
                 A11yRuntime.windowRunning,
-                bridge.taskActive,
-                bridge.completion,
+                AutomationOverlayGateway.taskActive,
+                AutomationOverlayGateway.completion,
                 WindowRuntime.appForegroundFlow,
                 AiDisplaySession.displayId,
             ) { connected, taskActive, completion, foreground, displayId ->
@@ -165,10 +164,10 @@ object AiGlowOverlay {
      * @param completion 完成光效
      * @author Joker.X
      */
-    private suspend fun playCompletion(completion: AgentRunCompletion) {
+    private suspend fun playCompletion(completion: AutomationCompletion) {
         glowState.value = when (completion.tone) {
-            AgentRunCompletionTone.SUCCESS -> AiGlowState.SUCCESS
-            AgentRunCompletionTone.FAILURE -> AiGlowState.FAILURE
+            AutomationCompletionTone.SUCCESS -> AiGlowState.SUCCESS
+            AutomationCompletionTone.FAILURE -> AiGlowState.FAILURE
         }
         createGlow()
         setGlowVisible(true)
@@ -285,7 +284,7 @@ object AiGlowOverlay {
 private data class GlowSignal(
     val connected: Boolean,
     val taskActive: Boolean,
-    val completion: AgentRunCompletion?,
+    val completion: AutomationCompletion?,
     val foreground: Boolean,
     val pipActive: Boolean,
 )

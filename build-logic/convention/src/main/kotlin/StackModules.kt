@@ -46,6 +46,7 @@ internal object StackModules {
         ":feature:rule:impl",
         ":feature:market:impl",
         ":feature:ai:impl",
+        ":feature:voicecontrol:impl",
         ":feature:main:impl",
         ":feature:system:impl",
         ":feature:demo:impl",
@@ -54,6 +55,7 @@ internal object StackModules {
         ":feature:record:api",
         ":feature:market:api",
         ":feature:ai:api",
+        ":feature:voicecontrol:api",
         ":feature:main:api",
     )
 }

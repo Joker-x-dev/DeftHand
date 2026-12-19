@@ -1,44 +1,38 @@
 package com.joker.defthand.feature.ai.impl.runtime.action
 
-import androidx.compose.ui.geometry.Offset
+import com.joker.defthand.feature.ai.api.runtime.AutomationActionMarker
+import com.joker.defthand.feature.ai.api.runtime.AutomationActionMarkerBus
+import com.joker.defthand.feature.ai.api.runtime.AutomationOwner
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
- * AI 动作轨迹标记。
+ * AI 动作轨迹标记的兼容别名。
  *
- * 记录一次动作在屏幕上的落点，供悬浮层绘制轨迹，让用户看清 AI 点了哪里。
+ * 轨迹结构已提升到共享契约，默认归属普通 AI 所有者。
  *
- * @param points 屏幕坐标下的轨迹点，单点表示点击，多点表示滑动路径
- * @param label 显示在起点圆点上的编号或说明
- * @param kind 动作类型说明，如「点击」「滑动」
  * @author Joker.X
  */
-data class AiActionMarker(
-    val points: List<Offset>,
-    val label: String,
-    val kind: String,
-)
+typealias AiActionMarker = AutomationActionMarker
 
 /**
- * AI 动作轨迹事件总线。
+ * AI 动作轨迹事件总线兼容入口。
  *
- * 动作执行器/运行时在动作执行后发出标记，AI 悬浮层订阅并绘制；
- * 用共享流解耦「产生轨迹」与「绘制轨迹」两侧，避免 core 依赖 feature。
+ * 转发到共享动作轨迹总线，并默认以普通 AI 所有者发出标记。
  *
  * @author Joker.X
  */
 object AiActionMarkerBus {
 
-    /** 动作轨迹事件流，缓冲若干条避免瞬时丢失。 */
-    val markers = MutableSharedFlow<AiActionMarker>(extraBufferCapacity = 32)
+    /** 动作轨迹事件流，直接复用共享总线。 */
+    val markers: MutableSharedFlow<AutomationActionMarker> = AutomationActionMarkerBus.markers
 
     /**
-     * 发出一个动作轨迹标记。
+     * 发出一个普通 AI 动作轨迹标记。
      *
      * @param marker 轨迹标记
      * @author Joker.X
      */
     fun emit(marker: AiActionMarker) {
-        markers.tryEmit(marker)
+        AutomationActionMarkerBus.emit(marker.copy(owner = if (marker.owner == AutomationOwner.AI) AutomationOwner.AI else marker.owner))
     }
 }

@@ -228,6 +228,60 @@ object AiDisplaySession {
     }
 
     /**
+     * 取按最大边缩放后的逻辑画面，供语音操控编码使用。
+     *
+     * 只从整帧缓冲直接缩放到目标尺寸，不额外生成全尺寸中间图；
+     * 调用方负责回收返回位图。
+     *
+     * @param maxEdge 输出画面最大边长
+     * @return 缩放后的画面，尚无画面或尺寸非法时为 null
+     */
+    fun latestFrameScaled(maxEdge: Int): Bitmap? = synchronized(frameLock) {
+        if (maxEdge <= 0) return null
+        val source = fullFrame ?: return null
+        val geometry = geometry()
+        if (geometry.width <= 0 || geometry.height <= 0) return null
+        val maxWidth = if (geometry.width >= geometry.height) {
+            maxEdge
+        } else {
+            (maxEdge.toLong() * geometry.width / geometry.height).toInt().coerceAtLeast(1)
+        }
+        runCatching { uprightDisplayFrame(source, geometry, maxWidth) }.getOrNull()
+    }
+
+    /**
+     * 向虚拟屏注入一次长按。
+     *
+     * @param x 逻辑横坐标
+     * @param y 逻辑纵坐标
+     * @param durationMs 按压时长
+     * @return 注入成功时为 true
+     */
+    suspend fun longPress(x: Int, y: Int, durationMs: Long): Boolean {
+        val displayId = _displayId.value
+        if (displayId == INVALID_DISPLAY) return false
+        val duration = durationMs.coerceIn(100L, 3000L)
+        return DisplayHost.injectStroke(
+            displayId = displayId,
+            xs = intArrayOf(x, x),
+            ys = intArrayOf(y, y),
+            times = longArrayOf(0L, duration),
+        )
+    }
+
+    /**
+     * 向虚拟屏注入一次按键。
+     *
+     * @param keyCode Android 键码
+     * @return 注入成功时为 true
+     */
+    suspend fun pressKey(keyCode: Int): Boolean {
+        val displayId = _displayId.value
+        if (displayId == INVALID_DISPLAY) return false
+        return DisplayHost.injectKey(displayId, keyCode)
+    }
+
+    /**
      * 向虚拟屏注入一次点击。
      *
      * @param x 逻辑横坐标

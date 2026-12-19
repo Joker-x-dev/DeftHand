@@ -320,6 +320,12 @@ object AppColors {
      */
     val onAccent: Color = Color.White
 
+    /** 主视觉渐变起始色（紫），映射到 COUI 紫色槽。 */
+    val gradientViolet: Color @Composable @ReadOnlyComposable get() = COUITheme.colorScheme.violet
+
+    /** 主视觉渐变结束色（青），映射到 COUI 青色槽。 */
+    val gradientCyan: Color @Composable @ReadOnlyComposable get() = COUITheme.colorScheme.cyan
+
     /**
      * 媒体遮罩上的内容色，用于全屏图片预览等深色遮罩层的图标与文字。
      */

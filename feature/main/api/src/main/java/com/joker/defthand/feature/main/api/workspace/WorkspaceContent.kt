@@ -21,4 +21,7 @@ object WorkspaceContent {
 
     /** 录制工作台页面，未注册时为 null。 */
     var record: (@Composable (Dp) -> Unit)? = null
+
+    /** 语音操控工作台页面，未注册时为 null。 */
+    var voiceControl: (@Composable (Dp) -> Unit)? = null
 }

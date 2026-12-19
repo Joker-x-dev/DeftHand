@@ -58,6 +58,14 @@ kotlinxCoroutines = "1.11.0"
 # 位置: core/model/entity/RawSubscription.kt
 json5 = "0.8.0"
 
+# 语音操控协议与媒体依赖
+# QuickJS Android 绑定: https://github.com/dokar3/quickjs-kt
+quickjs = "1.0.3"
+# 单元测试用 org.json 实现，避免 Android 桩实现缺失
+org-json = "20250517"
+# WebRTC SDK: https://github.com/webrtc-sdk/android
+webrtc = "150.7871.10"
+
 # 网络请求相关版本
 # OkHttp HTTP 客户端: https://square.github.io/okhttp/
 okhttp = "5.5.1"
@@ -332,6 +340,11 @@ coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref
 umeng-common = { module = "com.umeng.umsdk:common", version.ref = "umeng-common" }
 umeng-asms = { module = "com.umeng.umsdk:asms", version.ref = "umeng-asms" }
 umeng-apm = { module = "com.umeng.umsdk:apm", version.ref = "umeng-apm" }
+
+# 语音操控协议宿主与媒体引擎
+quickjs-android = { module = "io.github.dokar3:quickjs-kt-android", version.ref = "quickjs" }
+webrtc-android = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
+org-json = { module = "org.json:json", version.ref = "org-json" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

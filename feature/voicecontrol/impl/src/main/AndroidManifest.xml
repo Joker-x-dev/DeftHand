@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 语音会话：麦克风采集用于语音上行 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 语音会话前台服务：屏幕采集与语音会话持续运行 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <application>
+        <!-- 语音操控会话服务：承载前台通知、屏幕采集授权与语音会话生命周期 -->
+        <service
+            android:name="com.joker.defthand.feature.voicecontrol.impl.service.VoiceControlSessionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
+    </application>
+</manifest>

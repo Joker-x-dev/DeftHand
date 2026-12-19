@@ -47,6 +47,6 @@ class AiBootstrapper @Inject constructor(
         val floatingBallState = floatingBallStateProvider.get()
         val floatingBallRuntime = floatingBallRuntimeProvider.get()
         // 覆盖层入口统一由 AiOverlayController 启动；悬浮球按总开关与无障碍状态显示
-        AiOverlayController.initialize(overlayBridge, floatingBallState, floatingBallRuntime)
+        AiOverlayController.initialize(floatingBallState, floatingBallRuntime)
     }
 }

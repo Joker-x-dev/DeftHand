@@ -39,19 +39,27 @@ enum class WorkspaceMode(
         titleResId = MainRes.string.workspace_mode_record,
         descResId = MainRes.string.workspace_mode_record_desc,
         iconResId = CoreRes.drawable.ic_tabler_circle_dot,
+    ),
+
+    /** 语音操控模式：连续说出指令，由设备执行并反馈。 */
+    VOICE_CONTROL(
+        titleResId = MainRes.string.workspace_mode_voice_control,
+        descResId = MainRes.string.workspace_mode_voice_control_desc,
+        iconResId = MainRes.drawable.ic_tabler_microphone,
     );
 
     /**
      * 进入市场页时默认选中的子标签序号。
      *
      * 市场页子标签顺序为「录制、规则」，与本枚举顺序不同，需要显式映射。
-     * 0 为录制、1 为规则；AI 模式不提供市场入口，回落到录制。
+     * 0 为录制、1 为规则；AI 与语音操控模式不提供市场入口，回落到录制。
      */
     val marketTabOrdinal: Int
         get() = when (this) {
             RULE -> 1
             RECORD -> 0
             AI -> 0
+            VOICE_CONTROL -> 0
         }
 
     companion object {

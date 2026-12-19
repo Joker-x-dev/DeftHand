@@ -296,6 +296,8 @@ private fun WorkspaceSidebarContent(
 
                         WorkspaceMode.RULE -> RuleSidebarTab()
                         WorkspaceMode.RECORD -> RecordSidebarTab()
+                        // 语音操控不展示聊天历史，侧边抽屉只保留模式单选卡片。
+                        WorkspaceMode.VOICE_CONTROL -> Unit
                     }
                 }
             }
@@ -306,7 +308,7 @@ private fun WorkspaceSidebarContent(
 /**
  * 抽屉内的执行模式单选卡片。
  *
- * 三种模式互斥，选中项由右侧单选标记表达；抽屉属于窄栏场景，正文与摘要各降一号，
+ * 各工作模式互斥，选中项由右侧单选标记表达；抽屉属于窄栏场景，正文与摘要各降一号，
  * 避免条目过高挤压可见条目数。
  *
  * @param mode 当前工作模式
@@ -326,7 +328,7 @@ private fun SidebarModeCard(
         ),
     ) {
         AppCard {
-            // 三种模式同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
+            // 所有工作模式同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
             AppListGroup {
                 WorkspaceMode.entries.forEach { entry ->
                     item(key = entry.name) {
