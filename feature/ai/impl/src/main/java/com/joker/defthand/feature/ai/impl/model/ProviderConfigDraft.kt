@@ -59,7 +59,6 @@ import kotlinx.serialization.json.Json
  * @property customBodyJson 自定义请求体 JSON 文本
  * @property vertexProject Vertex AI 项目标识
  * @property vertexLocation Vertex AI 地域
- * @property enabled 是否启用该配置
  */
 internal data class ProviderConfigDraft(
     val configId: String = "",
@@ -88,7 +87,6 @@ internal data class ProviderConfigDraft(
     val customBodyJson: String = "",
     val vertexProject: String = "",
     val vertexLocation: String = "global",
-    val enabled: Boolean = true,
 ) {
 
     /** 是否尚未保存的新增连接。 */
@@ -409,7 +407,8 @@ internal data class ProviderConfigDraft(
             customHeaders = normalizedHeaders,
             customBody = entries,
             extraBodyJson = "",
-            enabled = enabled,
+            // 供应商配置不再提供停用入口，保存后始终可用。
+            enabled = true,
             models = if (sameProvider || base.models.isEmpty()) models else emptyList(),
             selectedModelKey = if (sameProvider || base.models.isEmpty()) activeKey else "",
             supportsSearchSuggestions = if (sameProvider) base.supportsSearchSuggestions else false,
@@ -566,7 +565,6 @@ internal data class ProviderConfigDraft(
                 customBodyJson = ProviderCustomBodyCodec.formatJsonObject(customBody),
                 vertexProject = config.vertexProject,
                 vertexLocation = config.vertexLocation.ifBlank { "global" },
-                enabled = config.enabled,
             )
         }
 
@@ -578,7 +576,8 @@ internal data class ProviderConfigDraft(
          */
         fun fromProfile(profile: ProviderProfile): ProviderConfigDraft = ProviderConfigDraft(
             providerId = profile.id,
-            providerName = profile.name,
+            // 新增配置的名称由用户填写，不使用服务商展示名作为默认值。
+            providerName = "",
             providerType = profile.providerType,
             providerSourceType = profile.providerSourceType,
             protocol = profile.protocol,
@@ -588,6 +587,7 @@ internal data class ProviderConfigDraft(
             model = profile.defaultModel,
             systemPrompt = profile.systemPrompt,
             vertexLocation = "global",
+            supportsVision = true,
         )
     }
 }

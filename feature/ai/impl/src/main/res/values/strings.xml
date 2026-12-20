@@ -51,10 +51,6 @@
     <string name="ai_provider_system_prompt_hint">Leave blank to use the default prompt</string>
     <string name="ai_provider_test">Test connection</string>
     <string name="ai_provider_testing">Testing…</string>
-    <string name="ai_provider_enabled">Enable this provider</string>
-    <string name="ai_provider_enabled_summary">Disabled providers stay in the list but are not offered in the chat model menu</string>
-    <string name="ai_provider_save">Save configuration</string>
-    <string name="ai_provider_saving">Saving…</string>
     <string name="ai_provider_saved">Configuration saved</string>
     <string name="ai_provider_save_failed">Save failed. Try again.</string>
     <string name="ai_provider_load_failed">Failed to read the provider configuration</string>

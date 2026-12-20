@@ -51,10 +51,6 @@
     <string name="ai_provider_system_prompt_hint">留空表示使用默认提示</string>
     <string name="ai_provider_test">测试连接</string>
     <string name="ai_provider_testing">正在测试…</string>
-    <string name="ai_provider_enabled">启用此供应商</string>
-    <string name="ai_provider_enabled_summary">停用后仍保留在列表，但不在对话页模型菜单中提供</string>
-    <string name="ai_provider_save">保存配置</string>
-    <string name="ai_provider_saving">正在保存…</string>
     <string name="ai_provider_saved">配置已保存</string>
     <string name="ai_provider_save_failed">保存失败，请重试</string>
     <string name="ai_provider_load_failed">配置读取失败</string>

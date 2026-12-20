@@ -48,7 +48,6 @@ class ProviderConfigDraftTest {
             systemPrompt = "系统提示",
             customHeaders = listOf(ProviderCustomHeader("X-Api-Version", "1")),
             customBody = listOf(ProviderCustomBody("temperature", JsonPrimitive(0.7))),
-            enabled = false,
         )
         val draft = ProviderConfigDraft.fromConfig(config)
         assertEquals("cfg-1", draft.configId)
@@ -60,7 +59,6 @@ class ProviderConfigDraftTest {
         assertTrue(draft.customBodyJson.contains("temperature"))
         assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), draft.customHeaders)
         assertEquals("系统提示", draft.systemPrompt)
-        assertFalse(draft.enabled)
     }
 
     /** 校验通过的连接草稿保留未展示的模型与运行字段。 */
@@ -88,6 +86,7 @@ class ProviderConfigDraftTest {
         assertFalse(config.autoCompactionEnabled)
         assertTrue(config.toolGroups.terminalTools)
         assertEquals(ProviderSourceTypes.OPENAI, config.providerSourceType)
+        assertTrue(config.enabled)
     }
 
     /** 必填项与地址格式按顺序返回首个失败原因。 */
@@ -138,6 +137,8 @@ class ProviderConfigDraftTest {
             systemPrompt = "",
             protocol = ApiProtocol.ANTHROPIC_MESSAGES,
         )).withProtocol(ApiProtocol.OPENAI_CHAT_COMPLETIONS, BuiltinProviders.KIMI_ID)
+        assertEquals("", builtin.providerName)
+        assertTrue(builtin.supportsVision)
         assertEquals("https://api.moonshot.cn/v1", builtin.baseUrl)
         assertEquals(ProviderTypes.OPENAI_COMPATIBLE, builtin.providerType)
 
