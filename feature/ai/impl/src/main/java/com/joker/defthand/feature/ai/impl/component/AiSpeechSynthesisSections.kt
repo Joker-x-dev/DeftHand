@@ -1,32 +1,31 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
-import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.core.resource.R as CoreRes
-import androidx.compose.foundation.layout.Arrangement
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 播报服务商模型选择行。
@@ -65,7 +64,7 @@ internal fun AiSpeechTtsModelRow(
         stringResource(AiImplRes.string.ai_speech_model_custom)
     val itemSummaries = presets.map { preset -> preset.summary } + null
     val customLabel = stringResource(AiImplRes.string.ai_speech_model_custom)
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+    AppColumn {
         AppCard {
             AiSpeechDropdown(
                 titleRes = AiImplRes.string.ai_speech_model,
@@ -101,55 +100,47 @@ internal fun AiSpeechTtsModelRow(
             )
         }
         AppExpandableGroupContent(expanded = custom) {
-            AiSpeechInputField(
-                value = storedPrimary,
-                onValueChange = { value ->
-                    editingCustom = true
-                    onUpdateSettings { current -> AiSpeechModelCatalog.applyTtsModel(current, value) }
-                },
-                labelRes = if (resolved.capabilities.usesResourceId) {
-                    AiImplRes.string.ai_speech_resource_id
-                } else {
-                    AiImplRes.string.ai_speech_model_id
-                },
-                label = customLabel,
-            )
-            if (resolved.capabilities.supportsStreamModelOverride) {
+            AppColumn(
+                modifier = Modifier.padding(top = SpaceVerticalMedium),
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            ) {
                 AiSpeechInputField(
-                    value = settings.qwen.streamModel,
+                    value = storedPrimary,
                     onValueChange = { value ->
-                        onUpdateSettings { current -> current.copy(qwen = current.qwen.copy(streamModel = value)) }
+                        editingCustom = true
+                        onUpdateSettings { current -> AiSpeechModelCatalog.applyTtsModel(current, value) }
                     },
-                    labelRes = AiImplRes.string.ai_speech_qwen_stream_model,
-                    label = AiSpeechModelCatalog.DEFAULT_QWEN_TTS_STREAM_MODEL,
-                )
-            }
-            if (resolved.capabilities.supportsSubModel) {
-                AiSpeechInputField(
-                    value = settings.doubao.model,
-                    onValueChange = { value ->
-                        onUpdateSettings { current -> current.copy(doubao = current.doubao.copy(model = value)) }
+                    field = SpeechField.Model,
+                    required = settings.ttsProvider == AiTtsProvider.MIMO || settings.ttsProvider == AiTtsProvider.OPENAI_COMPATIBLE,
+                    labelRes = if (resolved.capabilities.usesResourceId) {
+                        AiImplRes.string.ai_speech_resource_id
+                    } else {
+                        AiImplRes.string.ai_speech_model_id
                     },
-                    labelRes = AiImplRes.string.ai_speech_doubao_sub_model,
+                    label = customLabel,
                 )
+                if (resolved.capabilities.supportsStreamModelOverride) {
+                    AiSpeechInputField(
+                        value = settings.qwen.streamModel,
+                        onValueChange = { value ->
+                            onUpdateSettings { current -> current.copy(qwen = current.qwen.copy(streamModel = value)) }
+                        },
+                        labelRes = AiImplRes.string.ai_speech_qwen_stream_model,
+                        label = AiSpeechModelCatalog.DEFAULT_QWEN_TTS_STREAM_MODEL,
+                    )
+                }
+                if (resolved.capabilities.supportsSubModel) {
+                    AiSpeechInputField(
+                        value = settings.doubao.model,
+                        onValueChange = { value ->
+                            onUpdateSettings { current -> current.copy(doubao = current.doubao.copy(model = value)) }
+                        },
+                        labelRes = AiImplRes.string.ai_speech_doubao_sub_model,
+                    )
+                }
             }
         }
-        val note = ttsModelNote(settings)
-        if (note != null) AiSpeechNote(note)
     }
-}
-
-/**
- * 播报模型补充说明。
- *
- * @param settings 语音设置草稿
- * @return 说明文本；无需说明时为 null
- * @author Joker.X
- */
-@Composable
-private fun ttsModelNote(settings: AiSpeechSettings): String? = when (settings.ttsProvider) {
-    AiTtsProvider.QWEN -> stringResource(AiImplRes.string.ai_speech_qwen_base_url_note)
-    else -> null
 }
 
 /**
@@ -174,7 +165,7 @@ internal fun AiSpeechSynthesisServiceSection(
                 selectedIndex = providers.indexOf(settings.ttsProvider),
                 onSelectedIndexChange = { index ->
                     providers.getOrNull(index)?.let { provider ->
-                        onUpdateSettings { it.copy(ttsProvider = provider) }
+                        onUpdateSettings { it.copy(ttsProvider = provider, synthesisEnabled = provider != AiTtsProvider.NONE) }
                     }
                 },
             )
@@ -218,6 +209,7 @@ internal fun AiSpeechSynthesisConnectionSection(
                     )
                 }
                 AiSpeechBaseUrlField(
+                    required = false,
                     value = settings.qwen.baseUrl,
                     onValueChange = { url -> onUpdateSettings { it.copy(qwen = it.qwen.copy(baseUrl = url)) } },
                     hint = stringResource(AiImplRes.string.ai_speech_qwen_base_url_hint),
@@ -277,7 +269,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
                 )
-                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_mimo_url_note))
             }
             AiTtsProvider.DEEPSEEK -> {
                 AiSpeechBaseUrlField(
@@ -288,18 +279,10 @@ internal fun AiSpeechSynthesisConnectionSection(
                     hint = stringResource(AiImplRes.string.ai_speech_deepseek_url_hint),
                 )
                 AiSpeechSecretField(
+                    required = !hasProviderDeepSeekKey,
                     field = AiSpeechCredentialField.DEEPSEEK_TTS,
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
-                )
-                AiSpeechNote(
-                    stringResource(
-                        if (hasProviderDeepSeekKey) {
-                            AiImplRes.string.ai_speech_deepseek_key_present
-                        } else {
-                            AiImplRes.string.ai_speech_deepseek_reuse_note
-                        },
-                    ),
                 )
             }
             AiTtsProvider.OPENAI_COMPATIBLE -> {
@@ -315,7 +298,6 @@ internal fun AiSpeechSynthesisConnectionSection(
                     credentials = credentials,
                     onValueChange = onUpdateCredential,
                 )
-                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_openai_tts_note))
             }
             AiTtsProvider.NONE, AiTtsProvider.SYSTEM -> Unit
         }
@@ -421,7 +403,7 @@ private val PreviewSystemSynthesisSettings = AiSpeechSettings(ttsProvider = AiTt
 /** OpenAI 兼容播报预览设置。 */
 private val PreviewOpenAiSynthesisSettings = AiSpeechSettings(
     ttsProvider = AiTtsProvider.OPENAI_COMPATIBLE,
-    openaiTts = com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig(instructions = "语速稍慢，语气温和自然。"),
+    openaiTts = AiOpenAiTtsConfig(instructions = "语速稍慢，语气温和自然。"),
 )
 
 /** 播报凭据预览数据。 */

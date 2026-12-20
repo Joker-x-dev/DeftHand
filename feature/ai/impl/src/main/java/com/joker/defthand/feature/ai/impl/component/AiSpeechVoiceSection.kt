@@ -1,35 +1,36 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSliderPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
+import com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechLanguage
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechVoiceCatalog
-import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import com.joker.defthand.feature.ai.api.datastore.AiTtsCapabilities
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音播报的音色与朗读参数分区。
@@ -62,9 +63,10 @@ internal fun AiSpeechSynthesisVoiceSection(
     // 保存值不在当前分组目录中（自定义 ID、账号音色或旧值）时自动使用自定义输入。
     val custom = presets.isEmpty() || editingCustom || presetIndex < 0
 
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-        AppCard {
-            AppListGroup {
+    val hasSelector = presets.isNotEmpty() || resolved.capabilities.supportsAccountVoices
+    AppColumn {
+        if (hasSelector) {
+            AppFormGroup {
                 if (presets.isNotEmpty()) {
                     item {
                         val customLabel = stringResource(AiImplRes.string.ai_speech_voice_custom)
@@ -93,6 +95,7 @@ internal fun AiSpeechSynthesisVoiceSection(
                 if (resolved.capabilities.supportsAccountVoices) {
                     item {
                         AppArrowPreference(
+                            enabled = LocalSpeechForm.current.enabled,
                             title = stringResource(AiImplRes.string.ai_speech_account_voices_action),
                             startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_refresh) },
                             onClick = onOpenAccountVoices,
@@ -102,17 +105,21 @@ internal fun AiSpeechSynthesisVoiceSection(
             }
         }
         AppExpandableGroupContent(expanded = custom) {
-            AiSpeechInputField(
-                value = voice,
-                onValueChange = { value ->
-                    editingCustom = true
-                    onUpdateSettings { current ->
-                        AiSpeechModelCatalog.withVoice(current, settings.ttsProvider, value)
-                    }
-                },
-                labelRes = AiImplRes.string.ai_speech_voice_id,
-                label = stringResource(AiImplRes.string.ai_speech_voice_custom),
-            )
+            AppColumn(modifier = if (hasSelector) Modifier.padding(top = SpaceVerticalMedium) else Modifier) {
+                AiSpeechInputField(
+                    value = voice,
+                    onValueChange = { value ->
+                        editingCustom = true
+                        onUpdateSettings { current ->
+                            AiSpeechModelCatalog.withVoice(current, settings.ttsProvider, value)
+                        }
+                    },
+                    field = SpeechField.Voice,
+                    required = true,
+                    labelRes = AiImplRes.string.ai_speech_voice_id,
+                    label = stringResource(AiImplRes.string.ai_speech_voice_custom),
+                )
+            }
         }
         AiSpeechTtsVoiceParameters(settings, onUpdateSettings, resolved.capabilities)
     }
@@ -139,42 +146,42 @@ private fun AiSpeechSystemVoiceControls(
     settings: AiSpeechSettings,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
 ) {
-    AppCard {
-        AppListGroup {
-            item {
-                val languages = AiSpeechLanguage.entries
-                AiSpeechDropdown(
-                    titleRes = AiImplRes.string.ai_speech_synthesis_language,
-                    iconRes = AiImplRes.drawable.ic_tabler_language,
-                    items = languages.map { language -> stringResource(language.labelRes()) },
-                    selectedIndex = languages.indexOf(settings.synthesisLanguage),
-                    onSelectedIndexChange = { index ->
-                        languages.getOrNull(index)?.let { language ->
-                            onUpdateSettings { it.copy(synthesisLanguage = language) }
-                        }
-                    },
-                )
-            }
-            item {
-                AppSliderPreference(
-                    value = settings.speechRate,
-                    onValueChange = { rate -> onUpdateSettings { it.copy(speechRate = rate) } },
-                    title = stringResource(AiImplRes.string.ai_speech_rate),
-                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_gauge) },
-                    valueText = stringResource(AiImplRes.string.ai_speech_value_format, settings.speechRate),
-                    valueRange = AiSpeechSettings.MIN_RATE..AiSpeechSettings.MAX_RATE,
-                )
-            }
-            item {
-                AppSliderPreference(
-                    value = settings.pitch,
-                    onValueChange = { pitch -> onUpdateSettings { it.copy(pitch = pitch) } },
-                    title = stringResource(AiImplRes.string.ai_speech_pitch),
-                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_music) },
-                    valueText = stringResource(AiImplRes.string.ai_speech_value_format, settings.pitch),
-                    valueRange = AiSpeechSettings.MIN_PITCH..AiSpeechSettings.MAX_PITCH,
-                )
-            }
+    AppFormGroup {
+        item {
+            val languages = AiSpeechLanguage.entries
+            AiSpeechDropdown(
+                titleRes = AiImplRes.string.ai_speech_synthesis_language,
+                iconRes = AiImplRes.drawable.ic_tabler_language,
+                items = languages.map { language -> stringResource(language.labelRes()) },
+                selectedIndex = languages.indexOf(settings.synthesisLanguage),
+                onSelectedIndexChange = { index ->
+                    languages.getOrNull(index)?.let { language ->
+                        onUpdateSettings { it.copy(synthesisLanguage = language) }
+                    }
+                },
+            )
+        }
+        item {
+            AppSliderPreference(
+                enabled = LocalSpeechForm.current.enabled,
+                value = settings.speechRate,
+                onValueChange = { rate -> onUpdateSettings { it.copy(speechRate = rate) } },
+                title = stringResource(AiImplRes.string.ai_speech_rate),
+                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_gauge) },
+                valueText = stringResource(AiImplRes.string.ai_speech_value_format, settings.speechRate),
+                valueRange = AiSpeechSettings.MIN_RATE..AiSpeechSettings.MAX_RATE,
+            )
+        }
+        item {
+            AppSliderPreference(
+                enabled = LocalSpeechForm.current.enabled,
+                value = settings.pitch,
+                onValueChange = { pitch -> onUpdateSettings { it.copy(pitch = pitch) } },
+                title = stringResource(AiImplRes.string.ai_speech_pitch),
+                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_music) },
+                valueText = stringResource(AiImplRes.string.ai_speech_value_format, settings.pitch),
+                valueRange = AiSpeechSettings.MIN_PITCH..AiSpeechSettings.MAX_PITCH,
+            )
         }
     }
 }
@@ -194,7 +201,15 @@ private fun AiSpeechTtsVoiceParameters(
     caps: AiTtsCapabilities,
 ) {
     val provider = settings.ttsProvider
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+    val hasParameters = provider == AiTtsProvider.MINIMAX ||
+        (provider == AiTtsProvider.OPENAI_COMPATIBLE && (caps.supportsSpeed || caps.supportsStyle)) ||
+        ((provider == AiTtsProvider.GEMINI || provider == AiTtsProvider.MIMO) && caps.supportsStyle) ||
+        (provider == AiTtsProvider.DEEPSEEK && caps.supportsFilterMarkdown)
+    if (!hasParameters) return
+    AppColumn(
+        modifier = Modifier.padding(top = SpaceVerticalMedium),
+        verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+    ) {
         if (provider == AiTtsProvider.MINIMAX) {
             AppCard {
                 val speeds = MINIMAX_SPEEDS.plus(settings.minimax.speed).distinct().sorted()
@@ -231,6 +246,7 @@ private fun AiSpeechTtsVoiceParameters(
             AiSpeechInputField(
                 value = settings.gemini.style,
                 onValueChange = { style -> onUpdateSettings { it.copy(gemini = it.gemini.copy(style = style)) } },
+                field = SpeechField.Style,
                 labelRes = AiImplRes.string.ai_speech_style_optional,
                 singleLine = false,
                 maxCount = AiSpeechSettings.MAX_STYLE_LENGTH,
@@ -241,6 +257,7 @@ private fun AiSpeechTtsVoiceParameters(
             AiSpeechInputField(
                 value = settings.mimoTts.style,
                 onValueChange = { style -> onUpdateSettings { it.copy(mimoTts = it.mimoTts.copy(style = style)) } },
+                field = SpeechField.Style,
                 labelRes = AiImplRes.string.ai_speech_style_optional,
                 singleLine = false,
                 maxCount = AiSpeechSettings.MAX_STYLE_LENGTH,
@@ -253,6 +270,7 @@ private fun AiSpeechTtsVoiceParameters(
                 onValueChange = { value ->
                     onUpdateSettings { it.copy(openaiTts = it.openaiTts.copy(instructions = value)) }
                 },
+                field = SpeechField.Style,
                 labelRes = AiImplRes.string.ai_speech_instructions_optional,
                 singleLine = false,
                 maxCount = AiSpeechSettings.MAX_STYLE_LENGTH,
@@ -262,6 +280,7 @@ private fun AiSpeechTtsVoiceParameters(
         if (provider == AiTtsProvider.DEEPSEEK && caps.supportsFilterMarkdown) {
             AppCard {
                 AppSwitchPreference(
+                    enabled = LocalSpeechForm.current.enabled,
                     title = stringResource(AiImplRes.string.ai_speech_filter_markdown),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_typography) },
                     checked = settings.deepseekTts.filterMarkdown,
@@ -307,7 +326,7 @@ private fun AiSpeechVoiceSectionPreview() {
 }
 
 /** 预览用 OpenAI 兼容合成配置。 */
-private val PreviewOpenAiVoiceSettings = com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig(
+private val PreviewOpenAiVoiceSettings = AiOpenAiTtsConfig(
     voice = "alloy",
     instructions = "语速稍慢，语气温和自然。",
 )

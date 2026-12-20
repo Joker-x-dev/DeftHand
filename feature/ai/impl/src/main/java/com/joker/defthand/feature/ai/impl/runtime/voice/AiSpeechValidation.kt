@@ -3,12 +3,10 @@ package com.joker.defthand.feature.ai.impl.runtime.voice
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechDefaults
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
-import com.joker.defthand.feature.ai.api.datastore.credentialField
 
 /**
  * 语音设置保存校验。
@@ -33,21 +31,87 @@ internal const val SPEECH_CONFIG_MISSING_PREFIX = "config_missing:"
 private fun missingConfig(key: String, ttsProvider: AiTtsProvider? = null, asrProvider: AiAsrProvider? = null) =
     AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, ttsProvider, asrProvider, detail = SPEECH_CONFIG_MISSING_PREFIX + key)
 
+/** 语音表单字段，声明顺序与各页显示顺序一致。 */
+internal enum class SpeechField {
+    /** 模型或资源标识。 */
+    Model,
+    /** 服务地址。 */
+    Endpoint,
+    /** 服务密钥。 */
+    Key,
+    /** 旧版认证应用标识。 */
+    AppId,
+    /** 音色。 */
+    Voice,
+    /** 语速。 */
+    Speed,
+    /** 风格或指令。 */
+    Style,
+    /** 文件转写存储入口。 */
+    Oss,
+    /** 存储地域。 */
+    Region,
+    /** 存储地址。 */
+    OssEndpoint,
+    /** 存储桶。 */
+    Bucket,
+    /** 目录前缀。 */
+    Prefix,
+    /** 访问标识。 */
+    AccessId,
+    /** 访问密钥。 */
+    AccessSecret,
+}
+
+/**
+ * 运行时保留首错异常，表单校验收集全部字段错误。
+ * @param failFast 是否在首个校验错误时抛出异常
+ */
+private class SpeechChecks(private val failFast: Boolean) {
+    /** 按字段归类的配置错误。 */
+    val errors = mutableMapOf<SpeechField, AiSpeechFailure>()
+
+    /**
+     * 记录指定字段的首个问题。
+     * @param field 字段标识
+     * @param failure 配置异常
+     */
+    fun report(field: SpeechField, failure: AiSpeechFailure) {
+        if (failFast) throw failure
+        errors.putIfAbsent(field, failure)
+    }
+
+    /**
+     * 复用运行时校验规则并保留原始错误。
+     * @param field 对应输入项
+     * @param check 校验操作
+     */
+    fun validate(field: SpeechField, check: () -> Unit) {
+        try {
+            check()
+        } catch (failure: AiSpeechFailure) {
+            report(field, failure)
+        }
+    }
+}
+
 /**
  * 校验必填文本非空。
  *
+ * @param field 表单字段
  * @param value 待校验文本
  * @param key 缺失字段标识
  * @param ttsProvider 播报服务商
  * @param asrProvider 识别服务商
  */
-private fun requireConfig(
+private fun SpeechChecks.requireConfig(
+    field: SpeechField,
     value: String,
     key: String,
     ttsProvider: AiTtsProvider? = null,
     asrProvider: AiAsrProvider? = null,
 ) {
-    if (value.isBlank()) throw missingConfig(key, ttsProvider, asrProvider)
+    if (value.isBlank()) report(field, missingConfig(key, ttsProvider, asrProvider))
 }
 
 /**
@@ -66,8 +130,9 @@ internal fun validateSpeechSettings(
     synthesis: Boolean,
     hasProviderDeepSeekKey: Boolean = false,
 ) {
-    if (synthesis) validateSynthesis(settings, credentials, hasProviderDeepSeekKey)
-    else validateRecognition(settings, credentials, hasProviderDeepSeekKey)
+    val checks = SpeechChecks(failFast = true)
+    if (synthesis) checks.validateSynthesis(settings, credentials, hasProviderDeepSeekKey)
+    else checks.validateRecognition(settings, credentials, hasProviderDeepSeekKey)
 }
 
 /**
@@ -102,7 +167,7 @@ internal fun validateSpeechSettingsForSave(
  * @throws AiSpeechFailure 必填项缺失或参数越界时
  * @author Joker.X
  */
-private fun validateSynthesis(
+private fun SpeechChecks.validateSynthesis(
     settings: AiSpeechSettings,
     credentials: AiSpeechCredentials,
     hasProviderDeepSeekKey: Boolean,
@@ -115,58 +180,58 @@ private fun validateSynthesis(
     val resolved = AiSpeechModelCatalog.resolveTts(settings)
     val caps = resolved.capabilities
     fun needKey(field: AiSpeechCredentialField) =
-        requireConfig(credentials.value(field), "key_" + field.name.lowercase(), ttsProvider = provider)
+        requireConfig(SpeechField.Key, credentials.value(field), "key_" + field.name.lowercase(), ttsProvider = provider)
 
     when (provider) {
         AiTtsProvider.NONE, AiTtsProvider.SYSTEM -> Unit
         AiTtsProvider.QWEN -> {
             needKey(AiSpeechCredentialField.QWEN_TTS)
-            requireConfig(resolved.modelId, "tts_model", ttsProvider = provider)
-            requireConfig(settings.qwen.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.qwen.endpoint())
+            requireConfig(SpeechField.Model, resolved.modelId, "tts_model", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.qwen.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.qwen.endpoint()) }
         }
         AiTtsProvider.DOUBAO -> {
             needKey(AiSpeechCredentialField.DOUBAO_TTS)
-            requireConfig(resolved.modelId, "resource_id", ttsProvider = provider)
-            requireConfig(settings.doubao.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.doubao.baseUrl)
-            if (settings.doubao.legacyAuth) requireConfig(settings.doubao.appId, "app_id", ttsProvider = provider)
+            requireConfig(SpeechField.Model, resolved.modelId, "resource_id", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.doubao.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.doubao.baseUrl) }
+            if (settings.doubao.legacyAuth) requireConfig(SpeechField.AppId, settings.doubao.appId, "app_id", ttsProvider = provider)
         }
         AiTtsProvider.GEMINI -> {
             needKey(AiSpeechCredentialField.GEMINI_TTS)
-            requireConfig(resolved.modelId, "tts_model", ttsProvider = provider)
-            requireConfig(settings.gemini.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.gemini.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "tts_model", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.gemini.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.gemini.baseUrl) }
             checkStyle(settings.gemini.style, provider)
         }
         AiTtsProvider.MINIMAX -> {
             needKey(AiSpeechCredentialField.MINIMAX_TTS)
-            requireConfig(resolved.modelId, "tts_model", ttsProvider = provider)
-            requireConfig(settings.minimax.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.minimax.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "tts_model", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.minimax.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.minimax.baseUrl) }
             if (!settings.minimax.speed.isFinite() || settings.minimax.speed !in 0.5f..2f) {
-                throw AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, provider, detail = "speed_range")
+                report(SpeechField.Speed, AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, provider, detail = "speed_range"))
             }
         }
         AiTtsProvider.MIMO -> {
             needKey(AiSpeechCredentialField.MIMO_TTS)
-            requireConfig(resolved.modelId, "tts_model", ttsProvider = provider)
-            requireConfig(settings.mimoTts.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.mimoTts.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "tts_model", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.mimoTts.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.mimoTts.baseUrl) }
             checkStyle(settings.mimoTts.style, provider)
         }
         AiTtsProvider.DEEPSEEK -> {
             if (!hasProviderDeepSeekKey) needKey(AiSpeechCredentialField.DEEPSEEK_TTS)
-            requireConfig(settings.deepseekTts.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.deepseekTts.baseUrl)
+            requireConfig(SpeechField.Voice, settings.deepseekTts.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.deepseekTts.baseUrl) }
         }
         AiTtsProvider.OPENAI_COMPATIBLE -> {
             needKey(AiSpeechCredentialField.OPENAI_TTS)
-            requireConfig(resolved.modelId, "tts_model", ttsProvider = provider)
-            requireConfig(settings.openaiTts.voice, "voice", ttsProvider = provider)
-            speechBaseUrl(settings.openaiTts.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "tts_model", ttsProvider = provider)
+            requireConfig(SpeechField.Voice, settings.openaiTts.voice, "voice", ttsProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.openaiTts.baseUrl) }
             if (!settings.openaiTts.speed.isFinite() || settings.openaiTts.speed !in 0.25f..4f) {
-                throw AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, provider, detail = "speed_range")
+                report(SpeechField.Speed, AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, provider, detail = "speed_range"))
             }
             if (caps.supportsStyle) checkStyle(settings.openaiTts.instructions, provider)
         }
@@ -182,7 +247,7 @@ private fun validateSynthesis(
  * @throws AiSpeechFailure 必填项缺失或参数越界时
  * @author Joker.X
  */
-private fun validateRecognition(
+private fun SpeechChecks.validateRecognition(
     settings: AiSpeechSettings,
     credentials: AiSpeechCredentials,
     hasProviderDeepSeekKey: Boolean,
@@ -192,35 +257,37 @@ private fun validateRecognition(
     if (provider == AiAsrProvider.SYSTEM) return
     val resolved = AiSpeechModelCatalog.resolveAsr(settings)
     fun needKey(field: AiSpeechCredentialField) =
-        requireConfig(credentials.value(field), "key_" + field.name.lowercase(), asrProvider = provider)
+        requireConfig(SpeechField.Key, credentials.value(field), "key_" + field.name.lowercase(), asrProvider = provider)
 
     when (provider) {
         AiAsrProvider.SYSTEM -> Unit
         AiAsrProvider.QWEN_REALTIME, AiAsrProvider.QWEN_FLASH, AiAsrProvider.QWEN_FILE -> {
             needKey(AiSpeechCredentialField.QWEN_ASR)
-            requireConfig(resolved.modelId, "asr_model", asrProvider = provider)
-            speechBaseUrl(settings.qwenAsr.endpoint())
-            if (provider == AiAsrProvider.QWEN_FILE) validateSpeechOss(settings.oss, credentials)
+            requireConfig(SpeechField.Model, resolved.modelId, "asr_model", asrProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.qwenAsr.endpoint()) }
+            if (provider == AiAsrProvider.QWEN_FILE) {
+                validate(SpeechField.Oss) { validateSpeechOss(settings.oss, credentials) }
+            }
         }
         AiAsrProvider.DOUBAO -> {
             needKey(AiSpeechCredentialField.DOUBAO_ASR)
-            requireConfig(resolved.modelId, "resource_id", asrProvider = provider)
-            speechBaseUrl(settings.doubaoAsr.baseUrl)
-            if (settings.doubaoAsr.legacyAuth) requireConfig(settings.doubaoAsr.appId, "app_id", asrProvider = provider)
+            requireConfig(SpeechField.Model, resolved.modelId, "resource_id", asrProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.doubaoAsr.baseUrl) }
+            if (settings.doubaoAsr.legacyAuth) requireConfig(SpeechField.AppId, settings.doubaoAsr.appId, "app_id", asrProvider = provider)
         }
         AiAsrProvider.MIMO -> {
             needKey(AiSpeechCredentialField.MIMO_ASR)
-            requireConfig(resolved.modelId, "asr_model", asrProvider = provider)
-            speechBaseUrl(settings.mimoAsr.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "asr_model", asrProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.mimoAsr.baseUrl) }
         }
         AiAsrProvider.DEEPSEEK -> {
             if (!hasProviderDeepSeekKey) needKey(AiSpeechCredentialField.DEEPSEEK_ASR)
-            speechBaseUrl(settings.deepseekAsr.baseUrl)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.deepseekAsr.baseUrl) }
         }
         AiAsrProvider.OPENAI_COMPATIBLE -> {
             needKey(AiSpeechCredentialField.OPENAI_ASR)
-            requireConfig(resolved.modelId, "asr_model", asrProvider = provider)
-            speechBaseUrl(settings.openaiAsr.baseUrl)
+            requireConfig(SpeechField.Model, resolved.modelId, "asr_model", asrProvider = provider)
+            validate(SpeechField.Endpoint) { speechBaseUrl(settings.openaiAsr.baseUrl) }
         }
     }
 }
@@ -237,16 +304,56 @@ private fun validateRecognition(
  * @author Joker.X
  */
 internal fun validateSpeechOss(config: AiSpeechOssConfig, credentials: AiSpeechCredentials) {
+    SpeechChecks(failFast = true).checkOss(config, credentials)
+}
+
+/**
+ * 收集独立存储页的字段错误。
+ * @param config 存储配置
+ * @param credentials 访问凭据
+ * @return 页面顺序的错误
+ */
+internal fun speechOssErrors(config: AiSpeechOssConfig, credentials: AiSpeechCredentials): Map<SpeechField, AiSpeechFailure> =
+    SpeechChecks(failFast = false).apply { checkOss(config, credentials) }.errors.toSortedMap()
+
+/**
+ * 收集当前语音方向的保存错误，关闭朗读时允许保存。
+ * @param settings 设置草稿
+ * @param credentials 凭据草稿
+ * @param synthesis 是否为朗读页
+ * @param hasProviderDeepSeekKey 是否能复用供应商密钥
+ * @return 页面顺序的错误
+ */
+internal fun speechFormErrors(
+    settings: AiSpeechSettings,
+    credentials: AiSpeechCredentials,
+    synthesis: Boolean,
+    hasProviderDeepSeekKey: Boolean,
+): Map<SpeechField, AiSpeechFailure> {
+    if (synthesis && settings.ttsProvider == AiTtsProvider.NONE) return emptyMap()
+    val checks = SpeechChecks(failFast = false)
+    if (synthesis) checks.validateSynthesis(settings, credentials, hasProviderDeepSeekKey)
+    else checks.validateRecognition(settings, credentials, hasProviderDeepSeekKey)
+    return checks.errors.toSortedMap()
+}
+
+/**
+ * 校验 OSS 表单与文件转写共用的存储参数。
+ * @param config 存储配置
+ * @param credentials 访问凭据
+ */
+private fun SpeechChecks.checkOss(config: AiSpeechOssConfig, credentials: AiSpeechCredentials) {
     val provider = AiAsrProvider.QWEN_FILE
-    requireConfig(config.region.trim(), "oss_region", asrProvider = provider)
-    requireConfig(config.bucket.trim(), "oss_bucket", asrProvider = provider)
-    requireConfig(credentials.ossAccessKeyId.trim(), "oss_key_id", asrProvider = provider)
-    requireConfig(credentials.ossAccessKeySecret.trim(), "oss_key_secret", asrProvider = provider)
-    speechBaseUrl(config.endpoint.trim())
-    if (!Regex("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]").matches(config.bucket.trim()) ||
-        config.prefix.split('/').any { it == ".." || it == "." }
-    ) {
-        throw AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, asrProvider = provider, detail = "oss_invalid")
+    requireConfig(SpeechField.Region, config.region.trim(), "oss_region", asrProvider = provider)
+    requireConfig(SpeechField.Bucket, config.bucket.trim(), "oss_bucket", asrProvider = provider)
+    requireConfig(SpeechField.AccessId, credentials.ossAccessKeyId.trim(), "oss_key_id", asrProvider = provider)
+    requireConfig(SpeechField.AccessSecret, credentials.ossAccessKeySecret.trim(), "oss_key_secret", asrProvider = provider)
+    validate(SpeechField.OssEndpoint) { speechBaseUrl(config.endpoint.trim()) }
+    if (!Regex("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]").matches(config.bucket.trim())) {
+        report(SpeechField.Bucket, AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, asrProvider = provider, detail = "oss_invalid"))
+    }
+    if (config.prefix.split('/').any { it == ".." || it == "." }) {
+        report(SpeechField.Prefix, AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, asrProvider = provider, detail = "oss_invalid"))
     }
 }
 
@@ -257,8 +364,8 @@ internal fun validateSpeechOss(config: AiSpeechOssConfig, credentials: AiSpeechC
  * @param provider 播报服务商
  * @throws AiSpeechFailure 超过上限时
  */
-private fun checkStyle(style: String, provider: AiTtsProvider) {
-    style.requireSpeechStyle(provider)
+private fun SpeechChecks.checkStyle(style: String, provider: AiTtsProvider) {
+    validate(SpeechField.Style) { style.requireSpeechStyle(provider) }
 }
 
 /**

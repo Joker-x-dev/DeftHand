@@ -33,8 +33,5 @@ internal class AiSpeechInputSettingsViewModel @Inject constructor(
     accountVoicesClient = accountVoicesClient,
     recognitionController = recognitionController,
     deepSeekProvider = deepSeekProvider,
-) {
-
-    /** 本页只保存识别方向配置。 */
-    override val isSynthesisPage: Boolean = false
-}
+    isSynthesisPage = false,
+)

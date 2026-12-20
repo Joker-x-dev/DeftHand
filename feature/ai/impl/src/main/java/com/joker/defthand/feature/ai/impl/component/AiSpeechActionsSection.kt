@@ -1,75 +1,38 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppTextButton
+import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppButtonPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
- * 语音设置显式保存区。
- *
- * 草稿编辑不即时生效，点击保存按钮后由 ViewModel 统一校验并落盘；保存中禁用按钮，
- * 保存成功后清空上次结果，保存失败或缺少字段时展示具体原因。
- *
- * @param saving 是否正在保存
+ * 语音表单的保存反馈，以一次性提示展示结果。
  * @param outcome 最近一次保存结果
- * @param hasPendingChanges 是否存在未保存的草稿修改
- * @param onSave 保存回调
- * @author Joker.X
  */
 @Composable
-internal fun AiSpeechSaveSection(
-    saving: Boolean,
-    outcome: AiSpeechSaveOutcome?,
-    hasPendingChanges: Boolean,
-    onSave: () -> Unit,
-) {
-    val status = when (outcome) {
-        is AiSpeechSaveOutcome.Saved -> stringResource(
-            if (outcome.hasPendingChanges) AiImplRes.string.ai_speech_saved_pending else AiImplRes.string.ai_speech_saved,
-        )
+internal fun AiSpeechSaveFeedback(outcome: AiSpeechSaveOutcome?) {
+    val message = when (outcome) {
+        AiSpeechSaveOutcome.Saved -> stringResource(AiImplRes.string.ai_speech_saved)
         is AiSpeechSaveOutcome.Failed -> stringResource(AiImplRes.string.ai_speech_save_failed, outcome.failure.message())
-        null -> if (hasPendingChanges) stringResource(AiImplRes.string.ai_speech_unsaved) else null
+        null -> return
     }
-    val isError = outcome is AiSpeechSaveOutcome.Failed
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-        AppButton(
-            text = stringResource(
-                if (saving) AiImplRes.string.ai_speech_saving else AiImplRes.string.ai_speech_save,
-            ),
-            onClick = onSave,
-            enabled = !saving,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (status != null) {
-            AppText(
-                text = status,
-                level = AppTextLevel.LABEL,
-                color = if (isError) AppColors.error else AppColors.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    LaunchedEffect(outcome) {
+        AppSnackbar.show(message)
     }
 }
 
@@ -118,55 +81,24 @@ internal fun AiSpeechRecognitionTestSection(
     }
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
         AppCard {
-            AppBasicComponent(
-                title = stringResource(
-                    if (active) AiImplRes.string.ai_speech_test_finish else AiImplRes.string.ai_speech_test_recognition,
-                ),
-                summary = summary,
-                summaryColor = if (failure != null) AppColors.error else null,
-                enabled = true,
-                onClick = { if (active) onStop() else onStart() },
-                endActions = if (active) {
-                    {
-                        AppTextButton(
-                            text = stringResource(AiImplRes.string.ai_speech_test_cancel),
-                            onClick = onCancel,
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
-        }
-        AiSpeechNote(stringResource(AiImplRes.string.ai_speech_action_note))
-    }
-}
-
-/**
- * 保存区浅色/深色预览。
- *
- * @author Joker.X
- */
-@ComponentPreviewLightAndDark
-@Composable
-private fun AiSpeechSaveSectionPreview() {
-    AppTheme {
-        AppColumn(
-            padding = SpacePaddingLarge,
-            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
-        ) {
-            AiSpeechSaveSection(
-                saving = false,
-                outcome = null,
-                hasPendingChanges = true,
-                onSave = {},
-            )
-            AiSpeechSaveSection(
-                saving = false,
-                outcome = AiSpeechSaveOutcome.Saved(hasPendingChanges = false),
-                hasPendingChanges = false,
-                onSave = {},
-            )
+            if (active) {
+                // 测试运行中保留停止和取消，避免保存期间无法结束录音。
+                AppButtonPreference(
+                    title = stringResource(AiImplRes.string.ai_speech_test_finish),
+                    summary = summary,
+                    onClick = onStop,
+                    buttonText = stringResource(AiImplRes.string.ai_speech_test_cancel),
+                    onButtonClick = onCancel,
+                )
+            } else {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_speech_test_recognition),
+                    summary = summary,
+                    summaryColor = if (failure != null) AppColors.error else null,
+                    enabled = LocalSpeechForm.current.enabled,
+                    onClick = onStart,
+                )
+            }
         }
     }
 }
@@ -184,7 +116,7 @@ private fun AiSpeechRecognitionTestSectionPreview() {
             item {
                 AiSpeechRecognitionTestSection(
                     state = AiRecognitionState.Listening(
-                        provider = com.joker.defthand.feature.ai.api.datastore.AiAsrProvider.QWEN_REALTIME,
+                        provider = AiAsrProvider.QWEN_REALTIME,
                         partial = "你好，这是一次识别测试",
                         level = 0.4f,
                     ),

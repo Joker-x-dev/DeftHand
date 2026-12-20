@@ -17,11 +17,10 @@ import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPreviewState
-import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音试听分区。
@@ -49,6 +48,7 @@ internal fun AiSpeechPreviewSection(
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
         AppInputView(
             value = text,
+            enabled = LocalSpeechForm.current.enabled,
             onValueChange = { value -> text = value },
             title = stringResource(AiImplRes.string.ai_speech_preview_text),
             singleLine = false,
@@ -70,7 +70,7 @@ internal fun AiSpeechPreviewSection(
                     previewFailure != null -> previewFailure.message()
                     else -> null
                 },
-                enabled = if (active) true else text.isNotBlank(),
+                enabled = active || (LocalSpeechForm.current.enabled && text.isNotBlank()),
                 onClick = {
                     if (active) {
                         onStopPreview()

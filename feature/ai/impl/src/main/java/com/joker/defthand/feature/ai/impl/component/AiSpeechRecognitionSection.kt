@@ -1,23 +1,27 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
-import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.animatedFormItem
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
@@ -25,16 +29,20 @@ import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiDoubaoSpeechConfig
 import com.joker.defthand.feature.ai.api.datastore.AiMimoAsrLanguage
+import com.joker.defthand.feature.ai.api.datastore.AiOpenAiAsrConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechLanguage
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechRegion
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
-import com.joker.defthand.feature.ai.api.R as AiRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.feature.ai.impl.state.withDoubaoAuth
+import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音识别设置分区。
@@ -52,8 +60,7 @@ import com.joker.defthand.feature.ai.impl.state.withDoubaoAuth
  * @param onOpenOss 打开 OSS 临时存储配置页的回调
  * @author Joker.X
  */
-@Composable
-internal fun AiSpeechRecognitionSection(
+internal fun LazyListScope.speechRecognitionSection(
     settings: AiSpeechSettings,
     credentials: AiSpeechCredentials,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
@@ -65,109 +72,122 @@ internal fun AiSpeechRecognitionSection(
     val languages = AiSpeechLanguage.entries
     val resolved = AiSpeechModelCatalog.resolveAsr(settings)
     val caps = resolved.capabilities
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-        AppCard {
-            AppListGroup {
-                item {
-                    AppSwitchPreference(
-                        title = stringResource(AiImplRes.string.ai_speech_recognition_enabled),
-                        startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_microphone) },
-                        checked = settings.recognitionEnabled,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(recognitionEnabled = enabled) }
-                        },
-                    )
-                }
-                item {
-                    AiSpeechDropdown(
-                        titleRes = AiImplRes.string.ai_speech_asr_provider,
-                        iconRes = AiImplRes.drawable.ic_tabler_server,
-                        items = asrProviderItems(),
-                        selectedIndex = providers.indexOf(settings.asrProvider),
-                        enabled = settings.recognitionEnabled,
-                        summary = asrModelSummary(settings, resolved.modelId, resolved.subModelId),
-                        onSelectedIndexChange = { index ->
-                            providers.getOrNull(index)?.let { provider ->
-                                onUpdateSettings { it.copy(asrProvider = provider) }
-                            }
-                        },
-                    )
-                }
-                if (settings.asrProvider == AiAsrProvider.SYSTEM) {
-                    item {
-                        AiSpeechDropdown(
-                            titleRes = AiImplRes.string.ai_speech_recognition_language,
-                            iconRes = AiImplRes.drawable.ic_tabler_language,
-                            items = languages.map { language -> stringResource(language.labelRes()) },
-                            selectedIndex = languages.indexOf(settings.recognitionLanguage),
-                            enabled = settings.recognitionEnabled,
-                            onSelectedIndexChange = { index ->
-                                languages.getOrNull(index)?.let { language ->
-                                    onUpdateSettings { it.copy(recognitionLanguage = language) }
-                                }
-                            },
-                        )
-                    }
-                }
+    item(key = "recognition-provider") {
+        AppFormGroup {
+            item {
+                AppSwitchPreference(
+                    enabled = LocalSpeechForm.current.enabled,
+                    title = stringResource(AiImplRes.string.ai_speech_recognition_enabled),
+                    startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_microphone) },
+                    checked = settings.recognitionEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(recognitionEnabled = enabled) }
+                    },
+                )
             }
-        }
-        if (!settings.recognitionEnabled) {
-            AiSpeechNote(stringResource(AiImplRes.string.ai_speech_recognition_disabled_note))
-            return@AppColumn
-        }
-        if (settings.asrProvider == AiAsrProvider.SYSTEM) return@AppColumn
-        AiSpeechAsrModelRow(settings = settings, onUpdateSettings = onUpdateSettings)
-        AiSpeechAsrConnectionSection(
-            settings = settings,
-            credentials = credentials,
-            onUpdateSettings = onUpdateSettings,
-            onUpdateCredential = onUpdateCredential,
-            hasProviderDeepSeekKey = hasProviderDeepSeekKey,
-        )
-        if (caps.supportsQwenLanguage) {
-            AiSpeechInputField(
-                value = settings.language,
-                onValueChange = { value -> onUpdateSettings { it.copy(language = value) } },
-                labelRes = AiImplRes.string.ai_speech_language_title,
-                label = stringResource(AiImplRes.string.ai_speech_language_hint),
-            )
-        }
-        if (caps.supportsMimoLanguage) {
-            AppCard {
-                val options = AiMimoAsrLanguage.entries
+            item {
                 AiSpeechDropdown(
-                    titleRes = AiImplRes.string.ai_speech_mimo_language,
-                    iconRes = AiImplRes.drawable.ic_tabler_language,
-                    items = options.map { option -> stringResource(option.labelRes()) },
-                    selectedIndex = options.indexOf(settings.mimoAsr.language),
+                    titleRes = AiImplRes.string.ai_speech_asr_provider,
+                    iconRes = AiImplRes.drawable.ic_tabler_server,
+                    items = asrProviderItems(),
+                    selectedIndex = providers.indexOf(settings.asrProvider),
+                    enabled = settings.recognitionEnabled,
+                    summary = asrModelSummary(settings, resolved.modelId, resolved.subModelId),
                     onSelectedIndexChange = { index ->
-                        options.getOrNull(index)?.let { language ->
-                            onUpdateSettings { it.copy(mimoAsr = it.mimoAsr.copy(language = language)) }
+                        providers.getOrNull(index)?.let { provider ->
+                            onUpdateSettings { it.copy(asrProvider = provider) }
                         }
                     },
                 )
             }
+            if (settings.asrProvider == AiAsrProvider.SYSTEM) {
+                item {
+                    AiSpeechDropdown(
+                        titleRes = AiImplRes.string.ai_speech_recognition_language,
+                        iconRes = AiImplRes.drawable.ic_tabler_language,
+                        items = languages.map { language -> stringResource(language.labelRes()) },
+                        selectedIndex = languages.indexOf(settings.recognitionLanguage),
+                        enabled = settings.recognitionEnabled,
+                        onSelectedIndexChange = { index ->
+                            languages.getOrNull(index)?.let { language ->
+                                onUpdateSettings { it.copy(recognitionLanguage = language) }
+                            }
+                        },
+                    )
+                }
+            }
         }
-        if (caps.supportsOpenAiLanguage) {
-            AiSpeechInputField(
-                value = settings.openaiAsr.language,
-                onValueChange = { value -> onUpdateSettings { it.copy(openaiAsr = it.openaiAsr.copy(language = value)) } },
-                labelRes = AiImplRes.string.ai_speech_language_title,
-                label = stringResource(AiImplRes.string.ai_speech_language_hint),
+    }
+    if (!settings.recognitionEnabled) return
+    if (settings.asrProvider == AiAsrProvider.SYSTEM) return
+    if (caps.supportsModelSelection) {
+        item(key = "recognition-model") {
+            AiSpeechAsrModelRow(settings = settings, onUpdateSettings = onUpdateSettings)
+        }
+    }
+    item(key = "recognition-connection") {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+            AiSpeechAsrConnectionSection(
+                settings = settings,
+                credentials = credentials,
+                onUpdateSettings = onUpdateSettings,
+                onUpdateCredential = onUpdateCredential,
+                hasProviderDeepSeekKey = hasProviderDeepSeekKey,
             )
         }
-        AiSpeechRecognitionBehaviorSection(
-            settings = settings,
-            streaming = caps.streaming,
-            supportsPauseAutoSend = caps.supportsPauseAutoSend,
-            onUpdateSettings = onUpdateSettings,
-        )
-        if (caps.requiresOss) {
+    }
+    item(key = "recognition-preferences") {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+            if (caps.supportsQwenLanguage) {
+                AiSpeechInputField(
+                    value = settings.language,
+                    onValueChange = { value -> onUpdateSettings { it.copy(language = value) } },
+                    labelRes = AiImplRes.string.ai_speech_language_title,
+                    label = stringResource(AiImplRes.string.ai_speech_language_hint),
+                )
+            }
+            if (caps.supportsMimoLanguage) {
+                AppCard {
+                    val options = AiMimoAsrLanguage.entries
+                    AiSpeechDropdown(
+                        titleRes = AiImplRes.string.ai_speech_mimo_language,
+                        iconRes = AiImplRes.drawable.ic_tabler_language,
+                        items = options.map { option -> stringResource(option.labelRes()) },
+                        selectedIndex = options.indexOf(settings.mimoAsr.language),
+                        onSelectedIndexChange = { index ->
+                            options.getOrNull(index)?.let { language ->
+                                onUpdateSettings { it.copy(mimoAsr = it.mimoAsr.copy(language = language)) }
+                            }
+                        },
+                    )
+                }
+            }
+            if (caps.supportsOpenAiLanguage) {
+                AiSpeechInputField(
+                    value = settings.openaiAsr.language,
+                    onValueChange = { value -> onUpdateSettings { it.copy(openaiAsr = it.openaiAsr.copy(language = value)) } },
+                    labelRes = AiImplRes.string.ai_speech_language_title,
+                    label = stringResource(AiImplRes.string.ai_speech_language_hint),
+                )
+            }
+            AiSpeechRecognitionBehaviorSection(
+                settings = settings,
+                streaming = caps.streaming,
+                supportsPauseAutoSend = caps.supportsPauseAutoSend,
+                onUpdateSettings = onUpdateSettings,
+            )
+        }
+    }
+    if (caps.requiresOss) {
+        item(key = "recognition-oss") {
             AppCard {
                 AppArrowPreference(
-                    title = stringResource(AiImplRes.string.ai_speech_oss_title),
-                    summary = settings.oss.bucket.ifBlank { stringResource(AiImplRes.string.ai_speech_oss_not_configured) },
+                    enabled = LocalSpeechForm.current.enabled,
+                    title = formFieldTitle(stringResource(AiImplRes.string.ai_speech_oss_title), required = true),
+                    summary = LocalSpeechForm.current.errors[SpeechField.Oss]?.message()
+                        ?: settings.oss.bucket.ifBlank { stringResource(AiImplRes.string.ai_speech_oss_not_configured) },
                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cloud_upload) },
+                    summaryColor = if (SpeechField.Oss in LocalSpeechForm.current.errors) AppColors.error else null,
                     onClick = onOpenOss,
                 )
             }
@@ -191,7 +211,6 @@ private fun AiSpeechAsrModelRow(
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
 ) {
     val resolved = AiSpeechModelCatalog.resolveAsr(settings)
-    if (!resolved.capabilities.supportsModelSelection) return
     val presets = AiSpeechModelCatalog.asrPresets(settings.asrProvider)
     val presetIndex = presets.indexOfFirst { it.id == resolved.modelId }
     val hasCustomSubModel = resolved.capabilities.supportsSubModel &&
@@ -210,7 +229,7 @@ private fun AiSpeechAsrModelRow(
     val items = presets.map { preset -> preset.name } +
         stringResource(AiImplRes.string.ai_speech_model_custom)
     val itemSummaries = presets.map { preset -> preset.summary } + null
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+    AppColumn {
         AppCard {
             AiSpeechDropdown(
                 titleRes = AiImplRes.string.ai_speech_model,
@@ -235,27 +254,34 @@ private fun AiSpeechAsrModelRow(
             )
         }
         AppExpandableGroupContent(expanded = custom) {
-            AiSpeechInputField(
-                value = storedPrimary,
-                onValueChange = { value ->
-                    editingCustom = true
-                    onUpdateSettings { current -> AiSpeechModelCatalog.applyAsrModel(current, value) }
-                },
-                labelRes = if (resolved.capabilities.usesResourceId) {
-                    AiImplRes.string.ai_speech_resource_id
-                } else {
-                    AiImplRes.string.ai_speech_model_id
-                },
-            )
-            if (resolved.capabilities.supportsSubModel) {
+            AppColumn(
+                modifier = Modifier.padding(top = SpaceVerticalMedium),
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            ) {
                 AiSpeechInputField(
-                    value = settings.doubaoAsr.model,
+                    value = storedPrimary,
                     onValueChange = { value ->
-                        onUpdateSettings { current -> current.copy(doubaoAsr = current.doubaoAsr.copy(model = value)) }
+                        editingCustom = true
+                        onUpdateSettings { current -> AiSpeechModelCatalog.applyAsrModel(current, value) }
                     },
-                    labelRes = AiImplRes.string.ai_speech_doubao_asr_model_name,
-                    label = AiSpeechModelCatalog.DEFAULT_DOUBAO_ASR_MODEL_NAME,
+                    field = SpeechField.Model,
+                    required = settings.asrProvider == AiAsrProvider.MIMO || settings.asrProvider == AiAsrProvider.OPENAI_COMPATIBLE,
+                    labelRes = if (resolved.capabilities.usesResourceId) {
+                        AiImplRes.string.ai_speech_resource_id
+                    } else {
+                        AiImplRes.string.ai_speech_model_id
+                    },
                 )
+                if (resolved.capabilities.supportsSubModel) {
+                    AiSpeechInputField(
+                        value = settings.doubaoAsr.model,
+                        onValueChange = { value ->
+                            onUpdateSettings { current -> current.copy(doubaoAsr = current.doubaoAsr.copy(model = value)) }
+                        },
+                        labelRes = AiImplRes.string.ai_speech_doubao_asr_model_name,
+                        label = AiSpeechModelCatalog.DEFAULT_DOUBAO_ASR_MODEL_NAME,
+                    )
+                }
             }
         }
     }
@@ -290,6 +316,7 @@ private fun AiSpeechAsrConnectionSection(
                 )
             }
             AiSpeechBaseUrlField(
+                required = false,
                 value = settings.qwenAsr.baseUrl,
                 onValueChange = { url -> onUpdateSettings { it.copy(qwenAsr = it.qwenAsr.copy(baseUrl = url)) } },
                 hint = stringResource(AiImplRes.string.ai_speech_qwen_base_url_hint),
@@ -327,7 +354,6 @@ private fun AiSpeechAsrConnectionSection(
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
             )
-            AiSpeechNote(stringResource(AiImplRes.string.ai_speech_mimo_url_note))
         }
         AiAsrProvider.DEEPSEEK -> {
             AiSpeechBaseUrlField(
@@ -338,20 +364,11 @@ private fun AiSpeechAsrConnectionSection(
                 hint = stringResource(AiImplRes.string.ai_speech_deepseek_url_hint),
             )
             AiSpeechSecretField(
+                required = !hasProviderDeepSeekKey,
                 field = AiSpeechCredentialField.DEEPSEEK_ASR,
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
             )
-            AiSpeechNote(
-                stringResource(
-                    if (hasProviderDeepSeekKey) {
-                        AiImplRes.string.ai_speech_deepseek_key_present
-                    } else {
-                        AiImplRes.string.ai_speech_deepseek_reuse_note
-                    },
-                ),
-            )
-            AiSpeechNote(stringResource(AiImplRes.string.ai_speech_deepseek_asr_note))
         }
         AiAsrProvider.OPENAI_COMPATIBLE -> {
             AiSpeechBaseUrlField(
@@ -366,7 +383,6 @@ private fun AiSpeechAsrConnectionSection(
                 credentials = credentials,
                 onValueChange = onUpdateCredential,
             )
-            AiSpeechNote(stringResource(AiImplRes.string.ai_speech_openai_asr_note))
         }
         AiAsrProvider.SYSTEM -> Unit
     }
@@ -391,40 +407,38 @@ private fun AiSpeechRecognitionBehaviorSection(
     supportsPauseAutoSend: Boolean,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
 ) {
-    AppCard {
-        AppListGroup {
-            if (supportsPauseAutoSend) {
-                item {
-                    AppSwitchPreference(
-                        title = stringResource(AiImplRes.string.ai_speech_auto_send),
-                        startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_clock) },
-                        checked = settings.autoSendOnPause,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(autoSendOnPause = enabled) }
-                        },
-                    )
-                }
-                if (streaming && settings.autoSendOnPause) {
-                    item {
-                        AiSpeechSilencePreference(
-                            settings = settings,
-                            enabled = true,
-                            onUpdateSettings = onUpdateSettings,
-                        )
-                    }
-                }
-            }
+    AppFormGroup {
+        if (supportsPauseAutoSend) {
             item {
                 AppSwitchPreference(
-                    title = stringResource(AiImplRes.string.ai_speech_refine),
-                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_typography) },
-                    summary = stringResource(AiImplRes.string.ai_speech_refine_summary),
-                    checked = settings.refineTranscript,
+                    enabled = LocalSpeechForm.current.enabled,
+                    title = stringResource(AiImplRes.string.ai_speech_auto_send),
+                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_clock) },
+                    checked = settings.autoSendOnPause,
                     onCheckedChange = { enabled ->
-                        onUpdateSettings { it.copy(refineTranscript = enabled) }
+                        onUpdateSettings { it.copy(autoSendOnPause = enabled) }
                     },
                 )
             }
+            animatedFormItem("silence", streaming && settings.autoSendOnPause) {
+                AiSpeechSilencePreference(
+                    settings = settings,
+                    enabled = true,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+        }
+        item {
+            AppSwitchPreference(
+                enabled = LocalSpeechForm.current.enabled,
+                title = stringResource(AiImplRes.string.ai_speech_refine),
+                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_typography) },
+                summary = stringResource(AiImplRes.string.ai_speech_refine_summary),
+                checked = settings.refineTranscript,
+                onCheckedChange = { enabled ->
+                    onUpdateSettings { it.copy(refineTranscript = enabled) }
+                },
+            )
         }
     }
 }
@@ -489,26 +503,33 @@ internal fun AiSpeechDoubaoAuthFields(
         AiSpeechEditDirection.SYNTHESIS -> settings.doubao
         AiSpeechEditDirection.RECOGNITION -> settings.doubaoAsr
     }
-    AppCard {
-        AppSwitchPreference(
-            title = stringResource(AiImplRes.string.ai_speech_legacy_auth),
-            startAction = { AppPreferenceIcon(AiImplRes.string.ai_speech_legacy_auth.let { AiImplRes.drawable.ic_tabler_key }) },
-            summary = stringResource(AiImplRes.string.ai_speech_legacy_auth_summary),
-            checked = config.legacyAuth,
-            onCheckedChange = { enabled ->
-                onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(legacyAuth = enabled) } }
-            },
-        )
-    }
-    // 旧版鉴权开启后才需要 AppId，统一展开分组承担出现与收起动画。
-    AppExpandableGroupContent(expanded = config.legacyAuth) {
-        AiSpeechInputField(
-            value = config.appId,
-            onValueChange = { value ->
-                onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(appId = value) } }
-            },
-            labelRes = AiImplRes.string.ai_speech_app_id,
-        )
+    AppColumn {
+        AppCard {
+            AppSwitchPreference(
+                enabled = LocalSpeechForm.current.enabled,
+                title = stringResource(AiImplRes.string.ai_speech_legacy_auth),
+                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_key) },
+                summary = stringResource(AiImplRes.string.ai_speech_legacy_auth_summary),
+                checked = config.legacyAuth,
+                onCheckedChange = { enabled ->
+                    onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(legacyAuth = enabled) } }
+                },
+            )
+        }
+        // 旧版鉴权开启后才需要 AppId，统一展开分组承担出现与收起动画。
+        AppExpandableGroupContent(expanded = config.legacyAuth) {
+            AppColumn(modifier = Modifier.padding(top = SpaceVerticalMedium)) {
+                AiSpeechInputField(
+                    value = config.appId,
+                    onValueChange = { value ->
+                        onUpdateSettings { current -> current.withDoubaoAuth(direction) { it.copy(appId = value) } }
+                    },
+                    field = SpeechField.AppId,
+                    required = true,
+                    labelRes = AiImplRes.string.ai_speech_app_id,
+                )
+            }
+        }
     }
 }
 
@@ -567,14 +588,12 @@ private fun AiSpeechRecognitionSectionPreview() {
                     topSpacing = 0.dp,
                 )
             }
-            item {
-                AiSpeechRecognitionSection(
-                    settings = PreviewSpeechSettings,
-                    credentials = PreviewSpeechCredentials,
-                    onUpdateSettings = {},
-                    onUpdateCredential = { _, _ -> },
-                )
-            }
+            speechRecognitionSection(
+                settings = PreviewSpeechSettings,
+                credentials = PreviewSpeechCredentials,
+                onUpdateSettings = {},
+                onUpdateCredential = { _, _ -> },
+            )
         }
     }
 }
@@ -595,14 +614,12 @@ private fun AiSpeechQwenFileRecognitionPreview() {
                     topSpacing = 0.dp,
                 )
             }
-            item {
-                AiSpeechRecognitionSection(
-                    settings = PreviewSpeechFileSettings,
-                    credentials = PreviewSpeechCredentials,
-                    onUpdateSettings = {},
-                    onUpdateCredential = { _, _ -> },
-                )
-            }
+            speechRecognitionSection(
+                settings = PreviewSpeechFileSettings,
+                credentials = PreviewSpeechCredentials,
+                onUpdateSettings = {},
+                onUpdateCredential = { _, _ -> },
+            )
         }
     }
 }
@@ -623,14 +640,12 @@ private fun AiSpeechOpenAiRecognitionPreview() {
                     topSpacing = 0.dp,
                 )
             }
-            item {
-                AiSpeechRecognitionSection(
-                    settings = PreviewSpeechOpenAiSettings,
-                    credentials = PreviewSpeechCredentials,
-                    onUpdateSettings = {},
-                    onUpdateCredential = { _, _ -> },
-                )
-            }
+            speechRecognitionSection(
+                settings = PreviewSpeechOpenAiSettings,
+                credentials = PreviewSpeechCredentials,
+                onUpdateSettings = {},
+                onUpdateCredential = { _, _ -> },
+            )
         }
     }
 }
@@ -653,14 +668,12 @@ private fun AiSpeechDoubaoRecognitionPreview() {
                     topSpacing = 0.dp,
                 )
             }
-            item {
-                AiSpeechRecognitionSection(
-                    settings = PreviewSpeechDoubaoLegacySettings,
-                    credentials = PreviewSpeechCredentials,
-                    onUpdateSettings = {},
-                    onUpdateCredential = { _, _ -> },
-                )
-            }
+            speechRecognitionSection(
+                settings = PreviewSpeechDoubaoLegacySettings,
+                credentials = PreviewSpeechCredentials,
+                onUpdateSettings = {},
+                onUpdateCredential = { _, _ -> },
+            )
         }
     }
 }
@@ -678,14 +691,14 @@ private val PreviewSpeechSettings = AiSpeechSettings(
 private val PreviewSpeechFileSettings = AiSpeechSettings(
     recognitionEnabled = true,
     asrProvider = AiAsrProvider.QWEN_FILE,
-    oss = com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig(bucket = "defthand-recordings"),
+    oss = AiSpeechOssConfig(bucket = "defthand-recordings"),
 )
 
 /** OpenAI 兼容识别预览数据。 */
 private val PreviewSpeechOpenAiSettings = AiSpeechSettings(
     recognitionEnabled = true,
     asrProvider = AiAsrProvider.OPENAI_COMPATIBLE,
-    openaiAsr = com.joker.defthand.feature.ai.api.datastore.AiOpenAiAsrConfig(language = "zh"),
+    openaiAsr = AiOpenAiAsrConfig(language = "zh"),
 )
 
 /** 豆包识别旧版鉴权预览数据。 */

@@ -1,10 +1,16 @@
 package com.joker.defthand.feature.ai.impl.runtime.voice
 
+import com.joker.defthand.core.base.form.FormController
+import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
+import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
+import com.joker.defthand.feature.ai.impl.viewmodel.SpeechDraft
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Test
 
 /**
@@ -16,6 +22,78 @@ import org.junit.Test
  * @author Joker.X
  */
 class AiSpeechValidationTest {
+
+    /** 表单收集全部错误，运行时仍按原预检顺序抛出首错。 */
+    @Test
+    fun reportsAllSynthesisErrors() {
+        val initial = AiSpeechSettings(ttsProvider = AiTtsProvider.OPENAI_COMPATIBLE)
+        val draft = initial.copy(openaiTts = initial.openaiTts.copy(model = "", baseUrl = "http://invalid", voice = ""))
+        val keys = AiSpeechCredentials()
+        assertEquals(
+            listOf(SpeechField.Model, SpeechField.Endpoint, SpeechField.Key, SpeechField.Voice),
+            speechFormErrors(draft, keys, true, false).keys.toList(),
+        )
+        val first = assertFailsWith<AiSpeechFailure> { validateSpeechSettingsForSave(draft, keys, true) }
+        assertEquals("config_missing:key_openai_tts", first.detail)
+        assertTrue(speechFormErrors(draft.copy(ttsProvider = AiTtsProvider.NONE), keys, true, false).isEmpty())
+    }
+
+    /** 旧版鉴权与供应商凭据复用仅影响当前方向。 */
+    @Test
+    fun credentialRequirementsFollowProvider() {
+        val initial = AiSpeechSettings(recognitionEnabled = true, asrProvider = AiAsrProvider.DOUBAO)
+        val legacy = initial.copy(doubaoAsr = initial.doubaoAsr.copy(legacyAuth = true, appId = ""))
+        val keys = AiSpeechCredentials()
+        assertEquals(
+            listOf(SpeechField.Key, SpeechField.AppId),
+            speechFormErrors(legacy, keys, false, false).keys.toList(),
+        )
+        val reused = legacy.copy(asrProvider = AiAsrProvider.DEEPSEEK)
+        assertEquals(setOf(SpeechField.Key), speechFormErrors(reused, keys, false, false).keys)
+        assertTrue(speechFormErrors(reused, keys, false, true).isEmpty())
+        assertTrue(speechFormErrors(legacy.copy(recognitionEnabled = false), keys, false, false).isEmpty())
+    }
+
+    /** 存储页按显示顺序校验，目录前缀可留空。 */
+    @Test
+    fun storageFieldsHaveIndependentErrors() {
+        val oss = AiSpeechOssConfig(region = "", endpoint = "bad", bucket = "!", prefix = "../")
+        val keys = AiSpeechCredentials()
+        assertEquals(
+            listOf(
+                SpeechField.Region, SpeechField.OssEndpoint, SpeechField.Bucket,
+                SpeechField.Prefix, SpeechField.AccessId, SpeechField.AccessSecret,
+            ),
+            speechOssErrors(oss, keys).keys.toList(),
+        )
+        assertFalse(SpeechField.Prefix in speechOssErrors(oss.copy(prefix = ""), keys))
+    }
+
+    /** 独立存储保存后复验文件转写配置，重置不回滚外部写入。 */
+    @Test
+    fun storageRefreshKeepsRecognitionEdits() {
+        val settings = AiSpeechSettings(recognitionEnabled = true, asrProvider = AiAsrProvider.QWEN_FILE)
+        val initial = SpeechDraft(settings, AiSpeechCredentials(qwenAsr = "key"))
+        var saved = initial
+        val form = FormController(initial) { draft ->
+            val current = draft.withStorage(saved.settings, saved.credentials)
+            speechFormErrors(current.settings, current.credentials, false, false)
+        }
+        form.update(initial.copy(settings = settings.copy(language = "zh")))
+        assertEquals(SpeechField.Oss, form.validate())
+        saved = SpeechDraft(
+            settings.copy(oss = AiSpeechOssConfig(bucket = "demo-bucket")),
+            AiSpeechCredentials(ossAccessKeyId = "id", ossAccessKeySecret = "secret"),
+        )
+        assertEquals(null, form.validate())
+        assertTrue(form.isDirty.value)
+        assertEquals("zh", form.value.value.settings.language)
+        form.reset()
+        assertFalse(form.isDirty.value)
+        assertEquals(initial, form.value.value)
+        assertEquals(null, form.validate())
+    }
+
 
     /** 空凭据抛出凭据错误并带上服务商。 */
     @Test

@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.impl.component
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,25 +7,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.chip.AppChip
 import com.joker.defthand.core.ui.component.chip.AppChipGroup
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
+import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.preference.AppRadioButtonPreference
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.datastore.AiAccountVoice
 import com.joker.defthand.feature.ai.api.datastore.AiAccountVoiceCategory
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
+import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 账号可用音色面板。
@@ -38,9 +33,7 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
  * @param loading 是否正在拉取
  * @param failure 最近一次拉取失败
  * @param selectedVoiceId 当前草稿音色 ID
- * @param onRefresh 刷新或重试回调
  * @param onSelect 选择音色回调
- * @param onDismiss 关闭面板回调
  * @author Joker.X
  */
 @Composable
@@ -49,9 +42,7 @@ internal fun AiSpeechAccountVoicesPanel(
     loading: Boolean,
     failure: AiSpeechFailure?,
     selectedVoiceId: String,
-    onRefresh: () -> Unit,
     onSelect: (AiAccountVoice) -> Unit,
-    onDismiss: () -> Unit,
 ) {
     // 搜索关键词只作用于当前面板，旋转后保留。
     var query by rememberSaveable { mutableStateOf("") }
@@ -65,24 +56,16 @@ internal fun AiSpeechAccountVoicesPanel(
             (needle.isEmpty() || voice.name.lowercase().contains(needle) ||
                 voice.id.lowercase().contains(needle) || voice.description.lowercase().contains(needle))
     }
-    AppCard {
-        AppColumn(
-            verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
-            padding = SpacePaddingSmall,
-        ) {
-            AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                AppText(
-                    text = stringResource(AiImplRes.string.ai_speech_account_voices_title),
-                    level = AppTextLevel.SUBTITLE,
-                    color = AppColors.onSurface,
-                )
-            }
+    AppFormBottomSheet {
+        item(key = "search") {
             AiSpeechInputField(
                 value = query,
                 onValueChange = { query = it },
                 labelRes = AiImplRes.string.ai_speech_account_voices_search_hint,
             )
-            if (categories.isNotEmpty()) {
+        }
+        if (categories.isNotEmpty()) {
+            item(key = "categories") {
                 AppChipGroup(
                     singleSelection = true,
                     selectionRequired = true,
@@ -106,63 +89,30 @@ internal fun AiSpeechAccountVoicesPanel(
                     }
                 }
             }
-            AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                AppTextButton(
-                    text = stringResource(AiImplRes.string.ai_speech_account_voices_refresh),
-                    onClick = onRefresh,
-                    enabled = !loading,
-                )
-                if (loading) {
-                    AppText(
-                        text = stringResource(AiImplRes.string.ai_speech_account_voices_loading),
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.onSurfaceSecondary,
-                    )
-                }
-                if (failure != null && !loading) {
-                    AppText(
-                        text = failure.message(),
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.error,
-                    )
-                    AppTextButton(
-                        text = stringResource(AiImplRes.string.ai_speech_account_voices_retry),
-                        onClick = onRefresh,
-                    )
-                }
-                AppTextButton(
-                    text = stringResource(AiImplRes.string.ai_speech_action_close),
-                    onClick = onDismiss,
-                )
+        }
+        if (loading) {
+            item(key = "loading") { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_loading)) }
+        } else if (failure != null) {
+            item(key = "failure") {
+                AppText(text = failure.message(), level = AppTextLevel.LABEL, color = AppColors.error)
             }
-            when {
-                voices.isEmpty() && (loading || failure != null) -> Unit
-                voices.isEmpty() -> AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_empty))
-                filtered.isEmpty() -> AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_no_match))
-                else -> {
-                    AppListGroup {
-                        filtered.take(MAX_VISIBLE_VOICES).forEach { voice ->
-                            item(key = voice.id) {
-                                AppBasicComponent(
-                                    title = voice.name,
-                                    summary = listOf(voice.id, voice.description, voice.language)
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" · "),
-                                    titleColor = if (voice.id == selectedVoiceId) AppColors.primary else null,
-                                    endActions = if (voice.id == selectedVoiceId) {
-                                        {
-                                            AppText(
-                                                text = stringResource(AiImplRes.string.ai_speech_account_voice_selected),
-                                                level = AppTextLevel.LABEL,
-                                                color = AppColors.primary,
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = { onSelect(voice) },
-                                )
-                            }
+        }
+        when {
+            voices.isEmpty() && (loading || failure != null) -> Unit
+            voices.isEmpty() -> item { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_empty)) }
+            filtered.isEmpty() -> item { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_no_match)) }
+            else -> item(key = "voices") {
+                AppFormGroup {
+                    filtered.take(MAX_VISIBLE_VOICES).forEach { voice ->
+                        item(key = voice.id) {
+                            AppRadioButtonPreference(
+                                title = voice.name,
+                                summary = listOf(voice.id, voice.description, voice.language)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" · "),
+                                selected = voice.id == selectedVoiceId,
+                                onClick = { onSelect(voice) },
+                            )
                         }
                     }
                 }
@@ -196,19 +146,13 @@ private const val MAX_VISIBLE_VOICES = 80
 @Composable
 private fun AiSpeechAccountVoicesPanelPreview() {
     AppTheme {
-        MiuixPageLazyColumn {
-            item {
-                AiSpeechAccountVoicesPanel(
-                    voices = PreviewAccountVoices,
-                    loading = false,
-                    failure = null,
-                    selectedVoiceId = "voice_clone_01",
-                    onRefresh = {},
-                    onSelect = {},
-                    onDismiss = {},
-                )
-            }
-        }
+        AiSpeechAccountVoicesPanel(
+            voices = PreviewAccountVoices,
+            loading = false,
+            failure = null,
+            selectedVoiceId = "voice_clone_01",
+            onSelect = {},
+        )
     }
 }
 
@@ -221,22 +165,16 @@ private fun AiSpeechAccountVoicesPanelPreview() {
 @Composable
 private fun AiSpeechAccountVoicesPanelFailurePreview() {
     AppTheme {
-        MiuixPageLazyColumn {
-            item {
-                AiSpeechAccountVoicesPanel(
-                    voices = emptyList(),
-                    loading = false,
-                    failure = AiSpeechFailure(
-                        code = com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode.SERVER,
-                        ttsProvider = com.joker.defthand.feature.ai.api.datastore.AiTtsProvider.MINIMAX,
-                    ),
-                    selectedVoiceId = "",
-                    onRefresh = {},
-                    onSelect = {},
-                    onDismiss = {},
-                )
-            }
-        }
+        AiSpeechAccountVoicesPanel(
+            voices = emptyList(),
+            loading = false,
+            failure = AiSpeechFailure(
+                code = AiSpeechErrorCode.SERVER,
+                ttsProvider = AiTtsProvider.MINIMAX,
+            ),
+            selectedVoiceId = "",
+            onSelect = {},
+        )
     }
 }
 

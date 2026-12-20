@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiDeepSeekSpeechProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechAccountVoicesClient
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
@@ -40,10 +39,9 @@ internal class AiSpeechOutputSettingsViewModel @Inject constructor(
     accountVoicesClient = accountVoicesClient,
     recognitionController = recognitionController,
     deepSeekProvider = deepSeekProvider,
+    isSynthesisPage = true,
 ) {
 
-    /** 本页只保存播报方向配置。 */
-    override val isSynthesisPage: Boolean = true
 
     /** 试听状态。 */
     val previewState: StateFlow<AiTtsPreviewState> = ttsPlayer.previewState
@@ -58,7 +56,7 @@ internal class AiSpeechOutputSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun preview(text: String) {
-        ttsPlayer.preview(text, settings.value, credentials.value)
+        if (!saving.value) ttsPlayer.preview(text, draft.value.settings, draft.value.credentials)
     }
 
     /** 停止试听。 */

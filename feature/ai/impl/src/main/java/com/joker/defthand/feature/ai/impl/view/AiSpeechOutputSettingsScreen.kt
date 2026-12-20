@@ -1,43 +1,47 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.component.AiSpeechNote
 import com.joker.defthand.feature.ai.impl.component.AiSpeechPreviewSection
-import com.joker.defthand.feature.ai.impl.component.AiSpeechSaveSection
+import com.joker.defthand.feature.ai.impl.component.AiSpeechSaveFeedback
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisConnectionSection
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisServiceSection
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisVoiceSection
+import com.joker.defthand.feature.ai.impl.component.LocalSpeechForm
+import com.joker.defthand.feature.ai.impl.component.SpeechFormFields
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPreviewState
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechOutputSettingsViewModel
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
-import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音朗读设置页路由入口。
@@ -52,18 +56,22 @@ internal fun AiSpeechOutputSettingsRoute(
     // 语音设置页面阶段：读取中、就绪或读取失败。
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 页面设置草稿：播报服务商、连接参数、音色与朗读参数。
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
-    // 页面凭据草稿。
-    val credentials by viewModel.credentials.collectAsStateWithLifecycle()
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+
     // 试听状态与失败原因，用于按钮文案与错误提示。
     val previewState by viewModel.previewState.collectAsStateWithLifecycle()
+    // 试听失败原因。
     val previewFailure by viewModel.previewFailure.collectAsStateWithLifecycle()
     // 保存中标记。
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     // 最近一次保存结果。
     val saveOutcome by viewModel.saveOutcome.collectAsStateWithLifecycle()
     // 是否存在未保存修改。
-    val hasPendingChanges by viewModel.hasPendingChanges.collectAsStateWithLifecycle()
+    val hasPendingChanges by viewModel.isDirty.collectAsStateWithLifecycle()
+    // 提交后各字段的校验结果。
+    val errors by viewModel.errors.collectAsStateWithLifecycle()
+    // 重置或放弃修改的确认阶段。
+    val confirmation by viewModel.confirmation.collectAsStateWithLifecycle()
     // 模型供应商中是否已有可复用的 DeepSeek 凭据。
     val hasProviderDeepSeekKey by viewModel.hasProviderDeepSeekKey.collectAsStateWithLifecycle()
     // 账号可用音色弹层展示状态。
@@ -71,8 +79,8 @@ internal fun AiSpeechOutputSettingsRoute(
 
     AiSpeechOutputSettingsScreen(
         uiState = uiState,
-        settings = settings,
-        credentials = credentials,
+        settings = draft.settings,
+        credentials = draft.credentials,
         previewState = previewState,
         previewFailure = previewFailure,
         saving = saving,
@@ -85,6 +93,13 @@ internal fun AiSpeechOutputSettingsRoute(
         onOpenAccountVoices = viewModel::openAccountVoices,
         onPreview = viewModel::preview,
         onStopPreview = viewModel::stopPreview,
+        errors = errors,
+        confirmation = confirmation,
+        onBackRequest = viewModel::requestBack,
+        onResetRequest = viewModel::requestReset,
+        onConfirmReset = viewModel::confirmReset,
+        onConfirmDiscard = viewModel::confirmDiscard,
+        onDismissConfirmation = viewModel::dismissConfirmation,
         onSave = viewModel::onSave,
     )
     AiSpeechAccountVoicesSheetHost(viewModel = viewModel, visible = showAccountVoices)
@@ -110,7 +125,14 @@ internal fun AiSpeechOutputSettingsRoute(
  * @param onOpenAccountVoices 打开账号可用音色弹层回调
  * @param onPreview 开始试听回调
  * @param onStopPreview 停止试听回调
- * @param onSave 保存回调
+ * @param errors 字段错误
+ * @param confirmation 确认阶段
+ * @param onBackRequest 请求返回
+ * @param onResetRequest 请求重置
+ * @param onConfirmReset 确认重置
+ * @param onConfirmDiscard 确认放弃修改
+ * @param onDismissConfirmation 关闭确认框
+ * @param onSave 提交并返回首个错误字段
  * @author Joker.X
  */
 @Composable
@@ -130,165 +152,168 @@ internal fun AiSpeechOutputSettingsScreen(
     onOpenAccountVoices: () -> Unit = {},
     onPreview: (String) -> Unit = {},
     onStopPreview: () -> Unit = {},
-    onSave: () -> Unit = {},
+    errors: Map<SpeechField, AiSpeechFailure> = emptyMap(),
+    confirmation: FormConfirmation = FormConfirmation.None,
+    onBackRequest: () -> Unit = {},
+    onResetRequest: () -> Unit = {},
+    onConfirmReset: () -> Unit = {},
+    onConfirmDiscard: () -> Unit = {},
+    onDismissConfirmation: () -> Unit = {},
+    onSave: () -> SpeechField? = { null },
 ) {
-    AppScaffold(
-        titleText = stringResource(AiImplRes.string.ai_speech_output_title),
-        onBackClick = { navigateBack() },
-        contentShouldConsumePadding = true,
-    ) { paddingValues ->
-        when (uiState) {
-            AiSpeechSettingsUiState.Loading -> PageLoading()
-            AiSpeechSettingsUiState.Error -> EmptyError(onRetryClick = onRetry)
-            AiSpeechSettingsUiState.Success -> AiSpeechOutputSettingsContent(
-                contentPadding = paddingValues,
+    val title = stringResource(AiImplRes.string.ai_speech_output_title)
+    if (uiState != AiSpeechSettingsUiState.Success) {
+        AppScaffold(titleText = title, onBackClick = { navigateBack() }, contentShouldConsumePadding = true) {
+            if (uiState == AiSpeechSettingsUiState.Loading) PageLoading() else EmptyError(onRetryClick = onRetry)
+        }
+        return
+    }
+    CompositionLocalProvider(LocalSpeechForm provides SpeechFormFields(!saving, errors)) {
+        AppFormScaffold(
+            title = title,
+            saving = saving,
+            dirty = hasPendingChanges,
+            confirmation = confirmation,
+            onBackRequest = onBackRequest,
+            onResetRequest = onResetRequest,
+            onConfirmDiscard = onConfirmDiscard,
+            onConfirmReset = onConfirmReset,
+            onDismissConfirmation = onDismissConfirmation,
+            onSave = {
+                // 云端方向的服务、连接和音色各占一个标题与一个正文条目。
+                when (onSave()) {
+                    null -> null
+                    SpeechField.Model -> 1
+                    SpeechField.Endpoint, SpeechField.Key, SpeechField.AppId -> 3
+                    else -> 5
+                }
+            },
+        ) {
+            AiSpeechOutputSettingsContent(
                 settings = settings,
                 credentials = credentials,
                 previewState = previewState,
                 previewFailure = previewFailure,
-                saving = saving,
-                saveOutcome = saveOutcome,
-                hasPendingChanges = hasPendingChanges,
                 hasProviderDeepSeekKey = hasProviderDeepSeekKey,
                 onUpdateSettings = onUpdateSettings,
                 onUpdateCredential = onUpdateCredential,
                 onOpenAccountVoices = onOpenAccountVoices,
                 onPreview = onPreview,
                 onStopPreview = onStopPreview,
-                onSave = onSave,
             )
         }
+        AiSpeechSaveFeedback(saveOutcome)
     }
 }
 
 /**
  * 语音朗读设置页内容。
  *
- * 分区顺序与配置顺序一致：服务、连接、声音、试听、自动朗读与保存；
+ * 正文依次展示服务、连接、声音、试听与自动朗读。
  * 播报关闭时不展示连接、声音与试听，系统播报不展示云端连接。
  *
- * @param contentPadding 页面安全区边距
  * @param settings 语音设置草稿
  * @param credentials 语音凭据草稿
  * @param previewState 试听状态
  * @param previewFailure 试听失败
- * @param saving 是否正在保存
- * @param saveOutcome 最近一次保存结果
- * @param hasPendingChanges 是否存在未保存修改
  * @param hasProviderDeepSeekKey 模型供应商中是否已有可复用的 DeepSeek 凭据
  * @param onUpdateSettings 设置草稿变化回调
  * @param onUpdateCredential 凭据草稿变化回调
  * @param onOpenAccountVoices 打开账号可用音色弹层回调
  * @param onPreview 开始试听回调
  * @param onStopPreview 停止试听回调
- * @param onSave 保存回调
  * @author Joker.X
  */
-@Composable
-private fun AiSpeechOutputSettingsContent(
-    contentPadding: PaddingValues,
+private fun LazyListScope.AiSpeechOutputSettingsContent(
     settings: AiSpeechSettings,
     credentials: AiSpeechCredentials,
     previewState: AiTtsPreviewState,
     previewFailure: AiSpeechFailure?,
-    saving: Boolean,
-    saveOutcome: AiSpeechSaveOutcome?,
-    hasPendingChanges: Boolean,
     hasProviderDeepSeekKey: Boolean,
     onUpdateSettings: ((AiSpeechSettings) -> AiSpeechSettings) -> Unit,
     onUpdateCredential: (AiSpeechCredentialField, String) -> Unit,
     onOpenAccountVoices: () -> Unit,
     onPreview: (String) -> Unit,
     onStopPreview: () -> Unit,
-    onSave: () -> Unit,
 ) {
-    MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "speech-output-service-heading") {
-            // 页面首个分组标题紧贴页面顶部。
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_speech_section_synthesis_service,
-                topSpacing = 0.dp,
-            )
+    item(key = "speech-output-service-heading") {
+        // 页面首个分组标题紧贴页面顶部。
+        SectionHeading(
+            titleResId = AiImplRes.string.ai_speech_section_synthesis_service,
+            topSpacing = 0.dp,
+        )
+    }
+    item(key = "speech-output-service") {
+        AiSpeechSynthesisServiceSection(
+            settings = settings,
+            onUpdateSettings = onUpdateSettings,
+        )
+    }
+    if (settings.ttsProvider != AiTtsProvider.NONE) {
+        // 系统引擎没有连接参数，不展示只有标题的空分区。
+        if (settings.ttsProvider != AiTtsProvider.SYSTEM) {
+            item(key = "speech-output-connection-heading") {
+                SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_connection)
+            }
+            item(key = "speech-output-connection") {
+                AiSpeechSynthesisConnectionSection(
+                    settings = settings,
+                    credentials = credentials,
+                    onUpdateSettings = onUpdateSettings,
+                    onUpdateCredential = onUpdateCredential,
+                    hasProviderDeepSeekKey = hasProviderDeepSeekKey,
+                )
+            }
         }
-        item(key = "speech-output-service") {
-            AiSpeechSynthesisServiceSection(
+        item(key = "speech-output-voice-heading") {
+            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_voice)
+        }
+        item(key = "speech-output-voice") {
+            AiSpeechSynthesisVoiceSection(
                 settings = settings,
                 onUpdateSettings = onUpdateSettings,
+                onOpenAccountVoices = onOpenAccountVoices,
             )
         }
-        if (settings.ttsProvider != AiTtsProvider.NONE) {
-            // 系统引擎没有连接参数，不展示只有标题的空分区。
-            if (settings.ttsProvider != AiTtsProvider.SYSTEM) {
-                item(key = "speech-output-connection-heading") {
-                    SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_connection)
-                }
-                item(key = "speech-output-connection") {
-                    AiSpeechSynthesisConnectionSection(
-                        settings = settings,
-                        credentials = credentials,
-                        onUpdateSettings = onUpdateSettings,
-                        onUpdateCredential = onUpdateCredential,
-                        hasProviderDeepSeekKey = hasProviderDeepSeekKey,
-                    )
-                }
-            }
-            item(key = "speech-output-voice-heading") {
-                SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_voice)
-            }
-            item(key = "speech-output-voice") {
-                AiSpeechSynthesisVoiceSection(
-                    settings = settings,
-                    onUpdateSettings = onUpdateSettings,
-                    onOpenAccountVoices = onOpenAccountVoices,
-                )
-            }
-            item(key = "speech-output-preview-heading") {
-                SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_preview)
-            }
-            item(key = "speech-output-preview") {
-                AiSpeechPreviewSection(
-                    previewState = previewState,
-                    previewFailure = previewFailure,
-                    onPreview = onPreview,
-                    onStopPreview = onStopPreview,
-                )
-            }
-            item(key = "speech-output-preview-note") {
-                AiSpeechNote(stringResource(AiImplRes.string.ai_speech_action_note))
-            }
+        item(key = "speech-output-preview-heading") {
+            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_preview)
         }
-        item(key = "speech-output-assistant-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_assistant)
+        item(key = "speech-output-preview") {
+            AiSpeechPreviewSection(
+                previewState = previewState,
+                previewFailure = previewFailure,
+                onPreview = onPreview,
+                onStopPreview = onStopPreview,
+            )
         }
-        item(key = "speech-output-assistant-card") {
-            AppCard {
-                // 播报关闭时自动朗读没有作用对象，直接禁用开关。
+    }
+    item(key = "speech-output-assistant-heading") {
+        SectionHeading(titleResId = AiImplRes.string.ai_speech_section_assistant)
+    }
+    item(key = "speech-output-assistant-card") {
+        AppFormGroup {
+            // 播报关闭时自动朗读没有作用对象，直接禁用开关。
+            item {
                 AppSwitchPreference(
                     title = stringResource(AiImplRes.string.ai_speech_auto_speak),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_volume) },
                     checked = settings.autoSpeak && settings.ttsProvider != AiTtsProvider.NONE,
-                    enabled = settings.ttsProvider != AiTtsProvider.NONE,
+                    enabled = LocalSpeechForm.current.enabled && settings.ttsProvider != AiTtsProvider.NONE,
                     onCheckedChange = { enabled -> onUpdateSettings { it.copy(autoSpeak = enabled) } },
                 )
-                // 聊天页自动朗读与助手浮窗自动朗读分开配置。
+            }
+            // 聊天页自动朗读与助手浮窗自动朗读分开配置。
+            item {
                 AppSwitchPreference(
                     title = stringResource(AiImplRes.string.ai_speech_chat_auto_speak),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_message_circle) },
                     checked = settings.chatAutoSpeak && settings.ttsProvider != AiTtsProvider.NONE,
-                    enabled = settings.ttsProvider != AiTtsProvider.NONE,
+                    enabled = LocalSpeechForm.current.enabled && settings.ttsProvider != AiTtsProvider.NONE,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(chatAutoSpeak = enabled) }
                     },
                 )
             }
-        }
-        item(key = "speech-output-save") {
-            AiSpeechSaveSection(
-                saving = saving,
-                outcome = saveOutcome,
-                hasPendingChanges = hasPendingChanges,
-                onSave = onSave,
-            )
         }
     }
 }
@@ -358,7 +383,7 @@ private fun AiSpeechOutputOpenAiScreenPreview() {
             uiState = AiSpeechSettingsUiState.Success,
             settings = AiSpeechSettings(
                 ttsProvider = AiTtsProvider.OPENAI_COMPATIBLE,
-                openaiTts = com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig(
+                openaiTts = AiOpenAiTtsConfig(
                     instructions = "语速稍慢，语气温和自然。",
                 ),
             ),

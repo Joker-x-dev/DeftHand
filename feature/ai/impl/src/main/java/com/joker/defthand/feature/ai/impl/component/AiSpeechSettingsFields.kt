@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,16 +23,38 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
+import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
- * 语音设置页通用字段。
- *
- * 收敛文本、密钥、地址与下拉四类输入：文本与密钥使用卡片式输入，密钥的明文查看由卡片自带的密码
- * 显隐负责；下拉使用统一下拉设置项。各服务商分区只声明字段与取值，不重复实现输入框与遮蔽逻辑。
- *
- * @author Joker.X
+ * 语音表单控件共享的只读渲染参数。
+ * @property enabled 是否允许编辑
+ * @property errors 当前方向的字段提示
  */
+internal data class SpeechFormFields(
+    val enabled: Boolean = true,
+    val errors: Map<SpeechField, AiSpeechFailure> = emptyMap(),
+)
+
+/**
+ * 区分格式错误和必填缺失，不回显地址和凭据内容。
+ * @param field 对应输入项
+ * @return 本地化的字段错误，校验通过时为空
+ */
+@Composable
+private fun SpeechFormFields.errorText(field: SpeechField?): String {
+    val error = field?.let(errors::get) ?: return ""
+    return when {
+        error.detail == "invalid_base_url" -> stringResource(AiImplRes.string.ai_speech_invalid_url)
+        error.detail == "oss_invalid" && field == SpeechField.Bucket -> stringResource(AiImplRes.string.ai_speech_invalid_bucket)
+        error.detail == "oss_invalid" && field == SpeechField.Prefix -> stringResource(AiImplRes.string.ai_speech_invalid_prefix)
+        else -> error.message()
+    }
+}
+
+/** 服务商专用控件在当前表单范围内读取保存锁与校验结果。 */
+internal val LocalSpeechForm = compositionLocalOf { SpeechFormFields() }
 
 /**
  * 单行或多行文本字段。
@@ -47,6 +70,8 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * @param modifier 修饰符
  * @param label 占位提示，为空时不显示
  * @param maxCount 最大字符数，0 表示不限制
+ * @param field 对应校验字段
+ * @param required 当前条件下是否必填
  * @param showCount 是否显示字数统计，仅在 [maxCount] 大于 0 时生效
  * @author Joker.X
  */
@@ -62,14 +87,18 @@ internal fun AiSpeechInputField(
     label: String = "",
     maxCount: Int = 0,
     showCount: Boolean = false,
+    field: SpeechField? = null,
+    required: Boolean = false,
 ) {
     AppInputView(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         title = stringResource(labelRes),
+        required = required,
+        errorMessage = LocalSpeechForm.current.errorText(field),
         label = label,
-        enabled = enabled,
+        enabled = enabled && LocalSpeechForm.current.enabled,
         showCount = showCount,
         maxCount = maxCount,
         showClearButton = true,
@@ -86,6 +115,7 @@ internal fun AiSpeechInputField(
  *
  * @param field 凭据字段
  * @param credentials 语音凭据
+ * @param required 是否必须填写独立密钥
  * @param onValueChange 凭据变化回调
  * @author Joker.X
  */
@@ -94,6 +124,7 @@ internal fun AiSpeechSecretField(
     field: AiSpeechCredentialField,
     credentials: AiSpeechCredentials,
     onValueChange: (AiSpeechCredentialField, String) -> Unit,
+    required: Boolean = true,
 ) {
     val value = credentials.value(field)
     AppInputView(
@@ -101,6 +132,9 @@ internal fun AiSpeechSecretField(
         onValueChange = { text -> onValueChange(field, text) },
         modifier = Modifier.fillMaxWidth(),
         title = stringResource(AiImplRes.string.ai_speech_api_key),
+        enabled = LocalSpeechForm.current.enabled,
+        required = required,
+        errorMessage = LocalSpeechForm.current.errors[SpeechField.Key]?.message().orEmpty(),
         showClearButton = true,
         showPasswordToggle = true,
         initialPasswordVisible = false,
@@ -115,6 +149,8 @@ internal fun AiSpeechSecretField(
  *
  * @param value 当前值
  * @param onValueChange 值变化回调
+ * @param field 对应地址字段
+ * @param required 是否必须手动填写地址
  * @param hint 占位提示，默认通用提示
  * @author Joker.X
  */
@@ -123,12 +159,16 @@ internal fun AiSpeechBaseUrlField(
     value: String,
     onValueChange: (String) -> Unit,
     hint: String = stringResource(AiImplRes.string.ai_speech_base_url_hint),
+    field: SpeechField = SpeechField.Endpoint,
+    required: Boolean = true,
 ) {
     AiSpeechInputField(
         value = value,
         onValueChange = onValueChange,
-        labelRes = AiImplRes.string.ai_speech_base_url,
+        labelRes = if (field == SpeechField.OssEndpoint) AiImplRes.string.ai_speech_oss_endpoint else AiImplRes.string.ai_speech_base_url,
         label = hint,
+        field = field,
+        required = required,
         keyboardType = KeyboardType.Uri,
     )
 }
@@ -181,7 +221,7 @@ internal fun AiSpeechDropdown(
         title = stringResource(titleRes),
         summary = summary,
         startAction = iconRes?.let { res -> { AppPreferenceIcon(res) } },
-        enabled = enabled,
+        enabled = enabled && LocalSpeechForm.current.enabled,
         onSelectedIndexChange = onSelectedIndexChange,
     )
 }

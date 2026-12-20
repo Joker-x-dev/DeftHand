@@ -1,13 +1,14 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.core.base.viewmodel.BaseViewModel
+import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
-import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
+import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
-import com.joker.defthand.feature.ai.impl.runtime.voice.validateSpeechOss
+import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
+import com.joker.defthand.feature.ai.impl.runtime.voice.speechOssErrors
 import com.joker.defthand.feature.ai.impl.state.AiSpeechCredentialsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
@@ -17,6 +18,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/**
+ * 独立存储页的配置和密钥。
+ * @property oss 存储配置
+ * @property credentials 访问凭据
+ */
+internal data class SpeechOssDraft(
+    val oss: AiSpeechOssConfig = AiSpeechOssConfig(),
+    val credentials: AiSpeechCredentials = AiSpeechCredentials(),
+)
 
 /**
  * 千问文件转写 OSS 临时存储配置页 ViewModel。
@@ -32,7 +43,10 @@ import kotlinx.coroutines.launch
 internal class AiSpeechOssSettingsViewModel @Inject constructor(
     private val speechSettingsState: AiSpeechSettingsState,
     private val credentialsState: AiSpeechCredentialsState,
-) : BaseViewModel() {
+) : BaseFormViewModel<SpeechOssDraft, SpeechField, AiSpeechFailure>(
+    initial = SpeechOssDraft(),
+    validator = { speechOssErrors(it.oss.normalizedFields(), it.credentials.trimOssKeys()) },
+) {
 
     /** 页面阶段可变状态源。 */
     private val _uiState = MutableStateFlow<AiSpeechSettingsUiState>(AiSpeechSettingsUiState.Loading)
@@ -40,41 +54,11 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
     /** 对外暴露的页面阶段。 */
     val uiState: StateFlow<AiSpeechSettingsUiState> = _uiState.asStateFlow()
 
-    /** OSS 配置草稿。 */
-    private val _oss = MutableStateFlow(AiSpeechOssConfig())
+    /** 存储保存结果。 */
+    private val _saveOutcome = MutableStateFlow<AiSpeechSaveOutcome?>(null)
 
-    /** 对外暴露的 OSS 配置草稿。 */
-    val oss: StateFlow<AiSpeechOssConfig> = _oss.asStateFlow()
-
-    /** OSS AccessKey 对草稿。 */
-    private val _ossCredentials = MutableStateFlow(AiSpeechCredentials())
-
-    /** 对外暴露的 OSS AccessKey 对草稿。 */
-    val ossCredentials: StateFlow<AiSpeechCredentials> = _ossCredentials.asStateFlow()
-
-    /** 保存中标记。 */
-    private val _saving = MutableStateFlow(false)
-
-    /** 对外暴露的保存中状态。 */
-    val saving: StateFlow<Boolean> = _saving.asStateFlow()
-
-    /** 最近一次保存失败。 */
-    private val _saveFailure = MutableStateFlow<AiSpeechFailure?>(null)
-
-    /** 对外暴露的最近一次保存失败。 */
-    val saveFailure: StateFlow<AiSpeechFailure?> = _saveFailure.asStateFlow()
-
-    /** 是否已保存成功。 */
-    private val _saved = MutableStateFlow(false)
-
-    /** 对外暴露的保存成功标记。 */
-    val saved: StateFlow<Boolean> = _saved.asStateFlow()
-
-    /** OSS 草稿相对已保存配置是否存在修改。 */
-    private val _hasPendingChanges = MutableStateFlow(false)
-
-    /** 对外暴露的未保存修改标记。 */
-    val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
+    /** 最近一次提交反馈。 */
+    val saveOutcome = _saveOutcome.asStateFlow()
 
     init {
         load()
@@ -90,73 +74,68 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateOss(transform: (AiSpeechOssConfig) -> AiSpeechOssConfig) {
-        _oss.value = transform(_oss.value)
-        _saved.value = false
-        _hasPendingChanges.value = true
-        _saveFailure.value = null
+        if (saving.value) return
+        form.update(draft.value.copy(oss = transform(draft.value.oss)))
+        _saveOutcome.value = null
     }
 
     /**
-     * 更新 OSS AccessKey 草稿字段。
-     *
-     * @param field AccessKey ID 或 AccessKey Secret 字段
-     * @param value 字段文本
-     * @author Joker.X
+     * 更新访问凭据。
+     * @param field 凭据字段
+     * @param value 输入值
      */
     fun updateCredential(field: AiSpeechCredentialField, value: String) {
-        _ossCredentials.value = _ossCredentials.value.withValue(field, value)
-        _saved.value = false
-        _hasPendingChanges.value = true
-        _saveFailure.value = null
+        if (saving.value) return
+        form.update(draft.value.copy(credentials = draft.value.credentials.withValue(field, value)))
+        _saveOutcome.value = null
     }
 
-    /** 校验并保存 OSS 配置与 AccessKey。 */
-    fun onSave() {
-        if (_saving.value) return
-        val draftOss = _oss.value.normalizedFields()
-        val draftCredentials = _ossCredentials.value.trimOssKeys()
-        try {
-            validateSpeechOss(draftOss, draftCredentials)
-        } catch (error: AiSpeechFailure) {
-            _saveFailure.value = error
-            return
-        }
-        _saving.value = true
-        viewModelScope.launch {
-            val settingsResult = speechSettingsState.updateAndSave { current -> current.copy(oss = draftOss) }
-            if (settingsResult.isFailure) {
-                _saveFailure.value = AiSpeechFailure(
-                    code = com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode.CONFIGURATION,
-                    detail = settingsResult.exceptionOrNull()?.message ?: "save_failed",
-                )
-                _saving.value = false
-                return@launch
-            }
-            credentialsState.updateAndSave { current ->
-                current.copy(
-                    ossAccessKeyId = draftCredentials.ossAccessKeyId,
-                    ossAccessKeySecret = draftCredentials.ossAccessKeySecret,
-                )
-            }.onFailure { error ->
-                _saveFailure.value = AiSpeechFailure(
-                    code = com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode.CONFIGURATION,
-                    detail = error.message ?: "save_failed",
-                )
-            }.onSuccess {
-                // 以落盘时的草稿与最新已保存值比较，保存期间的编辑继续保留为待保存修改。
-                val latestOss = speechSettingsState.settings.value.oss
-                val latestCredentials = credentialsState.credentials.value
-                val pending = _oss.value.normalizedFields() != latestOss ||
-                    _ossCredentials.value.ossAccessKeyId.trim() != latestCredentials.ossAccessKeyId ||
-                    _ossCredentials.value.ossAccessKeySecret.trim() != latestCredentials.ossAccessKeySecret
-                _saved.value = true
-                _hasPendingChanges.value = pending
-            }
-            _saving.value = false
-        }
+    /** 恢复最近一次成功保存的配置。 */
+    override fun restore() {
+        super.restore()
+        _saveOutcome.value = null
     }
 
-    /** 读取已保存配置并初始化草稿。 */
+    /**
+     * 仅更新存储字段，保留识别和朗读的独立配置。
+     * @param snapshot 提交草稿
+     * @return 写入后的存储配置
+     */
+    override suspend fun persist(snapshot: SpeechOssDraft): SpeechOssDraft {
+        val oss = snapshot.oss.normalizedFields()
+        val keys = snapshot.credentials.trimOssKeys()
+        speechSettingsState.updateAndSave { it.copy(oss = oss) }.getOrThrow()
+        credentialsState.updateAndSave { current ->
+            current.copy(ossAccessKeyId = keys.ossAccessKeyId, ossAccessKeySecret = keys.ossAccessKeySecret)
+        }.getOrThrow()
+        return savedDraft()
+    }
+
+    /**
+     * 展示提交反馈。
+     * @param result 保存结果
+     */
+    override fun onResult(result: Result<SpeechOssDraft>) {
+        _saveOutcome.value = result.fold(
+            onSuccess = { AiSpeechSaveOutcome.Saved },
+            onFailure = {
+                AiSpeechSaveOutcome.Failed(
+                    AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, detail = it.message ?: "save_failed"),
+                )
+            },
+        )
+    }
+
+    /** @return 当前存储配置与密钥，排除其他服务凭据 */
+    private fun savedDraft(): SpeechOssDraft {
+        val keys = credentialsState.credentials.value
+        return SpeechOssDraft(
+            speechSettingsState.settings.value.oss,
+            AiSpeechCredentials(ossAccessKeyId = keys.ossAccessKeyId, ossAccessKeySecret = keys.ossAccessKeySecret),
+        )
+    }
+
+    /** 等待配置与密钥加载完成后建立重置基准。 */
     private fun load() {
         viewModelScope.launch {
             _uiState.value = AiSpeechSettingsUiState.Loading
@@ -164,11 +143,8 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
                 speechSettingsState.awaitLoaded()
                 credentialsState.awaitLoaded()
             }.onSuccess {
-                _oss.value = speechSettingsState.settings.value.oss
-                _ossCredentials.value = credentialsState.credentials.value
-                _saved.value = false
-                _hasPendingChanges.value = false
-                _saveFailure.value = null
+                form.load(savedDraft())
+                _saveOutcome.value = null
                 _uiState.value = AiSpeechSettingsUiState.Success
             }.onFailure { _uiState.value = AiSpeechSettingsUiState.Error }
         }
