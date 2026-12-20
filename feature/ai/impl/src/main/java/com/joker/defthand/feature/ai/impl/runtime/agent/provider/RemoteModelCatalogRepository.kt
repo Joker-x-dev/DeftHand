@@ -9,6 +9,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ModelSources
 import com.joker.defthand.feature.ai.api.model.agent.OfficialModelCatalog
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAuthModes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderConnectionProfile
+import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceRegistry
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
@@ -16,25 +17,25 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -460,7 +461,7 @@ class RemoteModelCatalogRepository @Inject constructor(
         request: Request,
         config: AiProviderConfig,
         baseUrl: String,
-        headers: List<com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader>,
+        headers: List<ProviderCustomHeader>,
         apiKey: String,
         anthropicVersion: String,
         providerId: String,
