@@ -47,6 +47,10 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param onClick 整行点击回调，为空时整行不可点击
  * @param role 无障碍语义角色
  * @param enabled 整行是否可交互，默认可用
+ * @param selected 是否选中当前行
+ * @param startBadge 行首图标是否显示红点
+ * @param endBadgeCount 行尾徽标，空值隐藏，零为红点，正数为计数
+ * @param endIcon 行尾操作前的图标
  * @author Joker.X
  */
 @Composable
@@ -63,6 +67,10 @@ fun AppBasicComponent(
     onClick: (() -> Unit)? = null,
     role: Role? = null,
     enabled: Boolean = true,
+    selected: Boolean = false,
+    startBadge: Boolean = false,
+    endIcon: (@Composable () -> Unit)? = null,
+    endBadgeCount: Int? = null,
 ) {
     BasicComponent(
         modifier = modifier,
@@ -77,6 +85,10 @@ fun AppBasicComponent(
         onClick = onClick,
         role = role,
         enabled = enabled,
+        selected = selected,
+        startBadge = startBadge,
+        endBadgeCount = endBadgeCount,
+        endIcon = endIcon,
     )
 }
 

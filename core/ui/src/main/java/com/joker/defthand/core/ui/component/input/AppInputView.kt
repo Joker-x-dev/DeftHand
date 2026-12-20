@@ -290,7 +290,8 @@ private fun MaskedInputView(
         ) {
             AppText(
                 text = displayedError,
-                style = TextStyle(fontSize = InputViewDefaults.ErrorFontSize, color = colors.errorColor),
+                style = TextStyle(fontSize = InputViewDefaults.ErrorFontSize),
+                color = colors.errorColor,
                 modifier = Modifier.padding(
                     top = InputViewDefaults.ErrorPaddingTop,
                     start = InputViewDefaults.ContentPadding,

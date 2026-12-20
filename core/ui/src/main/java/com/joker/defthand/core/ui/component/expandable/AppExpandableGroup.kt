@@ -13,6 +13,7 @@ import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.text.AppText
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupDefaults
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupHeader
@@ -52,6 +53,16 @@ fun AppExpandableGroupHeader(
         enabled = enabled,
         arrowColor = arrowColor,
     )
+}
+
+/**
+ * 自定义分组标题的展开指示器，沿用 COUI 标题行的默认尺寸、颜色与旋转动画。
+ * @param expanded 分组是否展开
+ * @param modifier 箭头修饰符
+ */
+@Composable
+fun AppExpandableGroupArrow(expanded: Boolean, modifier: Modifier = Modifier) {
+    ExpandableGroupArrow(expanded = expanded, modifier = modifier)
 }
 
 /**
@@ -119,6 +130,18 @@ private fun AppExpandableGroupPreview() {
                     AppText(text = "折叠时不组合子项")
                 }
             }
+        }
+    }
+}
+
+/** 独立展开指示器的两种状态。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun AppExpandableGroupArrowPreview() {
+    AppTheme {
+        AppColumn {
+            AppExpandableGroupArrow(expanded = false)
+            AppExpandableGroupArrow(expanded = true)
         }
     }
 }
