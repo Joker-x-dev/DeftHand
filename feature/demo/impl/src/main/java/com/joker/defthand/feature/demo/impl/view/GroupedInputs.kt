@@ -32,7 +32,8 @@ internal fun RangeInputs(draft: FieldSamples, errors: Map<Int, Int>, enabled: Bo
             AppInputView(
                 modifier = Modifier.weight(1f),
                 title = stringResource(title),
-                label = stringResource(Label.form_optional),
+                required = draft.rangeRequired,
+                label = if (draft.rangeRequired) "" else stringResource(Label.form_optional),
                 value = if (index == 0) draft.lower else draft.upper,
                 onValueChange = { onEdit(if (index == 0) draft.copy(lower = it) else draft.copy(upper = it)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

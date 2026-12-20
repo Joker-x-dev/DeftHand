@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.demo.impl.model
 
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +8,19 @@ import kotlin.test.assertTrue
 
 /** 整页与弹层共用的字段类型校验。 */
 class FieldSamplesTest {
+    /** 必填标记随区间约束变化，重复格式化保持单个标记。 */
+    @Test
+    fun requiredTitlesFollowRangeRule() {
+        val draft = FieldSamples()
+        assertEquals("下限", formFieldTitle("下限", draft.rangeRequired))
+        val filled = draft.copy(upper = "10")
+        val marked = formFieldTitle("下限", filled.rangeRequired)
+        assertEquals("下限\u00A0*", marked)
+        assertEquals(marked, formFieldTitle(marked, true))
+        assertTrue(filled.errors(FormExample.RANGE).isNotEmpty())
+        assertEquals("", formFieldTitle("", true))
+    }
+
     /** 必填输入忽略纯空白，选填项允许空值。 */
     @Test
     fun validatesRequiredText() {

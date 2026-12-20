@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.text.AppText
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
@@ -56,6 +57,7 @@ import io.github.suqi8.coui.kmp.basic.TextFieldColors
  * @param value 输入文本
  * @param onValueChange 文本变更回调；[maxCount] 大于 0 时超出部分在回调前截断
  * @param modifier 修饰符
+ * @param required 标题是否显示必填星号
  * @param title 卡片内的标题，为空时不显示标题行；默认空字符串，与 COUI 一致
  * @param label 输入为空时的占位提示；默认空字符串，与 COUI 一致
  * @param enabled 是否可用；默认 true，与 COUI 一致
@@ -106,6 +108,7 @@ fun AppInputView(
     singleLine: Boolean = true,
     maxLines: Int = if (singleLine) 1 else InputViewDefaults.MaxLines,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    required: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
@@ -115,7 +118,7 @@ fun AppInputView(
             value = value,
             onValueChange = onValueChange,
             modifier = modifier,
-            title = title,
+            title = formFieldTitle(title, required),
             label = label,
             enabled = enabled,
             readOnly = readOnly,
@@ -139,7 +142,7 @@ fun AppInputView(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        title = title,
+        title = formFieldTitle(title, required),
         label = label,
         enabled = enabled,
         readOnly = readOnly,

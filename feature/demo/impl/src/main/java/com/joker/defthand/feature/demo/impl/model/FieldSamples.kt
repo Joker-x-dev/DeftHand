@@ -69,6 +69,9 @@ internal data class FieldSamples(
     val note: String = "",
     val cycleIndex: Int = 0,
 ) {
+    /** 区间任一端有值时，两端均需填写。 */
+    val rangeRequired: Boolean get() = lower.isNotBlank() || upper.isNotBlank()
+
     /**
      * 只校验当前控件的可见输入，选填项留空时跳过格式检查。
      * @param type 控件类型
@@ -76,7 +79,7 @@ internal data class FieldSamples(
      */
     fun errors(type: FormExample): Map<Int, Int> = buildMap {
         when (type) {
-            FormExample.RANGE -> if (lower.isNotBlank() || upper.isNotBlank()) {
+            FormExample.RANGE -> if (rangeRequired) {
                 val min = FormRules.integerInRange(lower, 0..Int.MAX_VALUE)
                 val max = FormRules.integerInRange(upper, 0..Int.MAX_VALUE)
                 if (min == null) put(0, Label.form_invalid_number)

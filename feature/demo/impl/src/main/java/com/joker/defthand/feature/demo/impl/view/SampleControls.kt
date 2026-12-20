@@ -257,7 +257,8 @@ private fun DynamicDropdown(draft: FieldSamples, error: Int?, enabled: Boolean, 
         // 行声明常驻，收起期间由 COUI 完成高度和透明度过渡。
         animatedFormItem(key = "custom", expanded = expanded) {
             AppInputPreference(
-                title = stringResource(Label.form_custom_value) + " *",
+                title = stringResource(Label.form_custom_value),
+                required = true,
                 hint = stringResource(Label.form_name_hint),
                 value = draft.text,
                 enabled = enabled && expanded,

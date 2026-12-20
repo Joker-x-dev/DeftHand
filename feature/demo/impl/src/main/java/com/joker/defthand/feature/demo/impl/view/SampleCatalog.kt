@@ -76,7 +76,8 @@ private fun MixedForm(draft: FieldSamples, errors: Map<Int, Int>, enabled: Boole
     AppFormGroup {
         item(key = "text") {
             AppInputPreference(
-                title = stringResource(Label.form_single) + " *",
+                title = stringResource(Label.form_single),
+                required = true,
                 hint = stringResource(Label.form_name_hint),
                 value = draft.text,
                 onValueChange = { onEdit(draft.copy(text = it)) },
@@ -175,7 +176,8 @@ private fun InputExample(
         else -> Label.form_name_hint
     }
     AppInputView(
-        title = stringResource(type.title) + if (type == FormExample.SINGLE) " *" else "",
+        title = stringResource(type.title),
+        required = type == FormExample.SINGLE,
         label = stringResource(hint),
         value = draft.text,
         onValueChange = { onEdit(draft.copy(text = it)) },
