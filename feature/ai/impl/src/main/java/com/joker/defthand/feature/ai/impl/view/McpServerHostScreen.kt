@@ -13,6 +13,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,13 +29,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
-import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDevice
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewMultiDeviceDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppDialogListItem
-import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
@@ -48,9 +49,7 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.preview.McpServerHostPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpExposureTier
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpLocalNetworkPermission
@@ -61,7 +60,7 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHostSettings
 import com.joker.defthand.feature.ai.impl.state.McpServerHostUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServerHostViewModel
-import androidx.compose.foundation.layout.PaddingValues
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 本地 MCP 服务设置页路由入口。
@@ -275,6 +274,7 @@ private fun McpServerHostContent(
     onRequestLocalNetwork: () -> Unit,
 ) {
     val context = LocalContext.current
+    val portTitle = stringResource(AiImplRes.string.mcp_host_port)
     // 端口输入弹层是否展示。
     var showPortDialog by remember { mutableStateOf(false) }
     // 令牌操作列表是否展示。
@@ -302,7 +302,7 @@ private fun McpServerHostContent(
         item(key = "mcp-host-switch") {
             AppCard {
                 AppListGroup {
-                    item {
+                    item(key = "enabled") {
                         val summary = when {
                             status.error == McpServerHost.StatusError.FOREGROUND_REJECTED ->
                                 stringResource(AiImplRes.string.mcp_host_status_foreground_rejected)
@@ -331,21 +331,21 @@ private fun McpServerHostContent(
         item(key = "mcp-host-connection") {
             AppCard {
                 AppListGroup {
-                    item {
+                    item(key = "url") {
                         AppArrowPreference(
                             title = stringResource(AiImplRes.string.mcp_host_url),
                             summary = urls.joinToString("\n"),
                             onClick = { copyText(primaryUrl, false) },
                         )
                     }
-                    item {
+                    item(key = "token") {
                         AppArrowPreference(
                             title = stringResource(AiImplRes.string.mcp_host_token),
                             summary = stringResource(AiImplRes.string.mcp_host_token_summary),
                             onClick = { showTokenMenu = true },
                         )
                     }
-                    item {
+                    item(key = "lan") {
                         AppSwitchPreference(
                             title = stringResource(AiImplRes.string.mcp_host_lan),
                             summary = stringResource(
@@ -362,9 +362,9 @@ private fun McpServerHostContent(
                             },
                         )
                     }
-                    item {
+                    item(key = "port") {
                         AppArrowPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_port),
+                            title = portTitle,
                             endActions = {
                                 AppText(
                                     text = settings.port.toString(),
@@ -415,7 +415,7 @@ private fun McpServerHostContent(
         item(key = "mcp-host-security") {
             AppCard {
                 AppListGroup {
-                    item {
+                    item(key = "confirm-sensitive") {
                         if (notificationsEnabled) {
                             AppSwitchPreference(
                                 title = stringResource(AiImplRes.string.mcp_host_confirm_sensitive),
@@ -432,7 +432,7 @@ private fun McpServerHostContent(
                             )
                         }
                     }
-                    item {
+                    item(key = "root") {
                         AppSwitchPreference(
                             title = stringResource(AiImplRes.string.mcp_host_allow_root),
                             summary = stringResource(AiImplRes.string.mcp_host_allow_root_summary),
@@ -443,7 +443,7 @@ private fun McpServerHostContent(
                             },
                         )
                     }
-                    item {
+                    item(key = "calls") {
                         AppArrowPreference(
                             title = stringResource(AiImplRes.string.mcp_host_calls),
                             summary = stringResource(AiImplRes.string.mcp_host_calls_summary, recentCallCount),
@@ -634,6 +634,44 @@ private fun McpServerHostScreenBindFailedPreview() {
 }
 
 /**
+ * 端口编辑弹层。
+ *
+ * 输入只保留数字与五位长度；端口超出 1024 到 65535 时在摘要处即时提示并禁用确认。
+ *
+ * @param show 是否展示
+ * @param currentPort 当前配置端口，作为每次打开时的初始输入
+ * @param onDismiss 关闭回调
+ * @param onConfirm 合法端口确认回调
+ * @author Joker.X
+ */
+@Composable
+private fun McpServerPortDialog(show: Boolean, currentPort: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    // 端口输入草稿随每次打开重置为当前端口，确认前只停留在界面。
+    var draft by remember(show, currentPort) { mutableStateOf(currentPort.toString()) }
+    val parsedPort = McpServerClientConfig.parsePort(draft)
+    AppInputDialog(
+        show = show,
+        value = draft,
+        onValueChange = { input -> draft = input.filter { it.isDigit() }.take(5) },
+        onDismissRequest = onDismiss,
+        title = stringResource(AiImplRes.string.mcp_host_port),
+        summary = if (draft.isNotEmpty() && parsedPort == null) {
+            stringResource(AiImplRes.string.mcp_host_port_invalid)
+        } else {
+            null
+        },
+        label = stringResource(AiImplRes.string.mcp_host_port),
+        maxLength = 5,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        confirmText = stringResource(AiImplRes.string.mcp_host_action_confirm),
+        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
+        confirmEnabled = parsedPort != null,
+        onConfirm = { input -> McpServerClientConfig.parsePort(input)?.let(onConfirm) },
+        onCancel = onDismiss,
+    )
+}
+
+/**
  * 本地网络权限引导弹层。
  *
  * 权限被拒后说明局域网访问为何不可用，并给出前往应用系统页手动授权的入口。
@@ -656,44 +694,6 @@ private fun McpServerLocalNetworkDialog(show: Boolean, onDismiss: () -> Unit, on
             onDismiss()
             onOpenSettings()
         },
-        onCancel = onDismiss,
-    )
-}
-
-/**
- * 端口编辑弹层。
- *
- * 输入只保留数字与五位长度；端口超出 1024 到 65535 时在摘要处即时提示并禁用确认。
- *
- * @param show 是否展示
- * @param currentPort 当前配置端口，作为每次打开时的初始输入
- * @param onDismiss 关闭回调
- * @param onConfirm 合法端口确认回调
- * @author Joker.X
- */
-@Composable
-private fun McpServerPortDialog(show: Boolean, currentPort: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
-    // 端口输入草稿随每次打开重置为当前端口，确认前只停留在界面
-    var draft by remember(show, currentPort) { mutableStateOf(currentPort.toString()) }
-    val parsedPort = McpServerClientConfig.parsePort(draft)
-    AppInputDialog(
-        show = show,
-        value = draft,
-        onValueChange = { input -> draft = input.filter { it.isDigit() }.take(5) },
-        onDismissRequest = onDismiss,
-        title = stringResource(AiImplRes.string.mcp_host_port),
-        summary = if (draft.isNotEmpty() && parsedPort == null) {
-            stringResource(AiImplRes.string.mcp_host_port_invalid)
-        } else {
-            null
-        },
-        label = stringResource(AiImplRes.string.mcp_host_port),
-        maxLength = 5,
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-        confirmText = stringResource(AiImplRes.string.mcp_host_action_confirm),
-        cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
-        confirmEnabled = parsedPort != null,
-        onConfirm = { input -> McpServerClientConfig.parsePort(input)?.let(onConfirm) },
         onCancel = onDismiss,
     )
 }

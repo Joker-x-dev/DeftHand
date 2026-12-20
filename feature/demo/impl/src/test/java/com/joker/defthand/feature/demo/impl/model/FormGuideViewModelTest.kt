@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.demo.impl.model
 
 import com.joker.defthand.core.base.form.FormController
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.feature.demo.impl.view.guideErrorIndex
 import com.joker.defthand.feature.demo.impl.viewmodel.FormGuideViewModel
 import kotlin.test.Test
@@ -118,5 +119,16 @@ class FormGuideViewModelTest {
         assertEquals(FormExample.pageFields.indexOf(next) + 22, guideErrorIndex(draft, next, 0))
         assertEquals(0, guideErrorIndex(draft, FormExample.SINGLE, 0))
         assertEquals(FormExample.pageFields.indexOf(next), guideErrorIndex(emptyMap(), next, 0))
+    }
+
+    /** 故障模拟开关开启时返回需要放弃确认。 */
+    @Test
+    fun failureSwitchRequiresDiscardConfirmation() {
+        val vm = FormGuideViewModel()
+        vm.simulate(true)
+        vm.requestBack()
+        assertEquals(FormConfirmation.Discard, vm.confirmation.value)
+        vm.dismissConfirmation()
+        assertEquals(FormConfirmation.None, vm.confirmation.value)
     }
 }

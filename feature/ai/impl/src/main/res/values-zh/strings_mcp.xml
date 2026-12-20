@@ -23,6 +23,7 @@
     <string name="ai_mcp_headers_summary">随每个请求发送的额外 HTTP 请求头</string>
     <string name="ai_mcp_header_name">名称</string>
     <string name="ai_mcp_header_value">取值</string>
+    <string name="impl_ai_mcp_header_edit">编辑请求头</string>
     <string name="ai_mcp_header_add">添加请求头</string>
     <string name="ai_mcp_header_remove">删除请求头</string>
     <string name="ai_mcp_expand">展开</string>

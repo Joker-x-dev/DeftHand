@@ -64,7 +64,7 @@ internal data class McpServerCard(
  * @param authorizationType 认证方式
  * @param token Bearer Token 输入
  * @param enabled 启用状态，编辑已有配置时沿用原值
- * @param headers 附加请求头
+ * @param headers 按插入顺序排列的附加请求头，行标识仅用于编辑
  * @param oauthClientId 预注册 OAuth Client ID
  * @param oauthClientSecret 预注册 OAuth Client Secret
  * @param oauthScope OAuth Scope 覆盖
@@ -78,7 +78,7 @@ internal data class McpServerEditorDraft(
     val authorizationType: String = McpAuthorizationType.NONE,
     val token: String = "",
     val enabled: Boolean = true,
-    val headers: List<ProviderCustomHeader> = emptyList(),
+    val headers: Map<Int, ProviderCustomHeader> = emptyMap(),
     val oauthClientId: String = "",
     val oauthClientSecret: String = "",
     val oauthScope: String = "",
@@ -103,7 +103,7 @@ internal data class McpServerEditorDraft(
             protocolMode = protocolMode,
             authorizationType = authorizationType,
             enabled = enabled,
-            customHeaders = headers,
+            customHeaders = headers.values.toList(),
         ) ?: McpServerConfig(
             id = serverId,
             name = name,
@@ -111,7 +111,7 @@ internal data class McpServerEditorDraft(
             protocolMode = protocolMode,
             authorizationType = authorizationType,
             enabled = enabled,
-            customHeaders = headers,
+            customHeaders = headers.values.toList(),
         )
         return merged.normalized()
     }
@@ -133,7 +133,7 @@ internal data class McpServerEditorDraft(
             authorizationType = config.authorizationType,
             token = "",
             enabled = config.enabled,
-            headers = config.customHeaders,
+            headers = config.customHeaders.withIndex().associate { it.index to it.value },
         )
     }
 }

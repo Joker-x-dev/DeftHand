@@ -25,7 +25,7 @@ internal fun McpServerHostEntryCard(running: Boolean) {
     )
     AppCard {
         AppListGroup {
-            item {
+            item(key = "local-server") {
                 AppArrowPreference(
                     title = stringResource(AiImplRes.string.mcp_host_title),
                     summary = stringResource(AiImplRes.string.mcp_host_entry_summary) + " · " + stateLabel,

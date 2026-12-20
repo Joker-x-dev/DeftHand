@@ -8,10 +8,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
@@ -39,9 +39,22 @@ internal fun FormGuideRoute(viewModel: FormGuideViewModel = hiltViewModel()) {
     val saving by viewModel.saving.collectAsState()
     // 一次性失败开关
     val failure by viewModel.failure.collectAsState()
+    // 当前等待确认的重置或放弃操作
+    val confirmation by viewModel.confirmation.collectAsState()
     FormGuideScreen(
-        samples, errors, dirty, saving, failure,
-        viewModel::edit, viewModel::simulate, viewModel::restore,
+        samples = samples,
+        errors = errors,
+        confirmation = confirmation,
+        dirty = dirty,
+        saving = saving,
+        failure = failure,
+        onEdit = viewModel::edit,
+        onSimulate = viewModel::simulate,
+        onBackRequest = viewModel::requestBack,
+        onResetRequest = viewModel::requestReset,
+        onConfirmDiscard = viewModel::confirmDiscard,
+        onConfirmReset = viewModel::confirmReset,
+        onDismissConfirmation = viewModel::dismissConfirmation,
         onSave = {
             // 保存同步产生错误，直接读取本次结果，避免使用上次重组的错误集合。
             viewModel.save()?.let { type ->
@@ -55,33 +68,47 @@ internal fun FormGuideRoute(viewModel: FormGuideViewModel = hiltViewModel()) {
  * 表单示例页。
  * @param samples 控件草稿
  * @param errors 控件及其子字段错误
+ * @param confirmation 当前等待确认的重置或放弃操作
  * @param dirty 是否有未保存的修改
  * @param saving 是否正在保存
  * @param failure 是否模拟失败
  * @param onEdit 更新控件值
  * @param onSimulate 设置故障模拟
- * @param onRestore 还原整页
+ * @param onBackRequest 返回请求
+ * @param onResetRequest 重置请求
+ * @param onConfirmDiscard 确认放弃修改
+ * @param onConfirmReset 确认重置表单
+ * @param onDismissConfirmation 关闭确认框
  * @param onSave 保存整页并返回首错
  */
 @Composable
 private fun FormGuideScreen(
     samples: Map<FormExample, FieldSamples> = emptyMap(),
     errors: Map<FormExample, Map<Int, Int>> = emptyMap(),
+    confirmation: FormConfirmation = FormConfirmation.None,
     dirty: Boolean = false,
     saving: Boolean = false,
     failure: Boolean = false,
     onEdit: (FormExample, FieldSamples) -> Unit = { _, _ -> },
     onSimulate: (Boolean) -> Unit = {},
-    onRestore: () -> Unit = {},
+    onBackRequest: () -> Unit = {},
+    onResetRequest: () -> Unit = {},
+    onConfirmDiscard: () -> Unit = {},
+    onConfirmReset: () -> Unit = {},
+    onDismissConfirmation: () -> Unit = {},
     onSave: () -> Int? = { null },
 ) {
     AppFormScaffold(
         title = stringResource(Label.guide_form),
         saving = saving,
         dirty = dirty || failure,
-        onBack = { navigateBack() },
-        onReset = onRestore,
+        confirmation = confirmation,
+        onBackRequest = onBackRequest,
         onSave = onSave,
+        onResetRequest = onResetRequest,
+        onConfirmDiscard = onConfirmDiscard,
+        onConfirmReset = onConfirmReset,
+        onDismissConfirmation = onDismissConfirmation,
     ) {
         formGuideContent(samples, errors, saving, failure, onEdit, onSimulate)
     }

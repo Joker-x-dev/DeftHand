@@ -6,11 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -21,18 +19,18 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpServerRow
 import com.joker.defthand.feature.ai.impl.model.McpServerCard
 import com.joker.defthand.feature.ai.impl.model.McpServersNotice
@@ -40,7 +38,8 @@ import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
-import io.github.suqi8.coui.kmp.basic.SnackbarHostState
+import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器页路由入口。
@@ -105,7 +104,7 @@ internal fun McpServersScreen(
     onEnabledChange: (McpServerCard, Boolean) -> Unit = { _, _ -> },
     onNoticeConsumed: () -> Unit = {},
 ) {
-    val snackbarHostState = rememberMcpNoticeHost(notice, onNoticeConsumed)
+    McpNoticeEffect(notice, onNoticeConsumed)
     val canAdd = uiState == McpServersUiState.Success
     AppScaffold(
         titleText = stringResource(AiImplRes.string.ai_mcp_title),
@@ -120,7 +119,6 @@ internal fun McpServersScreen(
             }
         },
         contentShouldConsumePadding = true,
-        snackbarHostState = snackbarHostState,
     ) { paddingValues ->
         when (uiState) {
             McpServersUiState.Loading -> PageLoading()
@@ -141,14 +139,12 @@ internal fun McpServersScreen(
  * 服务器列表与详情共用的操作反馈。
  * @param notice 待展示的提示
  * @param onNoticeConsumed 提示消费回调
- * @return 当前页面的消息宿主状态
  */
 @Composable
-internal fun rememberMcpNoticeHost(
+internal fun McpNoticeEffect(
     notice: McpServersNotice?,
     onNoticeConsumed: () -> Unit,
-): SnackbarHostState {
-    val snackbarHostState = remember { SnackbarHostState() }
+) {
     // 提示文案在组合阶段解析，页面不持有资源 id。
     val noticeMessage = when (notice) {
         null -> null
@@ -171,12 +167,10 @@ internal fun rememberMcpNoticeHost(
     }
     LaunchedEffect(notice, noticeMessage) {
         if (notice != null && noticeMessage != null) {
-            snackbarHostState.showSnackbar(noticeMessage)
+            AppSnackbar.show(message = noticeMessage)
             onNoticeConsumed()
         }
     }
-
-    return snackbarHostState
 }
 
 /**
@@ -210,7 +204,6 @@ private fun McpServersContent(
         item(key = "mcp-servers-heading") {
             SectionHeading(
                 titleResId = AiImplRes.string.ai_mcp_section_servers,
-                topSpacing = 0.dp,
                 actionText = servers.size.toString(),
             )
         }
@@ -225,12 +218,16 @@ private fun McpServersContent(
                         onRetryClick = onAdd,
                     )
                 } else {
-                    servers.forEach { card ->
-                        McpServerRow(
-                            card = card,
-                            onEnabledChange = { enabled -> onEnabledChange(card, enabled) },
-                            onClick = { onServerSelected(card) },
-                        )
+                    AppListGroup {
+                        servers.forEach { card ->
+                            item(key = card.id) {
+                                McpServerRow(
+                                    card = card,
+                                    onEnabledChange = { enabled -> onEnabledChange(card, enabled) },
+                                    onClick = { onServerSelected(card) },
+                                )
+                            }
+                        }
                     }
                 }
             }

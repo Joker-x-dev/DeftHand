@@ -53,6 +53,39 @@ class FormController<T, K : Any, E>(
     private val changed = MutableStateFlow(false)
     /** 返回时是否存在未保存的编辑。 */
     val isDirty = changed.asStateFlow()
+    /** 当前等待确认的重置或放弃操作。 */
+    private val confirmationState = MutableStateFlow(FormConfirmation.None)
+    /** 供页面渲染确认操作的只读状态。 */
+    val confirmation = confirmationState.asStateFlow()
+
+    /** 请求进入放弃修改确认；提交期间忽略。 */
+    fun requestDiscard() {
+        if (!pending.value) confirmationState.value = FormConfirmation.Discard
+    }
+
+    /** 请求进入重置确认；提交期间忽略。 */
+    fun requestReset() {
+        if (!pending.value) confirmationState.value = FormConfirmation.Reset
+    }
+
+    /** 关闭当前确认。 */
+    fun dismissConfirmation() {
+        confirmationState.value = FormConfirmation.None
+    }
+
+    /** @return 是否确认了放弃修改，调用方负责执行退出 */
+    fun confirmDiscard(): Boolean {
+        if (pending.value || confirmationState.value != FormConfirmation.Discard) return false
+        confirmationState.value = FormConfirmation.None
+        return true
+    }
+
+    /** @return 是否确认了重置，调用方负责恢复保存基准 */
+    fun confirmReset(): Boolean {
+        if (pending.value || confirmationState.value != FormConfirmation.Reset) return false
+        confirmationState.value = FormConfirmation.None
+        return true
+    }
 
     /**
      * 更新草稿并复验关联字段。
@@ -86,6 +119,7 @@ class FormController<T, K : Any, E>(
 
     /** 恢复最近的保存基准并清空校验提示。 */
     fun reset() {
+        confirmationState.value = FormConfirmation.None
         if (!pending.value) load(baseline)
     }
 
@@ -95,6 +129,7 @@ class FormController<T, K : Any, E>(
      */
     fun load(value: T) {
         if (pending.value) return
+        confirmationState.value = FormConfirmation.None
         baseline = value
         draft.value = value
         changed.value = false

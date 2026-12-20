@@ -24,6 +24,10 @@ internal class FormGuideViewModel @Inject constructor() :
     /** 故障模拟开关。 */
     val failure = failNext.asStateFlow()
 
+    /** 故障模拟开关同样需要返回确认，避免直接丢弃尚未执行的测试设置。 */
+    override val hasUnsavedChanges: Boolean
+        get() = isDirty.value || failure.value
+
     /**
      * 更新独立控件草稿。
      * @param type 控件类型

@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -18,7 +16,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -40,25 +37,20 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.core.state.AppDialogAction
 import com.joker.defthand.core.ui.component.button.AppIconButton
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupArrow
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
@@ -74,7 +66,6 @@ import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpDeleteDialog
 import com.joker.defthand.feature.ai.impl.component.McpOAuthAccountControls
 import com.joker.defthand.feature.ai.impl.component.mcpFailureText
@@ -89,6 +80,8 @@ import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
 import java.text.DateFormat
 import java.util.Date
+import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器详情页路由入口。
@@ -210,7 +203,7 @@ internal fun McpServerDetailScreen(
     onDetailBearerTokenSubmit: (String) -> Unit = {},
     onDetailOAuthOptionsSubmit: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
-    val snackbarHostState = rememberMcpNoticeHost(notice, onNoticeConsumed)
+    McpNoticeEffect(notice, onNoticeConsumed)
     val authorizing = oauthFlow is McpOAuthFlowState.Discovering || oauthFlow is McpOAuthFlowState.WaitingForBrowser
     // 详情页的编辑入口在保存或授权期间禁用，避免并发修改同一配置；刷新还要求服务器已启用。
     val canEdit = uiState == McpServersUiState.Success && detail != null && !saving && !authorizing
@@ -241,7 +234,6 @@ internal fun McpServerDetailScreen(
             }
         },
         contentShouldConsumePadding = true,
-        snackbarHostState = snackbarHostState,
     ) { paddingValues ->
         when (uiState) {
             McpServersUiState.Loading -> PageLoading()
@@ -304,7 +296,7 @@ private fun detailCard(detail: McpServerDetailData, servers: List<McpServerCard>
  *
  * 展示服务器设置（名称、地址、启停、协议模式、认证方式与对应凭据操作）、OAuth 授权状态与高级选项入口、
  * 工具目录（逐个启停、只读/可能修改提示、说明展开、截断原因与目录模式提示）以及删除入口。
- * 弹层（Bearer 令牌更新、OAuth 高级选项）由本内容持有输入草稿并通过回调提交，不直接访问仓库或网络。
+ * Bearer 令牌和 OAuth 高级选项由底部表单各自持有草稿，确认时通过回调提交。
  *
  * @param detail 详情渲染数据
  * @param oauthFlow OAuth 授权流程状态
@@ -348,12 +340,8 @@ internal fun McpServerDetailContent(
     onDeleteRequest: () -> Unit,
 ) {
     val config = detail.config
-    var showTokenDialog by remember(config.id) { mutableStateOf(false) }
-    var tokenInput by remember(config.id) { mutableStateOf("") }
-    var showOAuthDialog by remember(config.id) { mutableStateOf(false) }
-    var oauthClientId by remember(config.id) { mutableStateOf(detail.oauth?.customClientId.orEmpty()) }
-    var oauthClientSecret by remember(config.id) { mutableStateOf("") }
-    var oauthScope by remember(config.id) { mutableStateOf(detail.oauth?.customScope.orEmpty()) }
+    val tokenTitle = stringResource(AiImplRes.string.ai_mcp_update_token)
+    val oauthTitle = stringResource(AiImplRes.string.ai_mcp_oauth_advanced)
     val authorizing = oauthFlow is McpOAuthFlowState.Discovering || oauthFlow is McpOAuthFlowState.WaitingForBrowser
     val authModes = McpAuthorizationType.values
     MiuixPageLazyColumn(contentPadding = contentPadding) {
@@ -402,21 +390,15 @@ internal fun McpServerDetailContent(
                             enabled = !saving && !authorizing,
                         )
                     }
-                }
-                when (config.authorizationType) {
-                    McpAuthorizationType.BEARER -> {
+                    animatedFormItem("bearer", config.authorizationType == McpAuthorizationType.BEARER) {
                         AppArrowPreference(
-                            title = stringResource(AiImplRes.string.ai_mcp_update_token),
+                            title = tokenTitle,
                             summary = stringResource(AiImplRes.string.ai_mcp_token_configured),
                             enabled = !saving && !authorizing,
-                            onClick = {
-                                tokenInput = ""
-                                showTokenDialog = true
-                            },
+                            onClick = { showMcpTokenSheet(tokenTitle, onBearerTokenSubmit) },
                         )
                     }
-
-                    McpAuthorizationType.OAUTH -> {
+                    animatedFormItem("oauth", config.authorizationType == McpAuthorizationType.OAUTH) {
                         AppColumn(modifier = Modifier.padding(SpaceHorizontalMedium)) {
                             McpOAuthAccountControls(
                                 credential = detail.oauth,
@@ -430,15 +412,18 @@ internal fun McpServerDetailContent(
                             )
                         }
                         AppArrowPreference(
-                            title = stringResource(AiImplRes.string.ai_mcp_oauth_advanced),
+                            title = oauthTitle,
                             summary = detail.oauth?.customClientId?.takeIf { it.isNotBlank() }
                                 ?: stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
                             enabled = !saving && !authorizing,
                             onClick = {
-                                oauthClientId = detail.oauth?.customClientId.orEmpty()
-                                oauthScope = detail.oauth?.customScope.orEmpty()
-                                oauthClientSecret = ""
-                                showOAuthDialog = true
+                                showMcpOAuthSheet(
+                                    title = oauthTitle,
+                                    clientId = detail.oauth?.customClientId.orEmpty(),
+                                    scope = detail.oauth?.customScope.orEmpty(),
+                                    hasSecret = detail.oauth?.hasCustomClientSecret == true,
+                                    onConfirm = onOAuthOptionsSubmit,
+                                )
                             },
                         )
                     }
@@ -458,23 +443,29 @@ internal fun McpServerDetailContent(
                 modifier = Modifier.padding(horizontal = SpaceHorizontalLarge),
             )
         }
-        item(key = "mcp-detail-tools-heading") {
+        // 标题与首行同属一个惰性条目，分组操作紧邻工具列表。
+        val toolHeading: @Composable () -> Unit = {
             val enabledCount = detail.enabledToolCount
             val allEnabled = enabledCount == config.tools.size
-            SectionHeading(
-                titleText = stringResource(
-                    AiImplRes.string.ai_mcp_tools_header,
-                    enabledCount,
-                    config.tools.size,
-                ),
-                topSpacing = SpaceVerticalXSmall,
-                actionResId = when {
-                    config.tools.isEmpty() || saving -> null
-                    allEnabled -> AiImplRes.string.ai_mcp_tools_all_off
-                    else -> AiImplRes.string.ai_mcp_tools_all_on
-                },
-                onActionClick = { onAllToolsEnabledChange(!allEnabled) },
-            )
+            AppPreferenceCategory(
+                title = stringResource(AiImplRes.string.ai_mcp_tools_header, enabledCount, config.tools.size),
+            ) {
+                if (config.tools.isEmpty()) {
+                    if (!saving && !authorizing && config.enabled) {
+                        AppCategoryTextButton(
+                            text = stringResource(AiImplRes.string.ai_mcp_refresh_tools),
+                            onClick = onRefresh,
+                        )
+                    }
+                } else if (!saving) {
+                    AppCategoryTextButton(
+                        text = stringResource(
+                            if (allEnabled) AiImplRes.string.ai_mcp_tools_all_off else AiImplRes.string.ai_mcp_tools_all_on,
+                        ),
+                        onClick = { onAllToolsEnabledChange(!allEnabled) },
+                    )
+                }
+            }
         }
         if (activeRunToolCount > McpRunSnapshot.DIRECT_TOOL_LIMIT) {
             item(key = "mcp-detail-catalog-hint") {
@@ -503,24 +494,18 @@ internal fun McpServerDetailContent(
         }
         if (config.tools.isEmpty()) {
             item(key = "mcp-detail-tools-empty") {
+                toolHeading()
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppBasicComponent(
                         title = stringResource(AiImplRes.string.ai_mcp_tools_empty),
-                        summary = stringResource(AiImplRes.string.ai_mcp_refresh_hint),
-                        endActions = {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_mcp_refresh_tools),
-                                onClick = onRefresh,
-                                enabled = !saving && !authorizing && config.enabled,
-                                tone = AppTextButtonTone.PRIMARY,
-                            )
-                        },
+                        summary = if (config.enabled) stringResource(AiImplRes.string.ai_mcp_refresh_hint) else null,
                     )
                 }
             }
         } else {
-            config.tools.forEach { tool ->
+            config.tools.forEachIndexed { index, tool ->
                 item(key = "mcp-detail-tool-${tool.name}") {
+                    if (index == 0) toolHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         McpToolRow(
                             tool = tool,
@@ -544,83 +529,6 @@ internal fun McpServerDetailContent(
             }
         }
     }
-
-    AppConfirmDialog(
-        show = showTokenDialog,
-        onDismissRequest = { showTokenDialog = false },
-        title = stringResource(AiImplRes.string.ai_mcp_update_token),
-        summary = stringResource(AiImplRes.string.ai_mcp_update_token_summary),
-        actions = listOf(
-            AppDialogAction(text = stringResource(AiImplRes.string.ai_mcp_cancel), onClick = { showTokenDialog = false }),
-            AppDialogAction(
-                text = stringResource(AiImplRes.string.ai_mcp_save),
-                onClick = {
-                    showTokenDialog = false
-                    onBearerTokenSubmit(tokenInput)
-                },
-            ),
-        ),
-        customContent = {
-            AppInputView(
-                value = tokenInput,
-                onValueChange = { tokenInput = it },
-                title = stringResource(AiImplRes.string.ai_mcp_bearer_token),
-                showClearButton = true,
-                showPasswordToggle = true,
-                initialPasswordVisible = false,
-            )
-        },
-    )
-
-    AppConfirmDialog(
-        show = showOAuthDialog,
-        onDismissRequest = { showOAuthDialog = false },
-        title = stringResource(AiImplRes.string.ai_mcp_oauth_advanced),
-        summary = stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
-        actions = listOf(
-            AppDialogAction(text = stringResource(AiImplRes.string.ai_mcp_cancel), onClick = { showOAuthDialog = false }),
-            AppDialogAction(
-                text = stringResource(AiImplRes.string.ai_mcp_save),
-                onClick = {
-                    showOAuthDialog = false
-                    onOAuthOptionsSubmit(oauthClientId, oauthClientSecret, oauthScope)
-                },
-            ),
-        ),
-        customContent = {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                AppInputView(
-                    value = oauthClientId,
-                    onValueChange = { oauthClientId = it },
-                    title = stringResource(AiImplRes.string.ai_mcp_oauth_client_id),
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                )
-                AppInputView(
-                    value = oauthClientSecret,
-                    onValueChange = { oauthClientSecret = it },
-                    title = stringResource(
-                        if (detail.oauth?.hasCustomClientSecret == true) {
-                            AiImplRes.string.ai_mcp_oauth_client_secret_saved
-                        } else {
-                            AiImplRes.string.ai_mcp_oauth_client_secret
-                        },
-                    ),
-                    showClearButton = true,
-                    showPasswordToggle = true,
-                    initialPasswordVisible = false,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                )
-                AppInputView(
-                    value = oauthScope,
-                    onValueChange = { oauthScope = it },
-                    title = stringResource(AiImplRes.string.ai_mcp_oauth_scope),
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                )
-            }
-        },
-    )
 }
 
 /**

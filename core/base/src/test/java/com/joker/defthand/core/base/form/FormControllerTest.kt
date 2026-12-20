@@ -112,4 +112,23 @@ class FormControllerTest {
         form.reset()
         assertEquals("initial", form.value.value)
     }
+
+    /** 放弃与重置确认互斥，取消和确认后都会清除待确认状态。 */
+    @Test
+    fun tracksConfirmationState() {
+        val form = session()
+        form.requestDiscard()
+        assertEquals(FormConfirmation.Discard, form.confirmation.value)
+        form.dismissConfirmation()
+        assertEquals(FormConfirmation.None, form.confirmation.value)
+        form.requestDiscard()
+        assertTrue(form.confirmDiscard())
+        assertEquals(FormConfirmation.None, form.confirmation.value)
+        assertFalse(form.confirmDiscard())
+        form.requestReset()
+        assertEquals(FormConfirmation.Reset, form.confirmation.value)
+        assertTrue(form.confirmReset())
+        assertEquals(FormConfirmation.None, form.confirmation.value)
+        assertFalse(form.confirmReset())
+    }
 }

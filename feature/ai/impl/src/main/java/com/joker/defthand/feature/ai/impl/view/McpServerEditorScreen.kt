@@ -2,10 +2,8 @@ package com.joker.defthand.feature.ai.impl.view
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +18,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -28,34 +27,37 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.form.formRepeatItems
 import com.joker.defthand.core.ui.component.input.AppInputView
-import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
 import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpHeaderEditor
+import com.joker.defthand.feature.ai.impl.component.McpHeaderRow
 import com.joker.defthand.feature.ai.impl.component.McpOAuthAdvancedFields
 import com.joker.defthand.feature.ai.impl.component.McpOAuthEditorFlowCard
 import com.joker.defthand.feature.ai.impl.component.McpTestSection
 import com.joker.defthand.feature.ai.impl.model.McpEditorError
 import com.joker.defthand.feature.ai.impl.model.McpEditorErrorCode
+import com.joker.defthand.feature.ai.impl.model.McpEditorField
 import com.joker.defthand.feature.ai.impl.model.McpOAuthFlowState
 import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServerEditorViewModel
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器新增与编辑入口。
@@ -74,7 +76,11 @@ internal fun McpServerEditorRoute(
     // 当前表单草稿。
     val draft by viewModel.editor.collectAsState()
     // 名称、地址或请求头的校验结果。
-    val error by viewModel.editorError.collectAsState()
+    val errors by viewModel.errors.collectAsState()
+    // 草稿变化决定返回时是否提示放弃。
+    val dirty by viewModel.dirty.collectAsState()
+    // 当前等待确认的重置或放弃操作。
+    val confirmation by viewModel.confirmation.collectAsState()
     // 连接测试进度与结果。
     val testState by viewModel.testState.collectAsState()
     // 浏览器授权进度。
@@ -92,7 +98,9 @@ internal fun McpServerEditorRoute(
         uiState = uiState,
         isNew = navKey.serverId == null,
         draft = draft,
-        error = error,
+        errors = errors,
+        confirmation = confirmation,
+        dirty = dirty,
         testState = testState,
         oauthFlow = oauthFlow,
         oauthAdvancedExpanded = oauthAdvancedExpanded,
@@ -108,12 +116,15 @@ internal fun McpServerEditorRoute(
             onOAuthClientSecretChange = viewModel::onOAuthClientSecretChange,
             onOAuthScopeChange = viewModel::onOAuthScopeChange,
             onOAuthAdvancedToggle = viewModel::onOAuthAdvancedToggle,
-            onHeaderAdd = viewModel::onHeaderAdd,
+            onHeaderConfirm = viewModel::onHeaderConfirm,
             onHeaderRemove = viewModel::onHeaderRemove,
-            onHeaderNameChange = viewModel::onHeaderNameChange,
-            onHeaderValueChange = viewModel::onHeaderValueChange,
             onTest = viewModel::onTestConnection,
             onSave = viewModel::onSave,
+            onBackRequest = viewModel::requestBack,
+            onResetRequest = viewModel::requestReset,
+            onConfirmDiscard = viewModel::confirmDiscard,
+            onConfirmReset = viewModel::confirmReset,
+            onDismissConfirmation = viewModel::dismissConfirmation,
             onOpenOAuthBrowser = viewModel::onOpenOAuthBrowser,
             onCancelOAuth = viewModel::cancelOAuthFlow,
         ),
@@ -131,12 +142,15 @@ internal fun McpServerEditorRoute(
  * @param onOAuthClientSecretChange OAuth Client Secret 变化回调
  * @param onOAuthScopeChange OAuth Scope 变化回调
  * @param onOAuthAdvancedToggle 切换 OAuth 高级选项展开状态
- * @param onHeaderAdd 添加请求头回调
+ * @param onHeaderConfirm 合并请求头草稿
  * @param onHeaderRemove 删除请求头回调
- * @param onHeaderNameChange 请求头名称变化回调
- * @param onHeaderValueChange 请求头取值变化回调
  * @param onTest 测试连接回调
- * @param onSave 保存回调
+ * @param onSave 保存并返回首个错误字段
+ * @param onBackRequest 返回请求
+ * @param onResetRequest 重置请求
+ * @param onConfirmDiscard 确认放弃修改
+ * @param onConfirmReset 确认重置表单
+ * @param onDismissConfirmation 关闭确认框
  * @param onOpenOAuthBrowser 重新打开 OAuth 浏览器
  * @param onCancelOAuth 取消 OAuth 授权
  */
@@ -150,12 +164,15 @@ private class McpEditorActions(
     val onOAuthClientSecretChange: (String) -> Unit = {},
     val onOAuthScopeChange: (String) -> Unit = {},
     val onOAuthAdvancedToggle: () -> Unit = {},
-    val onHeaderAdd: () -> Unit = {},
+    val onHeaderConfirm: (Int?, ProviderCustomHeader) -> Unit = { _, _ -> },
     val onHeaderRemove: (Int) -> Unit = {},
-    val onHeaderNameChange: (Int, String) -> Unit = { _, _ -> },
-    val onHeaderValueChange: (Int, String) -> Unit = { _, _ -> },
     val onTest: () -> Unit = {},
-    val onSave: () -> Unit = {},
+    val onSave: () -> McpEditorField? = { null },
+    val onBackRequest: () -> Unit = {},
+    val onResetRequest: () -> Unit = {},
+    val onConfirmDiscard: () -> Unit = {},
+    val onConfirmReset: () -> Unit = {},
+    val onDismissConfirmation: () -> Unit = {},
     val onOpenOAuthBrowser: () -> Unit = {},
     val onCancelOAuth: () -> Unit = {},
 )
@@ -165,11 +182,13 @@ private class McpEditorActions(
  * @param uiState 配置加载阶段
  * @param isNew 是否新增服务器
  * @param draft 编辑草稿
- * @param error 字段错误
+ * @param errors 字段错误
+ * @param confirmation 当前等待确认的重置或放弃操作
  * @param testState 测试结果
  * @param oauthFlow 授权进度
  * @param oauthAdvancedExpanded 高级选项展开状态
  * @param saving 是否保存中
+ * @param dirty 草稿是否有未保存的变化
  * @param onRetry 重新加载配置
  * @param actions 表单事件
  */
@@ -178,145 +197,162 @@ private fun McpServerEditorScreen(
     uiState: McpServersUiState,
     isNew: Boolean,
     draft: McpServerEditorDraft?,
-    error: McpEditorError? = null,
+    errors: Map<McpEditorField, McpEditorError> = emptyMap(),
+    confirmation: FormConfirmation = FormConfirmation.None,
     testState: McpServerTestState = McpServerTestState.Idle,
     oauthFlow: McpOAuthFlowState = McpOAuthFlowState.Idle,
     oauthAdvancedExpanded: Boolean = false,
     saving: Boolean = false,
+    dirty: Boolean = false,
     onRetry: () -> Unit = {},
     actions: McpEditorActions = McpEditorActions(),
 ) {
-    AppScaffold(
-        titleText = stringResource(if (isNew) AiImplRes.string.ai_mcp_new_title else AiImplRes.string.ai_mcp_edit_title),
-        onBackClick = { navigateBack() },
-        contentShouldConsumePadding = true,
-    ) { padding ->
-        when {
-            uiState == McpServersUiState.Error -> EmptyError(onRetryClick = onRetry)
-            uiState == McpServersUiState.Loading || draft == null -> PageLoading()
-            else -> McpServerEditorContent(
-                contentPadding = padding,
-                draft = draft,
-                error = error,
-                testState = testState,
-                oauthFlow = oauthFlow,
-                oauthAdvancedExpanded = oauthAdvancedExpanded,
-                saving = saving,
-                actions = actions,
-            )
+    val title = stringResource(if (isNew) AiImplRes.string.ai_mcp_new_title else AiImplRes.string.ai_mcp_edit_title)
+    if (uiState != McpServersUiState.Success || draft == null) {
+        AppScaffold(titleText = title, onBackClick = { navigateBack() }, contentShouldConsumePadding = true) {
+            if (uiState == McpServersUiState.Error) EmptyError(onRetryClick = onRetry) else PageLoading()
         }
+        return
+    }
+    var headersExpanded by rememberSaveable(draft.serverId) { mutableStateOf(draft.headers.isNotEmpty()) }
+    val busy = saving || testState == McpServerTestState.Running
+    LaunchedEffect(errors) {
+        if (errors.keys.any { it is McpEditorField.Header }) headersExpanded = true
+    }
+    AppFormScaffold(
+        title = title,
+        saving = busy,
+        dirty = dirty,
+        confirmation = confirmation,
+        onBackRequest = actions.onBackRequest,
+        onSave = {
+            // 标题、名称、地址、认证组、请求头占固定位置，认证子项在组内展开。
+            when (val field = actions.onSave()) {
+                null -> null
+                McpEditorField.Name -> 1
+                McpEditorField.Url -> 2
+                McpEditorField.Token -> 3
+                is McpEditorField.Header -> {
+                    headersExpanded = true
+                    5 + draft.headers.keys.indexOf(field.id)
+                }
+            }
+        },
+        onResetRequest = actions.onResetRequest,
+        onConfirmDiscard = actions.onConfirmDiscard,
+        onConfirmReset = actions.onConfirmReset,
+        onDismissConfirmation = actions.onDismissConfirmation,
+    ) {
+        mcpServerEditorContent(
+            draft = draft,
+            errors = errors,
+            testState = testState,
+            oauthFlow = oauthFlow,
+            oauthAdvancedExpanded = oauthAdvancedExpanded,
+            enabled = !busy,
+            headersExpanded = headersExpanded,
+            onHeadersExpandedChange = { headersExpanded = it },
+            actions = actions,
+        )
     }
 }
 
 /**
- * 连接信息、认证配置、请求头与测试保存操作。
- * @param contentPadding 页面安全区
+ * 连接信息、认证配置、请求头与测试操作。
  * @param draft 编辑草稿
- * @param error 字段错误
+ * @param errors 各字段错误
  * @param testState 连接测试状态
  * @param oauthFlow 授权进度
  * @param oauthAdvancedExpanded 高级选项展开状态
- * @param saving 是否正在保存
+ * @param enabled 是否允许编辑
+ * @param headersExpanded 请求头展开状态
+ * @param onHeadersExpandedChange 请求头展开事件
  * @param actions 表单事件
  */
-@Composable
-private fun McpServerEditorContent(
-    contentPadding: PaddingValues,
+private fun LazyListScope.mcpServerEditorContent(
     draft: McpServerEditorDraft,
-    error: McpEditorError?,
+    errors: Map<McpEditorField, McpEditorError>,
     testState: McpServerTestState,
     oauthFlow: McpOAuthFlowState,
     oauthAdvancedExpanded: Boolean,
-    saving: Boolean,
+    enabled: Boolean,
+    headersExpanded: Boolean,
+    onHeadersExpandedChange: (Boolean) -> Unit,
     actions: McpEditorActions,
 ) {
-    // 校验失败时自动展开请求头，便于定位错误行。
-    var headersExpanded by rememberSaveable(draft.serverId) { mutableStateOf(draft.headers.isNotEmpty()) }
-    val enabled = !saving && testState != McpServerTestState.Running
-    val nameError = error?.takeIf { it.code == McpEditorErrorCode.NAME_REQUIRED }
-        ?.let { mcpEditorErrorText(it) }
-        .orEmpty()
-    val urlError = error?.takeIf { it.code == McpEditorErrorCode.INVALID_URL }
-        ?.let { mcpEditorErrorText(it) }
-        .orEmpty()
-    val headerError = error?.takeIf { it.headerIndex >= 0 }
-    LaunchedEffect(headerError) {
-        if (headerError != null) headersExpanded = true
+    item(key = "connection") {
+        SectionHeading(titleResId = AiImplRes.string.ai_provider_section_connection, topSpacing = 0.dp)
     }
-    MiuixPageLazyColumn(
-        modifier = Modifier.imePadding(),
-        contentPadding = contentPadding,
-        bottomSafeArea = false,
-    ) {
-        item(key = "connection") {
-            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_connection, topSpacing = 0.dp)
-        }
-        item(key = "mcp-editor-name") {
-            AppInputView(
-                value = draft.name,
-                onValueChange = actions.onNameChange,
-                title = stringResource(AiImplRes.string.ai_mcp_name),
-                label = stringResource(AiImplRes.string.ai_mcp_name_hint),
-                enabled = enabled,
-                showClearButton = true,
-                errorMessage = nameError,
-            )
-        }
-        item(key = "mcp-editor-url") {
-            AppInputView(
-                value = draft.url,
-                onValueChange = actions.onUrlChange,
-                title = stringResource(AiImplRes.string.ai_mcp_url),
-                label = stringResource(AiImplRes.string.ai_mcp_url_hint),
-                enabled = enabled,
-                showClearButton = true,
-                errorMessage = urlError,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
-        }
-        item(key = "mcp-editor-options") {
-            // 下拉菜单保留长协议名称的完整文本。
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppListGroup {
-                    item(key = "mcp-editor-protocol") {
-                        AppDropdownPreference(
-                            items = listOf(
-                                stringResource(AiImplRes.string.ai_mcp_protocol_auto),
-                                stringResource(AiImplRes.string.ai_mcp_protocol_latest),
-                                stringResource(AiImplRes.string.ai_mcp_protocol_legacy),
-                            ),
-                            selectedIndex = McpProtocolMode.values.indexOf(draft.protocolMode).coerceAtLeast(0),
-                            title = stringResource(AiImplRes.string.ai_mcp_protocol_mode),
-                            enabled = enabled,
-                            onSelectedIndexChange = { index ->
-                                McpProtocolMode.values.getOrNull(index)?.let(actions.onProtocolModeChange)
-                            },
-                        )
-                    }
-                    item(key = "mcp-editor-auth") {
-                        AppDropdownPreference(
-                            items = listOf(
-                                stringResource(AiImplRes.string.ai_mcp_auth_none),
-                                stringResource(AiImplRes.string.ai_mcp_auth_bearer),
-                                stringResource(AiImplRes.string.ai_mcp_auth_oauth),
-                            ),
-                            selectedIndex = McpAuthorizationType.values.indexOf(draft.authorizationType).coerceAtLeast(0),
-                            title = stringResource(AiImplRes.string.ai_mcp_auth_method),
-                            enabled = enabled && oauthFlow !is McpOAuthFlowState.Discovering &&
-                                oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
-                            onSelectedIndexChange = { index ->
-                                McpAuthorizationType.values.getOrNull(index)?.let(actions.onAuthorizationTypeChange)
-                            },
-                        )
-                    }
+    item(key = "mcp-editor-name") {
+        val nameError = errors[McpEditorField.Name]
+            ?.let { mcpEditorErrorText(it) }
+            .orEmpty()
+        AppInputView(
+            value = draft.name,
+            onValueChange = actions.onNameChange,
+            title = stringResource(AiImplRes.string.ai_mcp_name),
+            label = stringResource(AiImplRes.string.ai_mcp_name_hint),
+            enabled = enabled,
+            showClearButton = true,
+            errorMessage = nameError,
+        )
+    }
+    item(key = "mcp-editor-url") {
+        val urlError = errors[McpEditorField.Url]
+            ?.let { mcpEditorErrorText(it) }.orEmpty()
+        AppInputView(
+            value = draft.url,
+            onValueChange = actions.onUrlChange,
+            title = stringResource(AiImplRes.string.ai_mcp_url),
+            label = stringResource(AiImplRes.string.ai_mcp_url_hint),
+            enabled = enabled,
+            showClearButton = true,
+            errorMessage = urlError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        )
+    }
+    item(key = "mcp-editor-options") {
+        // 下拉菜单保留长协议名称的完整文本。
+        AppColumn {
+            AppFormGroup {
+                item(key = "mcp-editor-protocol") {
+                    AppDropdownPreference(
+                        items = listOf(
+                            stringResource(AiImplRes.string.ai_mcp_protocol_auto),
+                            stringResource(AiImplRes.string.ai_mcp_protocol_latest),
+                            stringResource(AiImplRes.string.ai_mcp_protocol_legacy),
+                        ),
+                        selectedIndex = McpProtocolMode.values.indexOf(draft.protocolMode).coerceAtLeast(0),
+                        title = stringResource(AiImplRes.string.ai_mcp_protocol_mode),
+                        enabled = enabled,
+                        onSelectedIndexChange = { index ->
+                            McpProtocolMode.values.getOrNull(index)?.let(actions.onProtocolModeChange)
+                        },
+                    )
+                }
+                item(key = "mcp-editor-auth") {
+                    AppDropdownPreference(
+                        items = listOf(
+                            stringResource(AiImplRes.string.ai_mcp_auth_none),
+                            stringResource(AiImplRes.string.ai_mcp_auth_bearer),
+                            stringResource(AiImplRes.string.ai_mcp_auth_oauth),
+                        ),
+                        selectedIndex = McpAuthorizationType.values.indexOf(draft.authorizationType).coerceAtLeast(0),
+                        title = stringResource(AiImplRes.string.ai_mcp_auth_method),
+                        enabled = enabled && oauthFlow !is McpOAuthFlowState.Discovering &&
+                            oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
+                        onSelectedIndexChange = { index ->
+                            McpAuthorizationType.values.getOrNull(index)?.let(actions.onAuthorizationTypeChange)
+                        },
+                    )
                 }
             }
-        }
-        if (draft.authorizationType == McpAuthorizationType.BEARER) {
-            item(key = "mcp-editor-token") {
+            AppExpandableGroupContent(expanded = draft.authorizationType == McpAuthorizationType.BEARER) {
                 AppInputView(
+                    modifier = Modifier.padding(top = SpaceVerticalSmall),
                     value = draft.token,
-                    errorMessage = error?.takeIf { it.code == McpEditorErrorCode.TOKEN_REQUIRED }
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    errorMessage = errors[McpEditorField.Token]
                         ?.let { mcpEditorErrorText(it) }.orEmpty(),
                     onValueChange = actions.onTokenChange,
                     title = stringResource(
@@ -328,80 +364,80 @@ private fun McpServerEditorContent(
                     initialPasswordVisible = false,
                 )
             }
-        }
-        if (draft.authorizationType == McpAuthorizationType.OAUTH) {
-            item(key = "mcp-editor-oauth-hint") {
-                AppText(
-                    text = stringResource(AiImplRes.string.ai_mcp_oauth_add_hint),
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                )
-            }
-            if (oauthFlow !is McpOAuthFlowState.Idle) {
-                item(key = "mcp-editor-oauth-flow") {
-                    McpOAuthEditorFlowCard(
-                        flow = oauthFlow,
-                        enabled = true,
-                        onOpenBrowser = actions.onOpenOAuthBrowser,
-                        onCancel = actions.onCancelOAuth,
-                    )
-                }
-            }
-            item(key = "mcp-editor-oauth-advanced") {
-                McpOAuthAdvancedFields(
-                    expanded = oauthAdvancedExpanded,
-                    onToggleExpanded = actions.onOAuthAdvancedToggle,
-                    clientId = draft.oauthClientId,
-                    onClientIdChange = actions.onOAuthClientIdChange,
-                    clientSecret = draft.oauthClientSecret,
-                    onClientSecretChange = actions.onOAuthClientSecretChange,
-                    scope = draft.oauthScope,
-                    onScopeChange = actions.onOAuthScopeChange,
-                    enabled = enabled && oauthFlow !is McpOAuthFlowState.Discovering &&
-                        oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
-                )
-            }
-        }
-        item(key = "mcp-editor-headers") {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                McpHeaderEditor(
-                    headers = draft.headers,
-                    errorIndex = error?.headerIndex ?: -1,
-                    expanded = headersExpanded,
-                    enabled = enabled,
-                    onExpandedChange = { expanded -> headersExpanded = expanded },
-                    onAdd = actions.onHeaderAdd,
-                    onRemove = actions.onHeaderRemove,
-                    onNameChange = actions.onHeaderNameChange,
-                    onValueChange = actions.onHeaderValueChange,
-                )
-                if (headerError != null) {
+            AppExpandableGroupContent(expanded = draft.authorizationType == McpAuthorizationType.OAUTH) {
+                AppColumn(
+                    modifier = Modifier.padding(top = SpaceVerticalSmall),
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                ) {
                     AppText(
-                        text = mcpEditorErrorText(headerError),
+                        text = stringResource(AiImplRes.string.ai_mcp_oauth_add_hint),
                         level = AppTextLevel.CAPTION,
-                        color = AppColors.error,
+                        color = AppColors.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                     )
+                    if (oauthFlow !is McpOAuthFlowState.Idle) {
+                        McpOAuthEditorFlowCard(
+                            flow = oauthFlow,
+                            enabled = true,
+                            onOpenBrowser = actions.onOpenOAuthBrowser,
+                            onCancel = actions.onCancelOAuth,
+                        )
+                    }
+                    McpOAuthAdvancedFields(
+                        expanded = oauthAdvancedExpanded,
+                        onToggleExpanded = actions.onOAuthAdvancedToggle,
+                        clientId = draft.oauthClientId,
+                        onClientIdChange = actions.onOAuthClientIdChange,
+                        clientSecret = draft.oauthClientSecret,
+                        onClientSecretChange = actions.onOAuthClientSecretChange,
+                        scope = draft.oauthScope,
+                        onScopeChange = actions.onOAuthScopeChange,
+                        enabled = enabled && oauthFlow !is McpOAuthFlowState.Discovering &&
+                            oauthFlow !is McpOAuthFlowState.WaitingForBrowser,
+                    )
                 }
             }
         }
-        item(key = "mcp-editor-test") {
-            McpTestSection(
-                state = testState,
-                enabled = enabled,
-                onTest = actions.onTest,
-            )
+    }
+    item(key = "mcp-editor-headers") {
+        val addTitle = stringResource(AiImplRes.string.ai_mcp_header_add)
+        McpHeaderEditor(
+            count = draft.headers.size,
+            expanded = headersExpanded,
+            enabled = enabled,
+            onExpandedChange = onHeadersExpandedChange,
+            onAdd = {
+                showMcpHeaderSheet(addTitle, draft.headers, null) {
+                    actions.onHeaderConfirm(null, it)
+                    onHeadersExpandedChange(true)
+                }
+            },
+        )
+    }
+    if (headersExpanded) {
+        formRepeatItems(draft.headers.entries.toList(), rowKey = { "mcp-header-${it.key}" }) { _, (id, header) ->
+            val issue = errors[McpEditorField.Header(id)]
+            val editTitle = stringResource(AiImplRes.string.impl_ai_mcp_header_edit)
+            AppCard {
+                McpHeaderRow(
+                    name = header.name,
+                    error = issue?.let { mcpEditorErrorText(it) },
+                    enabled = enabled,
+                    onEdit = {
+                        showMcpHeaderSheet(editTitle, draft.headers, id) { actions.onHeaderConfirm(id, it) }
+                    },
+                    onRemove = { actions.onHeaderRemove(id) },
+                )
+            }
         }
-        item(key = "mcp-editor-save") {
-            AppButton(
-                text = stringResource(AiImplRes.string.ai_mcp_save),
-                onClick = actions.onSave,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-                style = AppButtonStyle.FILLED,
-            )
-        }
+    }
+    item(key = "mcp-editor-test") {
+        McpTestSection(
+            state = testState,
+            validationMessage = errors.values.firstOrNull()?.let { mcpEditorErrorText(it) },
+            enabled = enabled,
+            onTest = actions.onTest,
+        )
     }
 }
 
@@ -493,7 +529,7 @@ private fun McpServerEditorValidationPreview() {
             uiState = McpServersUiState.Success,
             isNew = true,
             draft = McpServerEditorDraft(name = "Notes", url = "notes"),
-            error = McpEditorError(McpEditorErrorCode.INVALID_URL),
+            errors = mapOf(McpEditorField.Url to McpEditorError(McpEditorErrorCode.INVALID_URL)),
         )
     }
 }

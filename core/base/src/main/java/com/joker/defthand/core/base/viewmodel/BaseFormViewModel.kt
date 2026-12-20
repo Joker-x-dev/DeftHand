@@ -2,7 +2,9 @@ package com.joker.defthand.core.base.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.form.FormController
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.base.form.FormValidator
+import com.joker.defthand.core.navigation.navigateBack
 
 /**
  * 整页和复杂弹层的表单基类，业务层负责数据来源、保存及结果反馈。
@@ -25,6 +27,51 @@ abstract class BaseFormViewModel<T, K : Any, E>(
     val saving = form.isSubmitting
     /** 未保存修改标记。 */
     val isDirty = form.isDirty
+
+    /** 对外暴露的确认操作状态。 */
+    val confirmation = form.confirmation
+
+    /** 页面是否存在需要确认的未保存内容。 */
+    protected open val hasUnsavedChanges: Boolean
+        get() = isDirty.value
+
+    /** 请求返回；存在未保存修改时进入放弃确认，否则直接退出。 */
+    open fun requestBack() {
+        if (saving.value || confirmation.value != FormConfirmation.None) return
+        if (hasUnsavedChanges) {
+            form.requestDiscard()
+        } else {
+            onExit()
+        }
+    }
+
+    /** 请求重置；提交期间忽略。 */
+    open fun requestReset() {
+        if (saving.value || confirmation.value != FormConfirmation.None) return
+        form.requestReset()
+    }
+
+    /** 关闭当前确认框。 */
+    fun dismissConfirmation() {
+        form.dismissConfirmation()
+    }
+
+    /** 确认放弃修改并退出编辑页。 */
+    fun confirmDiscard() {
+        if (saving.value) return
+        if (form.confirmDiscard()) onExit()
+    }
+
+    /** 确认重置表单。 */
+    fun confirmReset() {
+        if (saving.value) return
+        if (form.confirmReset()) restore()
+    }
+
+    /** 退出编辑页，默认返回上一页。 */
+    protected open fun onExit() {
+        navigateBack()
+    }
 
     /** 恢复最近成功保存的数据。 */
     open fun restore() = form.reset()

@@ -1,10 +1,13 @@
 package com.joker.defthand.feature.ai.impl.runtime.mcp.runtime
 
+import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
 import com.joker.defthand.feature.ai.api.model.mcp.McpOAuthCredential
 import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.model.mcp.McpServerConfig
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
+import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.impl.model.McpEditorField
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFakeTransport
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpHttpRequest
@@ -19,10 +22,12 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthClient
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthHttp
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthHttpResponse
 import com.joker.defthand.feature.ai.impl.runtime.mcp.oauth.McpOAuthManager
+import com.joker.defthand.feature.ai.impl.viewmodel.McpServerEditorViewModel
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +81,86 @@ class McpServerManagerTest {
     ): Pair<McpServerManager, CoroutineScope> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         return McpServerManager(repository, oauthManager(repository), transport, scope, now) to scope
+    }
+
+    /** 以稳定标识编辑和删除请求头，重置清除输入、密钥和校验提示。 */
+    @Test
+    fun editorResetsHeaderChangesAndValidation() {
+        val repository = TestMcpRepository()
+        val (manager, scope) = manager(repository, McpFakeTransport { error("重置不可发起连接") })
+        try {
+            val editor = McpServerEditorViewModel(AiRoutes.McpServerEditor(), repository, manager, oauthManager(repository))
+            val initial = editor.editor.value
+            val header = ProviderCustomHeader("X-Test", "first")
+            editor.onHeaderConfirm(null, header)
+            val id = editor.editor.value.headers.keys.single()
+            editor.onHeaderConfirm(id, header.copy(value = "second"))
+            assertEquals("second", editor.editor.value.headers.getValue(id).value)
+            editor.onHeaderRemove(id)
+            assertEquals(initial, editor.editor.value)
+            editor.onHeaderConfirm(null, header)
+            assertTrue(id !in editor.editor.value.headers)
+            editor.onOAuthClientSecretChange("example")
+            editor.onOAuthAdvancedToggle()
+            assertEquals(McpEditorField.Name, editor.onSave())
+            editor.restore()
+            assertEquals(initial, editor.editor.value)
+            assertTrue(editor.errors.value.isEmpty())
+            assertTrue(!editor.oauthAdvancedExpanded.value)
+            assertTrue(!editor.dirty.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    /** 新增页通过表单提交真实管理器，发现失败不丢草稿，重试成功仅持久化一次。 */
+    @Test
+    fun editorRetriesDiscoveryAndCommitsOnce() {
+        val repository = TestMcpRepository()
+        var attempts = 0
+        lateinit var editor: McpServerEditorViewModel
+        val transport = McpFakeTransport { request ->
+            attempts++
+            assertTrue(editor.saving.value)
+            when (attempts) {
+                1 -> throw CancellationException("模拟提交取消")
+                2 -> error("模拟发现失败")
+                3 -> editor.onSave()
+            }
+            rpcResult(requestId(request), toolListResult(listOf(testRemoteTool("sample")), resultType = "complete"))
+        }
+        val (manager, scope) = manager(repository, transport)
+        try {
+            editor = McpServerEditorViewModel(AiRoutes.McpServerEditor(), repository, manager, oauthManager(repository))
+            assertEquals(McpEditorField.Name, editor.onSave())
+            assertEquals(0, attempts)
+            editor.onNameChange("Weather")
+            editor.onUrlChange("https://example.org/mcp")
+            editor.onProtocolModeChange(McpProtocolMode.LATEST)
+            editor.onAuthorizationTypeChange(McpAuthorizationType.BEARER)
+            editor.onTokenChange("example")
+            val header = ProviderCustomHeader("X-Tenant", "example")
+            editor.onHeaderConfirm(null, header)
+            val draft = editor.editor.value
+            repeat(2) {
+                editor.onSave()
+                assertTrue(repository.added.isEmpty())
+                assertEquals(draft, editor.editor.value)
+                assertTrue(editor.dirty.value)
+                assertTrue(!editor.saving.value)
+            }
+            editor.onSave()
+            editor.onSave()
+            assertTrue(editor.saved.value, editor.testState.value.toString())
+            assertEquals(3, attempts)
+            val saved = repository.added.single()
+            assertEquals(listOf(header), saved.customHeaders)
+            assertEquals("example", repository.bearerTokens[saved.id])
+            assertTrue(editor.editor.value.token.isEmpty())
+            assertTrue(!editor.dirty.value)
+        } finally {
+            scope.cancel()
+        }
     }
 
     /** 刷新持久化工具目录、交集启用工具、时间戳、TTL、协议版本与连接状态。 */

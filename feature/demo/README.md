@@ -64,17 +64,18 @@
 | --- | --- | --- |
 | `:core:base` | `FormController<T, K, E>`、`FormValidator`、`FormRules` | T 是不可变草稿，K 是字段或分组标识，E 是错误值。校验器按展示顺序返回错误映射，首键用于定位 |
 | `:core:base` | `BaseFormViewModel<T, K, E>` | 通过 `form.update` 编辑，加载初值用 `form.load`。实现 `persist` 返回实际保存值，保存失败抛出异常。通过 `onResult` 处理提示或导航 |
-| `:core:ui` | `AppFormScaffold` | 传入保存状态、是否有未保存修改和返回回调。`onSave` 返回首错正文条目的零起始下标，成功发起提交返回 null。隐藏重置按钮时省略 `onReset` |
+| `:core:base` | `FormConfirmation` | 整页表单界定的重置与放弃确认状态，由 `FormController` 持有并通过 ViewModel 暴露 |
+| `:core:ui` | `AppFormScaffold` | 只渲染确认状态与回调，不保存弹窗标记也不判断 `dirty`。`onSave` 返回首错正文条目的零起始下标，成功发起提交返回 null。隐藏重置按钮时省略 `onResetRequest` |
 | `:core:ui` | `showAppFormBottomSheet` | 每次打开新建独立会话。传入初值、校验器与同步回填回调。多条目正文通过 `errorIndex` 映射首错位置，正文预览复用 `AppFormBottomSheet` |
 | 功能域 impl | 业务草稿、显示条件、校验与保存 | 已有其他基类的页面可直接组合控制器。草稿含集合时也要使用不可变更新，避免子表单原地修改父对象 |
 
-页面的 Route 收集 `draft`、`errors`、`saving`、`isDirty`。Screen 提供容器，Content 用 `LazyListScope` 声明正文。保存时各输入控件绑定 `enabled = !saving`。返回键与标题栏返回共用放弃确认，重置只恢复最近一次成功保存或加载的数据。初始数据只在进入编辑时加载，避免重组覆盖未保存的输入。
+页面的 Route 收集 `draft`、`errors`、`saving`、`isDirty` 与 `confirmation`。Screen 提供容器，Content 用 `LazyListScope` 声明正文。保存时各输入控件绑定 `enabled = !saving`。返回请求、重置请求和确认动作全部经 ViewModel 处理：`BaseFormViewModel` 根据未保存状态决定直接退出或进入放弃确认，重置只恢复最近一次成功保存或加载的数据。初始数据只在进入编辑时加载，避免重组覆盖未保存的输入。
 
 并排字段使用 `AppFormRow`，带操作的分组使用 `AppFormSection`，短动态组可用 `AppFormRepeatGroup`。Demo 采用 `formRepeatItems` 按稳定 ID 逐行渲染，首错可定位到具体行。卡片内设置项使用 `AppFormGroup`，条件行用 `animatedFormItem` 同步控制分隔线和展开动画。
 
 ## 弹层与保存
 
-- 即时设置操作后直接生效，无保存按钮。本页左上角返回，右上角依次为重置和 ✓ 保存。重置需确认，恢复最近一次保存的内容，首次保存前恢复默认值，同时清除校验提示和失败模拟。保存期间两个操作均禁用。
+- 即时设置操作后直接生效，无保存按钮。本页左上角返回，右上角依次为重置和 ✓ 保存。返回与重置的确认状态由 ViewModel 持有，Screen 只按 `confirmation` 渲染两个独立弹窗；重置恢复最近一次保存的内容，首次保存前恢复默认值，同时清除校验提示和失败模拟。保存期间两个操作均禁用。
 - [GuideSheet](impl/src/main/java/com/joker/defthand/feature/demo/impl/view/GuideSheet.kt) 通过 `showAppFormBottomSheet` 复用 `AppBottomSheetState`，左 × 取消、右 ✓ 确认。每次打开创建子草稿，取消、返回、下滑或点遮罩关闭不回写，确认仅更新父草稿。页面保存后才更新保存副本。
 - 页面处理一次 IME，弹层由宿主处理，正文底部使用 `sheetBottomSpace()`。页面和弹层共用 `FormExampleContent` 及校验规则。
 - 首次提交前不报错。提交时同时显示错误并定位首错，修改后复验。保存期间禁止编辑和重复提交，失败保留输入。可在提交区模拟一次失败并重试。真实敏感值不得写入摘要、日志或预览。

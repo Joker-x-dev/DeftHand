@@ -25,6 +25,7 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  *
  * @param state 测试状态
  * @param enabled 是否允许发起测试
+ * @param validationMessage 阻止测试的首个错误，长表单在测试入口同步提示
  * @param onTest 测试回调
  * @author Joker.X
  */
@@ -33,9 +34,10 @@ internal fun McpTestSection(
     state: McpServerTestState,
     enabled: Boolean,
     onTest: () -> Unit,
+    validationMessage: String? = null,
 ) {
     val running = state == McpServerTestState.Running
-    val resultText = when (state) {
+    val resultText = validationMessage ?: when (state) {
         McpServerTestState.Idle -> null
         McpServerTestState.Running -> stringResource(AiImplRes.string.ai_mcp_testing)
         is McpServerTestState.Success -> stringResource(
@@ -65,7 +67,7 @@ internal fun McpTestSection(
             title = stringResource(AiImplRes.string.ai_mcp_test),
             summary = resultText,
             summaryColor = when {
-                state is McpServerTestState.Failure -> AppColors.error
+                validationMessage != null || state is McpServerTestState.Failure -> AppColors.error
                 resultText != null -> AppColors.onSurfaceVariantSummary
                 else -> null
             },
