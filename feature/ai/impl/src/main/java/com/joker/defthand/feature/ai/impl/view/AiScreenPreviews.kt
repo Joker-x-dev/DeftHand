@@ -362,7 +362,7 @@ private fun previewImageEntries(
     imageCount: Int = 1,
     prompt: String = "A cute minimal flat illustration of an orange cat wearing a blue scarf",
 ): List<AiChatEntry> {
-    val samples = listOf("blue-tall", "violet", "orange-tall", "blue-tall")
+    val samples = listOf("blue", "violet", "orange", "blue")
     val payload = GeneratedImageActivityPayload(
         prompt = prompt,
         aspectRatio = "16:9",
@@ -374,7 +374,7 @@ private fun previewImageEntries(
                 id = "img_preview_$index",
                 filePath = PREVIEW_SCHEME + samples[index % samples.size],
                 width = 1600,
-                height = 1000,
+                height = 1200,
             )
         },
     )

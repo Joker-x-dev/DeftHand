@@ -36,7 +36,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.ShapeCircle
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
-import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.component.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.component.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
@@ -57,6 +56,7 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as ImplRes
+import com.joker.defthand.feature.ai.impl.component.GeneratedImageActionChip
 import com.joker.defthand.feature.ai.impl.component.GeneratedImageTile
 import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
@@ -329,42 +329,18 @@ private fun GalleryRecordCard(
                 overflow = TextOverflow.Ellipsis,
             )
             AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall)) {
-                GalleryActionChip(
+                GeneratedImageActionChip(
                     iconRes = CoreRes.drawable.ic_tabler_download,
                     label = stringResource(ImplRes.string.imagegen_gallery_action_save),
                     onClick = onSave,
                 )
-                GalleryActionChip(
+                GeneratedImageActionChip(
                     iconRes = CoreRes.drawable.ic_tabler_share,
                     label = stringResource(ImplRes.string.imagegen_gallery_action_share),
                     onClick = onShare,
                 )
             }
         }
-    }
-}
-
-/**
- * 图库卡片上的紧凑操作入口。
- *
- * @param iconRes 图标资源
- * @param label 操作文字
- * @param onClick 点击回调
- * @author Joker.X
- */
-@Composable
-private fun GalleryActionChip(iconRes: Int, label: String, onClick: () -> Unit) {
-    AppRow(
-        modifier = Modifier
-            .clip(ShapeCircle)
-            .background(AppColors.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = SpaceHorizontalSmall, vertical = SpaceVerticalXSmall),
-        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall),
-        fillMaxWidth = false,
-    ) {
-        CommonIcon(resId = iconRes, contentDescription = null, size = SizeIconInline, tint = AppColors.onSurface)
-        AppText(text = label, level = AppTextLevel.LABEL, color = AppColors.onSurface, maxLines = 1)
     }
 }
 

@@ -7,10 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -35,22 +34,21 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.ShapeCircle
 import com.joker.defthand.core.designsystem.theme.ShapeLarge
 import com.joker.defthand.core.designsystem.theme.SizeChatImageMaxWidth
-import com.joker.defthand.core.designsystem.theme.SizeChatImagePreviewHeight
-import com.joker.defthand.core.designsystem.theme.SizeChatImageThumbnailHeight
 import com.joker.defthand.core.designsystem.theme.SizeIconAction
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
+import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.theme.SizeIconPage
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -191,8 +189,7 @@ private fun GeneratingCard(messageKey: String, payload: GeneratedImageActivityPa
 /**
  * 生成成功后的图片与操作区域。
  *
- * 媒体统一限制在紧凑的预览高度内；操作区使用原生文本按钮，保存为主操作，分享与改图为次级操作，
- * 提示词作为补充信息折叠在卡片底部。
+ * 奇数张图片以首图领起，剩余图片成对排列。标题行可展开提示词和模型信息。
  *
  * @param messageKey 工具活动稳定键
  * @param payload 展示负载
@@ -231,111 +228,119 @@ private fun GeneratedImagesCard(
                 color = AppColors.onSurface,
                 modifier = Modifier.weight(1f),
             )
-        }
-        if (payload.images.size == 1) {
-            GeneratedImageTile(
-                filePath = payload.images.first().filePath,
-                modifier = Modifier
-                    .padding(top = SpaceVerticalSmall)
-                    .fillMaxWidth()
-                    .height(SizeChatImagePreviewHeight),
-                onClick = { openPreview(0) },
-            )
-        } else {
-            AppColumn(
-                modifier = Modifier.padding(top = SpaceVerticalSmall),
-                verticalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-            ) {
-                payload.images.chunked(2).forEachIndexed { rowIdx, rowItems ->
-                    AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
-                        rowItems.forEachIndexed { colIdx, item ->
-                            GeneratedImageTile(
-                                filePath = item.filePath,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(SizeChatImageThumbnailHeight),
-                                onClick = { openPreview(rowIdx * 2 + colIdx) },
-                            )
-                        }
-                        if (rowItems.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
+            if (payload.prompt.isNotBlank()) {
+                AppRow(
+                    modifier = Modifier.clickable { promptExpanded = !promptExpanded },
+                    horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall),
+                    fillMaxWidth = false,
+                ) {
+                    AppText(
+                        text = stringResource(ImplRes.string.imagegen_card_prompt_label),
+                        level = AppTextLevel.CAPTION,
+                        color = AppColors.onSurfaceVariantSummary,
+                    )
+                    CommonIcon(
+                        resId = if (promptExpanded) CoreRes.drawable.ic_tabler_chevron_down else CoreRes.drawable.ic_tabler_chevron_right,
+                        contentDescription = null,
+                        size = SizeIconCompact,
+                        tint = AppColors.onSurfaceVariantSummary,
+                    )
                 }
             }
         }
-        // 保存为主操作，分享与改图为次级操作；窄屏或大字体时允许自动换行。
+        if (promptExpanded && payload.prompt.isNotBlank()) {
+            AppColumn(
+                modifier = Modifier.padding(top = SpaceVerticalXSmall),
+                verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
+            ) {
+                if (payload.model.isNotBlank()) {
+                    val size = payload.images.firstOrNull()?.takeIf { it.width > 0 && it.height > 0 }
+                        ?.let { " · " + it.width + "×" + it.height }.orEmpty()
+                    AppText(
+                        text = payload.model + size,
+                        level = AppTextLevel.LABEL,
+                        color = AppColors.onSurfaceVariantSummary,
+                    )
+                }
+                AppText(text = payload.prompt, level = AppTextLevel.CAPTION, color = AppColors.onSurface)
+            }
+        }
+        // 奇数张时首图占满一行，缩略图索引与大图浏览顺序保持一致。
+        val leadingCount = payload.images.size % 2
+        if (leadingCount == 1) {
+            val image = payload.images.first()
+            // 缺失尺寸按方图占位，极端比例使用留边限制卡片高度。
+            val ratio = if (image.width > 0 && image.height > 0) image.width.toFloat() / image.height else 1f
+            GeneratedImageTile(
+                filePath = image.filePath,
+                modifier = Modifier.padding(top = SpaceVerticalSmall).fillMaxWidth(),
+                previewRatio = ratio,
+                onClick = { openPreview(0) },
+            )
+        }
+        for (start in leadingCount until imagePaths.size step 2) {
+            AppRow(
+                modifier = Modifier.padding(top = SpaceVerticalSmall),
+                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+            ) {
+                for (index in start..start + 1) {
+                    GeneratedImageTile(
+                        filePath = imagePaths[index],
+                        modifier = Modifier.weight(1f).aspectRatio(1f),
+                        onClick = { openPreview(index) },
+                    )
+                }
+            }
+        }
         FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = SpaceVerticalSmall),
+            modifier = Modifier.fillMaxWidth().padding(top = SpaceVerticalSmall),
             horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
             verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
         ) {
-            AppTextButton(
-                text = if (payload.images.size > 1) {
-                    stringResource(ImplRes.string.imagegen_card_save_all)
-                } else {
-                    stringResource(ImplRes.string.imagegen_card_action_save)
-                },
+            GeneratedImageActionChip(
+                iconRes = CoreRes.drawable.ic_tabler_download,
+                label = stringResource(
+                    if (imagePaths.size > 1) ImplRes.string.imagegen_card_save_all else ImplRes.string.imagegen_card_action_save,
+                ),
                 onClick = { onSaveImages(imagePaths) },
-                // 覆盖原生大按钮的最小宽度，保持卡片内操作紧凑并保留按钮默认高度与按压反馈。
-                modifier = Modifier.widthIn(min = SpaceHorizontalLarge),
-                tone = AppTextButtonTone.FILLED,
             )
-            AppTextButton(
-                text = stringResource(ImplRes.string.imagegen_card_action_share),
+            GeneratedImageActionChip(
+                iconRes = CoreRes.drawable.ic_tabler_share,
+                label = stringResource(ImplRes.string.imagegen_card_action_share),
                 onClick = { onShareImage(imagePaths.first()) },
-                modifier = Modifier.widthIn(min = SpaceHorizontalLarge),
-                tone = AppTextButtonTone.BORDERLESS,
             )
             if (onEditImage != null) {
-                AppTextButton(
-                    text = stringResource(ImplRes.string.imagegen_card_action_edit),
+                GeneratedImageActionChip(
+                    iconRes = CoreRes.drawable.ic_tabler_pencil,
+                    label = stringResource(ImplRes.string.imagegen_card_action_edit),
                     onClick = { onEditImage(imagePaths.first()) },
-                    modifier = Modifier.widthIn(min = SpaceHorizontalLarge),
-                    tone = AppTextButtonTone.BORDERLESS,
                 )
             }
         }
-        if (payload.prompt.isNotBlank()) {
-            AppRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = SpaceVerticalXSmall)
-                    .clickable { promptExpanded = !promptExpanded },
-                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-            ) {
-                CommonIcon(
-                    resId = if (promptExpanded) CoreRes.drawable.ic_tabler_chevron_down else CoreRes.drawable.ic_tabler_chevron_right,
-                    contentDescription = null,
-                    size = SizeIconCompact,
-                    tint = AppColors.onSurfaceVariantSummary,
-                )
-                AppText(
-                    text = stringResource(ImplRes.string.imagegen_card_prompt_label),
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.onSurfaceVariantSummary,
-                )
-            }
-            if (promptExpanded) {
-                AppColumn(
-                    modifier = Modifier.padding(top = SpaceVerticalXSmall),
-                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
-                ) {
-                    if (payload.model.isNotBlank()) {
-                        val size = payload.images.firstOrNull()?.takeIf { it.width > 0 && it.height > 0 }
-                            ?.let { " · " + it.width + "×" + it.height }.orEmpty()
-                        AppText(
-                            text = payload.model + size,
-                            level = AppTextLevel.LABEL,
-                            color = AppColors.onSurfaceVariantSummary,
-                        )
-                    }
-                    AppText(text = payload.prompt, level = AppTextLevel.CAPTION, color = AppColors.onSurface)
-                }
-            }
-        }
+    }
+}
+
+/**
+ * 生图结果与图库共享的紧凑操作入口。
+ *
+ * @param iconRes 图标资源
+ * @param label 操作文字
+ * @param onClick 点击回调
+ * @author Joker.X
+ */
+@Composable
+internal fun GeneratedImageActionChip(iconRes: Int, label: String, onClick: () -> Unit) {
+    AppRow(
+        modifier = Modifier
+            .clip(ShapeCircle)
+            .background(AppColors.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = SpaceHorizontalSmall, vertical = SpaceVerticalXSmall),
+        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall),
+        fillMaxWidth = false,
+    ) {
+        CommonIcon(resId = iconRes, contentDescription = null, size = SizeIconInline, tint = AppColors.onSurface)
+        AppText(text = label, level = AppTextLevel.LABEL, color = AppColors.onSurface, maxLines = 1)
     }
 }
 
@@ -346,15 +351,28 @@ private fun GeneratedImagesCard(
  *
  * @param filePath 图片路径
  * @param modifier 修饰符
+ * @param previewRatio 主图解码前的宽高比，缩略图为空并按容器裁切
  * @param onClick 打开大图预览的回调
  * @author Joker.X
  */
 @Composable
-internal fun GeneratedImageTile(filePath: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun GeneratedImageTile(
+    filePath: String,
+    modifier: Modifier = Modifier,
+    previewRatio: Float? = null,
+    onClick: () -> Unit,
+) {
     val bitmap = rememberGeneratedImageBitmap(filePath, maxDimensionPx = 1200)
     val sourcePresent = isGeneratedImageSourcePresent(filePath)
+    // 图片实际尺寸优先于生成请求中的期望比例，超长图保留完整内容。
+    val tileModifier = if (previewRatio != null) {
+        val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: previewRatio
+        modifier.aspectRatio(ratio.coerceIn(0.6f, 2f))
+    } else {
+        modifier
+    }
     AppBox(
-        modifier = modifier
+        modifier = tileModifier
             .clip(ShapeLarge)
             .background(AppColors.surfaceContainer)
             .clickable(enabled = bitmap != null, onClick = onClick),
@@ -364,7 +382,7 @@ internal fun GeneratedImageTile(filePath: String, modifier: Modifier = Modifier,
             bitmap != null -> Image(
                 bitmap = bitmap,
                 contentDescription = stringResource(ImplRes.string.imagegen_generated_image_desc),
-                contentScale = ContentScale.Crop,
+                contentScale = if (previewRatio == null) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -536,8 +554,8 @@ private fun previewImagePayload(
     prompt: String = "A cute minimal flat illustration of a happy orange cat wearing a blue scarf",
 ): GeneratedImageActivityPayload {
     val samples = listOf(PREVIEW_SCHEME + "blue-tall", PREVIEW_SCHEME + "violet", PREVIEW_SCHEME + "orange-tall")
-    val widths = listOf(1600, 1024, 1600)
-    val heights = listOf(1000, 1638, 1000)
+    val widths = listOf(1024, 1600, 1024)
+    val heights = listOf(1536, 1200, 1536)
     return GeneratedImageActivityPayload(
         prompt = prompt,
         aspectRatio = "16:9",
