@@ -10,6 +10,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.activity.compose)
     // 自适应断点：窗口尺寸分级
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(projects.core.base)

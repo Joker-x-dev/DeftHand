@@ -1,0 +1,10 @@
+<resources>
+    <string name="form_reset_title">重置表单</string>
+    <string name="form_reset_message">将放弃未保存的修改，恢复到上次保存的内容。首次保存前会恢复默认值。</string>
+    <string name="form_reset">重置</string>
+    <string name="form_save">保存</string>
+    <string name="form_saving">保存中…</string>
+    <string name="form_discard_title">放弃修改？</string>
+    <string name="form_discard_message">退出后，未保存的修改将丢失。</string>
+    <string name="form_discard">放弃修改</string>
+</resources>
