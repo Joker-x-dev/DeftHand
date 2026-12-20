@@ -2,24 +2,14 @@
 <resources>
     <string name="ai_web_tools_title">网页搜索与读取</string>
     <string name="ai_web_tools_entry">网页搜索与读取</string>
-    <string name="ai_web_tools_section_advanced">高级设置</string>
-    <string name="ai_web_tools_advanced_collapse">收起高级设置</string>
-    <string name="ai_web_tools_advanced_expand">展开高级设置</string>
     <string name="ai_web_tools_timeout">抓取超时</string>
-    <string name="ai_web_tools_timeout_summary">作用于 fetch_url 与 web_search 请求</string>
     <string name="ai_web_tools_timeout_value">%1$d 秒</string>
     <string name="ai_web_tools_max_chars">单次正文上限</string>
-    <string name="ai_web_tools_max_chars_summary">单次调用最多返回给模型的文本长度，网页读取与搜索结果共用</string>
     <string name="ai_web_tools_max_chars_value">%1$d 字符</string>
     <string name="ai_web_tools_section_browser">浏览器页面</string>
     <string name="ai_web_tools_open_on_use">工具导航时打开浏览器页面</string>
-    <string name="ai_web_tools_open_on_use_summary">开启后 Agent 导航网页会跳转到浏览器页面并打断当前界面，默认关闭</string>
     <string name="ai_web_tools_open_browser">打开浏览器页面</string>
-    <string name="ai_web_tools_open_browser_summary">当前对话中与 browser_use 共用的页面</string>
-    <string name="ai_web_tools_save">保存</string>
-    <string name="ai_web_tools_saving">保存中…</string>
     <string name="ai_web_tools_saved">已保存</string>
-    <string name="ai_web_tools_unsaved">有未保存的修改</string>
     <string name="ai_web_tools_save_failed">保存失败：%1$s</string>
     <string name="ai_browser_title">Agent 浏览器</string>
     <string name="ai_browser_address">网址</string>
