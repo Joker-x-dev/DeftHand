@@ -13,6 +13,7 @@
     <string name="ai_mcp_edit_title">编辑服务器</string>
     <string name="ai_mcp_new_title">添加服务器</string>
     <string name="ai_mcp_name">名称</string>
+    <string name="ai_mcp_name_hint">例如，团队知识库</string>
     <string name="ai_mcp_url">端点地址</string>
     <string name="ai_mcp_token">Bearer Token（可选）</string>
     <string name="ai_mcp_reveal">显示</string>

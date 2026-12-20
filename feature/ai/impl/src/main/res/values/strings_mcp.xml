@@ -13,6 +13,7 @@
     <string name="ai_mcp_edit_title">Edit server</string>
     <string name="ai_mcp_new_title">Add server</string>
     <string name="ai_mcp_name">Name</string>
+    <string name="ai_mcp_name_hint">e.g. Team knowledge base</string>
     <string name="ai_mcp_url">Endpoint URL</string>
     <string name="ai_mcp_token">Bearer token (optional)</string>
     <string name="ai_mcp_reveal">Show</string>
@@ -130,4 +131,5 @@
     <string name="ai_mcp_tool_count_total">%1$d tools</string>
     <string name="ai_mcp_last_refreshed">Last refreshed: %1$s</string>
     <string name="ai_mcp_never_refreshed">Never refreshed</string>
+    <string name="ai_mcp_url_hint" translatable="false">https://example.com/mcp</string>
 </resources>

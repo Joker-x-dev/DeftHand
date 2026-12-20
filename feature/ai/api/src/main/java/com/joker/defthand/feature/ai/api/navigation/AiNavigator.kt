@@ -121,6 +121,18 @@ object AiNavigator {
     fun toMcpServers() = navigate(AiRoutes.McpServers)
 
     /**
+     * 打开外部 MCP 服务器详情。
+     * @param serverId 服务器唯一标识
+     */
+    fun toMcpServerDetail(serverId: String) = navigate(AiRoutes.McpServerDetail(serverId))
+
+    /**
+     * 打开 MCP 服务器表单。
+     * @param serverId 待编辑的服务器标识，新增时为空
+     */
+    fun toMcpServerEditor(serverId: String? = null) = navigate(AiRoutes.McpServerEditor(serverId))
+
+    /**
      * 打开本地 MCP 服务设置页。
      *
      * @author Joker.X

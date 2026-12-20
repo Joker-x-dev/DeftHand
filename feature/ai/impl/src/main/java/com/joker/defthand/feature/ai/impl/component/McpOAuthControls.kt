@@ -95,6 +95,7 @@ internal fun McpOAuthAdvancedFields(
                     enabled = enabled,
                     showClearButton = true,
                     showPasswordToggle = true,
+                    initialPasswordVisible = false,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 )
                 AppInputView(

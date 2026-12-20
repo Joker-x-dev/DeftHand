@@ -126,6 +126,20 @@ object AiRoutes {
     data object McpServers : NavKey
 
     /**
+     * 外部 MCP 服务器详情。
+     * @param serverId 服务器唯一标识
+     */
+    @Serializable
+    data class McpServerDetail(val serverId: String) : NavKey
+
+    /**
+     * MCP 服务器表单，凭据与草稿仅在编辑页内维护。
+     * @param serverId 待编辑的服务器标识，新增时为空
+     */
+    @Serializable
+    data class McpServerEditor(val serverId: String? = null) : NavKey
+
+    /**
      * 本地 MCP 服务设置页路由。
      *
      * 承载服务启停、连接地址、访问令牌、开放分级、安全开关与调用记录入口。

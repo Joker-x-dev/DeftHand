@@ -117,6 +117,28 @@ internal object McpServersPreviewData {
         ),
     )
 
+    /** 未连接的本地服务器，长工具目录仅供布局预览。 */
+    val directory = McpServerDetailData(
+        config = detailConfig.copy(
+            name = "mt",
+            url = "http://127.0.0.1:8787/mcp",
+            authorizationType = McpAuthorizationType.NONE,
+            enabledToolNames = emptySet(),
+            tools = List(89) { index ->
+                when (index) {
+                    0 -> weatherTool.copy(
+                        title = "Get Device Info",
+                        name = "mt_device_get_info",
+                        description = "Get system, architecture, memory, storage, and version information for the Android device, including available storage and the installed system version.",
+                    )
+                    1 -> forecastTool.copy(title = "Open APK", name = "mt_apk_workspace_open", description = "Open an APK workspace.")
+                    else -> weatherTool.copy(name = "weather_$index")
+                }
+            },
+        ),
+        status = McpConnectionStatus.IDLE,
+    )
+
     /** 目录截断时的详情预览数据。 */
     val truncatedDetail = detail.copy(
         config = detailConfig.copy(

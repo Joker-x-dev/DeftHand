@@ -19,6 +19,8 @@ import com.joker.defthand.feature.ai.impl.view.WebToolsSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.BrowserRoute
 import com.joker.defthand.feature.ai.impl.view.McpServerCallsRoute
 import com.joker.defthand.feature.ai.impl.view.McpServerHostRoute
+import com.joker.defthand.feature.ai.impl.view.McpServerDetailRoute
+import com.joker.defthand.feature.ai.impl.view.McpServerEditorRoute
 import com.joker.defthand.feature.ai.impl.view.McpServersRoute
 import com.joker.defthand.feature.ai.impl.view.SubagentSettingsRoute
 import com.joker.defthand.feature.ai.impl.view.ModelDownloadRoute
@@ -57,6 +59,12 @@ fun EntryProviderScope<NavKey>.aiGraph() {
     }
     entry<AiRoutes.McpServers> {
         McpServersRoute()
+    }
+    entry<AiRoutes.McpServerDetail> { key ->
+        McpServerDetailRoute(navKey = key)
+    }
+    entry<AiRoutes.McpServerEditor> { key ->
+        McpServerEditorRoute(navKey = key)
     }
     entry<AiRoutes.McpServerHost> {
         McpServerHostRoute()

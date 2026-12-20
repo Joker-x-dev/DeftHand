@@ -163,6 +163,9 @@ internal enum class McpEditorErrorCode {
     /** 地址不是合法 HTTP 端点。 */
     INVALID_URL,
 
+    /** 更换 Bearer 服务器地址时缺少新令牌。 */
+    TOKEN_REQUIRED,
+
     /** 请求头名称为空或由系统管理。 */
     HEADER_NAME_FORBIDDEN,
 
