@@ -46,15 +46,13 @@ internal fun validateMcpEditorDraft(
         put(McpEditorField.Url, McpEditorError(McpEditorErrorCode.INVALID_URL))
     }
     // 旧令牌仅允许在同一端点复用。
-    if (base?.authorizationType == McpAuthorizationType.BEARER &&
-        draft.authorizationType == McpAuthorizationType.BEARER &&
-        draft.token.isBlank() && base.url != draft.toConfig(base).url
-    ) {
+    val bearerUrl = base?.takeIf { it.authorizationType == McpAuthorizationType.BEARER }?.url
+    if (draft.token.isBlank() && draft.requiresTokenFor(bearerUrl)) {
         put(McpEditorField.Token, McpEditorError(McpEditorErrorCode.TOKEN_REQUIRED))
     }
     val names = mutableSetOf<String>()
     draft.headers.entries.forEachIndexed { index, (id, header) ->
-        val issue = headerIssue(header, !names.add(header.name.trim().lowercase()))
+        val issue = headerIssues(header, !names.add(header.name.trim().lowercase())).firstOrNull()
         if (issue != null) put(McpEditorField.Header(id), McpEditorError(issue, index))
     }
 }
@@ -73,29 +71,27 @@ internal fun validateMcpHeader(
     headers: Map<Int, ProviderCustomHeader>,
     id: Int?,
     candidate: ProviderCustomHeader,
-): McpEditorError? {
+): Map<McpEditorErrorCode, McpEditorError> {
     val duplicate = headers.any { (key, header) ->
         key != id && header.name.trim().equals(candidate.name.trim(), ignoreCase = true)
     }
-    val issue = headerIssue(candidate, duplicate) ?: return null
     val index = if (id == null) headers.size else headers.keys.indexOf(id)
-    return McpEditorError(issue, index)
+    return headerIssues(candidate, duplicate).associateWith { McpEditorError(it, index) }
 }
 
 /**
  * 整页与弹层共用的请求头规则。
  * @param header 待校验的请求头
  * @param duplicate 名称是否重复
- * @return 首个不合规原因
+ * @return 按名称与取值顺序排列的错误
  */
-private fun headerIssue(header: ProviderCustomHeader, duplicate: Boolean): McpEditorErrorCode? {
+private fun headerIssues(header: ProviderCustomHeader, duplicate: Boolean): List<McpEditorErrorCode> = buildList {
     val name = header.name.trim()
-    return when {
-        CustomHeaderFilter.isForbidden(name) -> McpEditorErrorCode.HEADER_NAME_FORBIDDEN
-        !HEADER_NAME_PATTERN.matches(name) -> McpEditorErrorCode.HEADER_NAME_CHARSET
-        // 请求头取值仅允许可打印 ASCII 与制表符。
-        header.value.any { it != '\t' && it !in ' '..'~' } -> McpEditorErrorCode.HEADER_VALUE_INVALID
-        duplicate -> McpEditorErrorCode.HEADER_NAME_DUPLICATED
-        else -> null
+    when {
+        CustomHeaderFilter.isForbidden(name) -> add(McpEditorErrorCode.HEADER_NAME_FORBIDDEN)
+        !HEADER_NAME_PATTERN.matches(name) -> add(McpEditorErrorCode.HEADER_NAME_CHARSET)
+        duplicate -> add(McpEditorErrorCode.HEADER_NAME_DUPLICATED)
     }
+    // 取值校验独立于名称，避免名称错误遮蔽非法字符。
+    if (header.value.any { it != '\t' && it !in ' '..'~' }) add(McpEditorErrorCode.HEADER_VALUE_INVALID)
 }

@@ -40,6 +40,7 @@ import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
 import com.joker.defthand.core.ui.component.dialog.AppListDialog
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
@@ -654,7 +655,7 @@ private fun McpServerPortDialog(show: Boolean, currentPort: Int, onDismiss: () -
         value = draft,
         onValueChange = { input -> draft = input.filter { it.isDigit() }.take(5) },
         onDismissRequest = onDismiss,
-        title = stringResource(AiImplRes.string.mcp_host_port),
+        title = formFieldTitle(stringResource(AiImplRes.string.mcp_host_port), required = true),
         summary = if (draft.isNotEmpty() && parsedPort == null) {
             stringResource(AiImplRes.string.mcp_host_port_invalid)
         } else {

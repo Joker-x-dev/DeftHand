@@ -291,6 +291,7 @@ private fun LazyListScope.mcpServerEditorContent(
             value = draft.name,
             onValueChange = actions.onNameChange,
             title = stringResource(AiImplRes.string.ai_mcp_name),
+            required = true,
             label = stringResource(AiImplRes.string.ai_mcp_name_hint),
             enabled = enabled,
             showClearButton = true,
@@ -304,6 +305,7 @@ private fun LazyListScope.mcpServerEditorContent(
             value = draft.url,
             onValueChange = actions.onUrlChange,
             title = stringResource(AiImplRes.string.ai_mcp_url),
+            required = true,
             label = stringResource(AiImplRes.string.ai_mcp_url_hint),
             enabled = enabled,
             showClearButton = true,
@@ -351,6 +353,7 @@ private fun LazyListScope.mcpServerEditorContent(
                 AppInputView(
                     modifier = Modifier.padding(top = SpaceVerticalSmall),
                     value = draft.token,
+                    required = draft.tokenRequired,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     errorMessage = errors[McpEditorField.Token]
                         ?.let { mcpEditorErrorText(it) }.orEmpty(),
@@ -378,7 +381,7 @@ private fun LazyListScope.mcpServerEditorContent(
                     if (oauthFlow !is McpOAuthFlowState.Idle) {
                         McpOAuthEditorFlowCard(
                             flow = oauthFlow,
-                            enabled = true,
+                            enabled = enabled,
                             onOpenBrowser = actions.onOpenOAuthBrowser,
                             onCancel = actions.onCancelOAuth,
                         )

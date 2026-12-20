@@ -62,6 +62,7 @@ internal data class McpServerCard(
  * @param url 端点地址输入
  * @param protocolMode 协议模式
  * @param authorizationType 认证方式
+ * @param originalBearerUrl 原配置使用 Bearer 认证时的端点
  * @param token Bearer Token 输入
  * @param enabled 启用状态，编辑已有配置时沿用原值
  * @param headers 按插入顺序排列的附加请求头，行标识仅用于编辑
@@ -77,12 +78,24 @@ internal data class McpServerEditorDraft(
     val protocolMode: String = McpProtocolMode.AUTO,
     val authorizationType: String = McpAuthorizationType.NONE,
     val token: String = "",
+    val originalBearerUrl: String? = null,
     val enabled: Boolean = true,
     val headers: Map<Int, ProviderCustomHeader> = emptyMap(),
     val oauthClientId: String = "",
     val oauthClientSecret: String = "",
     val oauthScope: String = "",
 ) {
+
+    /** 变更受保护端点后必须重新输入令牌。 */
+    val tokenRequired: Boolean get() = requiresTokenFor(originalBearerUrl)
+
+    /**
+     * 对照保存基准判断能否沿用安全存储中的令牌。
+     * @param bearerUrl 既有 Bearer 端点
+     * @return 当前端点是否必须提供新令牌
+     */
+    fun requiresTokenFor(bearerUrl: String?): Boolean =
+        bearerUrl != null && authorizationType == McpAuthorizationType.BEARER && bearerUrl != url.trim()
 
     /** 是否为新增草稿。 */
     val isNew: Boolean
@@ -132,6 +145,7 @@ internal data class McpServerEditorDraft(
             protocolMode = config.protocolMode,
             authorizationType = config.authorizationType,
             token = "",
+            originalBearerUrl = config.url.takeIf { config.authorizationType == McpAuthorizationType.BEARER },
             enabled = config.enabled,
             headers = config.customHeaders.withIndex().associate { it.index to it.value },
         )

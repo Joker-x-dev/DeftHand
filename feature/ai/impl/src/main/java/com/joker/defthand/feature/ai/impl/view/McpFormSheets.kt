@@ -106,36 +106,35 @@ internal fun showMcpHeaderSheet(
     showAppFormBottomSheet(
         title = title,
         initial = initial,
-        validator = { draft ->
-            val issue = validateMcpHeader(headers, id, draft)
-            if (issue == null) emptyMap() else mapOf(issue.code to issue)
-        },
+        validator = { draft -> validateMcpHeader(headers, id, draft) },
         errorIndex = { if (it == McpEditorErrorCode.HEADER_VALUE_INVALID) 1 else 0 },
         onConfirm = onConfirm,
     ) { draft, errors, edit ->
-        headerInputs(draft, errors.values.firstOrNull(), edit)
+        headerInputs(draft, errors, edit)
     }
 }
 
 /**
  * 名称和密码输入使用独立条目，窄屏键盘展开时可定位到错误字段。
  * @param draft 请求头子草稿
- * @param issue 当前输入错误
+ * @param errors 当前输入错误
  * @param edit 修改子草稿
  */
 private fun LazyListScope.headerInputs(
     draft: ProviderCustomHeader,
-    issue: McpEditorError?,
+    errors: Map<McpEditorErrorCode, McpEditorError>,
     edit: (ProviderCustomHeader) -> Unit,
 ) {
-    val valueInvalid = issue?.code == McpEditorErrorCode.HEADER_VALUE_INVALID
+    val nameError = errors.values.firstOrNull { it.code != McpEditorErrorCode.HEADER_VALUE_INVALID }
+    val valueError = errors[McpEditorErrorCode.HEADER_VALUE_INVALID]
     item(key = "name") {
         AppInputView(
             value = draft.name,
             onValueChange = { edit(draft.copy(name = it)) },
             title = stringResource(AiImplRes.string.ai_mcp_header_name),
+            required = true,
             showClearButton = true,
-            errorMessage = if (issue != null && !valueInvalid) mcpEditorErrorText(issue) else "",
+            errorMessage = nameError?.let { mcpEditorErrorText(it) }.orEmpty(),
         )
     }
     item(key = "value") {
@@ -147,7 +146,7 @@ private fun LazyListScope.headerInputs(
             showClearButton = true,
             showPasswordToggle = true,
             initialPasswordVisible = false,
-            errorMessage = if (issue != null && valueInvalid) mcpEditorErrorText(issue) else "",
+            errorMessage = valueError?.let { mcpEditorErrorText(it) }.orEmpty(),
         )
     }
 }
@@ -158,7 +157,7 @@ private fun LazyListScope.headerInputs(
 private fun McpHeaderSheetPreview() {
     AppTheme {
         AppFormBottomSheet {
-            headerInputs(ProviderCustomHeader("X-Tenant", "example"), null) {}
+            headerInputs(ProviderCustomHeader("X-Tenant", "example"), emptyMap()) {}
         }
     }
 }

@@ -5,7 +5,6 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,7 +54,11 @@ class McpEditorValidationTest {
     @Test
     fun changedEndpointRequiresFreshBearerOnlyWhenSaving() {
         val base = initial.toConfig()
-        val changed = initial.copy(url = "https://other.example.org/mcp")
+        val restored = McpServerEditorDraft.from(base)
+        assertFalse(restored.tokenRequired)
+        val changed = restored.copy(url = "https://other.example.org/mcp")
+        assertTrue(changed.tokenRequired)
+        assertFalse(changed.copy(authorizationType = McpAuthorizationType.NONE).tokenRequired)
         assertTrue(validateMcpEditorDraft(initial, base).isEmpty())
         assertTrue(validateMcpEditorDraft(changed).isEmpty())
         assertEquals(McpEditorErrorCode.TOKEN_REQUIRED, validateMcpEditorDraft(changed, base)[McpEditorField.Token]?.code)
@@ -80,22 +83,26 @@ class McpEditorValidationTest {
         val row = ProviderCustomHeader("X-Tenant", "example")
         val headers = mapOf(7 to row, -1 to ProviderCustomHeader("X-Test", "value"))
         val changed = row.copy(name = " x-tenant ")
-        assertNull(validateMcpHeader(headers, 7, changed))
+        assertTrue(validateMcpHeader(headers, 7, changed).isEmpty())
+        assertEquals(
+            listOf(McpEditorErrorCode.HEADER_NAME_DUPLICATED, McpEditorErrorCode.HEADER_VALUE_INVALID),
+            validateMcpHeader(headers, -1, changed.copy(value = "bad\rvalue")).keys.toList(),
+        )
         assertEquals(
             McpEditorError(McpEditorErrorCode.HEADER_NAME_DUPLICATED, 1),
-            validateMcpHeader(headers, -1, changed),
+            validateMcpHeader(headers, -1, changed).values.single(),
         )
         assertEquals(
             McpEditorError(McpEditorErrorCode.HEADER_NAME_DUPLICATED, 2),
-            validateMcpHeader(headers, null, changed),
+            validateMcpHeader(headers, null, changed).values.single(),
         )
         assertEquals(
             McpEditorErrorCode.HEADER_VALUE_INVALID,
-            validateMcpHeader(headers, 7, row.copy(value = "bad\rvalue"))?.code,
+            validateMcpHeader(headers, 7, row.copy(value = "bad\rvalue")).keys.single(),
         )
         assertEquals(
             McpEditorErrorCode.HEADER_NAME_FORBIDDEN,
-            validateMcpHeader(headers, 7, row.copy(name = "Authorization"))?.code,
+            validateMcpHeader(headers, 7, row.copy(name = "Authorization")).keys.single(),
         )
     }
 }
