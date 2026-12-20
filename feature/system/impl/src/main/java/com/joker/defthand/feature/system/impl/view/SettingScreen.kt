@@ -24,6 +24,7 @@ import com.joker.defthand.core.state.AppSettingsUiState
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.feature.demo.api.R as DemoRes
 import com.joker.defthand.feature.demo.api.navigation.DemoNavigator
 import com.joker.defthand.feature.system.impl.viewmodel.SettingViewModel
 import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
@@ -296,13 +297,29 @@ private fun SettingContent(
                 }
             }
         }
-        // 调试：输入区形态是调试入口，单独成段，避免混入关于分组。
+        // 调试示例入口
         item(key = "settings-debug-title") {
             SectionHeading(titleResId = SystemRes.string.settings_debug)
         }
         item(key = "settings-debug-card") {
             AppCard {
                 AppListGroup {
+                    item(key = "settings-list-guide") {
+                        AppArrowPreference(
+                            title = stringResource(DemoRes.string.guide_list),
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_list_check) },
+                            summary = stringResource(DemoRes.string.guide_list_summary),
+                            onClick = DemoNavigator::toListGuide,
+                        )
+                    }
+                    item(key = "settings-form-guide") {
+                        AppArrowPreference(
+                            title = stringResource(DemoRes.string.guide_form),
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_pencil) },
+                            summary = stringResource(DemoRes.string.guide_form_summary),
+                            onClick = DemoNavigator::toFormGuide,
+                        )
+                    }
                     item(key = "settings-composer-states") {
                         AppArrowPreference(
                             title = stringResource(SystemRes.string.settings_composer_states),

@@ -120,4 +120,14 @@ object DemoNavigator {
     fun toComposerStates() {
         navigate(DemoRoutes.ComposerStates)
     }
+
+    /** 打开列表项规范示例页。 */
+    fun toListGuide() {
+        navigate(DemoRoutes.ListGuide)
+    }
+
+    /** 打开表单规范示例页。 */
+    fun toFormGuide() {
+        navigate(DemoRoutes.FormGuide)
+    }
 }

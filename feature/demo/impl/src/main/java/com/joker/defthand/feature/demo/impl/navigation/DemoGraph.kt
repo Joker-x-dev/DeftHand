@@ -6,6 +6,8 @@ import com.joker.defthand.feature.demo.api.navigation.DemoRoutes
 import com.joker.defthand.feature.demo.impl.view.ComposerStatesRoute
 import com.joker.defthand.feature.demo.impl.view.DatabaseRoute
 import com.joker.defthand.feature.demo.impl.view.DialogDemoRoute
+import com.joker.defthand.feature.demo.impl.view.ListGuideRoute
+import com.joker.defthand.feature.demo.impl.view.FormGuideRoute
 import com.joker.defthand.feature.demo.impl.view.LocalStorageRoute
 import com.joker.defthand.feature.demo.impl.view.NavigationResultRoute
 import com.joker.defthand.feature.demo.impl.view.NavigationWithArgsRoute
@@ -61,5 +63,11 @@ fun EntryProviderScope<NavKey>.demoGraph() {
     }
     entry<DemoRoutes.ComposerStates> {
         ComposerStatesRoute()
+    }
+    entry<DemoRoutes.ListGuide> {
+        ListGuideRoute()
+    }
+    entry<DemoRoutes.FormGuide> {
+        FormGuideRoute()
     }
 }

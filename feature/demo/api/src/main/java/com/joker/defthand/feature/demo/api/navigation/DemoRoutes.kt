@@ -119,4 +119,12 @@ object DemoRoutes {
      */
     @Serializable
     data object ComposerStates : NavKey
+
+    /** 列表项规范示例页 */
+    @Serializable
+    data object ListGuide : NavKey
+
+    /** 表单规范示例页 */
+    @Serializable
+    data object FormGuide : NavKey
 }
