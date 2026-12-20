@@ -65,6 +65,7 @@ import com.joker.defthand.feature.ai.impl.state.AiUiState
  * @param compaction 上下文压缩状态
  * @param replySuggestions 最后一次运行的推荐回复
  * @param dark 是否深色主题
+ * @param keyboardVisible 模拟输入区在键盘展开时的形态
  * @param composerDraft 输入区预览草稿，为空时使用默认收起态
  * @author Joker.X
  */
@@ -79,6 +80,7 @@ private fun AiScreenPreviewContent(
     replySuggestions: AiReplySuggestions = AiReplySuggestions(),
     dark: Boolean = false,
     composerDraft: String? = null,
+    keyboardVisible: Boolean = false,
 ) {
     // 预览用页面契约：静态状态与空动作。
     val contract = remember(state, entries, runPhase, runUsage, contextWindow, compaction, replySuggestions) {
@@ -131,7 +133,7 @@ private fun AiScreenPreviewContent(
                 viewport = AiChatViewport(
                     topInset = 0.dp,
                     contentTopPadding = 0.dp,
-                    imeTargetVisible = false,
+                    imeTargetVisible = keyboardVisible,
                     composerReserve = composerReserve,
                     imeEnabled = false,
                 ),
@@ -217,6 +219,13 @@ private val PREVIEW_SUGGESTIONS = AiReplySuggestions(
 @Composable
 private fun AiScreenIdlePreview() {
     AiScreenPreviewContent(state = AiUiState.Empty)
+}
+
+/** 键盘展开后的可用内容高度，覆盖中文推荐任务和展开输入框。 */
+@Preview(name = "New chat with keyboard", widthDp = 384, heightDp = 410, locale = "zh-rCN", showBackground = true)
+@Composable
+private fun AiScreenIdleKeyboardPreview() {
+    AiScreenPreviewContent(state = AiUiState.Empty, composerDraft = "", keyboardVisible = true)
 }
 
 /**

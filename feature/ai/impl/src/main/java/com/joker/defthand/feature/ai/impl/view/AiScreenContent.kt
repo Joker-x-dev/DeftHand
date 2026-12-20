@@ -230,6 +230,7 @@ internal fun AiScreenContent(
 
     // 内容区从屏幕顶端开始绘制：消息列表以内容内边距让开顶栏，滚动时才能经过顶栏下方，
     // 让顶栏凝光采样到真实内容；顶部固定内容自行叠加顶栏高度。底部安全区由本页 Scaffold 提供。
+    val imeInsets = WindowInsets.ime
     Box(modifier = Modifier.fillMaxSize()) {
         // 输入区凝光的取样源：只录制极光背景与消息区，输入区作为兄弟节点绘制在录制层之外，
         // 因此采样到的是内容区而不是输入区自身。运行时 Shader 不可用时为空，凝光退回不透明底色。
@@ -267,7 +268,9 @@ internal fun AiScreenContent(
                     AiEmptyChatContent(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(bottom = viewport.composerReserve + SpaceVerticalMedium + bottomInset + AI_CHAT_HAZE_EXTRA_HEIGHT + SpaceVerticalSmall)
+                            // 推荐项可滚入渐进模糊区，底部仅避让输入框与未被键盘覆盖的安全区。
+                            .imeSafeAreaGap(imeInsets, bottomInset, viewport.imeEnabled)
+                            .padding(bottom = viewport.composerReserve + SpaceVerticalMedium)
                             .padding(top = viewport.contentTopPadding + viewport.topInset),
                         onPick = composerContract::onTaskChange,
                     )
@@ -301,7 +304,6 @@ internal fun AiScreenContent(
         // 输入区：玻璃层铺到屏幕底（键盘收起时把手势条一并罩住），只有模糊与淡着色；
         // 输入框在玻璃内部让开安全区，键盘抬起时整块同步上移。
         // 输入区与安全区之间的间隙在布局阶段读取键盘高度，键盘收起结束时不会跳变。
-        val imeInsets = WindowInsets.ime
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -315,8 +317,8 @@ internal fun AiScreenContent(
                     enabled = LocalAppSettings.current.enableBlur,
                     baseColor = AppColors.background,
                     extraHeight = AI_CHAT_HAZE_EXTRA_HEIGHT,
-                    // 保留完整的底色渐变：滚动正文经过输入区时向栏底渐隐，避免文字透过玻璃层与操作按钮视觉压叠。
-                    tintStrength = 1f,
+                    // 底栏仅采样渐进模糊，保留极光背景的原始色彩。
+                    tintStrength = 0f,
                 ) {
                     Box(
                         modifier = Modifier
@@ -397,10 +399,12 @@ private fun Modifier.imeSafeAreaGap(
 ): Modifier {
     if (!imeEnabled) return padding(bottom = safeArea)
     return layout { measurable, constraints ->
-        val gapPx = (safeArea.roundToPx() - imeInsets.getBottom(this)).coerceAtLeast(0)
+        val gapPx = (safeArea.roundToPx() - imeInsets.getBottom(this)).coerceIn(0, constraints.maxHeight)
+        // weight 分配固定高度时上下界相等，扣除安全区必须同步缩减最小高度和最大高度。
         val placeable = measurable.measure(
             constraints.copy(
-                maxHeight = (constraints.maxHeight - gapPx).coerceAtLeast(0),
+                minHeight = (constraints.minHeight - gapPx).coerceAtLeast(0),
+                maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight - gapPx else constraints.maxHeight,
             ),
         )
         layout(placeable.width, placeable.height + gapPx) {
