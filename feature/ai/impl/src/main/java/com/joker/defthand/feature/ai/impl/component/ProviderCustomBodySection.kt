@@ -24,8 +24,8 @@ import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomBodyCodec
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.customBodyError
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 自定义请求体 JSON 编辑区。
@@ -33,6 +33,8 @@ import com.joker.defthand.feature.ai.impl.model.customBodyError
  * 收起时展示字段数量或格式错误状态；展开后为多行 JSON 输入、校验说明与格式化入口。
  * 保留字段由 [ProviderCustomBodyCodec] 校验，实际请求合并只写入安全字段。
  *
+ * @param enabled 是否允许编辑和格式化
+ * @param errorMessage 提交后的请求体错误
  * @param customBodyJson 当前 JSON 文本
  * @param expanded 是否展开
  * @param onExpandedChange 展开状态变化回调
@@ -46,9 +48,11 @@ internal fun ProviderCustomBodySection(
     onExpandedChange: (Boolean) -> Unit,
     onValueChange: (String) -> Unit,
     onFormat: () -> Unit,
+    enabled: Boolean = true,
+    errorMessage: String? = null,
 ) {
     val parsed = remember(customBodyJson) { ProviderCustomBodyCodec.parseJsonObject(customBodyJson) }
-    val invalid = parsed is ProviderCustomBodyCodec.ParseResult.Invalid
+    val issue = errorMessage ?: (parsed as? ProviderCustomBodyCodec.ParseResult.Invalid)?.let { customBodyError(it.error) }
     val title = when (parsed) {
         is ProviderCustomBodyCodec.ParseResult.Valid -> if (parsed.entries.isEmpty()) {
             stringResource(AiImplRes.string.ai_provider_custom_body_unset)
@@ -63,8 +67,9 @@ internal fun ProviderCustomBodySection(
                 title = title,
                 summary = stringResource(AiImplRes.string.ai_provider_custom_body_summary),
                 expanded = expanded,
+                enabled = enabled,
                 onExpandedChange = onExpandedChange,
-                arrowColor = if (invalid) AppColors.error else AppColors.onSurfaceVariantActions,
+                arrowColor = if (issue != null) AppColors.error else AppColors.onSurfaceVariantActions,
             )
         }
         AppExpandableGroupContent(expanded = expanded) {
@@ -74,14 +79,14 @@ internal fun ProviderCustomBodySection(
             ) {
                 AppInputView(
                     value = customBodyJson,
+                    enabled = enabled,
                     onValueChange = onValueChange,
                     label = stringResource(AiImplRes.string.ai_provider_custom_body_placeholder),
                     singleLine = false,
                     maxLines = 12,
-                    errorMessage = if (invalid) customBodyError((parsed as ProviderCustomBodyCodec.ParseResult.Invalid).error) else "",
+                    errorMessage = issue.orEmpty(),
                 )
                 val helper = when {
-                    parsed is ProviderCustomBodyCodec.ParseResult.Invalid -> customBodyError(parsed.error)
                     parsed is ProviderCustomBodyCodec.ParseResult.Valid && parsed.hasThinkingKeys ->
                         stringResource(AiImplRes.string.ai_provider_custom_body_thinking_hint)
                     else -> stringResource(AiImplRes.string.ai_provider_custom_body_hint)
@@ -89,7 +94,7 @@ internal fun ProviderCustomBodySection(
                 AppText(
                     text = helper,
                     level = AppTextLevel.CAPTION,
-                    color = if (invalid) AppColors.error else AppColors.onSurfaceVariantSummary,
+                    color = AppColors.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                 )
                 val formatted = (parsed as? ProviderCustomBodyCodec.ParseResult.Valid)?.takeIf { it.entries.isNotEmpty() }
@@ -98,6 +103,7 @@ internal fun ProviderCustomBodySection(
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppTextButton(
                             text = stringResource(AiImplRes.string.ai_provider_custom_body_format),
+                            enabled = enabled,
                             onClick = onFormat,
                             tone = AppTextButtonTone.PRIMARY,
                             modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),

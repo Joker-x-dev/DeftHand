@@ -32,6 +32,63 @@ import com.joker.defthand.feature.ai.impl.model.isHttpUrl
  * 当前模型与模型级覆写的保存，以及从已保存配置还原草稿的无损往返。
  */
 class ProviderConfigDraftTest {
+    /** 保存按页面顺序返回所有问题，连接操作允许省略模型。 */
+    @Test
+    fun collectsAllFieldErrors() {
+        val draft = ProviderConfigDraft(contextWindow = "-1", maxOutputTokens = "0")
+        val expected = listOf(
+            ProviderConfigIssue.NAME_MISSING,
+            ProviderConfigIssue.BASE_URL_MISSING,
+            ProviderConfigIssue.API_KEY_MISSING,
+            ProviderConfigIssue.MODEL_MISSING,
+            ProviderConfigIssue.CONTEXT_WINDOW_INVALID,
+            ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID,
+        )
+        assertEquals(expected, draft.validationFailures().map { it.issue })
+        assertEquals(expected - ProviderConfigIssue.MODEL_MISSING, draft.validationFailures(false).map { it.issue })
+    }
+
+    /** 请求头名称和取值分别报错，空行不影响错误归属。 */
+    @Test
+    fun headerFailuresKeepRowIdentity() {
+        val draft = ProviderConfigDraft(
+            headerRows = mapOf(
+                3 to ProviderCustomHeader("", ""),
+                8 to ProviderCustomHeader("Bad Name", "bad\rvalue"),
+                -2 to ProviderCustomHeader("Authorization", "test"),
+            ),
+            customBodyJson = "[",
+        )
+        val errors = draft.validationFailures()
+        assertEquals(
+            listOf(8 to false, 8 to true, -2 to false),
+            errors.mapNotNull { it.headerError }.map { it.id to it.isValue },
+        )
+        assertTrue(errors.any { it.issue == ProviderConfigIssue.CUSTOM_BODY_INVALID })
+    }
+
+    /** 删除前行后忽略过期事件，保留其余行的身份与顺序。 */
+    @Test
+    fun headerEditsUseStableIds() {
+        val first = ProviderCustomHeader("X-A", "1")
+        val second = ProviderCustomHeader("X-B", "2")
+        val draft = ProviderConfigDraft(headerRows = mapOf(0 to first, 1 to second, -1 to first))
+        val remaining = draft.copy(headerRows = draft.headerRows - 0)
+        assertEquals(remaining, remaining.updateHeader(0) { error("已删除行不应收到更新") })
+        val edited = remaining.updateHeader(1) { it.copy(value = "3") }
+        assertEquals(listOf(second.copy(value = "3"), first), edited.headerRows.values.toList())
+    }
+
+    /** 仅未指定项目路径的官方端点要求单独填写项目。 */
+    @Test
+    fun vertexProjectDependsOnEndpoint() {
+        val url = "https://aiplatform.googleapis.com/v1"
+        val draft = ProviderConfigDraft(protocol = ApiProtocol.GEMINI_VERTEX_AI, baseUrl = url)
+        assertTrue(draft.projectRequired)
+        assertFalse(draft.copy(baseUrl = "$url/projects/demo/locations/global").projectRequired)
+        assertFalse(draft.copy(baseUrl = "https://example.org/v1").projectRequired)
+    }
+
 
     /** 已保存配置转换为草稿后保留连接级字段。 */
     @Test
@@ -57,7 +114,7 @@ class ProviderConfigDraftTest {
         assertEquals("secret", draft.apiKey)
         assertEquals("2024-01-01", draft.anthropicVersion)
         assertTrue(draft.customBodyJson.contains("temperature"))
-        assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), draft.customHeaders)
+        assertEquals(listOf(ProviderCustomHeader("X-Api-Version", "1")), draft.headerRows.values.toList())
         assertEquals("系统提示", draft.systemPrompt)
     }
 
@@ -115,6 +172,8 @@ class ProviderConfigDraftTest {
         ).withAuthMode(ProviderAuthModes.OPENAI_CHATGPT)
         assertEquals("https://chatgpt.com/backend-api/codex", draft.baseUrl)
         assertFalse(draft.apiKeyRequired)
+        assertFalse(draft.modelRequired)
+        assertFalse(draft.baseUrlRequired)
         val parsed = assertIs<ProviderConfigParseResult.Success>(draft.toConfig(AiProviderConfig()))
         assertEquals("https://chatgpt.com/backend-api/codex", parsed.config.baseUrl)
         assertEquals("", parsed.config.apiKey)
@@ -191,9 +250,9 @@ class ProviderConfigDraftTest {
         val base = AiProviderConfig()
         val valid = ProviderConfigDraft(
             providerName = "X", baseUrl = "https://x.test/v1", apiKey = "k", model = "m",
-            customHeaders = listOf(
-                ProviderCustomHeader(" ", " "),
-                ProviderCustomHeader(" X-Api-Version ", " 1 "),
+            headerRows = mapOf(
+                0 to ProviderCustomHeader(" ", " "),
+                1 to ProviderCustomHeader(" X-Api-Version ", " 1 "),
             ),
         )
         val parsed = assertIs<ProviderConfigParseResult.Success>(valid.toConfig(base))
@@ -206,12 +265,12 @@ class ProviderConfigDraftTest {
             ProviderCustomHeader("X-A", "中文"),
         ).forEach { header ->
             val failure = assertIs<ProviderConfigParseResult.Failure>(
-                valid.copy(customHeaders = listOf(header)).toConfig(base),
+                valid.copy(headerRows = mapOf(0 to header)).toConfig(base),
             )
             assertEquals(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, failure.issue)
             assertEquals("headers", "headers")
         }
-        val duplicate = valid.copy(customHeaders = listOf(ProviderCustomHeader("X-A", "1"), ProviderCustomHeader("x-a", "2")))
+        val duplicate = valid.copy(headerRows = mapOf(0 to ProviderCustomHeader("X-A", "1"), 1 to ProviderCustomHeader("x-a", "2")))
         assertEquals(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, assertIs<ProviderConfigParseResult.Failure>(duplicate.toConfig(base)).issue)
     }
 

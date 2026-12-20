@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -315,6 +316,11 @@ internal fun ProviderEditorScreen(
             // 请求头与请求体的展开状态属于页面局部交互，跨保存保留。
             var headersExpanded by remember { mutableStateOf(initialHeadersExpanded) }
             var bodyExpanded by remember { mutableStateOf(initialBodyExpanded) }
+            // 首次报错时展开对应区域，保持错误与输入框同时可见。
+            LaunchedEffect(fieldErrors.keys) {
+                if (fieldErrors.keys.any { it is ProviderEditorField.Header }) headersExpanded = true
+                if (ProviderEditorField.CustomBody in fieldErrors) bodyExpanded = true
+            }
             AppFormScaffold(
                 title = title,
                 saving = isSaving,
@@ -513,6 +519,7 @@ private fun LazyListScope.providerEditorContent(
             // 配置名称：列表与输入栏模型标签都读取该名称。
             AppInputView(
                 value = draft.providerName,
+                required = true,
                 onValueChange = onNameChange,
                 title = stringResource(AiImplRes.string.ai_provider_name),
                 showClearButton = true,
@@ -552,6 +559,7 @@ private fun LazyListScope.providerEditorContent(
         } else if (draft.isOAuth) {
             item {
                 ProviderAccountSummaryCard(
+                    enabled = !isSaving,
                     draft = draft,
                     account = account,
                     loginPhase = loginPhase,
@@ -569,6 +577,7 @@ private fun LazyListScope.providerEditorContent(
                 // 接口地址：预置服务商已自动预填官方地址，自定义配置由用户填写。
                 AppInputView(
                     value = draft.baseUrl,
+                    required = draft.baseUrlRequired,
                     onValueChange = onBaseUrlChange,
                     title = stringResource(AiImplRes.string.ai_provider_base_url),
                     label = stringResource(AiImplRes.string.ai_provider_base_url_example, draft.protocol.placeholderBaseUrl),
@@ -592,10 +601,12 @@ private fun LazyListScope.providerEditorContent(
                 // API Key 的明文查看由输入卡片自带的密码显隐负责。
                 AppInputView(
                     value = draft.apiKey,
+                    required = draft.apiKeyRequired,
                     onValueChange = onApiKeyChange,
                     title = stringResource(AiImplRes.string.ai_provider_api_key),
                     showClearButton = true,
                     showPasswordToggle = true,
+                    initialPasswordVisible = false,
                     errorMessage = fieldErrors[ProviderEditorField.ApiKey].orEmpty(),
                     enabled = !isSaving,
                 )
@@ -604,6 +615,7 @@ private fun LazyListScope.providerEditorContent(
                 item {
                     AppInputView(
                         value = draft.vertexProject,
+                        required = draft.projectRequired,
                         onValueChange = onVertexProjectChange,
                         title = stringResource(AiImplRes.string.ai_provider_vertex_project),
                         showClearButton = true,
@@ -681,34 +693,27 @@ private fun LazyListScope.providerEditorContent(
         }
         item {
             ProviderHeadersSection(
-                headers = draft.customHeaders,
+                headers = draft.headerRows,
+                enabled = !isSaving,
                 expanded = headersExpanded,
                 onExpandedChange = onHeadersExpandedChange,
                 onAdd = onAddHeader,
                 onRemove = onRemoveHeader,
                 onNameChange = onHeaderNameChange,
                 onValueChange = onHeaderValueChange,
-                errorMessage = fieldErrors[ProviderEditorField.Headers],
+                headerError = { id, isValue -> fieldErrors[ProviderEditorField.Header(id, isValue)].orEmpty() },
             )
         }
         item {
             ProviderCustomBodySection(
                 customBodyJson = draft.customBodyJson,
+                enabled = !isSaving,
+                errorMessage = fieldErrors[ProviderEditorField.CustomBody],
                 expanded = bodyExpanded,
                 onExpandedChange = onBodyExpandedChange,
                 onValueChange = onCustomBodyChange,
                 onFormat = onFormatCustomBody,
             )
-        }
-        if (fieldErrors[ProviderEditorField.CustomBody] != null) {
-            item {
-                AppText(
-                    text = fieldErrors[ProviderEditorField.CustomBody].orEmpty(),
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.error,
-                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                )
-            }
         }
         item {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model)
@@ -717,16 +722,16 @@ private fun LazyListScope.providerEditorContent(
             // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
             ProviderModelField(
                 value = draft.model,
+                required = draft.modelRequired,
+                enabled = !isSaving,
                 models = models,
                 fetching = fetchingModels,
                 onModelChange = onSelectModel,
                 onFetchModels = onFetchModels,
             )
-        }
-        if (fieldErrors[ProviderEditorField.Model] != null) {
-            item {
+            fieldErrors[ProviderEditorField.Model]?.let { message ->
                 AppText(
-                    text = fieldErrors[ProviderEditorField.Model].orEmpty(),
+                    text = message,
                     level = AppTextLevel.CAPTION,
                     color = AppColors.error,
                     modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
@@ -891,7 +896,7 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
         if (field == ProviderEditorField.ApiKey) return index
         index++
         if (draft.supportsVertexConfig) {
-            if (field == ProviderEditorField.Vertex) return index + 2
+            if (field == ProviderEditorField.Vertex) return index
             index += 3
         }
         if (draft.supportsAnthropicVersion) index++
@@ -901,7 +906,7 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
     index++
     // 请求头标题与编辑区。
     index++
-    if (field == ProviderEditorField.Headers) return index
+    if (field is ProviderEditorField.Header) return index
     index++
     if (field == ProviderEditorField.CustomBody) return index
     index++
@@ -934,6 +939,7 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
  * 采用设置页的卡片分组样式展示账号名称、登录状态与说明；等待浏览器授权时展示授权码与操作入口，
  * 已登录时可管理用量或退出，未登录、登录失效与订阅不可用使用不同状态文案。
  *
+ * @param enabled 是否允许操作订阅账号
  * @param draft 当前草稿
  * @param account 账号摘要
  * @param loginPhase 登录阶段
@@ -947,6 +953,7 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
  */
 @Composable
 private fun ProviderAccountSummaryCard(
+    enabled: Boolean,
     draft: ProviderConfigDraft,
     account: ProviderAccountSummary?,
     loginPhase: ProviderLoginPhase,
@@ -1047,6 +1054,7 @@ private fun ProviderAccountSummaryCard(
                         if (loginPrompt != null) {
                             AppTextButton(
                                 text = stringResource(AiImplRes.string.ai_provider_open_browser),
+                                enabled = enabled,
                                 onClick = onOpenBrowser,
                                 tone = AppTextButtonTone.PRIMARY,
                                 modifier = Modifier.weight(1f),
@@ -1055,6 +1063,7 @@ private fun ProviderAccountSummaryCard(
                         if (loginPhase in setOf(ProviderLoginPhase.SAVING, ProviderLoginPhase.AUTHORIZING, ProviderLoginPhase.SYNCING)) {
                             AppTextButton(
                                 text = stringResource(AiRes.string.ai_action_cancel),
+                                enabled = enabled,
                                 onClick = onCancelLogin,
                                 modifier = Modifier.weight(1f),
                             )
@@ -1063,6 +1072,7 @@ private fun ProviderAccountSummaryCard(
                         if (needsLogin) {
                             AppTextButton(
                                 text = stringResource(if (loggedIn) AiImplRes.string.ai_provider_reauthorize else if (grok) AiImplRes.string.ai_provider_auth_grok else AiImplRes.string.ai_provider_auth_codex),
+                                enabled = enabled,
                                 onClick = onLogin,
                                 tone = AppTextButtonTone.PRIMARY,
                                 modifier = Modifier.weight(1f),
@@ -1070,6 +1080,7 @@ private fun ProviderAccountSummaryCard(
                         } else if (!grok) {
                             AppTextButton(
                                 text = stringResource(AiImplRes.string.ai_provider_manage_usage),
+                                enabled = enabled,
                                 onClick = onManageUsage,
                                 modifier = Modifier.weight(1f),
                             )
@@ -1077,6 +1088,7 @@ private fun ProviderAccountSummaryCard(
                         if (loggedIn) {
                             AppTextButton(
                                 text = stringResource(AiImplRes.string.ai_provider_sign_out),
+                                enabled = enabled,
                                 onClick = onDisconnect,
                                 modifier = Modifier.weight(1f),
                             )

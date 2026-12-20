@@ -21,7 +21,6 @@ import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
 import com.joker.defthand.feature.ai.impl.model.ProviderConfigParseResult
 import com.joker.defthand.feature.ai.impl.model.ProviderEditorField
 import com.joker.defthand.feature.ai.impl.model.ProviderFormNotice
-import com.joker.defthand.feature.ai.impl.model.fieldErrorMap
 import com.joker.defthand.feature.ai.impl.model.providerProfiles
 import com.joker.defthand.feature.ai.impl.model.validateProviderDraft
 import com.joker.defthand.feature.ai.impl.runtime.agent.auth.ProviderCredentialRepository
@@ -197,19 +196,36 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
     /** 更新托管联网搜索开关。 */
     fun onWebSearchChange(enabled: Boolean) = updateDraft { it.copy(hostedWebSearchEnabled = enabled) }
 
+    /** 已保存的行从零编号，新行使用独立的递减序列，删除后不复用。 */
+    private var nextHeaderId = -1
+
     /** 追加一个空的请求头。 */
-    fun onAddHeader() = updateDraft { it.copy(customHeaders = it.customHeaders + ProviderCustomHeader("", "")) }
+    fun onAddHeader() = updateDraft { current ->
+        val id = nextHeaderId--
+        current.copy(headerRows = current.headerRows + (id to ProviderCustomHeader("", "")))
+    }
 
-    /** 删除指定位置请求头。 */
-    fun onRemoveHeader(index: Int) = updateDraft { it.copy(customHeaders = it.customHeaders.filterIndexed { i, _ -> i != index }) }
+    /**
+     * 删除请求头。
+     * @param id 行标识
+     */
+    fun onRemoveHeader(id: Int) = updateDraft { it.copy(headerRows = it.headerRows - id) }
 
-    /** 更新指定位置请求头名称。 */
-    fun onHeaderNameChange(index: Int, value: String) = updateHeader(index) { it.copy(name = value) }
+    /**
+     * 更新请求头名称。
+     * @param id 行标识
+     * @param value 请求头名称
+     */
+    fun onHeaderNameChange(id: Int, value: String) = updateDraft { it.updateHeader(id) { row -> row.copy(name = value) } }
 
-    /** 更新指定位置请求头取值。 */
-    fun onHeaderValueChange(index: Int, value: String) = updateHeader(index) { it.copy(value = value) }
+    /**
+     * 更新请求头取值。
+     * @param id 行标识
+     * @param value 请求头取值
+     */
+    fun onHeaderValueChange(id: Int, value: String) = updateDraft { it.updateHeader(id) { row -> row.copy(value = value) } }
 
-    /** 更新自定义请求体 JSON 文本。 */
+    /** 更新自定义请求体。 */
     fun onCustomBodyChange(value: String) = updateDraft { it.copy(customBodyJson = value) }
 
     /** 将合法 JSON 请求体格式化为缩进文本。 */
@@ -233,7 +249,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 拉取当前连接可用的模型目录，填充模型候选列表。 */
     fun onFetchModels() {
-        if (_isFetchingModels.value) return
+        if (saving.value || _isFetchingModels.value) return
         val current = draft.value
         val config = configForAction() ?: return
         viewModelScope.launch {
@@ -301,7 +317,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 发起订阅账号登录并同步模型目录。 */
     fun onLogin() {
-        if (_loginPhase.value != ProviderLoginPhase.IDLE) return
+        if (saving.value || _loginPhase.value != ProviderLoginPhase.IDLE) return
         val authMode = draft.value.authMode
         if (!ProviderAuthModes.isOAuth(authMode)) return
         if (!draft.value.accountLoginSupported) {
@@ -366,7 +382,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 断开订阅账号，清除本地令牌并尽力撤销远端令牌。 */
     fun onDisconnect() {
-        if (_loginPhase.value != ProviderLoginPhase.IDLE) return
+        if (saving.value || _loginPhase.value != ProviderLoginPhase.IDLE) return
         val authMode = draft.value.authMode
         if (!ProviderAuthModes.isOAuth(authMode)) return
         val control = CoordinatedRunControl()
@@ -403,7 +419,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
 
     /** 测试当前草稿的连接：Vertex AI 使用 token 计数探测，其余协议拉取模型目录。 */
     fun onTestConnection() {
-        if (_isTesting.value) return
+        if (saving.value || _isTesting.value) return
         val current = draft.value
         // 测试沿用当前连接标识，使已登录的订阅账号能读取绑定在此连接上的凭据。
         val config = configForAction() ?: return
@@ -466,7 +482,7 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         val current = draft.value
         return when (val parsed = current.toConfig(baseConfig(), requireModel = false, modelPreset = presetFor(current.model))) {
             is ProviderConfigParseResult.Failure -> {
-                val errors = parsed.fieldErrorMap()
+                val errors = validateProviderDraft(current, requireModel = false)
                 actionErrors.value = errors
                 _notice.value = ProviderFormNotice(errors.values.firstOrNull().orEmpty(), false)
                 null
@@ -575,24 +591,12 @@ internal class ProviderEditorViewModel @AssistedInject constructor(
         ?: AiProviderConfig(configId = draft.value.configId, autoCompactionEnabled = autoCompactionDefault)
 
     /**
-     * 更新指定位置请求头。
-     *
-     * @param index 下标
-     * @param transform 变换
-     */
-    private inline fun updateHeader(index: Int, transform: (ProviderCustomHeader) -> ProviderCustomHeader) {
-        updateDraft { draft ->
-            if (index !in draft.customHeaders.indices) return@updateDraft draft
-            draft.copy(customHeaders = draft.customHeaders.mapIndexed { i, item -> if (i == index) transform(item) else item })
-        }
-    }
-
-    /**
      * 以变换方式更新草稿并清除上一次提示。
      *
      * @param transform 草稿变换
      */
     private inline fun updateDraft(transform: (ProviderConfigDraft) -> ProviderConfigDraft) {
+        if (saving.value) return
         form.update(transform(draft.value))
         _notice.value = null
         actionErrors.value = emptyMap()

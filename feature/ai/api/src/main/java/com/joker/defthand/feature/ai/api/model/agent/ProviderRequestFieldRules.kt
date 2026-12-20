@@ -198,17 +198,38 @@ object ProviderHeaderRules {
      * @param headers 用户声明
      * @return 首个失败说明，全部合法时为 null
      */
-    fun validationError(headers: List<ProviderCustomHeader>): String? {
+    fun validationError(headers: List<ProviderCustomHeader>): String? =
+        validationErrors(headers.withIndex().associate { it.index to it.value }).firstOrNull()?.message
+
+    /**
+     * 请求头单字段错误。
+     * @property id 调用方提供的行标识
+     * @property isValue 是否对应取值输入框
+     * @property message 不包含敏感值的错误文案
+     */
+    data class HeaderError(val id: Int, val isValue: Boolean, val message: String)
+
+    /**
+     * 按传入顺序独立检查名称和取值。
+     * @param headers 按行标识索引的请求头
+     * @return 所有无效字段及对应的行标识
+     */
+    fun validationErrors(headers: Map<Int, ProviderCustomHeader>): List<HeaderError> = buildList {
         val names = mutableSetOf<String>()
-        headers.forEachIndexed { index, header ->
+        headers.entries.forEachIndexed { index, (id, header) ->
             val name = header.name.trim()
             val prefix = "第 " + (index + 1) + " 个请求头"
-            if (isForbidden(name)) return prefix + "名称为空或由系统管理"
-            if (!name.matches(HEADER_NAME_PATTERN)) return prefix + "名称包含无效字符"
-            if (header.value.any { it != '\t' && it !in ' '..'~' }) return prefix + "值只能包含可打印的 ASCII 字符或制表符"
-            if (!names.add(name.lowercase())) return prefix + "名称重复（不区分大小写）"
+            val nameIssue = when {
+                isForbidden(name) -> "名称为空或由系统管理"
+                !name.matches(HEADER_NAME_PATTERN) -> "名称包含无效字符"
+                !names.add(name.lowercase()) -> "名称重复（不区分大小写）"
+                else -> null
+            }
+            if (nameIssue != null) add(HeaderError(id, false, prefix + nameIssue))
+            if (header.value.any { it != '\t' && it !in ' '..'~' }) {
+                add(HeaderError(id, true, prefix + "值只能包含可打印的 ASCII 字符或制表符"))
+            }
         }
-        return null
     }
 
     /**

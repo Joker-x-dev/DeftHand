@@ -12,6 +12,7 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndD
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
 import com.joker.defthand.core.ui.component.menu.AppDropdownItem
 import com.joker.defthand.core.ui.component.menu.AppListPopup
@@ -32,6 +33,8 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * @param fetching 模型列表拉取中
  * @param onModelChange 模型标识变化回调
  * @param onFetchModels 拉取模型列表回调
+ * @param enabled 是否允许选择、拉取或手动输入
+ * @param required 保存时是否要求选择模型
  * @param modifier 修饰符
  * @author Joker.X
  */
@@ -43,6 +46,8 @@ internal fun ProviderModelField(
     onModelChange: (String) -> Unit,
     onFetchModels: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    required: Boolean = true,
 ) {
     // 下拉是否展开。
     var expanded by remember { mutableStateOf(false) }
@@ -65,7 +70,8 @@ internal fun ProviderModelField(
     Box(modifier = modifier) {
         AppCard {
             AppArrowPreference(
-                title = title,
+                title = formFieldTitle(title, required),
+                enabled = enabled,
                 summary = value.ifBlank { hint },
                 onClick = { expanded = true },
             )
@@ -77,7 +83,7 @@ internal fun ProviderModelField(
                     items = listOf(
                         AppDropdownItem(
                             text = fetchLabel,
-                            enabled = !fetching,
+                            enabled = enabled && !fetching,
                             onClick = onFetchModels,
                         ),
                     ),
@@ -116,7 +122,7 @@ internal fun ProviderModelField(
         }
         // 向上展开并右对齐锚点，避免被键盘或底部栏遮挡。
         AppListPopup(
-            show = expanded,
+            show = enabled && expanded,
             onDismissRequest = { expanded = false },
             groups = groups,
             position = AppPopupPosition.CONTEXT_MENU,
@@ -125,13 +131,13 @@ internal fun ProviderModelField(
     }
 
     AppInputDialog(
-        show = manualInput,
+        show = enabled && manualInput,
         value = manualText,
         onValueChange = { manualText = it },
         onDismissRequest = { manualInput = false },
-        title = title,
+        title = formFieldTitle(title, required = true),
         label = hint,
-        confirmEnabled = manualText.isNotBlank(),
+        confirmEnabled = enabled && manualText.isNotBlank(),
         onConfirm = { input ->
             onModelChange(input.trim())
             manualInput = false

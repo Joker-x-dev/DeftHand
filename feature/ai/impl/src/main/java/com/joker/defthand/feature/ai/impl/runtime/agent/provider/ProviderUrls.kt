@@ -280,6 +280,16 @@ internal object ProviderUrls {
     }
 
     /**
+     * 官方 Vertex 根地址缺少项目路径时，需要单独填写项目标识。
+     * @param baseUrl 当前输入的基础地址
+     * @return 是否需要项目字段
+     */
+    fun requiresVertexProject(baseUrl: String): Boolean {
+        val url = baseUrl.trim().trimEnd('/').toHttpUrlOrNull() ?: return false
+        return isOfficialVertexHost(url.host) && !VERTEX_PROJECT_PATH.matches(url.encodedPath)
+    }
+
+    /**
      * 解析配置实际生效的 Vertex 地域。
      *
      * @param baseUrl 基础地址

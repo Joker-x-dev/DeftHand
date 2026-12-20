@@ -2,34 +2,27 @@ package com.joker.defthand.feature.ai.impl.model
 
 import androidx.annotation.StringRes
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
-import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
- * 校验供应商表单草稿，按字段返回首个错误。
+ * 按页面顺序收集供应商表单中所有无效字段的错误。
  * @param draft 当前表单草稿
+ * @param requireModel 是否按保存条件检查模型名
  * @return 字段标识到错误文案的映射，校验通过时为空
  */
-internal fun validateProviderDraft(draft: ProviderConfigDraft): Map<ProviderEditorField, String> {
-    val failure = draft.toConfig(AiProviderConfig()) as? ProviderConfigParseResult.Failure
-        ?: return emptyMap()
-    return failure.fieldErrorMap()
-}
-
-/**
- * 将校验失败结果转换为字段错误映射。
- * @return 单个字段对应的错误文案
- */
-internal fun ProviderConfigParseResult.Failure.fieldErrorMap(): Map<ProviderEditorField, String> =
-    mapOf(issue.toField() to message())
+internal fun validateProviderDraft(
+    draft: ProviderConfigDraft,
+    requireModel: Boolean = true,
+): Map<ProviderEditorField, String> =
+    draft.validationFailures(requireModel).associate { it.toField() to it.message() }
 
 /** @return 校验失败对应的表单字段 */
-internal fun ProviderConfigIssue.toField(): ProviderEditorField = when (this) {
+private fun ProviderConfigParseResult.Failure.toField(): ProviderEditorField = when (issue) {
     ProviderConfigIssue.NAME_MISSING -> ProviderEditorField.Name
     ProviderConfigIssue.BASE_URL_MISSING, ProviderConfigIssue.BASE_URL_INVALID -> ProviderEditorField.BaseUrl
     ProviderConfigIssue.API_KEY_MISSING -> ProviderEditorField.ApiKey
     ProviderConfigIssue.VERTEX_INVALID -> ProviderEditorField.Vertex
-    ProviderConfigIssue.CUSTOM_HEADERS_INVALID -> ProviderEditorField.Headers
+    ProviderConfigIssue.CUSTOM_HEADERS_INVALID -> checkNotNull(headerError).let { ProviderEditorField.Header(it.id, it.isValue) }
     ProviderConfigIssue.CUSTOM_BODY_INVALID -> ProviderEditorField.CustomBody
     ProviderConfigIssue.MODEL_MISSING -> ProviderEditorField.Model
     ProviderConfigIssue.CONTEXT_WINDOW_INVALID -> ProviderEditorField.ContextWindow

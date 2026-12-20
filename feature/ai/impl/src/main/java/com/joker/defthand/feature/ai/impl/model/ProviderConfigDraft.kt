@@ -55,7 +55,7 @@ import kotlinx.serialization.json.Json
  * @property modelBaseUrlOverride 当前模型接口地址覆写
  * @property systemPrompt 服务商级系统提示，空字符串表示使用 Agent 层默认提示
  * @property hostedWebSearchEnabled 是否启用服务商托管的联网搜索
- * @property customHeaders 自定义请求头列表
+ * @property headerRows 按插入顺序保存的请求头，行标识仅用于编辑
  * @property customBodyJson 自定义请求体 JSON 文本
  * @property vertexProject Vertex AI 项目标识
  * @property vertexLocation Vertex AI 地域
@@ -83,11 +83,36 @@ internal data class ProviderConfigDraft(
     val modelBaseUrlOverride: String = "",
     val systemPrompt: String = "",
     val hostedWebSearchEnabled: Boolean = false,
-    val customHeaders: List<ProviderCustomHeader> = emptyList(),
+    val headerRows: Map<Int, ProviderCustomHeader> = emptyMap(),
     val customBodyJson: String = "",
     val vertexProject: String = "",
     val vertexLocation: String = "global",
 ) {
+
+    /** 当前认证方式需要手动提供服务地址。 */
+    val baseUrlRequired: Boolean get() = ProviderConnectionProfile.forAuthMode(authMode) == null
+
+    /** OAuth 连接允许在授权后再选择模型。 */
+    val modelRequired: Boolean get() = !isOAuth
+
+    /** 官方 Vertex 端点需要的项目标识可由地址路径提供。 */
+    val projectRequired: Boolean
+        get() = baseUrlRequired && supportsVertexConfig && ProviderUrls.requiresVertexProject(baseUrl)
+
+    /** 空白占位行不参与请求头校验和保存。 */
+    private val configuredHeaders: Map<Int, ProviderCustomHeader>
+        get() = headerRows.filterValues { it.nameRequired }
+
+    /**
+     * 更新指定请求头，不接受已删除行的延迟事件。
+     * @param id 编辑会话内的稳定标识
+     * @param transform 请求头变换
+     * @return 更新后的草稿
+     */
+    fun updateHeader(id: Int, transform: (ProviderCustomHeader) -> ProviderCustomHeader): ProviderConfigDraft {
+        val header = headerRows[id] ?: return this
+        return copy(headerRows = headerRows + (id to transform(header)))
+    }
 
     /** 是否尚未保存的新增连接。 */
     val isNew: Boolean get() = configId.isEmpty()
@@ -152,8 +177,9 @@ internal data class ProviderConfigDraft(
         )
 
     /** 自定义请求体解析结果。 */
-    val customBodyParsed: ProviderCustomBodyCodec.ParseResult
-        get() = ProviderCustomBodyCodec.parseJsonObject(customBodyJson)
+    val customBodyParsed: ProviderCustomBodyCodec.ParseResult by lazy {
+        ProviderCustomBodyCodec.parseJsonObject(customBodyJson)
+    }
 
     /**
      * 切换线协议。
@@ -266,6 +292,49 @@ internal data class ProviderConfigDraft(
     }
 
     /**
+     * 按页面显示顺序收集错误。连接测试与拉取模型无需先指定模型名。
+     * @param requireModel 是否按保存条件检查模型名
+     * @return 每个无效字段对应的失败原因
+     */
+    fun validationFailures(requireModel: Boolean = true): List<ProviderConfigParseResult.Failure> = buildList {
+        val url = baseUrl.trim().trimEnd('/')
+        if (providerName.isBlank()) add(ProviderConfigParseResult.Failure(ProviderConfigIssue.NAME_MISSING))
+        val validUrl = ProviderUrls.isValidHttpBaseUrl(url)
+        if (baseUrlRequired && !validUrl) {
+            add(ProviderConfigParseResult.Failure(
+                if (url.isEmpty()) ProviderConfigIssue.BASE_URL_MISSING else ProviderConfigIssue.BASE_URL_INVALID,
+            ))
+        }
+        if (apiKeyRequired && apiKey.isBlank()) add(ProviderConfigParseResult.Failure(ProviderConfigIssue.API_KEY_MISSING))
+        if (baseUrlRequired && validUrl && supportsVertexConfig) {
+            try {
+                ProviderUrls.validateVertexChatEndpoint(url, vertexProject, vertexLocation)
+            } catch (_: IllegalArgumentException) {
+                add(ProviderConfigParseResult.Failure(ProviderConfigIssue.VERTEX_INVALID))
+            }
+        }
+        ProviderHeaderRules.validationErrors(configuredHeaders).forEach { error ->
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, error.message, error))
+        }
+        val body = customBodyParsed
+        if (body is ProviderCustomBodyCodec.ParseResult.Invalid) {
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.CUSTOM_BODY_INVALID, customBodyError(body.error)))
+        }
+        if (requireModel && modelRequired && model.isBlank()) {
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.MODEL_MISSING))
+        }
+        if (contextWindow.parseOptionalPositiveInt().isFailure) {
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.CONTEXT_WINDOW_INVALID))
+        }
+        if (maxOutputTokens.parseOptionalPositiveInt().isFailure) {
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID))
+        }
+        if (supportsModelProtocolOverride && modelBaseUrlOverride.isNotBlank() && !modelBaseUrlOverride.trim().isHttpUrl()) {
+            add(ProviderConfigParseResult.Failure(ProviderConfigIssue.MODEL_BASE_URL_INVALID))
+        }
+    }
+
+    /**
      * 校验并转换为可持久化配置。
      *
      * 连接级字段写入配置本身，当前模型选择与覆写写入模型目录并同步旧版单模型字段，未编辑的模型元数据
@@ -281,42 +350,16 @@ internal data class ProviderConfigDraft(
         requireModel: Boolean = true,
         modelPreset: ProviderModel? = null,
     ): ProviderConfigParseResult {
+        validationFailures(requireModel).firstOrNull()?.let { return it }
         val trimmedName = providerName.trim()
-        if (trimmedName.isEmpty()) return ProviderConfigParseResult.Failure(ProviderConfigIssue.NAME_MISSING)
         val profile = ProviderConnectionProfile.forAuthMode(authMode)
         val trimmedUrl = (profile?.baseUrl ?: baseUrl.trim()).trimEnd('/')
-        if (profile == null) {
-            if (trimmedUrl.isEmpty()) return ProviderConfigParseResult.Failure(ProviderConfigIssue.BASE_URL_MISSING)
-            if (!ProviderUrls.isValidHttpBaseUrl(trimmedUrl)) return ProviderConfigParseResult.Failure(ProviderConfigIssue.BASE_URL_INVALID)
-            if (protocol.isVertexAi) {
-                try {
-                    ProviderUrls.validateVertexChatEndpoint(trimmedUrl, vertexProject, vertexLocation)
-                } catch (_: IllegalArgumentException) {
-                    return ProviderConfigParseResult.Failure(ProviderConfigIssue.VERTEX_INVALID)
-                }
-            }
-        }
         val trimmedKey = apiKey.trim()
-        if (!isOAuth && trimmedKey.isEmpty()) return ProviderConfigParseResult.Failure(ProviderConfigIssue.API_KEY_MISSING)
         val trimmedModel = model.trim()
-        if (requireModel && !isOAuth && trimmedModel.isEmpty()) {
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.MODEL_MISSING)
-        }
-        val resolvedContextWindow = contextWindow.parseOptionalPositiveInt().getOrElse {
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.CONTEXT_WINDOW_INVALID)
-        }
-        val resolvedMaxOutput = maxOutputTokens.parseOptionalPositiveInt().getOrElse {
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.MAX_OUTPUT_TOKENS_INVALID)
-        }
-        val resolvedHeaders = customHeaders.filterNot { it.name.isBlank() && it.value.isBlank() }
-        ProviderHeaderRules.validationError(resolvedHeaders)?.let { error ->
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.CUSTOM_HEADERS_INVALID, error)
-        }
-        val parsedBody = customBodyParsed
-        if (parsedBody is ProviderCustomBodyCodec.ParseResult.Invalid) {
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.CUSTOM_BODY_INVALID, customBodyError(parsedBody.error))
-        }
-        val entries = (parsedBody as ProviderCustomBodyCodec.ParseResult.Valid).entries
+        val resolvedContextWindow = contextWindow.parseOptionalPositiveInt().getOrThrow()
+        val resolvedMaxOutput = maxOutputTokens.parseOptionalPositiveInt().getOrThrow()
+        val resolvedHeaders = configuredHeaders.values.toList()
+        val entries = (customBodyParsed as ProviderCustomBodyCodec.ParseResult.Valid).entries
         val effectiveProtocol = if (profile != null) ApiProtocol.OPENAI_RESPONSES else protocol
         val sameProvider = base.providerId == providerId
         val resolvedSource = when {
@@ -327,12 +370,7 @@ internal data class ProviderConfigDraft(
         val normalizedHeaders = resolvedHeaders.map { it.copy(name = it.name.trim(), value = it.value.trim()) }
         val normalizedProtocolOverride = ApiProtocol.normalizeOverride(modelProtocolOverride)
         val normalizedBaseUrlOverride = modelBaseUrlOverride.trim().takeIf { it.isNotEmpty() }
-        val allowsOverride = !isOAuth &&
-            !(BuiltinProviders.providerById(providerId)?.isBuiltIn == true && providerId == BuiltinProviders.GEMINI_ID) &&
-            effectiveProtocol in ApiProtocol.MODEL_OVERRIDABLE
-        if (allowsOverride && normalizedBaseUrlOverride != null && !normalizedBaseUrlOverride.isHttpUrl()) {
-            return ProviderConfigParseResult.Failure(ProviderConfigIssue.MODEL_BASE_URL_INVALID)
-        }
+        val allowsOverride = supportsModelProtocolOverride
         val resolvedEffort = resolveReasoningEffort()
         val preset = modelPreset?.takeIf { it.modelId.equals(trimmedModel, ignoreCase = true) }
         var models = base.models
@@ -561,7 +599,7 @@ internal data class ProviderConfigDraft(
                 modelBaseUrlOverride = active?.baseUrlOverride.orEmpty(),
                 systemPrompt = config.systemPrompt,
                 hostedWebSearchEnabled = config.hostedWebSearchEnabled,
-                customHeaders = config.customHeaders,
+                headerRows = config.customHeaders.withIndex().associate { it.index to it.value },
                 customBodyJson = ProviderCustomBodyCodec.formatJsonObject(customBody),
                 vertexProject = config.vertexProject,
                 vertexLocation = config.vertexLocation.ifBlank { "global" },
@@ -613,8 +651,17 @@ internal sealed interface ProviderConfigParseResult {
     /** 转换成功。 */
     data class Success(val config: AiProviderConfig) : ProviderConfigParseResult
 
-    /** 转换失败。 */
-    data class Failure(val issue: ProviderConfigIssue, val detail: String? = null) : ProviderConfigParseResult
+    /**
+     * 转换失败。
+     * @property issue 失败类型
+     * @property detail 具体原因
+     * @property headerError 请求头错误的行标识和字段位置
+     */
+    data class Failure(
+        val issue: ProviderConfigIssue,
+        val detail: String? = null,
+        val headerError: ProviderHeaderRules.HeaderError? = null,
+    ) : ProviderConfigParseResult
 }
 
 /**
@@ -693,3 +740,7 @@ private fun String.parseOptionalPositiveInt(): Result<Int?> = runCatching {
         text.toIntOrNull()?.takeIf { it > 0 } ?: throw IllegalArgumentException("非正整数")
     }
 }
+
+/** 供应商请求头整行留空时不参与保存，填写任一字段后必须提供名称。 */
+internal val ProviderCustomHeader.nameRequired: Boolean
+    get() = name.isNotBlank() || value.isNotBlank()
