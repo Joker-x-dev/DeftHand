@@ -1,7 +1,11 @@
 package com.joker.defthand.feature.demo.impl.viewmodel
 
+import androidx.lifecycle.viewModelScope
+import com.joker.defthand.core.base.form.FormActionKey
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.core.state.AppSnackbar
+import com.joker.defthand.core.ui.component.form.showFormFeedback
+import com.joker.defthand.feature.demo.api.R.string as Label
 import com.joker.defthand.feature.demo.impl.model.FieldSamples
 import com.joker.defthand.feature.demo.impl.model.FormExample
 import com.joker.defthand.feature.demo.impl.model.GuideDraft
@@ -9,11 +13,20 @@ import com.joker.defthand.feature.demo.impl.model.forSubmission
 import com.joker.defthand.feature.demo.impl.model.guideErrors
 import com.joker.defthand.feature.demo.impl.model.withSample
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import com.joker.defthand.feature.demo.api.R.string as Label
+import kotlinx.coroutines.launch
+
+/** 示例页的互斥操作入口。 */
+internal enum class GuideAction : FormActionKey {
+    /** 单次检查。 */
+    Check,
+    /** 外部会话。 */
+    Session,
+}
 
 /** 表单组件示例仅在内存中保存，模拟业务提交和失败重试。 */
 @HiltViewModel
@@ -34,6 +47,7 @@ internal class FormGuideViewModel @Inject constructor() :
      * @param sample 输入结果
      */
     fun edit(type: FormExample, sample: FieldSamples) {
+        if (actionRunning.value) return
         form.update(draft.value.withSample(type, sample))
     }
 
@@ -42,7 +56,41 @@ internal class FormGuideViewModel @Inject constructor() :
      * @param enabled 是否开启
      */
     fun simulate(enabled: Boolean) {
-        if (!saving.value) failNext.value = enabled
+        if (!saving.value && !actionRunning.value) failNext.value = enabled
+    }
+
+    /** 模拟可取消的后台检查，不改变保存基准。 */
+    fun checkDraft() {
+        launchFormAction(GuideAction.Check) {
+            delay(3000)
+            AppSnackbar.show(Label.form_checked)
+        }
+    }
+
+    /** 模拟外部播放器发布的真实状态。 */
+    private val sessionActive = MutableStateFlow(false)
+    /** 模拟控制器持有的独立计时任务。 */
+    private var sessionJob: Job? = null
+
+    /** 启动立即返回，直到控制器发布结束状态才解除互斥。 */
+    fun startSession() {
+        launchExternalFormAction(
+            key = GuideAction.Session,
+            state = sessionActive,
+            active = { it },
+            start = {
+                sessionActive.value = true
+                sessionJob = viewModelScope.launch {
+                    delay(5000)
+                    sessionActive.value = false
+                }
+                true
+            },
+            stop = {
+                sessionJob?.cancel()
+                sessionActive.value = false
+            },
+        )
     }
 
     /** 重置表单时同时关闭故障模拟。 */
@@ -66,6 +114,6 @@ internal class FormGuideViewModel @Inject constructor() :
      */
     override fun onResult(result: Result<GuideDraft>) {
         simulate(false)
-        AppSnackbar.show(resId = if (result.isSuccess) Label.form_saved else Label.form_failed)
+        showFormFeedback(result, Label.form_saved, Label.form_failed)
     }
 }

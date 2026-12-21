@@ -68,6 +68,13 @@
     <string name="form_checked_count">%1$d selected</string>
     <string name="form_saved">Saved in this demo</string>
     <string name="form_failed">Save failed. Your input is kept. Try again.</string>
+    <string name="form_session">Simulate external session</string>
+    <string name="form_session_running">Running</string>
+    <string name="form_session_hint">Ends after 5 seconds. Cancel at any time.</string>
+    <string name="form_check">Simulate check</string>
+    <string name="form_checking">Checking</string>
+    <string name="form_check_start">Tap to start</string>
+    <string name="form_checked">Check complete</string>
     <string name="form_sim_fail">Fail next save</string>
     <string name="form_sheet_mix">Combined form</string>
     <string name="form_actions">Test submission</string>

@@ -2,26 +2,30 @@ package com.joker.defthand.feature.demo.impl.view
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.base.form.FormActionKey
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.feature.demo.api.R.string as Label
 import com.joker.defthand.feature.demo.impl.model.FieldSamples
 import com.joker.defthand.feature.demo.impl.model.FormExample
 import com.joker.defthand.feature.demo.impl.model.guideErrors
 import com.joker.defthand.feature.demo.impl.viewmodel.FormGuideViewModel
-import com.joker.defthand.feature.demo.api.R.string as Label
+import com.joker.defthand.feature.demo.impl.viewmodel.GuideAction
 
 /**
  * 表单组件目录入口。
@@ -39,6 +43,9 @@ internal fun FormGuideRoute(viewModel: FormGuideViewModel = hiltViewModel()) {
     val saving by viewModel.saving.collectAsState()
     // 一次性失败开关
     val failure by viewModel.failure.collectAsState()
+    // 辅助操作与保存分开反馈。
+    val activeAction by viewModel.activeAction.collectAsState()
+    DisposableEffect(viewModel) { onDispose { viewModel.cancelFormAction() } }
     // 当前等待确认的重置或放弃操作
     val confirmation by viewModel.confirmation.collectAsState()
     FormGuideScreen(
@@ -48,6 +55,10 @@ internal fun FormGuideRoute(viewModel: FormGuideViewModel = hiltViewModel()) {
         dirty = dirty,
         saving = saving,
         failure = failure,
+        activeAction = activeAction,
+        onSession = viewModel::startSession,
+        onCheck = viewModel::checkDraft,
+        onCancel = viewModel::cancelFormAction,
         onEdit = viewModel::edit,
         onSimulate = viewModel::simulate,
         onBackRequest = viewModel::requestBack,
@@ -71,6 +82,10 @@ internal fun FormGuideRoute(viewModel: FormGuideViewModel = hiltViewModel()) {
  * @param confirmation 当前等待确认的重置或放弃操作
  * @param dirty 是否有未保存的修改
  * @param saving 是否正在保存
+ * @param activeAction 占用表单的入口
+ * @param onSession 启动模拟会话
+ * @param onCheck 启动检查
+ * @param onCancel 停止检查
  * @param failure 是否模拟失败
  * @param onEdit 更新控件值
  * @param onSimulate 设置故障模拟
@@ -89,6 +104,10 @@ private fun FormGuideScreen(
     dirty: Boolean = false,
     saving: Boolean = false,
     failure: Boolean = false,
+    activeAction: FormActionKey? = null,
+    onSession: () -> Unit = {},
+    onCheck: () -> Unit = {},
+    onCancel: () -> Unit = {},
     onEdit: (FormExample, FieldSamples) -> Unit = { _, _ -> },
     onSimulate: (Boolean) -> Unit = {},
     onBackRequest: () -> Unit = {},
@@ -102,6 +121,7 @@ private fun FormGuideScreen(
         title = stringResource(Label.guide_form),
         saving = saving,
         dirty = dirty || failure,
+        actionRunning = activeAction != null,
         confirmation = confirmation,
         onBackRequest = onBackRequest,
         onSave = onSave,
@@ -110,7 +130,7 @@ private fun FormGuideScreen(
         onConfirmReset = onConfirmReset,
         onDismissConfirmation = onDismissConfirmation,
     ) {
-        formGuideContent(samples, errors, saving, failure, onEdit, onSimulate)
+        formGuideContent(samples, errors, saving, failure, onEdit, onSimulate, activeAction, onSession, onCheck, onCancel)
     }
 }
 
@@ -121,6 +141,10 @@ private fun FormGuideScreen(
  * @param saving 是否正在保存
  * @param failure 是否模拟失败
  * @param onEdit 更新控件值
+ * @param activeAction 占用表单的入口
+ * @param onSession 启动模拟会话
+ * @param onCheck 启动检查
+ * @param onCancel 停止检查
  * @param onSimulate 设置故障模拟
  */
 private fun LazyListScope.formGuideContent(
@@ -130,15 +154,20 @@ private fun LazyListScope.formGuideContent(
     failure: Boolean,
     onEdit: (FormExample, FieldSamples) -> Unit,
     onSimulate: (Boolean) -> Unit,
+    activeAction: FormActionKey?,
+    onSession: () -> Unit,
+    onCheck: () -> Unit,
+    onCancel: () -> Unit,
 ) {
+    val editable = !saving && activeAction == null
     FormExample.pageFields.forEach { type ->
         val sample = samples[type] ?: FieldSamples()
         val issues = errors[type].orEmpty()
         if (type == FormExample.REPEAT) {
-            repeatedInputs(sample, issues, !saving) { onEdit(type, it) }
+            repeatedInputs(sample, issues, editable) { onEdit(type, it) }
         } else {
             item(key = type.name) {
-                FormExampleContent(type, sample, issues, !saving, showTitle = true) { onEdit(type, it) }
+                FormExampleContent(type, sample, issues, editable, showTitle = true) { onEdit(type, it) }
             }
         }
     }
@@ -152,7 +181,7 @@ private fun LazyListScope.formGuideContent(
             AppArrowPreference(
                 title = title,
                 summary = stringResource(if (draft == null) Label.form_sheet_hint else Label.form_sheet_applied),
-                enabled = !saving,
+                enabled = editable,
                 onClick = {
                     focus.clearFocus()
                     showFormExample(type, title, draft ?: FieldSamples()) { onEdit(type, it) }
@@ -166,10 +195,50 @@ private fun LazyListScope.formGuideContent(
             AppSwitchPreference(
                 title = stringResource(Label.form_sim_fail),
                 checked = failure,
-                enabled = !saving,
+                enabled = editable,
                 onCheckedChange = onSimulate,
             )
         }
+    }
+    guideActionItems(activeAction, editable, onCheck, onSession, onCancel)
+}
+
+/**
+ * 两个互斥操作共享编辑锁，只有所属入口显示取消。
+ * @param activeAction 当前任务
+ * @param editable 是否允许启动
+ * @param onCheck 启动检查
+ * @param onSession 启动模拟会话
+ * @param onCancel 取消当前操作
+ */
+private fun LazyListScope.guideActionItems(
+    activeAction: FormActionKey?,
+    editable: Boolean,
+    onCheck: () -> Unit,
+    onSession: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    item(key = "async-check") {
+        AppFormAsyncAction(
+            title = stringResource(Label.form_check),
+            status = stringResource(Label.form_checking),
+            summary = stringResource(Label.form_check_start),
+            running = activeAction == GuideAction.Check,
+            enabled = editable,
+            onStart = onCheck,
+            onCancel = onCancel,
+        )
+    }
+    item(key = "external-session") {
+        AppFormAsyncAction(
+            title = stringResource(Label.form_session),
+            status = stringResource(Label.form_session_running),
+            summary = stringResource(Label.form_session_hint),
+            running = activeAction == GuideAction.Session,
+            enabled = editable,
+            onStart = onSession,
+            onCancel = onCancel,
+        )
     }
 }
 
@@ -216,5 +285,28 @@ private fun FormGuideDarkPreview() {
             FormExample.DROPDOWN to FieldSamples(flag = true),
         )
         FormGuideScreen(samples = samples, errors = guideErrors(samples))
+    }
+}
+
+/** 外部会话持锁时的标题栏与互斥操作预览。 */
+@Preview(name = "外部会话", locale = "zh-rCN", widthDp = 360, heightDp = 450)
+@Composable
+private fun FormSessionPreview() {
+    AppTheme {
+        AppFormScaffold(
+            title = stringResource(Label.form_actions),
+            saving = false,
+            actionRunning = true,
+            dirty = true,
+            confirmation = FormConfirmation.None,
+            onBackRequest = {},
+            onSave = { null },
+            onResetRequest = {},
+            onConfirmDiscard = {},
+            onConfirmReset = {},
+            onDismissConfirmation = {},
+        ) {
+            guideActionItems(GuideAction.Session, false, {}, {}, {})
+        }
     }
 }

@@ -68,6 +68,13 @@
     <string name="form_checked_count">已选 %1$d 项</string>
     <string name="form_saved">已在本页保存示例</string>
     <string name="form_failed">保存失败，输入已保留，可重试</string>
+    <string name="form_session">模拟外部会话</string>
+    <string name="form_session_running">运行中</string>
+    <string name="form_session_hint">5 秒后自动结束，可随时取消</string>
+    <string name="form_check">模拟检查</string>
+    <string name="form_checking">检查中</string>
+    <string name="form_check_start">点击开始</string>
+    <string name="form_checked">检查完成</string>
     <string name="form_sim_fail">模拟下次保存失败</string>
     <string name="form_sheet_mix">组合表单</string>
     <string name="form_actions">提交测试</string>

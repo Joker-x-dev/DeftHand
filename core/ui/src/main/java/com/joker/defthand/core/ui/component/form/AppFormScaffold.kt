@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
  * @param onConfirmDiscard 确认放弃修改
  * @param onConfirmReset 确认重置表单
  * @param onDismissConfirmation 关闭确认框
+ * @param actionRunning 辅助任务独占草稿时禁用保存和重置，保留返回入口
  * @param actions 业务扩展操作
  * @param content 表单正文，业务字段按 saving 控制编辑状态
  */
@@ -46,6 +47,7 @@ fun AppFormScaffold(
     onConfirmDiscard: () -> Unit,
     onConfirmReset: () -> Unit,
     onDismissConfirmation: () -> Unit,
+    actionRunning: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
@@ -57,7 +59,7 @@ fun AppFormScaffold(
         onBackRequest()
     }
     BackHandler(
-        enabled = (dirty || saving) && confirmation == FormConfirmation.None,
+        enabled = (dirty || saving || actionRunning) && confirmation == FormConfirmation.None,
         onBack = requestBack,
     )
     AppScaffold(
@@ -70,7 +72,7 @@ fun AppFormScaffold(
                 AppIconButton(
                     painter = painterResource(R.drawable.ic_tabler_restore),
                     contentDescription = stringResource(R.string.form_reset_title),
-                    enabled = !saving,
+                    enabled = !saving && !actionRunning,
                     onClick = {
                         focus.clearFocus()
                         onResetRequest()
@@ -80,7 +82,7 @@ fun AppFormScaffold(
             AppIconButton(
                 painter = painterResource(R.drawable.ic_tabler_check),
                 contentDescription = stringResource(if (saving) R.string.form_saving else R.string.form_save),
-                enabled = !saving,
+                enabled = !saving && !actionRunning,
                 onClick = {
                     focus.clearFocus()
                     onSave()?.takeIf { it >= 0 }?.let { index ->

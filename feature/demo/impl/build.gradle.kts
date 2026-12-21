@@ -8,6 +8,7 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.kotlinx.coroutines.test)
     implementation(projects.feature.user.api)
     // 小窗调试页直接调用特权显示能力
     implementation(projects.core.automation)

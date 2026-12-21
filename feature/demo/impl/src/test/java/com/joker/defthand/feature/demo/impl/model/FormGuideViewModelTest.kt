@@ -1,16 +1,147 @@
 package com.joker.defthand.feature.demo.impl.model
 
-import com.joker.defthand.core.base.form.FormController
 import com.joker.defthand.core.base.form.FormConfirmation
+import com.joker.defthand.core.base.form.FormController
+import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.feature.demo.impl.view.guideErrorIndex
 import com.joker.defthand.feature.demo.impl.viewmodel.FormGuideViewModel
+import com.joker.defthand.feature.demo.impl.viewmodel.GuideAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 
 /** 表单目录、草稿隔离与首错定位。 */
 class FormGuideViewModelTest {
+    /** 外部控制器可拒绝启动，只有成功接管的会话才允许取消。 */
+    private class SessionForm : BaseFormViewModel<Boolean, Unit, Unit>(false, { emptyMap() }) {
+        /** 模拟其他入口正在使用的会话。 */
+        val state = MutableStateFlow(true)
+        /** 本页停止会话的次数。 */
+        var stops = 0
+            private set
+
+        /**
+         * 尝试取得外部控制器。
+         * @param accepted 是否成功取得会话
+         */
+        fun begin(accepted: Boolean) = launchExternalFormAction(
+            state = state,
+            active = { it },
+            start = { accepted },
+            stop = {
+                stops++
+                state.value = false
+            },
+        )
+
+        /**
+         * @param snapshot 测试草稿
+         * @return 未修改的草稿
+         */
+        override suspend fun persist(snapshot: Boolean) = snapshot
+
+        /**
+         * 测试不发送系统提示。
+         * @param result 提交结果
+         */
+        override fun onResult(result: Result<Boolean>) = Unit
+    }
+
+    /** 启动失败、外部占用和重复取消均不得停止其他入口。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cancelsOnlyOwnedSession() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            val vm = SessionForm()
+            vm.begin(false)
+            dispatcher.scheduler.runCurrent()
+            vm.cancelFormAction()
+            assertFalse(vm.actionRunning.value)
+            assertEquals(0, vm.stops)
+            assertTrue(vm.state.value)
+            vm.begin(true)
+            dispatcher.scheduler.runCurrent()
+            vm.cancelFormAction()
+            vm.cancelFormAction()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(1, vm.stops)
+            assertFalse(vm.state.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** 会话启动后持续持锁，两个入口均不可抢占，取消后可重新启动。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun externalSessionLocksUntilTerminalState() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            val vm = FormGuideViewModel()
+            vm.startSession()
+            dispatcher.scheduler.runCurrent()
+            vm.checkDraft()
+            vm.save()
+            assertFalse(vm.checking.value)
+            assertEquals(GuideAction.Session, vm.activeAction.value)
+            dispatcher.scheduler.advanceTimeBy(4000)
+            vm.cancelFormAction()
+            vm.checkDraft()
+            vm.startSession()
+            dispatcher.scheduler.advanceTimeBy(1500)
+            assertEquals(GuideAction.Check, vm.activeAction.value)
+            vm.cancelFormAction()
+            vm.startSession()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(null, vm.activeAction.value)
+            assertFalse(vm.actionRunning.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** 重复启动、保存和重置受互斥保护，取消后重启不受旧任务清理影响。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun auxiliaryActionOwnsDraftUntilCancelled() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            val vm = FormGuideViewModel()
+            vm.edit(FormExample.SINGLE, FieldSamples("草稿"))
+            vm.checkDraft()
+            dispatcher.scheduler.runCurrent()
+            vm.checkDraft()
+            vm.edit(FormExample.SINGLE, FieldSamples("覆盖"))
+            vm.requestReset()
+            vm.save()
+            assertEquals(FormConfirmation.None, vm.confirmation.value)
+            assertEquals("草稿", vm.draft.value.getValue(FormExample.SINGLE).text)
+            assertFalse(vm.checking.value)
+            assertFalse(vm.saving.value)
+            vm.cancelFormAction()
+            vm.checkDraft()
+            dispatcher.scheduler.runCurrent()
+            assertTrue(vm.actionRunning.value)
+            vm.requestBack()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertFalse(vm.actionRunning.value)
+            assertEquals(FormConfirmation.Discard, vm.confirmation.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     /** 提交触发校验，修正后下一个无效控件成为首错。 */
     @Test
     fun validatesInDisplayOrder() {
