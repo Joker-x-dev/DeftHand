@@ -1,14 +1,12 @@
 package com.joker.defthand.feature.ai.impl.model
 
 import android.content.Context
-import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskCapabilities
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskDeliveryMode
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskMisfirePolicy
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskPreset
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskQuietHours
-import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskSchedule
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskScheduleCalculator
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskSessionMode
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskTexts
@@ -152,97 +150,24 @@ object ScheduledTaskDraftMapper {
         texts: ScheduledTaskTexts,
         messages: ScheduledTaskDraftMessages,
     ): ScheduledTaskDraftResult {
-        val name = draft.name.trim()
-        if (name.isEmpty()) return ScheduledTaskDraftResult.Invalid(messages.nameRequired)
-        val prompt = draft.prompt.trim()
-        if (prompt.isEmpty()) return ScheduledTaskDraftResult.Invalid(messages.promptRequired)
-        val timeout = draft.timeoutSeconds.trim().toIntOrNull()
-            ?.takeIf { it in ScheduledTask.MIN_TIMEOUT_SECONDS..ScheduledTask.MAX_TIMEOUT_SECONDS }
-            ?: return ScheduledTaskDraftResult.Invalid(messages.timeoutInvalid)
-        val schedule = when (draft.triggerKind) {
-            ScheduledTaskTriggerKind.ONCE -> {
-                val timezoneId = draft.timezoneId.trim()
-                // 本地时间文本按任务时区解析；带显式偏移的 ISO 文本以文本自身偏移为准
-                val scheduleZone = if (timezoneId.isEmpty()) zone else runCatching { ZoneId.of(timezoneId) }.getOrDefault(zone)
-                val epoch = ScheduledTaskScheduleCalculator.parseIsoOrLocalDateTime(draft.onceAt.trim(), scheduleZone)
-                    ?: return ScheduledTaskDraftResult.Invalid(messages.onceTimeInvalid)
-                ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.ONCE, triggerAtEpochMs = epoch, timezoneId = timezoneId)
-            }
-            ScheduledTaskTriggerKind.DAILY,
-            ScheduledTaskTriggerKind.WEEKDAYS,
-            ScheduledTaskTriggerKind.WEEKLY -> {
-                val hh = draft.hour.trim().toIntOrNull()
-                val mm = draft.minute.trim().toIntOrNull()
-                if (hh == null || mm == null || hh !in 0..23 || mm !in 0..59) {
-                    return ScheduledTaskDraftResult.Invalid(messages.timeInvalid)
-                }
-                if (draft.triggerKind == ScheduledTaskTriggerKind.WEEKLY && draft.daysOfWeek.isEmpty()) {
-                    return ScheduledTaskDraftResult.Invalid(messages.daysRequired)
-                }
-                ScheduledTaskSchedule(
-                    kind = draft.triggerKind,
-                    hour = hh,
-                    minute = mm,
-                    daysOfWeek = draft.daysOfWeek,
-                    timezoneId = draft.timezoneId.trim(),
-                )
-            }
-            ScheduledTaskTriggerKind.INTERVAL -> {
-                val interval = draft.intervalMinutes.trim().toIntOrNull()
-                    ?: return ScheduledTaskDraftResult.Invalid(messages.intervalInvalid)
-                ScheduledTaskSchedule(
-                    kind = ScheduledTaskTriggerKind.INTERVAL,
-                    intervalMinutes = interval,
-                    timezoneId = draft.timezoneId.trim(),
-                )
-            }
-            ScheduledTaskTriggerKind.CRON -> ScheduledTaskSchedule(
-                kind = ScheduledTaskTriggerKind.CRON,
-                cronExpression = draft.cronExpression.trim(),
-                timezoneId = draft.timezoneId.trim(),
-            )
-        }
-        ScheduledTaskScheduleCalculator.validateSchedule(schedule, nowMs, zone, texts)?.let { error ->
-            return ScheduledTaskDraftResult.Invalid(error)
-        }
-        val quiet = if (!draft.quietEnabled) {
-            ScheduledTaskQuietHours()
-        } else {
-            val start = parseClock(draft.quietStart) ?: return ScheduledTaskDraftResult.Invalid(messages.quietTimeInvalid)
-            val end = parseClock(draft.quietEnd) ?: return ScheduledTaskDraftResult.Invalid(messages.quietTimeInvalid)
-            ScheduledTaskQuietHours(
-                enabled = true,
-                startHour = start.first,
-                startMinute = start.second,
-                endHour = end.first,
-                endMinute = end.second,
-            )
-        }
-        val misfireWindow = if (draft.misfirePolicy == ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW) {
-            draft.misfireWindowMinutes.trim().toIntOrNull()?.takeIf { it in 5..1440 }
-                ?: return ScheduledTaskDraftResult.Invalid(messages.misfireWindowInvalid)
-        } else {
-            base.misfireWindowMinutes.coerceIn(5, 1440)
-        }
-        val reasoning = draft.reasoningEffort.trim().takeIf { it.isNotEmpty() }?.let { raw ->
-            ReasoningEffort.fromWireValue(raw)
-                ?: return ScheduledTaskDraftResult.Invalid(messages.reasoningInvalid)
-        }
+        val parsed = parseScheduledTaskDraft(draft, messages, texts, nowMs, zone)
+        parsed.errors.values.firstOrNull()?.let { return ScheduledTaskDraftResult.Invalid(it) }
+        val timing = requireNotNull(parsed.timing)
         return ScheduledTaskDraftResult.Valid(
             base.copy(
-                name = name.take(ScheduledTask.MAX_NAME_CHARS),
-                prompt = prompt.take(ScheduledTask.MAX_PROMPT_CHARS),
-                schedule = schedule,
+                name = draft.name.trim().take(ScheduledTask.MAX_NAME_CHARS),
+                prompt = draft.prompt.trim().take(ScheduledTask.MAX_PROMPT_CHARS),
+                schedule = timing.schedule,
                 deliveryMode = draft.deliveryMode,
                 sessionMode = draft.sessionMode,
                 showRunningNotification = draft.showRunningNotification,
                 modelId = draft.modelId.trim().takeIf { it.isNotEmpty() },
-                reasoningEffort = reasoning?.wireValue,
+                reasoningEffort = parsed.reasoning?.wireValue,
                 capabilities = draft.capabilities,
-                timeoutSeconds = timeout,
+                timeoutSeconds = requireNotNull(parsed.timeout),
                 misfirePolicy = draft.misfirePolicy,
-                misfireWindowMinutes = misfireWindow,
-                quietHours = quiet,
+                misfireWindowMinutes = parsed.window ?: base.misfireWindowMinutes.coerceIn(5, 1440),
+                quietHours = timing.quiet,
             ),
         )
     }
@@ -251,7 +176,6 @@ object ScheduledTaskDraftMapper {
      * 判断草稿是否可计算出下一次触发时间，供编辑器实时预览。
      *
      * @param draft 编辑草稿
-     * @param base 原任务，新建时为空任务
      * @param nowMs 当前时刻
      * @param zone 设备时区
      * @param texts 文案解析入口
@@ -260,21 +184,16 @@ object ScheduledTaskDraftMapper {
      */
     fun previewNextRun(
         draft: ScheduledTaskDraft,
-        base: ScheduledTask,
         nowMs: Long,
         zone: ZoneId,
         texts: ScheduledTaskTexts,
         messages: ScheduledTaskDraftMessages,
     ): Long? {
-        // 预览只校验排期字段，名称与指令是否尚未填写不影响下一次触发时间展示
-        val previewDraft = draft.copy(name = draft.name.ifBlank { "preview" }, prompt = draft.prompt.ifBlank { "preview" })
-        val result = toTask(previewDraft, base, nowMs, zone, texts, messages)
-        val task = (result as? ScheduledTaskDraftResult.Valid)?.task ?: return null
-        // 预览不受任务当前启停状态影响：已暂停任务编辑时仍可看到启用后的下一次触发时间
+        val timing = parseScheduledTiming(draft, messages, texts, nowMs, zone) ?: return null
         return ScheduledTaskScheduleCalculator.computeNextRunAt(
-            schedule = task.schedule,
+            schedule = timing.schedule,
             afterMs = nowMs,
-            quietHours = task.quietHours,
+            quietHours = timing.quiet,
             defaultZone = zone,
         )
     }

@@ -180,4 +180,5 @@
     <string name="ai_scheduled_ui_preset_use">Use</string>
     <string name="ai_scheduled_ui_next_label_loading">Calculating…</string>
     <string name="ai_scheduled_ui_schedule_invalid_to_save">Fix the highlighted schedule fields to preview the next run</string>
+    <string name="impl_ai_scheduled_ui_model_unavailable">Unavailable model (%1$s)</string>
 </resources>

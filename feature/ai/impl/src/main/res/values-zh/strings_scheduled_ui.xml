@@ -180,4 +180,5 @@
     <string name="ai_scheduled_ui_preset_use">使用</string>
     <string name="ai_scheduled_ui_next_label_loading">正在计算…</string>
     <string name="ai_scheduled_ui_schedule_invalid_to_save">先修正上方高亮的排期字段，再预览下次触发</string>
+    <string name="impl_ai_scheduled_ui_model_unavailable">原模型不可用（%1$s）</string>
 </resources>

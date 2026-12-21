@@ -222,11 +222,13 @@ class ScheduledTaskDraftMapperTest {
     }
 
     @Test
-    fun previewNextRunIgnoresBlankCopyAndTaskEnabledStateButRejectsInvalidSchedule() {
-        val base = base().copy(enabled = false, nextRunAt = null)
+    fun previewNextRunIgnoresNonTimingFieldsButRejectsInvalidSchedule() {
         val preview = ScheduledTaskDraftMapper.previewNextRun(
-            ScheduledTaskDraft(triggerKind = ScheduledTaskTriggerKind.DAILY, hour = "10", minute = "15"),
-            base, now, shanghai, texts, messages,
+            ScheduledTaskDraft(
+                triggerKind = ScheduledTaskTriggerKind.DAILY, hour = "10", minute = "15",
+                timeoutSeconds = "", reasoningEffort = "invalid", misfireWindowMinutes = "",
+            ),
+            now, shanghai, texts, messages,
         )
         assertEquals(
             java.time.ZonedDateTime.of(2026, 12, 18, 10, 15, 0, 0, shanghai).toInstant().toEpochMilli(),
@@ -234,19 +236,28 @@ class ScheduledTaskDraftMapperTest {
         )
         val invalid = ScheduledTaskDraftMapper.previewNextRun(
             ScheduledTaskDraft(triggerKind = ScheduledTaskTriggerKind.CRON, cronExpression = "bad"),
-            base, now, shanghai, texts, messages,
+            now, shanghai, texts, messages,
         )
         assertNull(invalid)
         val missingOnce = ScheduledTaskDraftMapper.previewNextRun(
             ScheduledTaskDraft(triggerKind = ScheduledTaskTriggerKind.ONCE, onceAt = ""),
-            base, now, shanghai, texts, messages,
+            now, shanghai, texts, messages,
         )
         assertNull(missingOnce)
         val precision = ScheduledTaskDraftMapper.previewNextRun(
             ScheduledTaskDraft(triggerKind = ScheduledTaskTriggerKind.ONCE, onceAt = "2026-12-24 08:30"),
-            base, now, shanghai, texts, messages,
+            now, shanghai, texts, messages,
         )
         assertNotNull(precision)
+        val invalidQuiet = ScheduledTaskDraft(
+            triggerKind = ScheduledTaskTriggerKind.DAILY,
+            hour = "10", minute = "15", quietEnabled = true, quietStart = "25:00",
+        )
+        assertNull(ScheduledTaskDraftMapper.previewNextRun(invalidQuiet, now, shanghai, texts, messages))
+        assertEquals(
+            preview,
+            ScheduledTaskDraftMapper.previewNextRun(invalidQuiet.copy(quietEnabled = false), now, shanghai, texts, messages),
+        )
     }
 
     @Test

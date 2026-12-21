@@ -12,6 +12,7 @@ import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskRun
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskRunStatus
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskTriggerSource
 import com.joker.defthand.feature.ai.impl.model.ScheduledTaskDraft
+import com.joker.defthand.feature.ai.impl.model.ScheduledTaskEditorField
 import com.joker.defthand.feature.ai.impl.preview.ScheduledTaskPreviewData
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskDetailUiState
 import com.joker.defthand.feature.ai.impl.state.ScheduledTaskEditorUiState
@@ -241,7 +242,7 @@ private fun ScheduledTaskEditorScreenDarkPreview() {
 }
 
 /**
- * 定时任务编辑页浅色预览：校验提示与保存中。
+ * 定时任务编辑页浅色预览：字段错误提示。
  */
 @ScreenPreview
 @Composable
@@ -250,7 +251,7 @@ private fun ScheduledTaskEditorScreenNoticePreview() {
         ScheduledTaskEditorScreen(
             uiState = ScheduledTaskEditorUiState.Ready,
             draft = ScheduledTaskPreviewData.dailyDraft.copy(prompt = ""),
-            notice = "请输入任务要执行的指令",
+            errors = mapOf(ScheduledTaskEditorField.Prompt to "请输入任务要执行的指令"),
             saving = false,
             nowMs = ScheduledTaskPreviewData.NOW,
         )
