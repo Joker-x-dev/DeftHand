@@ -19,19 +19,13 @@ internal sealed interface ImageGenSettingsUiState {
 }
 
 /**
- * AI 生图设置页的反馈与进行中标记。
+ * AI 生图设置页的试画状态。
  *
- * @param statusMessage 成功提示文案
- * @param errorMessage 失败提示文案
  * @param testing 是否正在试画
- * @param saving 是否正在保存
  * @param previewRecord 试画成功后的预览记录
  * @author Joker.X
  */
 internal data class ImageGenSettingsFeedback(
-    val statusMessage: String? = null,
-    val errorMessage: String? = null,
     val testing: Boolean = false,
-    val saving: Boolean = false,
     val previewRecord: com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord? = null,
 )

@@ -2,10 +2,8 @@ package com.joker.defthand.feature.ai.impl.view
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -30,13 +28,12 @@ import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
-import com.joker.defthand.core.ui.adaptive.isXS
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
@@ -49,9 +46,9 @@ import com.joker.defthand.core.ui.component.menu.AppPopupPosition
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -75,7 +72,6 @@ import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.api.repository.LinkedImageProviderOption
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.component.GeneratedImageTile
-import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
 import com.joker.defthand.feature.ai.impl.state.ImageGenSettingsFeedback
 import com.joker.defthand.feature.ai.impl.state.ImageGenSettingsUiState
@@ -102,6 +98,12 @@ internal fun ImageGenSettingsRoute(
     val credentials by viewModel.credentials.collectAsStateWithLifecycle()
     // 保存与试画反馈。
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
+    // 保存是否进行中。
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    // 是否存在未保存修改。
+    val dirty by viewModel.isDirty.collectAsStateWithLifecycle()
+    // 当前等待确认的重置或放弃操作。
+    val confirmation by viewModel.confirmation.collectAsStateWithLifecycle()
     // 各渠道可关联的已有服务商。
     val linkedProviders by viewModel.linkedProviders.collectAsStateWithLifecycle()
     // 本地图库容量摘要。
@@ -115,6 +117,9 @@ internal fun ImageGenSettingsRoute(
         settings = settings,
         credentials = credentials,
         feedback = feedback,
+        saving = saving,
+        dirty = dirty,
+        confirmation = confirmation,
         linkedProviders = linkedProviders,
         gallerySummary = gallerySummary,
         onRetry = viewModel::onRetry,
@@ -125,7 +130,16 @@ internal fun ImageGenSettingsRoute(
         onSelectModel = viewModel::selectModel,
         onSelectAspectRatio = viewModel::selectAspectRatio,
         onSelectResolution = viewModel::selectResolution,
-        onSave = viewModel::save,
+        onBackRequest = viewModel::requestBack,
+        onResetRequest = viewModel::requestReset,
+        onConfirmDiscard = viewModel::confirmDiscard,
+        onConfirmReset = viewModel::confirmReset,
+        onDismissConfirmation = viewModel::dismissConfirmation,
+        onSave = {
+            // 试画期间保存入口由脚手架禁用，这里再阻止直接调用，避免抢占试画用的草稿。
+            if (!feedback.testing) viewModel.save()
+            null
+        },
         onTest = viewModel::testGenerate,
         onRefreshGallery = viewModel::refreshGallerySummary,
     )
@@ -137,7 +151,10 @@ internal fun ImageGenSettingsRoute(
  * @param uiState 页面阶段
  * @param settings 草稿生图设置
  * @param credentials 草稿独立凭据
- * @param feedback 保存与试画反馈
+ * @param feedback 试画进行中与预览
+ * @param saving 保存是否进行中
+ * @param dirty 是否存在未保存修改
+ * @param confirmation 当前等待确认的重置或放弃操作
  * @param linkedProviders 各渠道可关联已有服务商
  * @param gallerySummary 本地图库容量摘要
  * @param onRetry 读取失败后的重试回调
@@ -148,7 +165,12 @@ internal fun ImageGenSettingsRoute(
  * @param onSelectModel 选择模型回调
  * @param onSelectAspectRatio 选择默认宽高比回调
  * @param onSelectResolution 选择默认清晰度回调
- * @param onSave 保存配置回调
+ * @param onBackRequest 返回请求
+ * @param onResetRequest 重置请求
+ * @param onConfirmDiscard 确认放弃修改
+ * @param onConfirmReset 确认重置表单
+ * @param onDismissConfirmation 关闭确认框
+ * @param onSave 提交并返回首个错误条目下标
  * @param onTest 试画测试回调
  * @param onRefreshGallery 刷新图库摘要回调
  * @author Joker.X
@@ -159,6 +181,9 @@ internal fun ImageGenSettingsScreen(
     settings: ImageGenSettings = ImageGenSettings(),
     credentials: ImageGenCredentials = ImageGenCredentials(),
     feedback: ImageGenSettingsFeedback = ImageGenSettingsFeedback(),
+    saving: Boolean = false,
+    dirty: Boolean = false,
+    confirmation: FormConfirmation = FormConfirmation.None,
     linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>> = emptyMap(),
     gallerySummary: ImageGenGallerySummary = ImageGenGallerySummary(),
     onRetry: () -> Unit = {},
@@ -169,36 +194,60 @@ internal fun ImageGenSettingsScreen(
     onSelectModel: (ImageGenBackend, String) -> Unit = { _, _ -> },
     onSelectAspectRatio: (ImageGenAspectRatio) -> Unit = {},
     onSelectResolution: (ImageGenResolution) -> Unit = {},
-    onSave: () -> Unit = {},
+    onBackRequest: () -> Unit = {},
+    onResetRequest: () -> Unit = {},
+    onConfirmDiscard: () -> Unit = {},
+    onConfirmReset: () -> Unit = {},
+    onDismissConfirmation: () -> Unit = {},
+    onSave: () -> Int? = { null },
     onTest: () -> Unit = {},
     onRefreshGallery: () -> Unit = {},
 ) {
-    AppScaffold(
-        titleText = stringResource(ImplRes.string.imagegen_settings_title),
-        onBackClick = { navigateBack() },
-        contentShouldConsumePadding = true,
-    ) { paddingValues ->
-        when (uiState) {
-            ImageGenSettingsUiState.Loading -> PageLoading()
-            ImageGenSettingsUiState.Error -> EmptyError(onRetryClick = onRetry)
-            ImageGenSettingsUiState.Success -> ImageGenSettingsContent(
-                contentPadding = paddingValues,
-                settings = settings,
-                credentials = credentials,
-                feedback = feedback,
-                linkedProviders = linkedProviders,
-                gallerySummary = gallerySummary,
-                onEditSettings = onEditSettings,
-                onEditApiKey = onEditApiKey,
-                onSelectBackend = onSelectBackend,
-                onSelectLinkedProvider = onSelectLinkedProvider,
-                onSelectModel = onSelectModel,
-                onSelectAspectRatio = onSelectAspectRatio,
-                onSelectResolution = onSelectResolution,
-                onSave = onSave,
-                onTest = onTest,
-                onRefreshGallery = onRefreshGallery,
-            )
+    val title = stringResource(ImplRes.string.imagegen_settings_title)
+    when (uiState) {
+        ImageGenSettingsUiState.Loading -> AppScaffold(
+            titleText = title,
+            onBackClick = onBackRequest,
+            contentShouldConsumePadding = true,
+        ) { PageLoading() }
+
+        ImageGenSettingsUiState.Error -> AppScaffold(
+            titleText = title,
+            onBackClick = onBackRequest,
+            contentShouldConsumePadding = true,
+        ) { EmptyError(onRetryClick = onRetry) }
+
+        ImageGenSettingsUiState.Success -> AppFormScaffold(
+            title = title,
+            saving = saving || feedback.testing,
+            dirty = dirty,
+            confirmation = confirmation,
+            onBackRequest = onBackRequest,
+            onSave = onSave,
+            onResetRequest = onResetRequest,
+            onConfirmDiscard = onConfirmDiscard,
+            onConfirmReset = onConfirmReset,
+            onDismissConfirmation = onDismissConfirmation,
+        ) {
+            item(key = "imagegen-form") {
+                ImageGenSettingsBody(
+                    settings = settings,
+                    credentials = credentials,
+                    feedback = feedback,
+                    saving = saving,
+                    linkedProviders = linkedProviders,
+                    gallerySummary = gallerySummary,
+                    onEditSettings = onEditSettings,
+                    onEditApiKey = onEditApiKey,
+                    onSelectBackend = onSelectBackend,
+                    onSelectLinkedProvider = onSelectLinkedProvider,
+                    onSelectModel = onSelectModel,
+                    onSelectAspectRatio = onSelectAspectRatio,
+                    onSelectResolution = onSelectResolution,
+                    onTest = onTest,
+                    onRefreshGallery = onRefreshGallery,
+                )
+            }
         }
     }
 }
@@ -209,10 +258,10 @@ internal fun ImageGenSettingsScreen(
  * 连接参数使用带常驻字段标题的卡片式输入框；关联已有服务商时，密钥与接口地址以只读摘要展示，
  * 独立配置时展示可编辑的接口地址、API Key 与渠道扩展参数。
  *
- * @param contentPadding 页面内边距
  * @param settings 草稿生图设置
  * @param credentials 草稿独立凭据
- * @param feedback 保存与试画反馈
+ * @param feedback 试画进行中与预览
+ * @param saving 保存是否进行中
  * @param linkedProviders 各渠道可关联已有服务商
  * @param gallerySummary 本地图库容量摘要
  * @param onEditSettings 设置变更回调
@@ -222,17 +271,16 @@ internal fun ImageGenSettingsScreen(
  * @param onSelectModel 选择模型回调
  * @param onSelectAspectRatio 选择默认宽高比回调
  * @param onSelectResolution 选择默认清晰度回调
- * @param onSave 保存配置回调
  * @param onTest 试画测试回调
  * @param onRefreshGallery 刷新图库摘要回调
  * @author Joker.X
  */
 @Composable
-private fun ImageGenSettingsContent(
-    contentPadding: PaddingValues,
+private fun ImageGenSettingsBody(
     settings: ImageGenSettings,
     credentials: ImageGenCredentials,
     feedback: ImageGenSettingsFeedback,
+    saving: Boolean,
     linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>>,
     gallerySummary: ImageGenGallerySummary,
     onEditSettings: ((ImageGenSettings) -> ImageGenSettings) -> Unit,
@@ -242,7 +290,6 @@ private fun ImageGenSettingsContent(
     onSelectModel: (ImageGenBackend, String) -> Unit,
     onSelectAspectRatio: (ImageGenAspectRatio) -> Unit,
     onSelectResolution: (ImageGenResolution) -> Unit,
-    onSave: () -> Unit,
     onTest: () -> Unit,
     onRefreshGallery: () -> Unit,
 ) {
@@ -333,38 +380,30 @@ private fun ImageGenSettingsContent(
         ImplRes.string.imagegen_preset_custom_current,
         currentModel.trim().ifEmpty { notSetLabel },
     )
-    // 有提示、预览或进行中标记时才占用反馈条目，避免空条目拉开标题与操作区的间距。
-    val hasFeedback = !feedback.errorMessage.isNullOrBlank() ||
-        !feedback.statusMessage.isNullOrBlank() ||
-        feedback.previewRecord != null ||
-        feedback.testing ||
-        feedback.saving
-
-    MiuixPageLazyColumn(
-        contentPadding = contentPadding,
-        modifier = Modifier.imePadding(),
-    ) {
-        item(key = "imagegen-general-heading") {
+    val enabled = !saving && !feedback.testing
+    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+        run {
             SectionHeading(
                 titleResId = ImplRes.string.imagegen_section_general,
                 topSpacing = 0.dp,
             )
         }
-        item(key = "imagegen-enable") {
+        run {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppSwitchPreference(
                     title = stringResource(ImplRes.string.imagegen_enable_title),
                     summary = stringResource(ImplRes.string.imagegen_enable_summary),
                     checked = settings.enabled,
+                    enabled = enabled,
                     onCheckedChange = { checked -> onEditSettings { it.copy(enabled = checked) } },
                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
                 )
             }
         }
-        item(key = "imagegen-service-heading") {
+        run {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_service)
         }
-        item(key = "imagegen-service") {
+        run {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item {
@@ -372,6 +411,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_provider_channel),
                             summary = currentValueText(backendLabel(backend)),
                             startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_server) },
+                            enabled = enabled,
                             items = ImageGenBackend.entries.map { backendLabel(it) },
                             selectedIndex = ImageGenBackend.entries.indexOf(backend).coerceAtLeast(0),
                             // 长渠道名称由摘要换行展示，行尾不重复显示完整取值。
@@ -386,6 +426,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_credential_source),
                             summary = credentialSourceSummary,
                             startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_key) },
+                            enabled = enabled,
                             items = linkChoiceLabels,
                             itemSummaries = linkChoiceSummaries,
                             selectedIndex = selectedLinkIndex,
@@ -401,6 +442,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_model_presets),
                             summary = currentValueText(selectedPresetSummary),
                             startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_cpu_2) },
+                            enabled = enabled,
                             items = presets.map { preset ->
                                 stringResource(ImplRes.string.imagegen_preset_option, preset.label, preset.id)
                             } + stringResource(ImplRes.string.imagegen_preset_custom_model),
@@ -416,7 +458,7 @@ private fun ImageGenSettingsContent(
             }
         }
         if (sourceNoteRes != null) {
-            item(key = "imagegen-source-note") {
+            run {
                 AppText(
                     text = stringResource(sourceNoteRes),
                     level = AppTextLevel.CAPTION,
@@ -430,7 +472,7 @@ private fun ImageGenSettingsContent(
             }
         }
         if (capability.deprecationNotice != null) {
-            item(key = "imagegen-deprecation") {
+            run {
                 AppText(
                     text = stringResource(ImplRes.string.imagegen_notice_model_retired),
                     level = AppTextLevel.CAPTION,
@@ -439,14 +481,15 @@ private fun ImageGenSettingsContent(
                 )
             }
         }
-        item(key = "imagegen-connection-heading") {
+        run {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_connection)
         }
-        item(key = "imagegen-model") {
+        run {
             AppInputView(
                 value = currentModel,
                 onValueChange = { value -> onSelectModel(backend, value) },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
                 title = stringResource(
                     if (backend == ImageGenBackend.DOUBAO) ImplRes.string.imagegen_field_model_or_endpoint_id
                     else ImplRes.string.imagegen_field_model_id,
@@ -456,7 +499,7 @@ private fun ImageGenSettingsContent(
             )
         }
         if (linkedCredentialOption != null) {
-            item(key = "imagegen-linked-credentials") {
+            run {
                 val linked = linkedCredentialOption
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppListGroup {
@@ -488,7 +531,7 @@ private fun ImageGenSettingsContent(
             }
         } else {
             if (backend == ImageGenBackend.GEMINI) {
-                item(key = "imagegen-gemini-platform") {
+                run {
                     val modes = listOf(ImageGenGeminiEndpoint.AI_STUDIO, ImageGenGeminiEndpoint.VERTEX_AI)
                     val currentMode = ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode)
                     val currentModeIndex = modes.indexOf(currentMode).coerceAtLeast(0)
@@ -505,6 +548,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_gemini_platform),
                             summary = currentValueText(modeLabels.getOrElse(currentModeIndex) { modeLabels.first() }),
                             startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_world) },
+                            enabled = enabled,
                             items = modeLabels,
                             itemSummaries = modeSummaries,
                             selectedIndex = currentModeIndex,
@@ -518,7 +562,7 @@ private fun ImageGenSettingsContent(
                 }
             }
             if (backend == ImageGenBackend.QWEN) {
-                item(key = "imagegen-qwen-region") {
+                run {
                     val regions = listOf(AiSpeechRegion.BEIJING, AiSpeechRegion.SINGAPORE)
                     val currentRegionIndex = regions.indexOf(settings.qwen.region).coerceAtLeast(0)
                     val regionLabels = listOf(
@@ -530,6 +574,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_qwen_region),
                             summary = currentValueText(regionLabels.getOrElse(currentRegionIndex) { regionLabels.first() }),
                             startAction = { AppPreferenceIcon(ImplRes.drawable.ic_tabler_world) },
+                            enabled = enabled,
                             items = regionLabels,
                             selectedIndex = currentRegionIndex,
                             showValue = false,
@@ -541,7 +586,7 @@ private fun ImageGenSettingsContent(
                     }
                 }
             }
-            item(key = "imagegen-base-url") {
+            run {
                 val baseUrlValue: String
                 val baseUrlHintRes: Int
                 val onBaseUrlChange: (String) -> Unit
@@ -599,6 +644,7 @@ private fun ImageGenSettingsContent(
                         value = baseUrlValue,
                         onValueChange = onBaseUrlChange,
                         modifier = Modifier.fillMaxWidth(),
+                        enabled = enabled,
                         title = stringResource(ImplRes.string.imagegen_field_base_url),
                         label = stringResource(ImplRes.string.imagegen_field_base_url_placeholder),
                         showClearButton = true,
@@ -616,7 +662,7 @@ private fun ImageGenSettingsContent(
                 backend == ImageGenBackend.GEMINI &&
                 ImageGenGeminiEndpoint.normalize(settings.gemini.endpointMode) == ImageGenGeminiEndpoint.VERTEX_AI
             ) {
-                item(key = "imagegen-vertex-project") {
+                run {
                     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                         AppInputView(
                             value = settings.gemini.vertexProject,
@@ -624,6 +670,7 @@ private fun ImageGenSettingsContent(
                                 onEditSettings { it.copy(gemini = it.gemini.copy(vertexProject = value)) }
                             },
                             modifier = Modifier.fillMaxWidth(),
+                            enabled = enabled,
                             title = stringResource(ImplRes.string.imagegen_field_vertex_project),
                             label = stringResource(ImplRes.string.imagegen_field_optional_placeholder),
                             showClearButton = true,
@@ -636,7 +683,7 @@ private fun ImageGenSettingsContent(
                         )
                     }
                 }
-                item(key = "imagegen-vertex-location") {
+                run {
                     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                         AppInputView(
                             value = settings.gemini.vertexLocation,
@@ -644,6 +691,7 @@ private fun ImageGenSettingsContent(
                                 onEditSettings { it.copy(gemini = it.gemini.copy(vertexLocation = value)) }
                             },
                             modifier = Modifier.fillMaxWidth(),
+                            enabled = enabled,
                             title = stringResource(ImplRes.string.imagegen_field_vertex_location),
                             label = stringResource(ImplRes.string.imagegen_field_optional_placeholder),
                             showClearButton = true,
@@ -657,7 +705,7 @@ private fun ImageGenSettingsContent(
                     }
                 }
             }
-            item(key = "imagegen-api-key") {
+            run {
                 AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                     AppInputView(
                         value = currentApiKey,
@@ -665,7 +713,7 @@ private fun ImageGenSettingsContent(
                         modifier = Modifier.fillMaxWidth(),
                         title = stringResource(ImplRes.string.imagegen_field_api_key),
                         label = stringResource(ImplRes.string.imagegen_field_api_key_hint),
-                        enabled = !feedback.saving && !feedback.testing,
+                        enabled = enabled,
                         showClearButton = true,
                         showPasswordToggle = true,
                         // 独立密钥默认以圆点遮蔽，通过卡片内置按钮切换明文。
@@ -684,7 +732,7 @@ private fun ImageGenSettingsContent(
                 }
             }
             if (backend == ImageGenBackend.OPENAI_COMPATIBLE) {
-                item(key = "imagegen-openai-quality") {
+                run {
                     val currentQuality = normalizeImageGenOpenAiQuality(settings.openAi.quality)
                     val qualityLabels = imageGenOpenAiQualityOptions.map { quality -> imageGenOpenAiQualityLabel(quality) }
                     AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -692,6 +740,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_field_openai_quality),
                             summary = currentValueText(imageGenOpenAiQualityLabel(currentQuality)),
                             startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
+                            enabled = enabled,
                             items = qualityLabels,
                             selectedIndex = imageGenOpenAiQualityOptions.indexOf(currentQuality).coerceAtLeast(0),
                             showValue = false,
@@ -705,10 +754,10 @@ private fun ImageGenSettingsContent(
                 }
             }
         }
-        item(key = "imagegen-defaults-heading") {
+        run {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_defaults)
         }
-        item(key = "imagegen-defaults") {
+        run {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item {
@@ -716,6 +765,7 @@ private fun ImageGenSettingsContent(
                             title = stringResource(ImplRes.string.imagegen_default_aspect_ratio),
                             summary = currentValueText(ratioLabel(settings.defaultAspectRatio)),
                             startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
+                            enabled = enabled,
                             items = ImageGenAspectRatio.entries.map { ratioLabel(it) },
                             selectedIndex = ImageGenAspectRatio.entries.indexOf(settings.defaultAspectRatio).coerceAtLeast(0),
                             showValue = false,
@@ -739,6 +789,7 @@ private fun ImageGenSettingsContent(
                                     resolutionLabels.getOrElse(effectiveIndex) { resolutionLabels.firstOrNull().orEmpty() },
                                 ),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
+                                enabled = enabled,
                                 items = resolutionLabels,
                                 selectedIndex = effectiveIndex,
                                 showValue = false,
@@ -763,6 +814,7 @@ private fun ImageGenSettingsContent(
                                 title = stringResource(ImplRes.string.imagegen_doubao_watermark_title),
                                 summary = stringResource(ImplRes.string.imagegen_doubao_watermark_summary),
                                 checked = settings.doubao.watermark,
+                                enabled = enabled,
                                 onCheckedChange = { checked ->
                                     onEditSettings { it.copy(doubao = it.doubao.copy(watermark = checked)) }
                                 },
@@ -775,6 +827,7 @@ private fun ImageGenSettingsContent(
                                 title = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_title),
                                 summary = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_summary),
                                 checked = settings.qwen.promptExtend,
+                                enabled = enabled,
                                 onCheckedChange = { checked ->
                                     onEditSettings { it.copy(qwen = it.qwen.copy(promptExtend = checked)) }
                                 },
@@ -784,6 +837,7 @@ private fun ImageGenSettingsContent(
                             AppSwitchPreference(
                                 title = stringResource(ImplRes.string.imagegen_qwen_watermark_title),
                                 checked = settings.qwen.watermark,
+                                enabled = enabled,
                                 onCheckedChange = { checked ->
                                     onEditSettings { it.copy(qwen = it.qwen.copy(watermark = checked)) }
                                 },
@@ -793,64 +847,33 @@ private fun ImageGenSettingsContent(
                 }
             }
         }
-        item(key = "imagegen-trial-heading") {
+        run {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_trial)
         }
-        if (hasFeedback) {
-            item(key = "imagegen-feedback") {
-                ImageGenFeedbackBlock(feedback = feedback)
-            }
-        }
-        item(key = "imagegen-actions") {
-            val testText = stringResource(
-                if (feedback.testing) ImplRes.string.imagegen_action_testing
-                else ImplRes.string.imagegen_action_test,
-            )
-            val saveText = stringResource(
-                if (feedback.saving) ImplRes.string.imagegen_action_saving
-                else ImplRes.string.imagegen_action_save_config,
-            )
-            // 超小窗口把两项操作纵向铺满，避免并排等宽时主按钮文案被截断。
-            if (isXS()) {
-                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                    AppButton(
-                        text = testText,
-                        onClick = onTest,
-                        enabled = !feedback.testing && !feedback.saving,
-                        style = AppButtonStyle.OUTLINED,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    AppButton(
-                        text = saveText,
-                        onClick = onSave,
-                        enabled = !feedback.saving && !feedback.testing,
-                        style = AppButtonStyle.FILLED,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                AppRow(horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                    AppButton(
-                        text = testText,
-                        onClick = onTest,
-                        enabled = !feedback.testing && !feedback.saving,
-                        style = AppButtonStyle.OUTLINED,
-                        modifier = Modifier.weight(1f),
-                    )
-                    AppButton(
-                        text = saveText,
-                        onClick = onSave,
-                        enabled = !feedback.saving && !feedback.testing,
-                        style = AppButtonStyle.FILLED,
-                        modifier = Modifier.weight(1f),
+        run {
+            AppFormGroup {
+                item {
+                    AppStatusSwitchingPreference(
+                        title = stringResource(ImplRes.string.imagegen_action_test),
+                        status = stringResource(
+                            if (feedback.testing) ImplRes.string.imagegen_action_testing
+                            else ImplRes.string.imagegen_action_test_start,
+                        ),
+                        switching = feedback.testing,
+                        onClick = if (enabled) onTest else null,
                     )
                 }
             }
         }
-        item(key = "imagegen-gallery-heading") {
+        if (feedback.previewRecord != null) {
+            run {
+                TestPreviewCard(record = feedback.previewRecord)
+            }
+        }
+        run {
             SectionHeading(titleResId = ImplRes.string.imagegen_section_local_images)
         }
-        item(key = "imagegen-gallery") {
+        run {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppArrowPreference(
                     title = stringResource(ImplRes.string.imagegen_open_gallery),
@@ -864,6 +887,7 @@ private fun ImageGenSettingsContent(
                         stringResource(ImplRes.string.imagegen_gallery_summary_empty)
                     },
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
+                    enabled = enabled,
                     onClick = {
                         onRefreshGallery()
                         AiNavigator.toImageGenGallery()
@@ -942,54 +966,6 @@ internal fun linkedEndpointDisplay(
         ImageGenBackend.DOUBAO -> DoubaoImageConfig.DEFAULT_BASE_URL
         ImageGenBackend.QWEN -> QwenImageConfig(region = qwenRegion).defaultEndpoint()
         ImageGenBackend.SILICONFLOW -> SiliconFlowImageConfig.DEFAULT_BASE_URL
-    }
-}
-
-/**
- * 保存与试画反馈区域，展示进行中提示、成功提示、错误提示与试画预览。
- *
- * @param feedback 反馈状态
- * @author Joker.X
- */
-@Composable
-private fun ImageGenFeedbackBlock(feedback: ImageGenSettingsFeedback) {
-    val error = feedback.errorMessage
-    val status = feedback.statusMessage
-    val previewRecord = feedback.previewRecord
-    val progress = when {
-        feedback.testing -> stringResource(ImplRes.string.imagegen_status_testing)
-        feedback.saving -> stringResource(ImplRes.string.imagegen_status_saving)
-        else -> null
-    }
-    if (error.isNullOrBlank() && status.isNullOrBlank() && previewRecord == null && progress == null) return
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-        if (progress != null) {
-            AppText(
-                text = progress,
-                level = AppTextLevel.CAPTION,
-                color = AppColors.primary,
-                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
-            )
-        }
-        if (!error.isNullOrBlank()) {
-            AppText(
-                text = error,
-                level = AppTextLevel.CAPTION,
-                color = AppColors.error,
-                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
-            )
-        }
-        if (!status.isNullOrBlank()) {
-            AppText(
-                text = status,
-                level = AppTextLevel.CAPTION,
-                color = AppColors.primary,
-                modifier = Modifier.padding(horizontal = SpacePaddingLarge),
-            )
-        }
-        if (previewRecord != null) {
-            TestPreviewCard(previewRecord)
-        }
     }
 }
 
@@ -1108,6 +1084,7 @@ internal fun formatImageStorageSize(bytes: Long): String = when {
  * @param linkedProviders 预览可关联服务商
  * @param feedback 预览反馈
  * @param gallerySummary 预览图库摘要
+ * @param saving 是否展示保存中状态
  * @param dark 是否使用深色主题
  * @author Joker.X
  */
@@ -1118,6 +1095,7 @@ private fun ImageGenSettingsPreviewHost(
     linkedProviders: Map<ImageGenBackend, List<LinkedImageProviderOption>> = emptyMap(),
     feedback: ImageGenSettingsFeedback = ImageGenSettingsFeedback(),
     gallerySummary: ImageGenGallerySummary = ImageGenGallerySummary(),
+    saving: Boolean = false,
     dark: Boolean = false,
 ) {
     AppTheme(darkTheme = dark) {
@@ -1126,6 +1104,7 @@ private fun ImageGenSettingsPreviewHost(
             settings = settings,
             credentials = credentials,
             feedback = feedback,
+            saving = saving,
             linkedProviders = linkedProviders,
             gallerySummary = gallerySummary,
         )
@@ -1261,7 +1240,6 @@ private fun ImageGenSettingsScreenPreview() {
         settings = previewOpenAiSettings(),
         credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
         feedback = ImageGenSettingsFeedback(
-            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
             previewRecord = previewTestRecord(),
         ),
         gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
@@ -1280,7 +1258,6 @@ private fun ImageGenSettingsScreenPreviewDark() {
         settings = previewOpenAiSettings(),
         credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
         feedback = ImageGenSettingsFeedback(
-            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
             previewRecord = previewTestRecord(),
         ),
         gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),
@@ -1348,7 +1325,7 @@ private fun ImageGenSettingsTestingPreview() {
 }
 
 /**
- * 保存等待态深色预览：展示保存中提示与禁用按钮。
+ * 保存等待态深色预览：展示保存中禁用状态。
  *
  * @author Joker.X
  */
@@ -1364,7 +1341,7 @@ private fun ImageGenSettingsSavingPreviewDark() {
     ImageGenSettingsPreviewHost(
         settings = previewQwenSettings(),
         credentials = ImageGenCredentials(qwenApiKey = "sk-preview-qwen-key"),
-        feedback = ImageGenSettingsFeedback(saving = true),
+        saving = true,
         gallerySummary = ImageGenGallerySummary(count = 2, totalBytes = 3_600_000L),
         dark = true,
     )
@@ -1426,7 +1403,6 @@ private fun ImageGenSettingsChinesePreview() {
         settings = previewOpenAiSettings(),
         credentials = ImageGenCredentials(openAiApiKey = "sk-preview-openai-key"),
         feedback = ImageGenSettingsFeedback(
-            statusMessage = stringResource(ImplRes.string.imagegen_status_test_success, 1024, 1024),
             previewRecord = previewTestRecord(),
         ),
         gallerySummary = ImageGenGallerySummary(count = 12, totalBytes = 24_000_000L),

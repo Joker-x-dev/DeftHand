@@ -52,6 +52,7 @@
     <string name="imagegen_qwen_prompt_extend_summary">Automatically enrich image details</string>
     <string name="imagegen_qwen_watermark_title">Add Qwen-Image watermark</string>
     <string name="imagegen_action_test">Test generation</string>
+    <string name="imagegen_action_test_start">Start</string>
     <string name="imagegen_action_testing">Generating…</string>
     <string name="imagegen_action_save_config">Save configuration</string>
     <string name="imagegen_action_saving">Saving…</string>

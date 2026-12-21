@@ -52,6 +52,7 @@
     <string name="imagegen_qwen_prompt_extend_summary">自动补充画面细节</string>
     <string name="imagegen_qwen_watermark_title">添加 Qwen-Image 水印</string>
     <string name="imagegen_action_test">试画测试</string>
+    <string name="imagegen_action_test_start">开始</string>
     <string name="imagegen_action_testing">试画中…</string>
     <string name="imagegen_action_save_config">保存配置</string>
     <string name="imagegen_action_saving">保存中…</string>

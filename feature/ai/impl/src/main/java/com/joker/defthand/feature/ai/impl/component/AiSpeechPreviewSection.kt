@@ -15,6 +15,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
@@ -56,29 +57,33 @@ internal fun AiSpeechPreviewSection(
             maxCount = PREVIEW_TEXT_LIMIT,
         )
         AppCard {
-            AppBasicComponent(
-                title = stringResource(
-                    if (active) {
-                        AiImplRes.string.ai_speech_preview_stop
-                    } else {
-                        AiImplRes.string.ai_speech_preview_play
+            if (previewState == AiTtsPreviewState.LOADING) {
+                AppStatusSwitchingPreference(
+                    title = stringResource(AiImplRes.string.ai_speech_preview_play),
+                    status = stringResource(AiImplRes.string.ai_speech_preview_loading),
+                    switching = true,
+                    onClick = onStopPreview,
+                )
+            } else {
+                AppBasicComponent(
+                    title = stringResource(
+                        if (active) {
+                            AiImplRes.string.ai_speech_preview_stop
+                        } else {
+                            AiImplRes.string.ai_speech_preview_play
+                        },
+                    ),
+                    summary = previewFailure?.message(),
+                    enabled = active || (LocalSpeechForm.current.enabled && text.isNotBlank()),
+                    onClick = {
+                        if (active) {
+                            onStopPreview()
+                        } else {
+                            onPreview(text)
+                        }
                     },
-                ),
-                summary = when {
-                    previewState == AiTtsPreviewState.LOADING ->
-                        stringResource(AiImplRes.string.ai_speech_preview_loading)
-                    previewFailure != null -> previewFailure.message()
-                    else -> null
-                },
-                enabled = active || (LocalSpeechForm.current.enabled && text.isNotBlank()),
-                onClick = {
-                    if (active) {
-                        onStopPreview()
-                    } else {
-                        onPreview(text)
-                    }
-                },
-            )
+                )
+            }
         }
     }
 }

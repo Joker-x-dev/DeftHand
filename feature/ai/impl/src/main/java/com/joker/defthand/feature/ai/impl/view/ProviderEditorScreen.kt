@@ -38,6 +38,7 @@ import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.section.SectionHeading
@@ -675,17 +676,19 @@ private fun LazyListScope.providerEditorContent(
         item {
             // 测试连接：只探测接口与密钥，不写入配置。
             AppCard {
-                AppBasicComponent(
-                    title = stringResource(
-                        if (isTesting) {
-                            AiImplRes.string.ai_provider_testing
-                        } else {
-                            AiImplRes.string.ai_provider_test
-                        },
-                    ),
-                    enabled = !isTesting && !isSaving,
-                    onClick = onTestConnection,
-                )
+                if (isTesting) {
+                    AppStatusSwitchingPreference(
+                        title = stringResource(AiImplRes.string.ai_provider_test),
+                        status = stringResource(AiImplRes.string.ai_provider_testing),
+                        switching = true,
+                    )
+                } else {
+                    AppBasicComponent(
+                        title = stringResource(AiImplRes.string.ai_provider_test),
+                        enabled = !isSaving,
+                        onClick = onTestConnection,
+                    )
+                }
             }
         }
         item {

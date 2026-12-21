@@ -13,6 +13,7 @@ import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -63,17 +64,25 @@ internal fun McpTestSection(
         }
     }
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        AppBasicComponent(
-            title = stringResource(AiImplRes.string.ai_mcp_test),
-            summary = resultText,
-            summaryColor = when {
-                validationMessage != null || state is McpServerTestState.Failure -> AppColors.error
-                resultText != null -> AppColors.onSurfaceVariantSummary
-                else -> null
-            },
-            enabled = enabled && !running,
-            onClick = onTest,
-        )
+        if (running) {
+            AppStatusSwitchingPreference(
+                title = stringResource(AiImplRes.string.ai_mcp_test),
+                status = stringResource(AiImplRes.string.ai_mcp_testing),
+                switching = true,
+            )
+        } else {
+            AppBasicComponent(
+                title = stringResource(AiImplRes.string.ai_mcp_test),
+                summary = resultText,
+                summaryColor = when {
+                    validationMessage != null || state is McpServerTestState.Failure -> AppColors.error
+                    resultText != null -> AppColors.onSurfaceVariantSummary
+                    else -> null
+                },
+                enabled = enabled,
+                onClick = onTest,
+            )
+        }
     }
 }
 

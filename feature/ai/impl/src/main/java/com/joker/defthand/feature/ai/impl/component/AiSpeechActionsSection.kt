@@ -10,9 +10,9 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.preference.AppButtonPreference
+import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
@@ -80,24 +80,35 @@ internal fun AiSpeechRecognitionTestSection(
         else -> null
     }
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-        AppCard {
+        AppFormGroup {
             if (active) {
                 // 测试运行中保留停止和取消，避免保存期间无法结束录音。
-                AppButtonPreference(
-                    title = stringResource(AiImplRes.string.ai_speech_test_finish),
-                    summary = summary,
-                    onClick = onStop,
-                    buttonText = stringResource(AiImplRes.string.ai_speech_test_cancel),
-                    onButtonClick = onCancel,
-                )
+                item {
+                    AppStatusSwitchingPreference(
+                        title = stringResource(AiImplRes.string.ai_speech_test_finish),
+                        status = stringResource(AiImplRes.string.ai_speech_test_listening),
+                        switching = true,
+                        summary = summary,
+                        onClick = onStop,
+                    )
+                }
+                item {
+                    AppBasicComponent(
+                        title = stringResource(AiImplRes.string.ai_speech_test_cancel),
+                        enabled = LocalSpeechForm.current.enabled,
+                        onClick = onCancel,
+                    )
+                }
             } else {
-                AppBasicComponent(
-                    title = stringResource(AiImplRes.string.ai_speech_test_recognition),
-                    summary = summary,
-                    summaryColor = if (failure != null) AppColors.error else null,
-                    enabled = LocalSpeechForm.current.enabled,
-                    onClick = onStart,
-                )
+                item {
+                    AppBasicComponent(
+                        title = stringResource(AiImplRes.string.ai_speech_test_recognition),
+                        summary = summary,
+                        summaryColor = if (failure != null) AppColors.error else null,
+                        enabled = LocalSpeechForm.current.enabled,
+                        onClick = onStart,
+                    )
+                }
             }
         }
     }

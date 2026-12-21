@@ -2,7 +2,8 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import android.content.Context
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.core.base.viewmodel.BaseViewModel
+import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
+import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.datastore.ImageGenAspectRatio
 import com.joker.defthand.feature.ai.api.datastore.ImageGenBackend
 import com.joker.defthand.feature.ai.api.datastore.ImageGenCredentials
@@ -48,10 +49,22 @@ internal data class ImageGenGallerySummary(
 )
 
 /**
+ * AI 生图表单草稿。
+ *
+ * @param settings 生图设置
+ * @param credentials 独立渠道凭据
+ * @author Joker.X
+ */
+internal data class ImageGenSettingsDraft(
+    val settings: ImageGenSettings = ImageGenSettings(),
+    val credentials: ImageGenCredentials = ImageGenCredentials(),
+)
+
+/**
  * AI 生图设置页 ViewModel。
  *
  * 草稿设置与独立凭据在保存前只存在于内存状态；保存与试画都通过仓库解析带凭据的运行时配置，
- * 页面只读取独立状态流并转发事件。
+ * 页面只读取独立状态流并转发事件。草稿、未保存标记、保存锁与返回确认由 [BaseFormViewModel] 管理。
  *
  * @param settingsRepository 生图设置仓库
  * @param settingsState 生图设置全局状态
@@ -69,7 +82,10 @@ internal class ImageGenSettingsViewModel @Inject constructor(
     private val generatedImageRepository: GeneratedImageRepository,
     private val trialRunner: ImageGenTrialRunner,
     @param:ApplicationContext private val context: Context,
-) : BaseViewModel() {
+) : BaseFormViewModel<ImageGenSettingsDraft, Unit, String>(
+    initial = ImageGenSettingsDraft(),
+    validator = { emptyMap() },
+) {
 
     /** 设置页阶段可变状态源。 */
     private val _uiState = MutableStateFlow<ImageGenSettingsUiState>(ImageGenSettingsUiState.Loading)
@@ -77,22 +93,18 @@ internal class ImageGenSettingsViewModel @Inject constructor(
     /** 页面阶段。 */
     val uiState: StateFlow<ImageGenSettingsUiState> = _uiState.asStateFlow()
 
-    /** 草稿设置可变状态源。 */
-    private val _settings = MutableStateFlow(ImageGenSettings())
-
     /** 草稿生图设置。 */
-    val settings: StateFlow<ImageGenSettings> = _settings.asStateFlow()
-
-    /** 草稿独立凭据可变状态源。 */
-    private val _credentials = MutableStateFlow(ImageGenCredentials())
+    val settings: StateFlow<ImageGenSettings> = draft.map { it.settings }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ImageGenSettings())
 
     /** 草稿独立凭据，输出已脱敏。 */
-    val credentials: StateFlow<ImageGenCredentials> = _credentials.asStateFlow()
+    val credentials: StateFlow<ImageGenCredentials> = draft.map { it.credentials }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ImageGenCredentials())
 
-    /** 保存与试画反馈可变状态源。 */
+    /** 试画进行中与最近一次预览。 */
     private val _feedback = MutableStateFlow(ImageGenSettingsFeedback())
 
-    /** 保存与试画反馈。 */
+    /** 试画反馈。 */
     val feedback: StateFlow<ImageGenSettingsFeedback> = _feedback.asStateFlow()
 
     /** 图库容量摘要可变状态源。 */
@@ -113,7 +125,6 @@ internal class ImageGenSettingsViewModel @Inject constructor(
             initialValue = ImageGenBackend.entries.associateWith { emptyList() },
         )
 
-    /** 试画取消标记与进行中的任务。 */
     /** 最近一次试画是否收到取消请求。 */
     @Volatile
     private var activeTestCancelled: Boolean = false
@@ -137,15 +148,13 @@ internal class ImageGenSettingsViewModel @Inject constructor(
                 val loadedCredentials = try {
                     settingsRepository.credentials()
                 } catch (_: ImageGenCredentialsUnavailable) {
-                    _feedback.value = _feedback.value.copy(
-                        errorMessage = context.getString(ImplRes.string.imagegen_error_decrypt_failed),
-                    )
+                    AppSnackbar.show(ImplRes.string.imagegen_error_decrypt_failed)
                     ImageGenCredentials()
                 }
                 saved to loadedCredentials
             }.onSuccess { (saved, loadedCredentials) ->
-                _settings.value = saved
-                _credentials.value = loadedCredentials
+                form.load(ImageGenSettingsDraft(saved, loadedCredentials))
+                _feedback.value = ImageGenSettingsFeedback()
                 _uiState.value = ImageGenSettingsUiState.Success
                 refreshGallerySummary()
             }.onFailure {
@@ -169,14 +178,13 @@ internal class ImageGenSettingsViewModel @Inject constructor(
     }
 
     /**
-     * 修改草稿设置并清除旧反馈。
+     * 修改草稿设置。
      *
      * @param transform 设置变换
      * @author Joker.X
      */
     fun editSettings(transform: (ImageGenSettings) -> ImageGenSettings) {
-        _settings.value = transform(_settings.value)
-        _feedback.value = _feedback.value.copy(statusMessage = null, errorMessage = null)
+        form.update(draft.value.copy(settings = transform(draft.value.settings)))
     }
 
     /**
@@ -187,8 +195,7 @@ internal class ImageGenSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun editApiKey(backend: ImageGenBackend, value: String) {
-        _credentials.value = _credentials.value.withValue(backend, value)
-        _feedback.value = _feedback.value.copy(statusMessage = null, errorMessage = null)
+        form.update(draft.value.copy(credentials = draft.value.credentials.withValue(backend, value)))
     }
 
     /**
@@ -200,7 +207,7 @@ internal class ImageGenSettingsViewModel @Inject constructor(
      */
     fun selectLinkedProvider(backend: ImageGenBackend, providerId: String) {
         if (providerId != ImageGenSettings.STANDALONE_LINK_ID) {
-            _credentials.value = _credentials.value.clear(backend)
+            form.update(draft.value.copy(credentials = draft.value.credentials.clear(backend)))
         }
         editSettings { settings -> settings.withLinkedProviderId(backend, providerId) }
     }
@@ -255,47 +262,45 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         editSettings { settings -> settings.copy(defaultResolution = resolution) }
     }
 
-    /** 校验并保存草稿设置与独立凭据。 */
-    fun save() {
-        if (_feedback.value.saving) return
-        val draftSettings = _settings.value
-        val draftCredentials = _credentials.value
-        viewModelScope.launch {
-            _feedback.value = _feedback.value.copy(saving = true, statusMessage = null, errorMessage = null)
-            val previousCredentials = runCatching { settingsRepository.credentials() }.getOrNull()
-            try {
-                val resolved = settingsRepository.resolveRuntimeConfig(
-                    settingsOverride = draftSettings,
-                    credentialsOverride = draftCredentials,
-                )
-                val normalizedSettings = draftSettings.copy(defaultResolution = resolved.effectiveDefaultResolution)
-                if (draftSettings.enabled) {
-                    val validation = validate(resolved)
-                    if (validation != null) {
-                        _feedback.value = _feedback.value.copy(errorMessage = validation)
-                        return@launch
-                    }
-                }
-                settingsRepository.saveCredentials(draftCredentials).getOrThrow()
-                runCatching { settingsState.save(normalizedSettings).getOrThrow() }.onFailure {
-                    // 设置写入失败时还原独立凭据，避免页面草稿与持久化配置不一致。
-                    if (previousCredentials != null) settingsRepository.saveCredentials(previousCredentials)
-                    throw it
-                }
-                _settings.value = normalizedSettings
-                _feedback.value = _feedback.value.copy(
-                    statusMessage = context.getString(
-                        if (normalizedSettings.enabled) ImplRes.string.imagegen_status_saved_enabled
-                        else ImplRes.string.imagegen_status_saved,
-                    ),
-                )
-            } catch (throwable: Throwable) {
-                _feedback.value = _feedback.value.copy(
-                    errorMessage = throwable.message ?: context.getString(ImplRes.string.imagegen_error_save_failed),
-                )
-            } finally {
-                _feedback.value = _feedback.value.copy(saving = false)
-            }
+    /**
+     * 保存前收敛配置、校验必填项并写入设置与独立凭据。
+     * @param snapshot 表单提交快照
+     * @return 实际保存的表单基准
+     */
+    override suspend fun persist(snapshot: ImageGenSettingsDraft): ImageGenSettingsDraft {
+        val previousCredentials = runCatching { settingsRepository.credentials() }.getOrNull()
+        val resolved = settingsRepository.resolveRuntimeConfig(
+            settingsOverride = snapshot.settings,
+            credentialsOverride = snapshot.credentials,
+        )
+        val normalizedSettings = snapshot.settings.copy(defaultResolution = resolved.effectiveDefaultResolution)
+        if (normalizedSettings.enabled) {
+            val validation = validate(resolved)
+            if (validation != null) throw IllegalStateException(validation)
+        }
+        settingsRepository.saveCredentials(snapshot.credentials).getOrThrow()
+        runCatching { settingsState.save(normalizedSettings).getOrThrow() }.onFailure {
+            // 设置写入失败时还原独立凭据，避免页面草稿与持久化配置不一致。
+            if (previousCredentials != null) settingsRepository.saveCredentials(previousCredentials)
+            throw it
+        }
+        return ImageGenSettingsDraft(normalizedSettings, snapshot.credentials)
+    }
+
+    /**
+     * 通过一次性提示反馈保存结果。
+     * @param result 保存结果
+     */
+    override fun onResult(result: Result<ImageGenSettingsDraft>) {
+        result.onSuccess { saved ->
+            AppSnackbar.show(
+                if (saved.settings.enabled) ImplRes.string.imagegen_status_saved_enabled
+                else ImplRes.string.imagegen_status_saved,
+            )
+        }.onFailure { error ->
+            AppSnackbar.show(
+                message = error.message ?: context.getString(ImplRes.string.imagegen_error_save_failed),
+            )
         }
     }
 
@@ -309,17 +314,12 @@ internal class ImageGenSettingsViewModel @Inject constructor(
 
     /** 使用当前草稿配置试画一张并保存到本地图库。 */
     fun testGenerate() {
-        if (_feedback.value.testing) return
-        val draftSettings = _settings.value
-        val draftCredentials = _credentials.value
+        if (_feedback.value.testing || saving.value) return
+        val draftSettings = draft.value.settings
+        val draftCredentials = draft.value.credentials
         activeTestCancelled = false
         activeTestJob = viewModelScope.launch {
-            _feedback.value = _feedback.value.copy(
-                testing = true,
-                statusMessage = null,
-                errorMessage = null,
-                previewRecord = null,
-            )
+            _feedback.value = _feedback.value.copy(testing = true, previewRecord = null)
             try {
                 val record = trialRunner.runTrial(
                     settings = draftSettings,
@@ -328,21 +328,19 @@ internal class ImageGenSettingsViewModel @Inject constructor(
                     savedPrompt = context.getString(ImplRes.string.imagegen_test_saved_prompt),
                     isCancelled = { activeTestCancelled },
                 )
-                _feedback.value = _feedback.value.copy(
-                    previewRecord = record,
-                    statusMessage = context.getString(ImplRes.string.imagegen_status_test_success, record.width, record.height),
-                )
+                _feedback.value = _feedback.value.copy(previewRecord = record)
+                AppSnackbar.show(context.getString(ImplRes.string.imagegen_status_test_success, record.width, record.height))
                 refreshGallerySummary()
             } catch (_: ImageGenCancelledException) {
                 // 页面离开或主动取消时不展示错误。
             } catch (_: CancellationException) {
                 // 协程取消按主动取消处理。
             } catch (error: ImageGenException) {
-                _feedback.value = _feedback.value.copy(errorMessage = error.message)
+                AppSnackbar.show(message = error.message)
             } catch (throwable: Throwable) {
                 if (!activeTestCancelled) {
-                    _feedback.value = _feedback.value.copy(
-                        errorMessage = context.getString(ImplRes.string.imagegen_error_test_failed, throwable.javaClass.simpleName),
+                    AppSnackbar.show(
+                        message = context.getString(ImplRes.string.imagegen_error_test_failed, throwable.javaClass.simpleName),
                     )
                 }
             } finally {
@@ -362,6 +360,12 @@ internal class ImageGenSettingsViewModel @Inject constructor(
         resolved.apiKey.isBlank() -> context.getString(ImplRes.string.imagegen_error_enable_requires_api_key)
         resolved.model.isBlank() -> context.getString(ImplRes.string.imagegen_error_model_id_empty)
         else -> ImageGenSettingsRepository.validateEndpointUrl(resolved.baseUrl)
+    }
+
+    /** 恢复保存基准并清理试画预览。 */
+    override fun restore() {
+        super.restore()
+        _feedback.value = ImageGenSettingsFeedback()
     }
 
     /** 清理页面时终止试画任务，避免离开页面后继续消耗额度。 */
