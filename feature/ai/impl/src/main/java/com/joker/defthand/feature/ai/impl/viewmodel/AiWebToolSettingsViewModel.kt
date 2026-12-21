@@ -2,10 +2,10 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
-import com.joker.defthand.core.foundation.context.AppRuntimeContext
-import com.joker.defthand.core.state.AppSnackbar
+import com.joker.defthand.core.ui.component.form.showFormFeedback
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettings
 import com.joker.defthand.feature.ai.api.repository.AiWebToolSettingsRepository
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.state.AiWebToolSettingsUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 网页工具设置页 ViewModel。
@@ -30,6 +29,7 @@ internal class AiWebToolSettingsViewModel @Inject constructor(
     private val repository: AiWebToolSettingsRepository,
 ) : BaseFormViewModel<AiWebToolSettings, Unit, String>(
     initial = AiWebToolSettings.DEFAULT,
+    // 仅有受限滑块和开关，更新、加载与提交均归一化到合法值域。
     validator = { emptyMap() },
 ) {
 
@@ -92,16 +92,7 @@ internal class AiWebToolSettingsViewModel @Inject constructor(
      * @param result 保存结果
      */
     override fun onResult(result: Result<AiWebToolSettings>) {
-        result.onSuccess {
-            AppSnackbar.show(AiImplRes.string.ai_web_tools_saved)
-        }.onFailure { error ->
-            AppSnackbar.show(
-                message = string(
-                    AiImplRes.string.ai_web_tools_save_failed,
-                    error.message ?: error.javaClass.simpleName,
-                ),
-            )
-        }
+        showFormFeedback(result, AiImplRes.string.ai_web_tools_saved, AiImplRes.string.ai_web_tools_save_failed)
     }
 
     /** 读取持久化设置并进入对应页面阶段。 */
@@ -126,15 +117,4 @@ internal class AiWebToolSettingsViewModel @Inject constructor(
     private fun update(transform: (AiWebToolSettings) -> AiWebToolSettings) {
         form.update(transform(draft.value).normalized())
     }
-
-    /**
-     * 解析字符串资源。
-     *
-     * @param resId 字符串资源
-     * @param args 格式化参数
-     * @return 解析后的文本
-     * @author Joker.X
-     */
-    private fun string(resId: Int, vararg args: Any): String =
-        AppRuntimeContext.application.getString(resId, *args)
 }

@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
+import com.joker.defthand.core.ui.component.form.showFormFeedback
 import com.joker.defthand.feature.ai.api.datastore.AiAccountVoice
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
@@ -10,6 +11,7 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
 import com.joker.defthand.feature.ai.api.datastore.credentialField
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiDeepSeekSpeechProvider
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionOutcome
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
@@ -38,20 +40,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/**
- * 语音设置保存结果。
- *
- * @author Joker.X
- */
-internal sealed interface AiSpeechSaveOutcome {
-
-    /** 保存成功，提交快照已成为新的重置基准。 */
-    data object Saved : AiSpeechSaveOutcome
-
-    /** 保存失败，携带用于文案展示的语音异常。 */
-    data class Failed(val failure: AiSpeechFailure) : AiSpeechSaveOutcome
-}
 
 /**
  * 方向独立的语音编辑草稿。
@@ -115,12 +103,6 @@ internal abstract class AiSpeechSettingsViewModelBase(
     /** 独立页保存的存储配置不计入当前草稿的修改。 */
     val storage = speechSettingsState.settings.map { it.oss }
         .stateIn(viewModelScope, SharingStarted.Eagerly, speechSettingsState.settings.value.oss)
-
-    /** 最近一次保存结果。 */
-    private val _saveOutcome = MutableStateFlow<AiSpeechSaveOutcome?>(null)
-
-    /** 对外暴露的最近一次保存结果。 */
-    val saveOutcome: StateFlow<AiSpeechSaveOutcome?> = _saveOutcome.asStateFlow()
 
     /** 模型供应商中是否存在可复用的 DeepSeek 凭据。 */
     private val _hasProviderDeepSeekKey = MutableStateFlow(false)
@@ -210,9 +192,8 @@ internal abstract class AiSpeechSettingsViewModelBase(
      * @author Joker.X
      */
     fun updateSettings(transform: (AiSpeechSettings) -> AiSpeechSettings) {
-        if (saving.value) return
+        if (saving.value || actionRunning.value) return
         form.update(draft.value.copy(settings = transform(draft.value.settings).normalized()))
-        _saveOutcome.value = null
     }
 
     /**
@@ -223,9 +204,8 @@ internal abstract class AiSpeechSettingsViewModelBase(
      * @author Joker.X
      */
     fun updateCredential(field: AiSpeechCredentialField, value: String) {
-        if (saving.value) return
+        if (saving.value || actionRunning.value) return
         form.update(draft.value.copy(credentials = draft.value.credentials.withValue(field, value)))
-        _saveOutcome.value = null
     }
 
     /**
@@ -235,7 +215,7 @@ internal abstract class AiSpeechSettingsViewModelBase(
      * @author Joker.X
      */
     fun selectAccountVoice(voice: AiAccountVoice) {
-        if (saving.value) return
+        if (saving.value || actionRunning.value) return
         val current = draft.value.settings
         updateSettings { AiSpeechModelCatalog.withVoice(current, current.ttsProvider, voice.id) }
         dismissAccountVoices()
@@ -243,7 +223,7 @@ internal abstract class AiSpeechSettingsViewModelBase(
 
     /** 打开账号可用音色弹层，已有结果时直接展示，否则发起拉取。 */
     fun openAccountVoices() {
-        if (saving.value) return
+        if (saving.value || actionRunning.value) return
         _showAccountVoices.value = true
         val current = draft.value.settings
         val key = current.ttsProvider to keyFor(current.ttsProvider)
@@ -261,7 +241,7 @@ internal abstract class AiSpeechSettingsViewModelBase(
 
     /** 按当前草稿重新拉取账号可用音色。 */
     fun refreshAccountVoices() {
-        if (saving.value || _accountVoicesLoading.value) return
+        if (saving.value || actionRunning.value || _accountVoicesLoading.value) return
         accountVoicesJob?.cancel()
         val current = draft.value.settings
         val snapshotCredentials = draft.value.credentials
@@ -274,11 +254,13 @@ internal abstract class AiSpeechSettingsViewModelBase(
         accountVoicesJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val voices = accountVoicesClient.fetch(current, snapshotCredentials)
-                _accountVoices.value = voices
+                if (accountVoicesJob === coroutineContext[Job]) _accountVoices.value = voices
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
-                _accountVoicesFailure.value = error.toSpeechFailure(ttsProvider = current.ttsProvider)
+                if (accountVoicesJob === coroutineContext[Job]) {
+                    _accountVoicesFailure.value = error.toSpeechFailure(ttsProvider = current.ttsProvider)
+                }
             } finally {
                 if (accountVoicesJob == coroutineContext[Job]) _accountVoicesLoading.value = false
             }
@@ -288,7 +270,7 @@ internal abstract class AiSpeechSettingsViewModelBase(
 
     /** 开始一次使用当前草稿的识别测试。 */
     fun startRecognitionTest() {
-        if (saving.value) return
+        if (saving.value || actionRunning.value) return
         val snapshot = draft.value.withStorage(speechSettingsState.settings.value, credentialsState.credentials.value)
         val current = snapshot.settings
         val resolved = deepSeekProvider.resolve(current, snapshot.credentials)
@@ -304,20 +286,28 @@ internal abstract class AiSpeechSettingsViewModelBase(
         }
         _recognitionFailure.value = null
         _recognitionResult.value = ""
-        viewModelScope.launch {
-            recognitionController.startDraft(current, snapshot.credentials)
-        }
+        launchExternalFormAction(
+            state = recognitionController.state,
+            active = { state ->
+                state is AiRecognitionState.Preparing || state is AiRecognitionState.Listening ||
+                    state is AiRecognitionState.Finishing
+            },
+            start = { recognitionController.startDraft(current, snapshot.credentials) },
+            stop = {
+                if (recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) recognitionController.cancel()
+            },
+        )
     }
 
     /** 结束本次识别测试录音并等待结果，其他入口的识别不受影响。 */
     fun stopRecognitionTest() {
-        if (recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) recognitionController.stop()
+        if (actionRunning.value && recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) {
+            recognitionController.stop()
+        }
     }
 
     /** 取消页面发起的识别测试并丢弃结果，其他入口的识别不受影响。 */
-    fun cancelRecognitionTest() {
-        if (recognitionController.activeOwner.value == AiSpeechOwner.SPEECH_TEST) recognitionController.cancel()
-    }
+    fun cancelRecognitionTest() = cancelFormAction()
 
     /** 清除测试失败提示。 */
     fun dismissRecognitionFailure() {
@@ -326,16 +316,14 @@ internal abstract class AiSpeechSettingsViewModelBase(
 
     /** @return 按页面顺序排列的首个错误字段 */
     fun onSave(): SpeechField? {
-        if (saving.value) return null
+        if (saving.value || actionRunning.value) return null
         _hasProviderDeepSeekKey.value = deepSeekProvider.providerConfig() != null
-        _saveOutcome.value = null
         return save()
     }
 
-    /** 重置方向草稿及其保存提示。 */
+    /** 重置方向草稿及识别提示。 */
     override fun restore() {
         super.restore()
-        _saveOutcome.value = null
         _recognitionFailure.value = null
     }
 
@@ -350,23 +338,11 @@ internal abstract class AiSpeechSettingsViewModelBase(
     }
 
     /**
-     * 保留保存反馈，失败时允许在原草稿上重试。
+     * 提交结果只提示一次，失败时允许在原草稿上重试。
      * @param result 保存结果
      */
     override fun onResult(result: Result<SpeechDraft>) {
-        _saveOutcome.value = result.fold(
-            onSuccess = { AiSpeechSaveOutcome.Saved },
-            onFailure = { error ->
-                AiSpeechSaveOutcome.Failed(
-                    AiSpeechFailure(
-                        AiSpeechErrorCode.CONFIGURATION,
-                        ttsProvider = if (isSynthesisPage) draft.value.settings.ttsProvider else null,
-                        asrProvider = if (isSynthesisPage) null else draft.value.settings.asrProvider,
-                        detail = error.message ?: "save_failed",
-                    ),
-                )
-            },
-        )
+        showFormFeedback(result, AiImplRes.string.ai_speech_saved, AiImplRes.string.ai_speech_save_failed)
     }
 
     /**
@@ -431,7 +407,6 @@ internal abstract class AiSpeechSettingsViewModelBase(
                 val savedCredentials = credentialsState.credentials.value
                 form.load(SpeechDraft(savedSettings, savedCredentials))
                 _hasProviderDeepSeekKey.value = deepSeekProvider.providerConfig() != null
-                _saveOutcome.value = null
                 _uiState.value = AiSpeechSettingsUiState.Success
             }.onFailure { _uiState.value = AiSpeechSettingsUiState.Error }
         }

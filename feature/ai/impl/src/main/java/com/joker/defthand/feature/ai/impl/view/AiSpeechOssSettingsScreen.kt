@@ -22,9 +22,9 @@ import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.AiSpeechBaseUrlField
 import com.joker.defthand.feature.ai.impl.component.AiSpeechInputField
-import com.joker.defthand.feature.ai.impl.component.AiSpeechSaveFeedback
 import com.joker.defthand.feature.ai.impl.component.LocalSpeechForm
 import com.joker.defthand.feature.ai.impl.component.SpeechFormFields
 import com.joker.defthand.feature.ai.impl.component.message
@@ -33,8 +33,6 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechOssSettingsViewModel
-import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 千问文件转写 OSS 临时存储配置页路由入口。
@@ -52,8 +50,6 @@ internal fun AiSpeechOssSettingsRoute(
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     // 提交期间锁定页面操作。
     val saving by viewModel.saving.collectAsStateWithLifecycle()
-    // 最近一次持久化结果。
-    val saveOutcome by viewModel.saveOutcome.collectAsStateWithLifecycle()
     // 是否存在未保存修改。
     val hasPendingChanges by viewModel.isDirty.collectAsStateWithLifecycle()
     // 提交后各字段的校验结果。
@@ -66,7 +62,6 @@ internal fun AiSpeechOssSettingsRoute(
         oss = draft.oss,
         ossCredentials = draft.credentials,
         saving = saving,
-        saveOutcome = saveOutcome,
         hasPendingChanges = hasPendingChanges,
         onRetry = viewModel::onRetry,
         onUpdateOss = viewModel::updateOss,
@@ -92,7 +87,6 @@ internal fun AiSpeechOssSettingsRoute(
  * @param oss OSS 配置草稿
  * @param ossCredentials OSS AccessKey 对草稿
  * @param saving 是否正在保存
- * @param saveOutcome 最近一次保存反馈
  * @param hasPendingChanges 是否存在未保存修改
  * @param onRetry 读取失败后的重试回调
  * @param onUpdateOss OSS 配置草稿变化回调
@@ -113,7 +107,6 @@ internal fun AiSpeechOssSettingsScreen(
     oss: AiSpeechOssConfig = AiSpeechOssConfig(),
     ossCredentials: AiSpeechCredentials = AiSpeechCredentials(),
     saving: Boolean = false,
-    saveOutcome: AiSpeechSaveOutcome? = null,
     hasPendingChanges: Boolean = false,
     onRetry: () -> Unit = {},
     onUpdateOss: ((AiSpeechOssConfig) -> AiSpeechOssConfig) -> Unit = {},
@@ -164,7 +157,6 @@ internal fun AiSpeechOssSettingsScreen(
                 onUpdateCredential = onUpdateCredential,
             )
         }
-        AiSpeechSaveFeedback(saveOutcome)
     }
 }
 

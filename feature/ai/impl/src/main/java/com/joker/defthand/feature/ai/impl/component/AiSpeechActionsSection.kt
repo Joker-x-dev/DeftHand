@@ -2,39 +2,20 @@ package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiRecognitionState
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
-import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
-
-/**
- * 语音表单的保存反馈，以一次性提示展示结果。
- * @param outcome 最近一次保存结果
- */
-@Composable
-internal fun AiSpeechSaveFeedback(outcome: AiSpeechSaveOutcome?) {
-    val message = when (outcome) {
-        AiSpeechSaveOutcome.Saved -> stringResource(AiImplRes.string.ai_speech_saved)
-        is AiSpeechSaveOutcome.Failed -> stringResource(AiImplRes.string.ai_speech_save_failed, outcome.failure.message())
-        null -> return
-    }
-    LaunchedEffect(outcome) {
-        AppSnackbar.show(message)
-    }
-}
 
 /**
  * 识别测试区。
@@ -95,7 +76,6 @@ internal fun AiSpeechRecognitionTestSection(
                 item {
                     AppBasicComponent(
                         title = stringResource(AiImplRes.string.ai_speech_test_cancel),
-                        enabled = LocalSpeechForm.current.enabled,
                         onClick = onCancel,
                     )
                 }

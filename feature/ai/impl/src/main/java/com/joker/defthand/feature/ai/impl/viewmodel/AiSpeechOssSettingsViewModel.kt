@@ -2,10 +2,11 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
+import com.joker.defthand.core.ui.component.form.showFormFeedback
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
-import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.runtime.voice.speechOssErrors
@@ -54,12 +55,6 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
     /** 对外暴露的页面阶段。 */
     val uiState: StateFlow<AiSpeechSettingsUiState> = _uiState.asStateFlow()
 
-    /** 存储保存结果。 */
-    private val _saveOutcome = MutableStateFlow<AiSpeechSaveOutcome?>(null)
-
-    /** 最近一次提交反馈。 */
-    val saveOutcome = _saveOutcome.asStateFlow()
-
     init {
         load()
     }
@@ -76,7 +71,6 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
     fun updateOss(transform: (AiSpeechOssConfig) -> AiSpeechOssConfig) {
         if (saving.value) return
         form.update(draft.value.copy(oss = transform(draft.value.oss)))
-        _saveOutcome.value = null
     }
 
     /**
@@ -87,13 +81,6 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
     fun updateCredential(field: AiSpeechCredentialField, value: String) {
         if (saving.value) return
         form.update(draft.value.copy(credentials = draft.value.credentials.withValue(field, value)))
-        _saveOutcome.value = null
-    }
-
-    /** 恢复最近一次成功保存的配置。 */
-    override fun restore() {
-        super.restore()
-        _saveOutcome.value = null
     }
 
     /**
@@ -116,14 +103,7 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
      * @param result 保存结果
      */
     override fun onResult(result: Result<SpeechOssDraft>) {
-        _saveOutcome.value = result.fold(
-            onSuccess = { AiSpeechSaveOutcome.Saved },
-            onFailure = {
-                AiSpeechSaveOutcome.Failed(
-                    AiSpeechFailure(AiSpeechErrorCode.CONFIGURATION, detail = it.message ?: "save_failed"),
-                )
-            },
-        )
+        showFormFeedback(result, AiImplRes.string.ai_speech_saved, AiImplRes.string.ai_speech_save_failed)
     }
 
     /** @return 当前存储配置与密钥，排除其他服务凭据 */
@@ -144,7 +124,6 @@ internal class AiSpeechOssSettingsViewModel @Inject constructor(
                 credentialsState.awaitLoaded()
             }.onSuccess {
                 form.load(savedDraft())
-                _saveOutcome.value = null
                 _uiState.value = AiSpeechSettingsUiState.Success
             }.onFailure { _uiState.value = AiSpeechSettingsUiState.Error }
         }

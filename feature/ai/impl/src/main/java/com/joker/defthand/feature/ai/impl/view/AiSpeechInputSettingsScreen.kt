@@ -5,9 +5,11 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,8 +32,8 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.AiSpeechRecognitionTestSection
-import com.joker.defthand.feature.ai.impl.component.AiSpeechSaveFeedback
 import com.joker.defthand.feature.ai.impl.component.LocalSpeechForm
 import com.joker.defthand.feature.ai.impl.component.SpeechFormFields
 import com.joker.defthand.feature.ai.impl.component.speechRecognitionSection
@@ -40,8 +42,6 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechInputSettingsViewModel
-import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音输入设置页路由入口。
@@ -61,8 +61,9 @@ internal fun AiSpeechInputSettingsRoute(
     val storage by viewModel.storage.collectAsStateWithLifecycle()
     // 保存中标记。
     val saving by viewModel.saving.collectAsStateWithLifecycle()
-    // 最近一次保存结果。
-    val saveOutcome by viewModel.saveOutcome.collectAsStateWithLifecycle()
+    // 录音或试听全程持有辅助锁，保留专用停止和取消操作。
+    val actionRunning by viewModel.actionRunning.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) { onDispose { viewModel.cancelFormAction() } }
     // 是否存在未保存修改。
     val hasPendingChanges by viewModel.isDirty.collectAsStateWithLifecycle()
     // 提交后各字段的校验结果。
@@ -83,7 +84,7 @@ internal fun AiSpeechInputSettingsRoute(
         settings = draft.settings.copy(oss = storage),
         credentials = draft.credentials,
         saving = saving,
-        saveOutcome = saveOutcome,
+        actionRunning = actionRunning,
         hasPendingChanges = hasPendingChanges,
         hasProviderDeepSeekKey = hasProviderDeepSeekKey,
         recognitionState = recognitionState,
@@ -145,7 +146,7 @@ internal fun AiSpeechInputSettingsScreen(
     settings: AiSpeechSettings = AiSpeechSettings(),
     credentials: AiSpeechCredentials = AiSpeechCredentials(),
     saving: Boolean = false,
-    saveOutcome: AiSpeechSaveOutcome? = null,
+    actionRunning: Boolean = false,
     hasPendingChanges: Boolean = false,
     hasProviderDeepSeekKey: Boolean = false,
     recognitionState: AiRecognitionState = AiRecognitionState.Idle,
@@ -189,10 +190,11 @@ internal fun AiSpeechInputSettingsScreen(
         }
         return
     }
-    CompositionLocalProvider(LocalSpeechForm provides SpeechFormFields(!saving, errors)) {
+    CompositionLocalProvider(LocalSpeechForm provides SpeechFormFields(!saving && !actionRunning, errors)) {
         AppFormScaffold(
             title = title,
             saving = saving,
+            actionRunning = actionRunning,
             dirty = hasPendingChanges,
             confirmation = confirmation,
             onBackRequest = onBackRequest,
@@ -226,7 +228,6 @@ internal fun AiSpeechInputSettingsScreen(
                 onCancelRecognitionTest = onCancelRecognitionTest,
             )
         }
-        AiSpeechSaveFeedback(saveOutcome)
     }
 }
 
@@ -436,3 +437,17 @@ private fun AiSpeechInputDeepSeekScreenPreviewDark() {
 
 /** 预览用密钥。 */
 private const val PreviewSpeechSecret = "sk-preview-key"
+
+/** 识别会话期间保留取消或停止入口，其余控件锁定。 */
+@Preview(name = "识别会话", locale = "zh-rCN", widthDp = 390, heightDp = 1900)
+@Composable
+private fun RecognitionActivePreview() {
+    AppTheme {
+        AiSpeechInputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(recognitionEnabled = true, asrProvider = AiAsrProvider.QWEN_REALTIME),
+            recognitionState = AiRecognitionState.Listening(AiAsrProvider.QWEN_REALTIME, "测试文本", 0.5f),
+            actionRunning = true,
+        )
+    }
+}

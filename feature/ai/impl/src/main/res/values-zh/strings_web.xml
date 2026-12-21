@@ -10,7 +10,7 @@
     <string name="ai_web_tools_open_on_use">工具导航时打开浏览器页面</string>
     <string name="ai_web_tools_open_browser">打开浏览器页面</string>
     <string name="ai_web_tools_saved">已保存</string>
-    <string name="ai_web_tools_save_failed">保存失败：%1$s</string>
+    <string name="ai_web_tools_save_failed">保存失败，请重试</string>
     <string name="ai_browser_title">Agent 浏览器</string>
     <string name="ai_browser_address">网址</string>
     <string name="ai_browser_address_placeholder">搜索或输入网址</string>

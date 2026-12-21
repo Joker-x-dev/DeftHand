@@ -10,7 +10,7 @@
     <string name="ai_web_tools_open_on_use">Open browser page when the tool navigates</string>
     <string name="ai_web_tools_open_browser">Open browser page</string>
     <string name="ai_web_tools_saved">Saved</string>
-    <string name="ai_web_tools_save_failed">Save failed: %1$s</string>
+    <string name="ai_web_tools_save_failed">Save failed. Please retry.</string>
     <string name="ai_browser_title">Agent browser</string>
     <string name="ai_browser_address">Address</string>
     <string name="ai_browser_address_placeholder">Search or enter address</string>

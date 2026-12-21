@@ -56,12 +56,19 @@ internal class AiSpeechOutputSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun preview(text: String) {
-        if (!saving.value) ttsPlayer.preview(text, draft.value.settings, draft.value.credentials)
+        if (previewState.value != AiTtsPreviewState.IDLE) return
+        launchExternalFormAction(
+            state = previewState,
+            active = { it != AiTtsPreviewState.IDLE },
+            start = {
+                ttsPlayer.preview(text, draft.value.settings, draft.value.credentials)
+                previewState.value != AiTtsPreviewState.IDLE
+            },
+            stop = { ttsPlayer.stopPreview() },
+        )
     }
 
     /** 停止试听。 */
-    fun stopPreview() {
-        ttsPlayer.stopPreview()
-    }
+    fun stopPreview() = cancelFormAction()
 
 }

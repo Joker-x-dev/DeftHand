@@ -10,10 +10,11 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.credentialField
 import com.joker.defthand.feature.ai.api.datastore.supportsPauseAutoSend
 import com.joker.defthand.feature.ai.api.datastore.usesServerEndpoint
+import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.state.AiSpeechCredentialsState
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsState
-import java.util.concurrent.atomic.AtomicBoolean
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,7 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * 语音识别运行时。
@@ -284,10 +286,12 @@ internal class AiSpeechRecognitionController @Inject constructor(
             } else {
                 runRecorderSession(input, provider)
             }
+            currentCoroutineContext().ensureActive()
             finishWith(input.settings, provider, text, owner)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
             val failure = error.toSpeechFailure(asrProvider = provider)
             if (provider == AiAsrProvider.SYSTEM && failure.detail == "system_9_service_permission") {
                 // 系统识别服务自身不可用；本次进程内后续启动前直接拦截，避免重复录音。
@@ -296,9 +300,12 @@ internal class AiSpeechRecognitionController @Inject constructor(
             Timber.w("asr_failed %s detail=%s", failure.code, failure.detail)
             _state.value = AiRecognitionState.Error(provider, failure)
         } finally {
-            recorder = null
-            stopSignal = null
-            activeProvider = null
+            // 已取消会话的清理不得覆盖后续录音。
+            if (stopSignal === signal) {
+                recorder = null
+                stopSignal = null
+                activeProvider = null
+            }
         }
     }
 

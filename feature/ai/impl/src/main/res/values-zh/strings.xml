@@ -508,7 +508,7 @@
     <string name="ai_speech_save">保存</string>
     <string name="ai_speech_saving">保存中…</string>
     <string name="ai_speech_saved">已保存</string>
-    <string name="ai_speech_save_failed">保存失败：%1$s</string>
+    <string name="ai_speech_save_failed">保存失败，请检查语音配置后重试</string>
     <string name="ai_speech_load_failed">无法读取语音设置，请返回后重试</string>
     <string name="ai_speech_config_required">请填写%1$s</string>
     <string name="ai_speech_validation_configure">请先补全或修正语音配置</string>

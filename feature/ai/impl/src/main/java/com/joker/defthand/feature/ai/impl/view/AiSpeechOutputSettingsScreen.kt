@@ -3,8 +3,10 @@ package com.joker.defthand.feature.ai.impl.view
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,13 +23,14 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.AiSpeechPreviewSection
-import com.joker.defthand.feature.ai.impl.component.AiSpeechSaveFeedback
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisConnectionSection
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisServiceSection
 import com.joker.defthand.feature.ai.impl.component.AiSpeechSynthesisVoiceSection
@@ -39,9 +42,6 @@ import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechSettingsUiState
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPreviewState
 import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechOutputSettingsViewModel
-import com.joker.defthand.feature.ai.impl.viewmodel.AiSpeechSaveOutcome
-import com.joker.defthand.feature.ai.api.R as AiRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音朗读设置页路由入口。
@@ -64,8 +64,9 @@ internal fun AiSpeechOutputSettingsRoute(
     val previewFailure by viewModel.previewFailure.collectAsStateWithLifecycle()
     // 保存中标记。
     val saving by viewModel.saving.collectAsStateWithLifecycle()
-    // 最近一次保存结果。
-    val saveOutcome by viewModel.saveOutcome.collectAsStateWithLifecycle()
+    // 录音或试听全程持有辅助锁，保留专用停止和取消操作。
+    val actionRunning by viewModel.actionRunning.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) { onDispose { viewModel.cancelFormAction() } }
     // 是否存在未保存修改。
     val hasPendingChanges by viewModel.isDirty.collectAsStateWithLifecycle()
     // 提交后各字段的校验结果。
@@ -84,7 +85,7 @@ internal fun AiSpeechOutputSettingsRoute(
         previewState = previewState,
         previewFailure = previewFailure,
         saving = saving,
-        saveOutcome = saveOutcome,
+        actionRunning = actionRunning,
         hasPendingChanges = hasPendingChanges,
         hasProviderDeepSeekKey = hasProviderDeepSeekKey,
         onRetry = viewModel::onRetry,
@@ -116,7 +117,7 @@ internal fun AiSpeechOutputSettingsRoute(
  * @param previewState 试听状态
  * @param previewFailure 试听失败
  * @param saving 是否正在保存
- * @param saveOutcome 最近一次保存结果
+ * @param actionRunning 当前语音会话是否持有编辑锁
  * @param hasPendingChanges 是否存在未保存修改
  * @param hasProviderDeepSeekKey 模型供应商中是否已有可复用的 DeepSeek 凭据
  * @param onRetry 读取失败后的重试回调
@@ -143,7 +144,7 @@ internal fun AiSpeechOutputSettingsScreen(
     previewState: AiTtsPreviewState = AiTtsPreviewState.IDLE,
     previewFailure: AiSpeechFailure? = null,
     saving: Boolean = false,
-    saveOutcome: AiSpeechSaveOutcome? = null,
+    actionRunning: Boolean = false,
     hasPendingChanges: Boolean = false,
     hasProviderDeepSeekKey: Boolean = false,
     onRetry: () -> Unit = {},
@@ -168,10 +169,11 @@ internal fun AiSpeechOutputSettingsScreen(
         }
         return
     }
-    CompositionLocalProvider(LocalSpeechForm provides SpeechFormFields(!saving, errors)) {
+    CompositionLocalProvider(LocalSpeechForm provides SpeechFormFields(!saving && !actionRunning, errors)) {
         AppFormScaffold(
             title = title,
             saving = saving,
+            actionRunning = actionRunning,
             dirty = hasPendingChanges,
             confirmation = confirmation,
             onBackRequest = onBackRequest,
@@ -202,7 +204,6 @@ internal fun AiSpeechOutputSettingsScreen(
                 onStopPreview = onStopPreview,
             )
         }
-        AiSpeechSaveFeedback(saveOutcome)
     }
 }
 
@@ -438,3 +439,17 @@ private fun AiSpeechOutputDeepSeekScreenPreviewDark() {
 
 /** 预览用密钥。 */
 private const val PreviewSpeechSecret = "sk-preview-key"
+
+/** 朗读试听期间保留取消或停止入口，其余控件锁定。 */
+@Preview(name = "朗读试听", locale = "zh-rCN", widthDp = 390, heightDp = 1900)
+@Composable
+private fun PlaybackActivePreview() {
+    AppTheme {
+        AiSpeechOutputSettingsScreen(
+            uiState = AiSpeechSettingsUiState.Success,
+            settings = AiSpeechSettings(ttsProvider = AiTtsProvider.OPENAI_COMPATIBLE),
+            previewState = AiTtsPreviewState.PLAYING,
+            actionRunning = true,
+        )
+    }
+}

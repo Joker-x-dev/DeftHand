@@ -510,7 +510,7 @@
     <string name="ai_speech_save">Save</string>
     <string name="ai_speech_saving">Saving…</string>
     <string name="ai_speech_saved">Saved</string>
-    <string name="ai_speech_save_failed">Save failed: %1$s</string>
+    <string name="ai_speech_save_failed">Save failed. Check the speech settings and retry.</string>
     <string name="ai_speech_load_failed">Could not load voice settings. Go back and try again.</string>
     <string name="ai_speech_config_required">Required field: %1$s</string>
     <string name="ai_speech_validation_configure">Check the voice settings and try again</string>

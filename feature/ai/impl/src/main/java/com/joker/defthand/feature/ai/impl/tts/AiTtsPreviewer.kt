@@ -85,6 +85,7 @@ internal class AiTtsPreviewer @Inject constructor(
     private var activePlayer: AiSpeechPcmPlayer? = null
 
     /** 试听代次，用于丢弃被停止的旧任务回调。 */
+    @Volatile
     private var generation = 0
 
     /**
@@ -115,18 +116,18 @@ internal class AiTtsPreviewer @Inject constructor(
         }
         _failure.value = null
         _state.value = AiTtsPreviewState.LOADING
+        val token = generation
         if (provider == AiTtsProvider.SYSTEM) {
+            _state.value = AiTtsPreviewState.PLAYING
             systemEngine.speak(
                 text = content,
                 utteranceId = PREVIEW_UTTERANCE_ID,
-                onDone = { _state.value = AiTtsPreviewState.IDLE },
-                onError = { fail(AiSpeechFailure(AiSpeechErrorCode.AUDIO, provider, detail = "tts_error")) },
-                onUnavailable = { fail(AiSpeechFailure(AiSpeechErrorCode.AUDIO, provider, detail = "engine_missing")) },
+                onDone = { if (token == generation) _state.value = AiTtsPreviewState.IDLE },
+                onError = { if (token == generation) fail(AiSpeechFailure(AiSpeechErrorCode.AUDIO, provider, detail = "tts_error")) },
+                onUnavailable = { if (token == generation) fail(AiSpeechFailure(AiSpeechErrorCode.AUDIO, provider, detail = "engine_missing")) },
             )
-            _state.value = AiTtsPreviewState.PLAYING
             return
         }
-        val token = generation
         job = applicationScope.launch(Dispatchers.IO) {
             val player = AiSpeechPcmPlayer()
             activePlayer = player
@@ -142,7 +143,7 @@ internal class AiTtsPreviewer @Inject constructor(
             } catch (error: Throwable) {
                 if (token == generation) fail(error.toSpeechFailure(ttsProvider = provider))
             } finally {
-                activePlayer = null
+                if (activePlayer === player) activePlayer = null
                 player.close()
             }
         }
