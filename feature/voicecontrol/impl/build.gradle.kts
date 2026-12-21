@@ -19,9 +19,10 @@ dependencies {
     implementation(projects.feature.system.api)
     // 共享自动化能力契约，语音模块不依赖 AI 实现层
     implementation(projects.feature.ai.api)
-    // 协议脚本宿主与 WebRTC 媒体引擎
-    implementation(libs.quickjs.android)
+    // WebRTC 原生媒体引擎：屏幕/麦克风采集、H.264 编解码与 DataChannel 协议事件传输
     implementation(libs.webrtc.android)
-    // JVM 单元测试使用的 org.json 实现
+    // JVM 单元测试的真实 org.json 实现：Android 运行时使用系统内置 org.json，测试桩会抛出 "not mocked"
     testImplementation(libs.org.json)
+    // JVM 单元测试使用的协程测试与虚拟时间调度
+    testImplementation(libs.kotlinx.coroutines.test)
 }

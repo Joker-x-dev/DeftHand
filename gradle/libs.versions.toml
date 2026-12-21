@@ -14,9 +14,9 @@ javaVersion = "17"
 
 # Android 核心库版本
 # AndroidX Core KTX: https://developer.android.com/jetpack/androidx/releases/core
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 # AndroidX Activity Compose: https://developer.android.com/jetpack/androidx/releases/activity
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 # AndroidX Lifecycle Runtime KTX: https://developer.android.com/jetpack/androidx/releases/lifecycle
 lifecycleRuntimeKtx = "2.11.1"
 
@@ -58,12 +58,11 @@ kotlinxCoroutines = "1.11.0"
 # 位置: core/model/entity/RawSubscription.kt
 json5 = "0.8.0"
 
-# 语音操控协议与媒体依赖
-# QuickJS Android 绑定: https://github.com/dokar3/quickjs-kt
-quickjs = "1.0.3"
-# 单元测试用 org.json 实现，避免 Android 桩实现缺失
-org-json = "20250517"
-# WebRTC SDK: https://github.com/webrtc-sdk/android
+# 语音操控依赖
+# 项目: https://github.com/stleary/JSON-java
+org-json = "20261213"
+# WebRTC Android SDK：预编译音视频引擎，提供屏幕/麦克风采集、H.264 编解码、
+# 项目: https://github.com/webrtc-sdk/android
 webrtc = "150.7871.10"
 
 # 网络请求相关版本
@@ -133,7 +132,7 @@ xxpermissions = "28.3"
 
 # 数据存储
 # 腾讯 MMKV 高性能存储: https://github.com/Tencent/MMKV
-mmkv = "2.4.3"
+mmkv = "2.5.0"
 
 # 端侧 OCR
 # Google ML Kit 文字识别（中文模型，内置拉丁字母）: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
@@ -141,7 +140,7 @@ mlkitTextRecognition = "16.0.1"
 
 # 端侧 LLM
 # Google LiteRT-LM Android 运行时（加载 .litertlm 模型）: https://github.com/google-ai-edge/LiteRT-LM
-litertlm = "0.20.1"
+litertlm = "0.21.0"
 
 # Shizuku: https://github.com/RikkaApps/Shizuku-API
 # 用途: 让普通 App 借用 ADB 权限拉起特权进程（priv-kit 的启动方式之一）
@@ -159,7 +158,7 @@ lottie = "6.7.1"
 # 图片浏览与缩放: https://github.com/jvziyaoyao/scale
 # 用途: 公共图片查看页的双指缩放、拖动平移、双击放大与多图切换手势
 # 位置: feature/common/impl 图片查看页
-scale = "1.1.1-beta.3"
+scale = "1.1.1-beta.4"
 
 # COUI Compose UI: https://github.com/suqi8/coui
 # 用途: ColorOS 17 风格的 Compose 组件库，本项目的主题、卡片、列表、开关等 UI 全部基于它
@@ -342,8 +341,7 @@ umeng-common = { module = "com.umeng.umsdk:common", version.ref = "umeng-common"
 umeng-asms = { module = "com.umeng.umsdk:asms", version.ref = "umeng-asms" }
 umeng-apm = { module = "com.umeng.umsdk:apm", version.ref = "umeng-apm" }
 
-# 语音操控协议宿主与媒体引擎
-quickjs-android = { module = "io.github.dokar3:quickjs-kt-android", version.ref = "quickjs" }
+# 语音操控媒体引擎
 webrtc-android = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
 org-json = { module = "org.json:json", version.ref = "org-json" }
 

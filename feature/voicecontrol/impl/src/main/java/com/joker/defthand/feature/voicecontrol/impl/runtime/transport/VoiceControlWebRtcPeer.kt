@@ -59,7 +59,7 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * 语音操控 WebRTC 连接。
  *
  * 按 Joyride 的媒体参数建立 H.264 视频发送、语音模式麦克风发送、
- * 协商编号 0 的数据通道与 Skydive 信令交换；协议事件交给 QuickJS 宿主，
+ * 协商编号 0 的数据通道与 Skydive 信令交换；协议事件交给 Kotlin 协议内核，
  * 本地动作由无障碍与特权来源执行。
  *
  * @param context 应用上下文
@@ -352,7 +352,6 @@ internal class VoiceControlWebRtcPeer(
                 if (closed) return@launch
                 stage = "Answer"
                 val engine = VoiceControlProtocolEngine(
-                    context = context,
                     onSend = ::send,
                     onActivate = { activateCapture() },
                     onEnd = { outcome ->
