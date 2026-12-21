@@ -34,10 +34,12 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
 import com.joker.defthand.core.ui.component.menu.AppDropdownItem
@@ -264,7 +266,7 @@ internal fun ImageGenSettingsScreen(
                 onConfirmReset = onConfirmReset,
                 onDismissConfirmation = onDismissConfirmation,
             ) {
-                rows.forEach { (key, render) -> item(key = key) { render() } }
+                rows.forEach { (key, render) -> animatedPageItem(key) { render() } }
             }
         }
     }
@@ -838,41 +840,37 @@ private fun imageGenSettingsContent(
                             )
                         }
                     }
-                    if (backend == ImageGenBackend.DOUBAO) {
-                        item {
-                            AppSwitchPreference(
-                                title = stringResource(ImplRes.string.imagegen_doubao_watermark_title),
-                                summary = stringResource(ImplRes.string.imagegen_doubao_watermark_summary),
-                                checked = settings.doubao.watermark,
-                                enabled = enabled,
-                                onCheckedChange = { checked ->
-                                    onEditSettings { it.copy(doubao = it.doubao.copy(watermark = checked)) }
-                                },
-                            )
-                        }
+                    animatedFormItem("doubao-watermark", backend == ImageGenBackend.DOUBAO) {
+                        AppSwitchPreference(
+                            title = stringResource(ImplRes.string.imagegen_doubao_watermark_title),
+                            summary = stringResource(ImplRes.string.imagegen_doubao_watermark_summary),
+                            checked = settings.doubao.watermark,
+                            enabled = enabled,
+                            onCheckedChange = { checked ->
+                                onEditSettings { it.copy(doubao = it.doubao.copy(watermark = checked)) }
+                            },
+                        )
                     }
-                    if (backend == ImageGenBackend.QWEN) {
-                        item {
-                            AppSwitchPreference(
-                                title = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_title),
-                                summary = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_summary),
-                                checked = settings.qwen.promptExtend,
-                                enabled = enabled,
-                                onCheckedChange = { checked ->
-                                    onEditSettings { it.copy(qwen = it.qwen.copy(promptExtend = checked)) }
-                                },
-                            )
-                        }
-                        item {
-                            AppSwitchPreference(
-                                title = stringResource(ImplRes.string.imagegen_qwen_watermark_title),
-                                checked = settings.qwen.watermark,
-                                enabled = enabled,
-                                onCheckedChange = { checked ->
-                                    onEditSettings { it.copy(qwen = it.qwen.copy(watermark = checked)) }
-                                },
-                            )
-                        }
+                    animatedFormItem("qwen-extend", backend == ImageGenBackend.QWEN) {
+                        AppSwitchPreference(
+                            title = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_title),
+                            summary = stringResource(ImplRes.string.imagegen_qwen_prompt_extend_summary),
+                            checked = settings.qwen.promptExtend,
+                            enabled = enabled,
+                            onCheckedChange = { checked ->
+                                onEditSettings { it.copy(qwen = it.qwen.copy(promptExtend = checked)) }
+                            },
+                        )
+                    }
+                    animatedFormItem("qwen-watermark", backend == ImageGenBackend.QWEN) {
+                        AppSwitchPreference(
+                            title = stringResource(ImplRes.string.imagegen_qwen_watermark_title),
+                            checked = settings.qwen.watermark,
+                            enabled = enabled,
+                            onCheckedChange = { checked ->
+                                onEditSettings { it.copy(qwen = it.qwen.copy(watermark = checked)) }
+                            },
+                        )
                     }
                 }
             }

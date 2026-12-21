@@ -26,6 +26,7 @@ import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.model.McpOAuthCredentialSummary
@@ -129,15 +130,13 @@ internal fun McpOAuthEditorFlowCard(
                     summaryColor = if (flow is McpOAuthFlowState.Failed) AppColors.error else null,
                 )
             }
-            if (flow is McpOAuthFlowState.WaitingForBrowser) {
-                item(key = "mcp-oauth-flow-open-browser") {
-                    AppBasicComponent(
-                        title = stringResource(AiImplRes.string.ai_mcp_oauth_open_browser),
-                        titleColor = AppColors.primary,
-                        enabled = enabled,
-                        onClick = onOpenBrowser,
-                    )
-                }
+            animatedFormItem("mcp-oauth-flow-open-browser", flow is McpOAuthFlowState.WaitingForBrowser) {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_mcp_oauth_open_browser),
+                    titleColor = AppColors.primary,
+                    enabled = enabled,
+                    onClick = onOpenBrowser,
+                )
             }
             item(key = "mcp-oauth-flow-cancel") {
                 AppBasicComponent(

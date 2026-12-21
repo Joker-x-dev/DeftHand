@@ -38,6 +38,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
@@ -46,6 +47,7 @@ import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
@@ -66,6 +68,7 @@ import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.model.mcp.McpToolDefinition
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpDeleteDialog
 import com.joker.defthand.feature.ai.impl.component.McpOAuthAccountControls
 import com.joker.defthand.feature.ai.impl.component.mcpFailureText
@@ -80,8 +83,6 @@ import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
 import java.text.DateFormat
 import java.util.Date
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器详情页路由入口。
@@ -345,10 +346,10 @@ internal fun McpServerDetailContent(
     val authorizing = oauthFlow is McpOAuthFlowState.Discovering || oauthFlow is McpOAuthFlowState.WaitingForBrowser
     val authModes = McpAuthorizationType.values
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "mcp-detail-settings-heading") {
+        animatedPageItem(key = "mcp-detail-settings-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_mcp_detail_settings, topSpacing = 0.dp)
         }
-        item(key = "mcp-detail-settings") {
+        animatedPageItem(key = "mcp-detail-settings") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item(key = "enabled") {
@@ -430,7 +431,7 @@ internal fun McpServerDetailContent(
                 }
             }
         }
-        item(key = "mcp-detail-last-refresh") {
+        animatedPageItem(key = "mcp-detail-last-refresh") {
             AppText(
                 text = stringResource(
                     AiImplRes.string.ai_mcp_last_refreshed,
@@ -468,7 +469,7 @@ internal fun McpServerDetailContent(
             }
         }
         if (activeRunToolCount > McpRunSnapshot.DIRECT_TOOL_LIMIT) {
-            item(key = "mcp-detail-catalog-hint") {
+            animatedPageItem(key = "mcp-detail-catalog-hint") {
                 AppText(
                     text = stringResource(
                         AiImplRes.string.ai_mcp_catalog_mode_hint,
@@ -482,7 +483,7 @@ internal fun McpServerDetailContent(
             }
         }
         detail.truncation?.let { reason ->
-            item(key = "mcp-detail-truncated") {
+            animatedPageItem(key = "mcp-detail-truncated") {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppBasicComponent(
                         title = stringResource(AiImplRes.string.ai_mcp_tools_truncated_title, config.tools.size),
@@ -493,7 +494,7 @@ internal fun McpServerDetailContent(
             }
         }
         if (config.tools.isEmpty()) {
-            item(key = "mcp-detail-tools-empty") {
+            animatedPageItem(key = "mcp-detail-tools-empty") {
                 toolHeading()
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppBasicComponent(
@@ -504,7 +505,7 @@ internal fun McpServerDetailContent(
             }
         } else {
             config.tools.forEachIndexed { index, tool ->
-                item(key = "mcp-detail-tool-${tool.name}") {
+                animatedPageItem(key = "mcp-detail-tool-${tool.name}") {
                     if (index == 0) toolHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         McpToolRow(
@@ -517,7 +518,7 @@ internal fun McpServerDetailContent(
                 }
             }
         }
-        item(key = "mcp-detail-delete") {
+        animatedPageItem(key = "mcp-detail-delete") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppBasicComponent(
                     title = stringResource(AiImplRes.string.ai_mcp_delete),

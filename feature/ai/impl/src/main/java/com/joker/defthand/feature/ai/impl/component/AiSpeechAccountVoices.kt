@@ -1,10 +1,12 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
@@ -13,15 +15,16 @@ import com.joker.defthand.core.ui.component.chip.AppChip
 import com.joker.defthand.core.ui.component.chip.AppChipGroup
 import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
 import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppRadioButtonPreference
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.datastore.AiAccountVoice
 import com.joker.defthand.feature.ai.api.datastore.AiAccountVoiceCategory
 import com.joker.defthand.feature.ai.api.datastore.AiTtsProvider
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 账号可用音色面板。
@@ -57,7 +60,7 @@ internal fun AiSpeechAccountVoicesPanel(
                 voice.id.lowercase().contains(needle) || voice.description.lowercase().contains(needle))
     }
     AppFormBottomSheet {
-        item(key = "search") {
+        animatedPageItem(key = "search") {
             AiSpeechInputField(
                 value = query,
                 onValueChange = { query = it },
@@ -65,7 +68,7 @@ internal fun AiSpeechAccountVoicesPanel(
             )
         }
         if (categories.isNotEmpty()) {
-            item(key = "categories") {
+            animatedPageItem(key = "categories") {
                 AppChipGroup(
                     singleSelection = true,
                     selectionRequired = true,
@@ -91,18 +94,18 @@ internal fun AiSpeechAccountVoicesPanel(
             }
         }
         if (loading) {
-            item(key = "loading") { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_loading)) }
+            animatedPageItem(key = "loading") { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_loading)) }
         } else if (failure != null) {
-            item(key = "failure") {
+            animatedPageItem(key = "failure") {
                 AppText(text = failure.message(), level = AppTextLevel.LABEL, color = AppColors.error)
             }
         }
         when {
             voices.isEmpty() && (loading || failure != null) -> Unit
-            voices.isEmpty() -> item { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_empty)) }
-            filtered.isEmpty() -> item { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_no_match)) }
-            else -> item(key = "voices") {
-                AppFormGroup {
+            voices.isEmpty() -> animatedPageItem("empty") { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_empty)) }
+            filtered.isEmpty() -> animatedPageItem("no-match") { AiSpeechNote(stringResource(AiImplRes.string.ai_speech_account_voices_no_match)) }
+            else -> animatedPageItem(key = "voices") {
+                AppFormGroup(modifier = Modifier.animateContentSize()) {
                     filtered.take(MAX_VISIBLE_VOICES).forEach { voice ->
                         item(key = voice.id) {
                             AppRadioButtonPreference(

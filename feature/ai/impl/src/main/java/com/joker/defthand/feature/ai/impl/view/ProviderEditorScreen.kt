@@ -33,11 +33,14 @@ import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
@@ -500,14 +503,14 @@ private fun LazyListScope.providerEditorContent(
     val editable = !isSaving && !isTesting && !fetchingModels && loginPhase == ProviderLoginPhase.IDLE
     // 认证方式仅在服务商具备真实账号登录配置时展示，选项固定为 API Key 与对应订阅登录。
     val accountMode = draft.accountAuthMode?.takeIf { draft.accountLoginSupported }
-        item {
+        animatedPageItem("provider-connection") {
             SectionHeading(
                 titleResId = AiImplRes.string.ai_provider_section_connection,
                 topSpacing = 0.dp,
             )
         }
         if (!draft.isOAuth) {
-        item {
+        animatedPageItem("provider-protocol") {
             // 接口格式是连接配置区的首要选项，决定请求编解码实现与后续字段的显隐。
             val protocols = draft.allowedProtocols
             val protocolIndex = protocols.indexOf(draft.protocol).coerceAtLeast(0)
@@ -525,7 +528,7 @@ private fun LazyListScope.providerEditorContent(
             }
         }
         }
-        item {
+        animatedPageItem("provider-name") {
             // 配置名称：列表与输入栏模型标签都读取该名称。
             AppInputView(
                 value = draft.providerName,
@@ -538,7 +541,7 @@ private fun LazyListScope.providerEditorContent(
             )
         }
         if (accountMode != null) {
-            item {
+            animatedPageItem("provider-auth") {
                 val authModes = listOf(ProviderAuthModes.API_KEY) + listOfNotNull(accountMode)
                 val authLabels = listOf(
                     stringResource(AiImplRes.string.ai_provider_auth_api_key),
@@ -558,7 +561,7 @@ private fun LazyListScope.providerEditorContent(
             }
         }
         if (draft.isOAuth && !draft.accountLoginSupported) {
-            item {
+            animatedPageItem("provider-unsupported") {
                 AppText(
                     text = stringResource(AiImplRes.string.ai_provider_login_unavailable),
                     level = AppTextLevel.CAPTION,
@@ -567,7 +570,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         } else if (draft.isOAuth) {
-            item {
+            animatedPageItem("provider-account") {
                 ProviderAccountSummaryCard(
                     enabled = !isSaving && !isTesting && !fetchingModels,
                     draft = draft,
@@ -583,7 +586,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         } else {
-            item {
+            animatedPageItem("provider-endpoint") {
                 // 接口地址：预置服务商已自动预填官方地址，自定义配置由用户填写。
                 AppInputView(
                     value = draft.baseUrl,
@@ -598,7 +601,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
             draft.endpointPreview?.let { preview ->
-                item {
+                animatedPageItem("provider-endpoint-hint") {
                     AppText(
                         text = stringResource(AiImplRes.string.ai_provider_endpoint_preview, preview),
                         level = AppTextLevel.CAPTION,
@@ -607,7 +610,7 @@ private fun LazyListScope.providerEditorContent(
                     )
                 }
             }
-            item {
+            animatedPageItem("provider-key") {
                 // API Key 的明文查看由输入卡片自带的密码显隐负责。
                 AppInputView(
                     value = draft.apiKey,
@@ -622,7 +625,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
             if (draft.supportsVertexConfig) {
-                item {
+                animatedPageItem("provider-project") {
                     AppInputView(
                         value = draft.vertexProject,
                         required = draft.projectRequired,
@@ -632,7 +635,7 @@ private fun LazyListScope.providerEditorContent(
                         enabled = editable,
                     )
                 }
-                item {
+                animatedPageItem("provider-location") {
                     AppInputView(
                         value = draft.vertexLocation,
                         onValueChange = onVertexLocationChange,
@@ -641,7 +644,7 @@ private fun LazyListScope.providerEditorContent(
                         enabled = editable,
                     )
                 }
-                item {
+                animatedPageItem("provider-vertex-hint") {
                     AppText(
                         text = if (fieldErrors[ProviderEditorField.Vertex].isNullOrBlank()) {
                             stringResource(AiImplRes.string.ai_provider_vertex_hint)
@@ -655,7 +658,7 @@ private fun LazyListScope.providerEditorContent(
                 }
             }
             if (draft.supportsAnthropicVersion) {
-                item {
+                animatedPageItem("provider-anthropic") {
                     // Anthropic 协议版本作为请求头发送，Messages 协议下可单独调整。
                     AppInputView(
                         value = draft.anthropicVersion,
@@ -667,7 +670,7 @@ private fun LazyListScope.providerEditorContent(
                 }
             }
             if (draft.supportsHostedWebSearch) {
-                item {
+                animatedPageItem("provider-search") {
                     // 托管联网搜索按当前协议能力展示，不支持该能力的协议不保留隐藏取值。
                     AppCard {
                         AppSwitchPreference(
@@ -682,7 +685,7 @@ private fun LazyListScope.providerEditorContent(
                 }
             }
         }
-        item {
+        animatedPageItem("provider-test") {
             AppFormAsyncAction(
                 title = stringResource(AiImplRes.string.ai_provider_test),
                 status = if (isTesting) stringResource(AiImplRes.string.ai_provider_testing) else "",
@@ -692,10 +695,10 @@ private fun LazyListScope.providerEditorContent(
                 onCancel = onCancelAction,
             )
         }
-        item {
+        animatedPageItem("provider-headers-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_headers)
         }
-        item {
+        animatedPageItem("provider-headers") {
             ProviderHeadersSection(
                 headers = draft.headerRows,
                 enabled = editable,
@@ -708,7 +711,7 @@ private fun LazyListScope.providerEditorContent(
                 headerError = { id, isValue -> fieldErrors[ProviderEditorField.Header(id, isValue)].orEmpty() },
             )
         }
-        item {
+        animatedPageItem("provider-body") {
             ProviderCustomBodySection(
                 customBodyJson = draft.customBodyJson,
                 enabled = editable,
@@ -719,12 +722,12 @@ private fun LazyListScope.providerEditorContent(
                 onFormat = onFormatCustomBody,
             )
         }
-        item {
+        animatedPageItem("provider-model-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model)
         }
-        item {
+        animatedPageItem("provider-model") {
             // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
-            if (fetchingModels) {
+            AppExpandableGroupContent(expanded = fetchingModels) {
                 AppFormAsyncAction(
                     title = stringResource(AiImplRes.string.ai_provider_model_fetch),
                     status = stringResource(AiImplRes.string.ai_provider_model_fetching),
@@ -733,15 +736,18 @@ private fun LazyListScope.providerEditorContent(
                     onStart = onFetchModels,
                     onCancel = onCancelAction,
                 )
-            } else ProviderModelField(
-                value = draft.model,
-                required = draft.modelRequired,
-                enabled = editable,
-                models = models,
-                fetching = fetchingModels,
-                onModelChange = onSelectModel,
-                onFetchModels = onFetchModels,
-            )
+            }
+            AppExpandableGroupContent(expanded = !fetchingModels) {
+                ProviderModelField(
+                    value = draft.model,
+                    required = draft.modelRequired,
+                    enabled = editable,
+                    models = models,
+                    fetching = fetchingModels,
+                    onModelChange = onSelectModel,
+                    onFetchModels = onFetchModels,
+                )
+            }
             fieldErrors[ProviderEditorField.Model]?.let { message ->
                 AppText(
                     text = message,
@@ -751,7 +757,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         }
-        item {
+        animatedPageItem("provider-context") {
             // 上下文窗口按 Token 计，留空表示沿用模型元数据。
             AppInputView(
                 value = draft.contextWindow,
@@ -764,7 +770,7 @@ private fun LazyListScope.providerEditorContent(
                 enabled = editable,
             )
         }
-        item {
+        animatedPageItem("provider-output") {
             // 最大输出按 Token 计，留空表示沿用模型元数据。
             AppInputView(
                 value = draft.maxOutputTokens,
@@ -777,7 +783,7 @@ private fun LazyListScope.providerEditorContent(
                 enabled = editable,
             )
         }
-        item {
+        animatedPageItem("provider-images") {
             // 图片能力默认开启；关闭后请求与观察都不再携带图片。
             AppCard {
                 AppSwitchPreference(
@@ -789,7 +795,7 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         }
-        item {
+        animatedPageItem("provider-thinking") {
             // 思考开关与强度受当前模型能力约束：强制思考的模型不能关闭开关。
             val reasoningOptions = draft.selectableReasoningEfforts
             val effortLabels = reasoningOptions.map { effort -> reasoningEffortLabel(effort) }
@@ -824,10 +830,10 @@ private fun LazyListScope.providerEditorContent(
             }
         }
         if (draft.supportsModelProtocolOverride) {
-            item {
+            animatedPageItem("provider-override-heading") {
                 SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model_override)
             }
-            item {
+            animatedPageItem("provider-override") {
                 val modelProtocolValues = listOf("") + ApiProtocol.MODEL_OVERRIDABLE.map { it.wireId }
                 val modelProtocolLabels = listOf(stringResource(AiImplRes.string.ai_provider_model_protocol_inherit)) +
                     ApiProtocol.MODEL_OVERRIDABLE.map { apiProtocolLabel(it) }
@@ -844,7 +850,7 @@ private fun LazyListScope.providerEditorContent(
                     )
                 }
             }
-            item {
+            animatedPageItem("provider-override-url") {
                 AppInputView(
                     value = draft.modelBaseUrlOverride,
                     onValueChange = onModelBaseUrlOverrideChange,
@@ -857,10 +863,10 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         }
-        item {
+        animatedPageItem("provider-policy-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_policy)
         }
-        item {
+        animatedPageItem("provider-policy") {
             // 系统提示留空时使用 Agent 层默认提示，多行卡片固定高度并随列表滚动。
             AppInputView(
                 value = draft.systemPrompt,
@@ -872,7 +878,7 @@ private fun LazyListScope.providerEditorContent(
             )
         }
         if (notice != null) {
-            item {
+            animatedPageItem("provider-notice") {
                 // 表单内提示：成功使用主色，失败使用错误色。
                 AppText(
                     text = notice.message,
@@ -1008,58 +1014,51 @@ private fun ProviderAccountSummaryCard(
         }
     }
     val busy = loginPhase != ProviderLoginPhase.IDLE
+    val prompt = loginPrompt
     AppCard(modifier = Modifier.fillMaxWidth()) {
         AppListGroup {
             item {
                 AppBasicComponent(title = brandTitle, summary = status)
             }
-            if (detail != null) {
-                item {
-                    AppText(
-                        text = detail,
-                        level = AppTextLevel.CAPTION,
-                        color = AppColors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-                    )
-                }
+            animatedFormItem("account-detail", detail != null) {
+                AppText(
+                    text = detail.orEmpty(),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                )
             }
-            if (loginPhase == ProviderLoginPhase.AUTHORIZING && loginPrompt != null) {
-                if (loginPrompt.userCode != null) {
-                    item {
-                        AppBasicComponent {
-                            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                                AppText(
-                                    text = stringResource(AiImplRes.string.ai_provider_auth_code),
-                                    level = AppTextLevel.CAPTION,
-                                    color = AppColors.onSurfaceVariantSummary,
-                                )
-                                AppText(
-                                    text = loginPrompt.userCode.orEmpty(),
-                                    level = AppTextLevel.TITLE,
-                                    color = AppColors.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
-                item {
-                    AppText(
-                        text = stringResource(AiImplRes.string.ai_provider_login_prompt),
-                        level = AppTextLevel.CAPTION,
-                        color = AppColors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-                    )
-                }
-                if (loginPrompt.userCode != null) {
-                    item {
+            animatedFormItem("auth-code", loginPhase == ProviderLoginPhase.AUTHORIZING && prompt?.userCode != null) {
+                AppBasicComponent {
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
                         AppText(
-                            text = stringResource(AiImplRes.string.ai_provider_auth_code_hint),
+                            text = stringResource(AiImplRes.string.ai_provider_auth_code),
                             level = AppTextLevel.CAPTION,
                             color = AppColors.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                        )
+                        AppText(
+                            text = prompt?.userCode.orEmpty(),
+                            level = AppTextLevel.TITLE,
+                            color = AppColors.onSurface,
                         )
                     }
                 }
+            }
+            animatedFormItem("auth-prompt", loginPhase == ProviderLoginPhase.AUTHORIZING && prompt != null) {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_provider_login_prompt),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                )
+            }
+            animatedFormItem("auth-hint", loginPhase == ProviderLoginPhase.AUTHORIZING && prompt?.userCode != null) {
+                AppText(
+                    text = stringResource(AiImplRes.string.ai_provider_auth_code_hint),
+                    level = AppTextLevel.CAPTION,
+                    color = AppColors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+                )
             }
             item {
                 AppRow(modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall)) {

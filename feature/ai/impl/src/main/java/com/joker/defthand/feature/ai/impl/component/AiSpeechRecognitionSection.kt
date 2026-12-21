@@ -16,16 +16,19 @@ import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.form.formFieldTitle
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiDoubaoSpeechConfig
 import com.joker.defthand.feature.ai.api.datastore.AiMimoAsrLanguage
@@ -37,12 +40,10 @@ import com.joker.defthand.feature.ai.api.datastore.AiSpeechModelCatalog
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechOssConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechRegion
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechSettings
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.runtime.voice.SpeechField
 import com.joker.defthand.feature.ai.impl.state.AiSpeechEditDirection
 import com.joker.defthand.feature.ai.impl.state.withDoubaoAuth
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.ai.api.R as AiRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 语音识别设置分区。
@@ -72,7 +73,7 @@ internal fun LazyListScope.speechRecognitionSection(
     val languages = AiSpeechLanguage.entries
     val resolved = AiSpeechModelCatalog.resolveAsr(settings)
     val caps = resolved.capabilities
-    item(key = "recognition-provider") {
+    animatedPageItem(key = "recognition-provider") {
         AppFormGroup {
             item {
                 AppSwitchPreference(
@@ -100,32 +101,30 @@ internal fun LazyListScope.speechRecognitionSection(
                     },
                 )
             }
-            if (settings.asrProvider == AiAsrProvider.SYSTEM) {
-                item {
-                    AiSpeechDropdown(
-                        titleRes = AiImplRes.string.ai_speech_recognition_language,
-                        iconRes = AiImplRes.drawable.ic_tabler_language,
-                        items = languages.map { language -> stringResource(language.labelRes()) },
-                        selectedIndex = languages.indexOf(settings.recognitionLanguage),
-                        enabled = settings.recognitionEnabled,
-                        onSelectedIndexChange = { index ->
-                            languages.getOrNull(index)?.let { language ->
-                                onUpdateSettings { it.copy(recognitionLanguage = language) }
-                            }
-                        },
-                    )
-                }
+            animatedFormItem("system-language", settings.asrProvider == AiAsrProvider.SYSTEM) {
+                AiSpeechDropdown(
+                    titleRes = AiImplRes.string.ai_speech_recognition_language,
+                    iconRes = AiImplRes.drawable.ic_tabler_language,
+                    items = languages.map { language -> stringResource(language.labelRes()) },
+                    selectedIndex = languages.indexOf(settings.recognitionLanguage),
+                    enabled = settings.recognitionEnabled,
+                    onSelectedIndexChange = { index ->
+                        languages.getOrNull(index)?.let { language ->
+                            onUpdateSettings { it.copy(recognitionLanguage = language) }
+                        }
+                    },
+                )
             }
         }
     }
     if (!settings.recognitionEnabled) return
     if (settings.asrProvider == AiAsrProvider.SYSTEM) return
     if (caps.supportsModelSelection) {
-        item(key = "recognition-model") {
+        animatedPageItem(key = "recognition-model") {
             AiSpeechAsrModelRow(settings = settings, onUpdateSettings = onUpdateSettings)
         }
     }
-    item(key = "recognition-connection") {
+    animatedPageItem(key = "recognition-connection-${settings.asrProvider}") {
         AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
             AiSpeechAsrConnectionSection(
                 settings = settings,
@@ -136,7 +135,7 @@ internal fun LazyListScope.speechRecognitionSection(
             )
         }
     }
-    item(key = "recognition-preferences") {
+    animatedPageItem(key = "recognition-preferences-${settings.asrProvider}") {
         AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
             if (caps.supportsQwenLanguage) {
                 AiSpeechInputField(
@@ -179,7 +178,7 @@ internal fun LazyListScope.speechRecognitionSection(
         }
     }
     if (caps.requiresOss) {
-        item(key = "recognition-oss") {
+        animatedPageItem(key = "recognition-oss") {
             AppCard {
                 AppArrowPreference(
                     enabled = LocalSpeechForm.current.enabled,

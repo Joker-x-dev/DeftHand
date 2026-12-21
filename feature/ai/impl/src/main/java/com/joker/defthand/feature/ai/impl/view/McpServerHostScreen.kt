@@ -41,6 +41,7 @@ import com.joker.defthand.core.ui.component.dialog.AppInputDialog
 import com.joker.defthand.core.ui.component.dialog.AppListDialog
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
@@ -50,6 +51,7 @@ import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.preview.McpServerHostPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpExposureTier
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpLocalNetworkPermission
@@ -60,7 +62,6 @@ import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHostSettings
 import com.joker.defthand.feature.ai.impl.state.McpServerHostUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServerHostViewModel
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 本地 MCP 服务设置页路由入口。
@@ -299,7 +300,7 @@ private fun McpServerHostContent(
     }
 
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "mcp-host-switch") {
+        animatedPageItem(key = "mcp-host-switch") {
             AppCard {
                 AppListGroup {
                     item(key = "enabled") {
@@ -325,10 +326,10 @@ private fun McpServerHostContent(
         // 关闭时服务完全不监听（包括本机地址），其余设置一并隐藏。
         if (!settings.enabled) return@MiuixPageLazyColumn
 
-        item(key = "mcp-host-connection-heading") {
+        animatedPageItem(key = "mcp-host-connection-heading") {
             SectionHeading(titleResId = AiImplRes.string.mcp_host_group_connection)
         }
-        item(key = "mcp-host-connection") {
+        animatedPageItem(key = "mcp-host-connection") {
             AppCard {
                 AppListGroup {
                     item(key = "url") {
@@ -379,10 +380,10 @@ private fun McpServerHostContent(
             }
         }
 
-        item(key = "mcp-host-tiers-heading") {
+        animatedPageItem(key = "mcp-host-tiers-heading") {
             SectionHeading(titleResId = AiImplRes.string.mcp_host_group_tiers)
         }
-        item(key = "mcp-host-tiers") {
+        animatedPageItem(key = "mcp-host-tiers") {
             AppCard {
                 AppListGroup {
                     McpExposureTier.entries.forEach { tier ->
@@ -409,10 +410,10 @@ private fun McpServerHostContent(
             }
         }
 
-        item(key = "mcp-host-security-heading") {
+        animatedPageItem(key = "mcp-host-security-heading") {
             SectionHeading(titleResId = AiImplRes.string.mcp_host_group_security)
         }
-        item(key = "mcp-host-security") {
+        animatedPageItem(key = "mcp-host-security") {
             AppCard {
                 AppListGroup {
                     item(key = "confirm-sensitive") {

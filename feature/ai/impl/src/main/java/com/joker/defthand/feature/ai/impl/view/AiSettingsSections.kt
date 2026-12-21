@@ -26,8 +26,8 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedListItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
@@ -418,21 +418,18 @@ internal fun AiSettingsAutomationCard(
                 )
             }
             // 小窗未开启时该开关没有作用对象，行常驻并由展开分组收起，收起时不绘制行间分隔线。
-            item(key = "ai-pip-operate", showDivider = pipEnabled) {
-                AppExpandableGroupContent(expanded = pipEnabled) {
-                    AppSwitchPreference(
-                        title = stringResource(AiRes.string.ai_pip_operate_title),
-                        summary = stringResource(AiRes.string.ai_pip_operate_summary),
-                        startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_hand_click) },
-                        checked = pipOperable,
-                        onCheckedChange = onPipOperableChange,
-                    )
-                }
+            animatedListItem("ai-pip-operate", pipEnabled) {
+                AppSwitchPreference(
+                    title = stringResource(AiRes.string.ai_pip_operate_title),
+                    summary = stringResource(AiRes.string.ai_pip_operate_summary),
+                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_hand_click) },
+                    checked = pipOperable,
+                    onCheckedChange = onPipOperableChange,
+                )
             }
             // 识别方式行常驻并通过展开分组显隐，收起时不绘制行间分隔线。
-            item(key = "ai-recognition-mode", showDivider = recognitionExpanded) {
-                AppExpandableGroupContent(expanded = recognitionExpanded) {
-                    AppDropdownPreference(
+            animatedListItem("ai-recognition-mode", recognitionExpanded) {
+                AppDropdownPreference(
                         title = stringResource(AiRes.string.ai_settings_recognition_title),
                         summary = stringResource(recognitionModeSummary(settings.recognitionMode)),
                         startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_eye) },
@@ -451,8 +448,7 @@ internal fun AiSettingsAutomationCard(
                         onSelectedIndexChange = { index ->
                             RecognitionMode.entries.getOrNull(index)?.let(onRecognitionModeChange)
                         },
-                    )
-                }
+                )
             }
             item(key = "ai-task-verify") {
                 // 完成校验为可选的额外推理，默认关闭：关闭时模型输出 done 即视为任务完成。

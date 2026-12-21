@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -18,9 +19,11 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.preview.McpServerHostPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerCallRecord
 import com.joker.defthand.feature.ai.impl.state.McpServerCallsUiState
@@ -28,7 +31,6 @@ import com.joker.defthand.feature.ai.impl.viewmodel.McpServerCallsViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 本地 MCP 服务调用记录页路由入口。
@@ -111,7 +113,7 @@ private fun McpServerCallsContent(
     val errorLabel = stringResource(AiImplRes.string.mcp_host_call_error)
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (calls.isEmpty()) {
-            item(key = "mcp-calls-empty") {
+            animatedPageItem(key = "mcp-calls-empty") {
                 AppCard {
                     AppBasicComponent(title = stringResource(AiImplRes.string.mcp_host_calls_empty))
                 }
@@ -119,7 +121,7 @@ private fun McpServerCallsContent(
         } else {
             // 记录按可见范围组合，避免一次格式化整天的调用时间和摘要。
             itemsIndexed(calls, key = ::mcpCallRowKey) { _, call ->
-                AppCard {
+                AppCard(modifier = Modifier.animateItem()) {
                     AppBasicComponent(
                         title = call.toolName,
                         summary = stringResource(

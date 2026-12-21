@@ -17,6 +17,7 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.section.SectionHeading
@@ -171,8 +172,8 @@ private fun LazyListScope.formGuideContent(
             }
         }
     }
-    item(key = "sheet-title") { SectionHeading(Label.form_sheet_title) }
-    item(key = "sheet-editor") {
+    animatedPageItem(key = "sheet-title") { SectionHeading(Label.form_sheet_title) }
+    animatedPageItem(key = "sheet-editor") {
         val focus = LocalFocusManager.current
         val type = FormExample.MIXED
         val title = stringResource(type.title)
@@ -189,8 +190,8 @@ private fun LazyListScope.formGuideContent(
             )
         }
     }
-    item(key = "actions") { SectionHeading(Label.form_actions) }
-    item(key = "failure") {
+    animatedPageItem(key = "actions") { SectionHeading(Label.form_actions) }
+    animatedPageItem(key = "failure") {
         AppCard {
             AppSwitchPreference(
                 title = stringResource(Label.form_sim_fail),
@@ -218,7 +219,7 @@ private fun LazyListScope.guideActionItems(
     onSession: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    item(key = "async-check") {
+    animatedPageItem(key = "async-check") {
         AppFormAsyncAction(
             title = stringResource(Label.form_check),
             status = stringResource(Label.form_checking),
@@ -229,7 +230,7 @@ private fun LazyListScope.guideActionItems(
             onCancel = onCancel,
         )
     }
-    item(key = "external-session") {
+    animatedPageItem(key = "external-session") {
         AppFormAsyncAction(
             title = stringResource(Label.form_session),
             status = stringResource(Label.form_session_running),

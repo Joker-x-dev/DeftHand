@@ -22,6 +22,7 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.permission.RuntimePermission
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.section.SectionHeading
@@ -265,7 +266,7 @@ private fun LazyListScope.AiSpeechInputSettingsContent(
     onStopRecognitionTest: () -> Unit,
     onCancelRecognitionTest: () -> Unit,
 ) {
-    item(key = "speech-input-recognition-heading") {
+    animatedPageItem(key = "speech-input-recognition-heading") {
         // 页面首个分组标题紧贴页面顶部。
         SectionHeading(
             titleResId = AiImplRes.string.ai_speech_section_recognition,
@@ -281,10 +282,10 @@ private fun LazyListScope.AiSpeechInputSettingsContent(
         onOpenOss = onOpenOss,
     )
     if (settings.recognitionEnabled && settings.asrProvider != AiAsrProvider.SYSTEM) {
-        item(key = "speech-input-test-heading") {
+        animatedPageItem(key = "speech-input-test-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_speech_section_recognition_test)
         }
-        item(key = "speech-input-test") {
+        animatedPageItem(key = "speech-input-test") {
             AiSpeechRecognitionTestSection(
                 state = recognitionState,
                 resultText = recognitionResult,

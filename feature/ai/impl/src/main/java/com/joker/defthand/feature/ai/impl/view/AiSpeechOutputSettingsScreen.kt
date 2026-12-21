@@ -18,6 +18,7 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
@@ -237,14 +238,14 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
     onPreview: (String) -> Unit,
     onStopPreview: () -> Unit,
 ) {
-    item(key = "speech-output-service-heading") {
+    animatedPageItem(key = "speech-output-service-heading") {
         // 页面首个分组标题紧贴页面顶部。
         SectionHeading(
             titleResId = AiImplRes.string.ai_speech_section_synthesis_service,
             topSpacing = 0.dp,
         )
     }
-    item(key = "speech-output-service") {
+    animatedPageItem(key = "speech-output-service") {
         AiSpeechSynthesisServiceSection(
             settings = settings,
             onUpdateSettings = onUpdateSettings,
@@ -253,10 +254,10 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
     if (settings.ttsProvider != AiTtsProvider.NONE) {
         // 系统引擎没有连接参数，不展示只有标题的空分区。
         if (settings.ttsProvider != AiTtsProvider.SYSTEM) {
-            item(key = "speech-output-connection-heading") {
+            animatedPageItem(key = "speech-output-connection-heading") {
                 SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_connection)
             }
-            item(key = "speech-output-connection") {
+            animatedPageItem(key = "speech-output-connection-${settings.ttsProvider}") {
                 AiSpeechSynthesisConnectionSection(
                     settings = settings,
                     credentials = credentials,
@@ -266,20 +267,20 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
                 )
             }
         }
-        item(key = "speech-output-voice-heading") {
+        animatedPageItem(key = "speech-output-voice-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_voice)
         }
-        item(key = "speech-output-voice") {
+        animatedPageItem(key = "speech-output-voice-${settings.ttsProvider}") {
             AiSpeechSynthesisVoiceSection(
                 settings = settings,
                 onUpdateSettings = onUpdateSettings,
                 onOpenAccountVoices = onOpenAccountVoices,
             )
         }
-        item(key = "speech-output-preview-heading") {
+        animatedPageItem(key = "speech-output-preview-heading") {
             SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_preview)
         }
-        item(key = "speech-output-preview") {
+        animatedPageItem(key = "speech-output-preview") {
             AiSpeechPreviewSection(
                 previewState = previewState,
                 previewFailure = previewFailure,
@@ -288,10 +289,10 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
             )
         }
     }
-    item(key = "speech-output-assistant-heading") {
+    animatedPageItem(key = "speech-output-assistant-heading") {
         SectionHeading(titleResId = AiImplRes.string.ai_speech_section_assistant)
     }
-    item(key = "speech-output-assistant-card") {
+    animatedPageItem(key = "speech-output-assistant-card") {
         AppFormGroup {
             // 播报关闭时自动朗读没有作用对象，直接禁用开关。
             item {

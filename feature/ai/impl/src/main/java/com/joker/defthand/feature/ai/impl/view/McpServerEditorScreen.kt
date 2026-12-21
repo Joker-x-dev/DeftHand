@@ -35,6 +35,7 @@ import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.form.formRepeatItems
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
@@ -286,10 +287,10 @@ private fun LazyListScope.mcpServerEditorContent(
     onHeadersExpandedChange: (Boolean) -> Unit,
     actions: McpEditorActions,
 ) {
-    item(key = "connection") {
+    animatedPageItem(key = "connection") {
         SectionHeading(titleResId = AiImplRes.string.ai_provider_section_connection, topSpacing = 0.dp)
     }
-    item(key = "mcp-editor-name") {
+    animatedPageItem(key = "mcp-editor-name") {
         val nameError = errors[McpEditorField.Name]
             ?.let { mcpEditorErrorText(it) }
             .orEmpty()
@@ -304,7 +305,7 @@ private fun LazyListScope.mcpServerEditorContent(
             errorMessage = nameError,
         )
     }
-    item(key = "mcp-editor-url") {
+    animatedPageItem(key = "mcp-editor-url") {
         val urlError = errors[McpEditorField.Url]
             ?.let { mcpEditorErrorText(it) }.orEmpty()
         AppInputView(
@@ -319,7 +320,7 @@ private fun LazyListScope.mcpServerEditorContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         )
     }
-    item(key = "mcp-editor-options") {
+    animatedPageItem(key = "mcp-editor-options") {
         // 下拉菜单保留长协议名称的完整文本。
         AppColumn {
             AppFormGroup {
@@ -384,7 +385,7 @@ private fun LazyListScope.mcpServerEditorContent(
                         color = AppColors.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                     )
-                    if (oauthFlow !is McpOAuthFlowState.Idle) {
+                    AppExpandableGroupContent(expanded = oauthFlow !is McpOAuthFlowState.Idle) {
                         McpOAuthEditorFlowCard(
                             flow = oauthFlow,
                             enabled = enabled,
@@ -408,7 +409,7 @@ private fun LazyListScope.mcpServerEditorContent(
             }
         }
     }
-    item(key = "mcp-editor-headers") {
+    animatedPageItem(key = "mcp-editor-headers") {
         val addTitle = stringResource(AiImplRes.string.ai_mcp_header_add)
         McpHeaderEditor(
             count = draft.headers.size,
@@ -440,7 +441,7 @@ private fun LazyListScope.mcpServerEditorContent(
             }
         }
     }
-    item(key = "mcp-editor-test") {
+    animatedPageItem(key = "mcp-editor-test") {
         McpTestSection(
             state = testState,
             validationMessage = errors.values.firstOrNull()?.let { mcpEditorErrorText(it) },

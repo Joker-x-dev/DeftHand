@@ -30,7 +30,7 @@ fun AppFormAsyncAction(
     summaryColor: Color? = null,
 ) {
     AppFormGroup {
-        item {
+        item(key = "action", showDivider = running) {
             if (running || (enabled && status.isNotBlank() && summary == null)) {
                 AppStatusSwitchingPreference(
                     title = title,
@@ -48,8 +48,12 @@ fun AppFormAsyncAction(
                 )
             }
         }
-        if (running) {
-            item { AppBasicComponent(title = stringResource(R.string.action_cancel), onClick = onCancel) }
+        animatedFormItem(key = "cancel", expanded = running) {
+            AppBasicComponent(
+                title = stringResource(R.string.action_cancel),
+                enabled = running,
+                onClick = onCancel,
+            )
         }
     }
 }

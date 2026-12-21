@@ -23,12 +23,14 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupArrow
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedListItem
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppCheckboxPreference
@@ -40,9 +42,8 @@ import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.demo.api.navigation.DemoNavigator
-import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.demo.api.R.string as Label
+import com.joker.defthand.feature.demo.api.navigation.DemoNavigator
 
 /** 列表项结构组合示例，状态仅在页面内生效。 */
 internal fun LazyListScope.combinedRows() {
@@ -189,11 +190,11 @@ private fun BatchRows(initialSelection: List<Int> = emptyList()) {
     }
     AppCard {
         AppListGroup {
-            if (visible.isEmpty()) {
-                item(key = "empty") { AppBasicComponent(title = stringResource(Label.list_guide_empty)) }
+            animatedListItem("empty", visible.isEmpty()) {
+                AppBasicComponent(title = stringResource(Label.list_guide_empty))
             }
-            visible.forEach { id ->
-                item(key = id) {
+            batchItems.forEach { id ->
+                animatedListItem(id, id in visible) {
                     var expanded by rememberSaveable { mutableStateOf(false) }
                     val title = stringResource(id)
                     val summary = if (expanded) stringResource(Label.list_guide_sub) else null

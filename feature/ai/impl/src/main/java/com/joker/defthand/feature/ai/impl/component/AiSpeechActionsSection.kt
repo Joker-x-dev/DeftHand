@@ -9,6 +9,7 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
@@ -62,9 +63,8 @@ internal fun AiSpeechRecognitionTestSection(
     }
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
         AppFormGroup {
-            if (active) {
-                // 测试运行中保留停止和取消，避免保存期间无法结束录音。
-                item {
+            item(key = "recognition", showDivider = active) {
+                if (active) {
                     AppStatusSwitchingPreference(
                         title = stringResource(AiImplRes.string.ai_speech_test_finish),
                         status = stringResource(AiImplRes.string.ai_speech_test_listening),
@@ -72,15 +72,7 @@ internal fun AiSpeechRecognitionTestSection(
                         summary = summary,
                         onClick = onStop,
                     )
-                }
-                item {
-                    AppBasicComponent(
-                        title = stringResource(AiImplRes.string.ai_speech_test_cancel),
-                        onClick = onCancel,
-                    )
-                }
-            } else {
-                item {
+                } else {
                     AppBasicComponent(
                         title = stringResource(AiImplRes.string.ai_speech_test_recognition),
                         summary = summary,
@@ -89,6 +81,13 @@ internal fun AiSpeechRecognitionTestSection(
                         onClick = onStart,
                     )
                 }
+            }
+            animatedFormItem("cancel-recognition", active) {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_speech_test_cancel),
+                    enabled = active,
+                    onClick = onCancel,
+                )
             }
         }
     }

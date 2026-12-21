@@ -16,10 +16,10 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.list.AppListGroupScope
+import com.joker.defthand.core.ui.component.list.animatedListItem
 import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 
@@ -40,9 +40,7 @@ fun AppFormGroup(modifier: Modifier = Modifier, content: AppListGroupScope.() ->
  * @param content 条件字段
  */
 fun AppListGroupScope.animatedFormItem(key: Any, expanded: Boolean, content: @Composable () -> Unit) {
-    item(key = key, showDivider = expanded) {
-        AppExpandableGroupContent(expanded = expanded) { content() }
-    }
+    animatedListItem(key, expanded, content)
 }
 
 /**

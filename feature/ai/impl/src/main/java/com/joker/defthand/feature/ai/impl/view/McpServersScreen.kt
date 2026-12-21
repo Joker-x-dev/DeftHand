@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
@@ -31,6 +33,7 @@ import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpServerRow
 import com.joker.defthand.feature.ai.impl.model.McpServerCard
 import com.joker.defthand.feature.ai.impl.model.McpServersNotice
@@ -38,8 +41,6 @@ import com.joker.defthand.feature.ai.impl.preview.McpServersPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerHost
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServersViewModel
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器页路由入口。
@@ -208,7 +209,7 @@ private fun McpServersContent(
             )
         }
         item(key = "mcp-servers-card") {
-            AppCard {
+            AppCard(modifier = Modifier.animateContentSize()) {
                 if (servers.isEmpty()) {
                     EmptyData(
                         modifier = Modifier.height(EmptyCardHeight),

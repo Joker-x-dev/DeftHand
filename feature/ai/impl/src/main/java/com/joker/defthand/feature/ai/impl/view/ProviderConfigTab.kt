@@ -20,6 +20,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
 import com.joker.defthand.core.designsystem.component.AppBox
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
@@ -27,6 +28,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.ui.adaptive.bp
 import com.joker.defthand.core.ui.component.empty.EmptyData
@@ -43,6 +45,7 @@ import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.ModelCard
 import com.joker.defthand.feature.ai.impl.component.ModelCardAction
 import com.joker.defthand.feature.ai.impl.model.ProviderProfile
@@ -52,8 +55,6 @@ import com.joker.defthand.feature.ai.impl.state.ProviderConfigUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderConfigViewModel
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.FloatingActionButtonDefaults
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 云端模型标签页路由入口。
@@ -215,21 +216,23 @@ private fun ProviderConfigListContent(
             )
         }
         items(configs, key = { config -> config.configId }) { config ->
-            ModelCard(
-                title = config.configDisplayName(customName),
-                statusText = "${apiProtocolLabel(config.effectiveProtocolFor(null))} · ${config.baseUrl}",
-                description = providerCardDescription(config),
-                leadingAction = ModelCardAction(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                    label = stringResource(AiImplRes.string.ai_provider_delete),
-                    onClick = { onDeleteConfig(config.configId) },
-                ),
-                primaryAction = ModelCardAction(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
-                    label = stringResource(AiImplRes.string.ai_provider_edit),
-                    onClick = { onEditConfig(config.configId) },
-                ),
-            )
+            AppColumn(modifier = Modifier.animateItem()) {
+                ModelCard(
+                    title = config.configDisplayName(customName),
+                    statusText = "${apiProtocolLabel(config.effectiveProtocolFor(null))} · ${config.baseUrl}",
+                    description = providerCardDescription(config),
+                    leadingAction = ModelCardAction(
+                        icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                        label = stringResource(AiImplRes.string.ai_provider_delete),
+                        onClick = { onDeleteConfig(config.configId) },
+                    ),
+                    primaryAction = ModelCardAction(
+                        icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                        label = stringResource(AiImplRes.string.ai_provider_edit),
+                        onClick = { onEditConfig(config.configId) },
+                    ),
+                )
+            }
         }
     }
 }
