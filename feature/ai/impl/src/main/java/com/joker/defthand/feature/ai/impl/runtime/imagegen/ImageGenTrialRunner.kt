@@ -7,12 +7,15 @@ import com.joker.defthand.feature.ai.api.repository.ImageGenSettingsRepository
 import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 
 /**
  * AI 生图设置页试画执行器。
@@ -49,14 +52,13 @@ internal class ImageGenTrialRunner @Inject constructor(
         savedPrompt: String,
         isCancelled: () -> Boolean,
     ): GeneratedImageRecord = coroutineScope {
-        val activeCalls = Collections.synchronizedSet(mutableSetOf<okhttp3.Call>())
-        val watchdog = launch(Dispatchers.Default) {
-            while (isActive) {
-                if (isCancelled()) {
-                    activeCalls.toList().forEach { call -> runCatching { call.cancel() } }
-                    break
-                }
-                delay(CANCEL_POLL_INTERVAL_MS)
+        val activeCalls = Collections.synchronizedSet(mutableSetOf<Call>())
+        val watchdog = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+            try {
+                while (isActive && !isCancelled()) delay(CANCEL_POLL_INTERVAL_MS)
+            } finally {
+                // 父任务取消时轮询同时终止，阻塞中的请求仍须显式中断。
+                synchronized(activeCalls) { activeCalls.toList() }.forEach { it.cancel() }
             }
         }
         try {
@@ -82,12 +84,16 @@ internal class ImageGenTrialRunner @Inject constructor(
                     ),
                     cancel = ImageGenCancelScope(
                         isCancelled = isCancelled,
-                        onCall = { call -> activeCalls += call },
+                        onCall = { call ->
+                            activeCalls += call
+                            if (isCancelled() || !isActive) call.cancel()
+                        },
                         onCallFinished = { call -> activeCalls -= call },
                     ),
                     httpClient = httpClients.authClient,
                     imageDownloadClient = httpClients.downloadClient,
                 )
+                ensureActive()
                 val first = output.firstOrNull() ?: throw ImageGenException("IMAGE_GEN_EMPTY_OUTPUT", "试画未返回图片")
                 generatedImageRepository.saveGeneratedImage(
                     bytes = first.bytes,

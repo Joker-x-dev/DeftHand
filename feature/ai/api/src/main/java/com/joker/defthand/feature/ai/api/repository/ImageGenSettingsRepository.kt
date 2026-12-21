@@ -105,16 +105,21 @@ class ImageGenSettingsRepository @Inject constructor(
     fun availableLinkedProviders(
         backend: ImageGenBackend,
         providers: List<AiProviderConfig>,
-    ): List<LinkedImageProviderOption> = providers
-        .filter { provider -> !ProviderAuthModes.isOAuth(provider.authMode) && matchesBackend(provider, backend) }
-        .map { provider ->
-            LinkedImageProviderOption(
-                id = provider.configId,
-                name = provider.providerName.ifBlank { provider.modelDisplayName }.ifBlank { provider.providerId },
-                hasApiKey = provider.apiKey.isNotBlank(),
-                baseUrl = provider.baseUrl.trim(),
-            )
-        }
+    ): List<LinkedImageProviderOption> {
+        // 自动匹配的首项与运行时来源一致，豆包仅支持显式关联。
+        val preferred = pickWithKey(providers, backend)
+        return providers
+            .sortedByDescending { it === preferred }
+            .filter { provider -> !ProviderAuthModes.isOAuth(provider.authMode) && matchesBackend(provider, backend) }
+            .map { provider ->
+                LinkedImageProviderOption(
+                    id = provider.configId,
+                    name = provider.providerName.ifBlank { provider.modelDisplayName }.ifBlank { provider.providerId },
+                    hasApiKey = provider.apiKey.isNotBlank(),
+                    baseUrl = provider.baseUrl.trim(),
+                )
+            }
+    }
 
     /**
      * 解析当前保存的生图运行时配置。
@@ -230,16 +235,22 @@ class ImageGenSettingsRepository @Inject constructor(
          * 按可用 API Key 优先挑选指定渠道的服务商。
          *
          * @param providers 候选服务商
-         * @param preferredId 优先匹配的内置服务商标识
          * @param backend 生图渠道
          * @return 可用服务商，未找到时为 null
          * @author Joker.X
          */
         private fun pickWithKey(
             providers: List<AiProviderConfig>,
-            preferredId: String,
             backend: ImageGenBackend,
         ): AiProviderConfig? {
+            val preferredId = when (backend) {
+                ImageGenBackend.GEMINI -> BuiltinProviders.GEMINI_ID
+                ImageGenBackend.OPENAI_COMPATIBLE -> BuiltinProviders.OPENAI_ID
+                ImageGenBackend.XAI -> BuiltinProviders.XAI_ID
+                ImageGenBackend.QWEN -> BuiltinProviders.BAILIAN_ID
+                ImageGenBackend.SILICONFLOW -> BuiltinProviders.SILICONFLOW_ID
+                ImageGenBackend.DOUBAO -> return null
+            }
             val candidates = providers.filter {
                 !ProviderAuthModes.isOAuth(it.authMode) && it.apiKey.isNotBlank() && matchesBackend(it, backend)
             }
@@ -256,7 +267,7 @@ class ImageGenSettingsRepository @Inject constructor(
             val standaloneKey = credentials.geminiApiKey.trim()
             val useStandalone = cfg.linkedProviderId.trim() == ImageGenSettings.STANDALONE_LINK_ID || standaloneKey.isNotEmpty()
             val linked = if (useStandalone) null else findLinkedProvider(cfg.linkedProviderId, allProviders) { providers ->
-                pickWithKey(providers, BuiltinProviders.GEMINI_ID, ImageGenBackend.GEMINI)
+                pickWithKey(providers, ImageGenBackend.GEMINI)
             }
             val endpointMode = if (linked != null) {
                 if (linked.isVertexProvider()) ImageGenGeminiEndpoint.VERTEX_AI else ImageGenGeminiEndpoint.AI_STUDIO
@@ -299,7 +310,7 @@ class ImageGenSettingsRepository @Inject constructor(
             val standaloneKey = credentials.openAiApiKey.trim()
             val useStandalone = cfg.linkedProviderId.trim() == ImageGenSettings.STANDALONE_LINK_ID || standaloneKey.isNotEmpty()
             val linked = if (useStandalone) null else findLinkedProvider(cfg.linkedProviderId, allProviders) { providers ->
-                pickWithKey(providers, BuiltinProviders.OPENAI_ID, ImageGenBackend.OPENAI_COMPATIBLE)
+                pickWithKey(providers, ImageGenBackend.OPENAI_COMPATIBLE)
             }
             val baseUrl = if (linked != null) linked.baseUrl.trim().ifEmpty { OpenAiImageConfig.DEFAULT_BASE_URL } else cfg.baseUrl.trim().ifEmpty { OpenAiImageConfig.DEFAULT_BASE_URL }
             return ImageGenRuntimeConfig(
@@ -325,7 +336,7 @@ class ImageGenSettingsRepository @Inject constructor(
             val standaloneKey = credentials.xaiApiKey.trim()
             val useStandalone = cfg.linkedProviderId.trim() == ImageGenSettings.STANDALONE_LINK_ID || standaloneKey.isNotEmpty()
             val linked = if (useStandalone) null else findLinkedProvider(cfg.linkedProviderId, allProviders) { providers ->
-                pickWithKey(providers, BuiltinProviders.XAI_ID, ImageGenBackend.XAI)
+                pickWithKey(providers, ImageGenBackend.XAI)
             }
             val baseUrl = if (linked != null) linked.baseUrl.trim().ifEmpty { XaiImageConfig.DEFAULT_BASE_URL } else cfg.baseUrl.trim().ifEmpty { XaiImageConfig.DEFAULT_BASE_URL }
             return ImageGenRuntimeConfig(
@@ -374,7 +385,7 @@ class ImageGenSettingsRepository @Inject constructor(
             val standaloneKey = credentials.qwenApiKey.trim()
             val useStandalone = cfg.linkedProviderId.trim() == ImageGenSettings.STANDALONE_LINK_ID || standaloneKey.isNotEmpty()
             val linked = if (useStandalone) null else findLinkedProvider(cfg.linkedProviderId, allProviders) { providers ->
-                pickWithKey(providers, BuiltinProviders.BAILIAN_ID, ImageGenBackend.QWEN)
+                pickWithKey(providers, ImageGenBackend.QWEN)
             }
             // 独立模式按所选地域与自定义域名决定地址，不继承关联服务商的区域地址。
             val baseUrl = if (linked != null) {
@@ -406,7 +417,7 @@ class ImageGenSettingsRepository @Inject constructor(
             val standaloneKey = credentials.siliconFlowApiKey.trim()
             val useStandalone = cfg.linkedProviderId.trim() == ImageGenSettings.STANDALONE_LINK_ID || standaloneKey.isNotEmpty()
             val linked = if (useStandalone) null else findLinkedProvider(cfg.linkedProviderId, allProviders) { providers ->
-                pickWithKey(providers, BuiltinProviders.SILICONFLOW_ID, ImageGenBackend.SILICONFLOW)
+                pickWithKey(providers, ImageGenBackend.SILICONFLOW)
             }
             val baseUrl = if (linked != null) {
                 normalizeSiliconFlowEndpoint(linked.baseUrl, SiliconFlowImageConfig.DEFAULT_BASE_URL)
@@ -443,14 +454,29 @@ class ImageGenSettingsRepository @Inject constructor(
          * @return 校验失败时的提示文案，通过时为 null
          * @author Joker.X
          */
-        fun validateEndpointUrl(baseUrl: String): String? {
+        fun validateEndpointUrl(baseUrl: String): String? =
+            validateEndpoint(baseUrl, ::isLocalOrPrivateHost)
+
+        /**
+         * 输入阶段仅检查地址结构，HTTP 主机的私网解析由后台提交和请求前校验负责。
+         * @param baseUrl 生效的接口地址
+         * @return 格式错误提示，通过时为空
+         */
+        fun validateEndpointFormat(baseUrl: String): String? = validateEndpoint(baseUrl) { true }
+
+        /**
+         * @param baseUrl 生效地址
+         * @param allowHttp 判断 HTTP 主机是否允许使用
+         * @return 地址校验错误
+         */
+        private fun validateEndpoint(baseUrl: String, allowHttp: (String) -> Boolean): String? {
             val trimmed = baseUrl.trim()
             if (trimmed.isEmpty()) return "接口地址不能为空"
             val uri = runCatching { URI(trimmed) }.getOrNull() ?: return "接口地址格式无效"
             val scheme = uri.scheme?.lowercase() ?: return "接口地址缺少协议头（https://）"
             val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() } ?: return "接口地址缺少有效主机名"
             if (scheme == "https") return null
-            if (scheme == "http" && isLocalOrPrivateHost(host)) return null
+            if (scheme == "http" && allowHttp(host)) return null
             return "携带 API Key 的公网接口必须使用 HTTPS 协议"
         }
 

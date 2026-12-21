@@ -66,7 +66,8 @@
     <string name="imagegen_status_saved_enabled">Saved and enabled AI image generation</string>
     <string name="imagegen_status_saved">Configuration saved</string>
     <string name="imagegen_status_test_success">Test succeeded (%1$d×%2$d)</string>
-    <string name="imagegen_error_decrypt_failed">Unable to decrypt the saved separate API key. Enter and save it again if needed.</string>
+    <string name="imagegen_error_decrypt_failed">Cannot decrypt saved keys. No changes were written. Please retry.</string>
+    <string name="imagegen_error_endpoint">Use a valid HTTPS URL. HTTP is allowed only for local or private hosts.</string>
     <string name="imagegen_error_enable_requires_api_key">Enter an API key or link an existing provider first</string>
     <string name="imagegen_error_model_id_empty">Model ID cannot be empty</string>
     <string name="imagegen_error_save_failed">Save failed</string>

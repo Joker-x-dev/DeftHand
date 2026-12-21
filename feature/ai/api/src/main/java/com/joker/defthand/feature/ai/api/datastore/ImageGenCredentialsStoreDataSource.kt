@@ -4,7 +4,7 @@ package com.joker.defthand.feature.ai.api.datastore
  * AI 生图凭据本地数据源。
  *
  * 与普通设置分开存储；读取时若密文损坏或密钥不可用必须抛出
- * `ImageGenCredentialsUnavailable`，由页面提示用户重新填写。
+ * `ImageGenCredentialsUnavailable`，由页面阻止写入并提示重试。
  *
  * @author Joker.X
  */

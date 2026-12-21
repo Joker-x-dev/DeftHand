@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.state
 
+import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
+
 /**
  * AI 生图设置页阶段。
  *
@@ -27,5 +29,5 @@ internal sealed interface ImageGenSettingsUiState {
  */
 internal data class ImageGenSettingsFeedback(
     val testing: Boolean = false,
-    val previewRecord: com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord? = null,
+    val previewRecord: GeneratedImageRecord? = null,
 )

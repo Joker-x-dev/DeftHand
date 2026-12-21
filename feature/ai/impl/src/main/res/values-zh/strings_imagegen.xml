@@ -66,7 +66,8 @@
     <string name="imagegen_status_saved_enabled">已保存并启用 AI 生图</string>
     <string name="imagegen_status_saved">配置已保存</string>
     <string name="imagegen_status_test_success">试画成功（%1$d×%2$d）</string>
-    <string name="imagegen_error_decrypt_failed">历史独立 API Key 解密失败，如需独立配置请重新输入并保存</string>
+    <string name="imagegen_error_decrypt_failed">无法解密独立密钥，已停止读写，请重试</string>
+    <string name="imagegen_error_endpoint">请使用有效的 HTTPS 地址，仅本机和私网允许 HTTP</string>
     <string name="imagegen_error_enable_requires_api_key">请先填写 API Key 或关联已有提供商</string>
     <string name="imagegen_error_model_id_empty">模型 ID 不能为空</string>
     <string name="imagegen_error_save_failed">保存失败</string>

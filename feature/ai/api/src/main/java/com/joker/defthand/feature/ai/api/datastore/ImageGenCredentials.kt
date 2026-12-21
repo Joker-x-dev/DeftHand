@@ -80,11 +80,11 @@ data class ImageGenCredentials(
 /**
  * AI 生图独立凭据不可用。
  *
- * 密文损坏或密钥库不可用时由凭据数据源抛出，页面提示用户重新填写并保存。
+ * 密文损坏或密钥库不可用时由凭据数据源抛出，页面阻止写入并允许重试。
  *
  * @author Joker.X
  */
-class ImageGenCredentialsUnavailable : IllegalStateException("AI 生图凭据暂时不可用，请重新填写并保存")
+class ImageGenCredentialsUnavailable : IllegalStateException("AI 生图凭据暂时不可用，请重试")
 
 /**
  * AI 生图独立凭据的 JSON 编解码。
