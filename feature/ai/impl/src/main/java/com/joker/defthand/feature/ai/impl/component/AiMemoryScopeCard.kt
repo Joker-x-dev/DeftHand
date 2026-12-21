@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -19,8 +20,8 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 
 /**
  * 记忆条目行。
@@ -29,6 +30,7 @@ import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
  * 竖分隔线与两段各自的按压反馈由 COUI 带分隔线设置项绘制。
  *
  * @param entry 记忆条目
+ * @param enabled 是否允许切换和删除
  * @param selected 是否为当前选中的作用域
  * @param onSelect 选中回调
  * @param onDelete 删除回调
@@ -40,22 +42,24 @@ internal fun AiMemoryScopeCard(
     selected: Boolean,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
+    enabled: Boolean = true,
 ) {
     AppActionWithDividerPreference(
         title = memoryScopeTitle(entry.kind, entry.label),
         summary = formatMemoryBytes(entry.byteSize) +
             " · " +
             pluralStringResource(AiImplRes.plurals.ai_memory_entry_lines, entry.lineCount, entry.lineCount),
+        enabled = enabled,
         onClick = onSelect,
         trailing = {
-            if (selected) {
+            AnimatedVisibility(visible = selected) {
                 CommonIcon(
                     painter = painterResource(CoreRes.drawable.ic_tabler_check),
                     contentDescription = null,
                     tint = AppColors.primary,
                 )
             }
-            AppIconButton(onClick = onDelete) {
+            AppIconButton(onClick = onDelete, enabled = enabled) {
                 CommonIcon(
                     painter = painterResource(CoreRes.drawable.ic_tabler_trash),
                     contentDescription = stringResource(AiImplRes.string.ai_memory_delete_action),

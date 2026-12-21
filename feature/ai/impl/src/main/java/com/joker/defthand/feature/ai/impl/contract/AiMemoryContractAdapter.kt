@@ -1,8 +1,9 @@
 package com.joker.defthand.feature.ai.impl.contract
 
-import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
 import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.AiMemoryViewModel
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,6 +41,24 @@ internal class AiMemoryContractAdapter(
 
     /** 当前草稿是否允许保存。 */
     override val canSave: StateFlow<Boolean> = viewModel.canSave
+
+    /** 关闭表单确认。 */
+    override fun dismissFormConfirmation() = viewModel.dismissFormConfirmation()
+
+    /** 请求重置草稿。 */
+    override fun requestReset() = viewModel.requestReset()
+
+    /** @return 放弃草稿后是否退出 */
+    override fun confirmExit(): Boolean = viewModel.confirmExit()
+
+    /** @return 是否允许直接返回 */
+    override fun requestExit(): Boolean = viewModel.requestExit()
+
+    /** 当前文档错误。 */
+    override val formErrors: StateFlow<Map<Unit, String>> = viewModel.formErrors
+
+    /** 表单确认状态。 */
+    override val formConfirmation: StateFlow<FormConfirmation> = viewModel.formConfirmation
 
     /** 单作用域容量上限（字节）。 */
     override val maxByteSize: Int = viewModel.maxByteSize

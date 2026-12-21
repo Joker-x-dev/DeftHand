@@ -1,6 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,31 +21,31 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.dialog.AppDialog
+import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
+import com.joker.defthand.core.ui.component.form.AppFormFieldError
+import com.joker.defthand.core.ui.component.form.AppFormItems
+import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.AiMemoryDeleteConfirmDialog
 import com.joker.defthand.feature.ai.impl.component.AiMemoryDocumentCard
-import com.joker.defthand.feature.ai.impl.component.AiMemorySaveBar
 import com.joker.defthand.feature.ai.impl.component.AiMemoryScopeCard
 import com.joker.defthand.feature.ai.impl.component.memoryGroupTitle
 import com.joker.defthand.feature.ai.impl.contract.AiMemoryContract
 import com.joker.defthand.feature.ai.impl.contract.AiMemoryContractAdapter
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
 import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewContract
 import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
-import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
 import com.joker.defthand.feature.ai.impl.viewmodel.AiMemoryViewModel
-import io.github.suqi8.coui.kmp.layout.DialogButtonBar
-import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
-import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
-import com.joker.defthand.feature.ai.impl.component.message
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * 记忆管理页路由入口。
@@ -91,39 +91,78 @@ internal fun AiMemoryScreen(
     val notice by contract.notice.collectAsStateWithLifecycle()
     // 仅在成功读取出条目且没有写入进行时允许清空。
     val canClearAll = uiState == AiMemoryUiState.Success && scopeEntries.isNotEmpty() && !isSaving
-    AppScaffold(
-        titleText = stringResource(AiImplRes.string.ai_memory_title),
-        onBackClick = { navigateBack() },
-        contentShouldConsumePadding = true,
-        topBarActions = {
-            AppIconButton(onClick = contract::onRequestClearAll, enabled = canClearAll) {
-                CommonIcon(
-                    painter = painterResource(CoreRes.drawable.ic_tabler_trash),
-                    contentDescription = stringResource(AiImplRes.string.ai_memory_clear_all),
-                    tint = if (canClearAll) AppColors.onSurface else AppColors.disabledOnSurface,
-                )
-            }
-        },
-    ) { paddingValues ->
-        when (uiState) {
-            AiMemoryUiState.Loading -> PageLoading()
-
-            AiMemoryUiState.Error -> EmptyError(
+    // 表单返回与恢复确认独立于作用域删除。
+    val formConfirmation by contract.formConfirmation.collectAsStateWithLifecycle()
+    // 当前文档与保存基准的差异。
+    val dirty by contract.hasUnsavedChanges.collectAsStateWithLifecycle()
+    // 容量与提交状态共同控制保存按钮。
+    val canSave by contract.canSave.collectAsStateWithLifecycle()
+    // 编辑区展示的文档和字段错误。
+    val selectedEntry by contract.selectedEntry.collectAsStateWithLifecycle()
+    // 当前作用域的编辑副本。
+    val draft by contract.draft.collectAsStateWithLifecycle()
+    // 草稿的 UTF-8 字节数。
+    val draftByteSize by contract.draftByteSize.collectAsStateWithLifecycle()
+    // 文档校验结果。
+    val errors by contract.formErrors.collectAsStateWithLifecycle()
+    val title = stringResource(AiImplRes.string.ai_memory_title)
+    when (uiState) {
+        AiMemoryUiState.Loading, AiMemoryUiState.Error -> AppScaffold(
+            titleText = title,
+            onBackClick = { navigateBack() },
+            contentShouldConsumePadding = true,
+        ) {
+            if (uiState == AiMemoryUiState.Loading) PageLoading() else EmptyError(
                 message = AiImplRes.string.ai_memory_load_failed,
                 subtitle = null,
                 retryButtonText = AiImplRes.string.ai_memory_retry,
                 onRetryClick = contract::refresh,
             )
-
-            AiMemoryUiState.Empty, AiMemoryUiState.Success -> AiMemoryContent(
-                contract = contract,
-                contentPadding = paddingValues,
-                initialEditing = initialEditing,
-            )
+        }
+        AiMemoryUiState.Empty, AiMemoryUiState.Success -> {
+            val rows = AppFormItems<Unit>().apply {
+                memoryContent(
+                    entryRows = if (uiState == AiMemoryUiState.Empty) emptyList() else scopeEntries,
+                    selectedEntry = selectedEntry,
+                    draft = draft,
+                    draftByteSize = draftByteSize,
+                    maxByteSize = contract.maxByteSize,
+                    initialEditing = initialEditing,
+                    isSaving = isSaving,
+                    dirty = dirty,
+                    error = errors[Unit],
+                    onSelect = contract::onSelectScope,
+                    onDelete = contract::onRequestDeleteScope,
+                    onDraftChange = contract::onDraftChange,
+                )
+            }
+            AppFormScaffold(
+                title = title,
+                saving = isSaving,
+                dirty = dirty,
+                saveEnabled = canSave,
+                confirmation = formConfirmation,
+                onBackRequest = { if (contract.requestExit()) navigateBack() },
+                onSave = {
+                    contract.onSave()
+                    contract.formErrors.value.keys.firstOrNull()?.let(rows::indexOf)
+                },
+                onResetRequest = contract::requestReset,
+                onConfirmReset = contract::onDiscardDraft,
+                onConfirmDiscard = { if (contract.confirmExit()) navigateBack() },
+                onDismissConfirmation = contract::dismissFormConfirmation,
+                actions = {
+                    AppIconButton(onClick = contract::onRequestClearAll, enabled = canClearAll) {
+                        CommonIcon(
+                            painter = painterResource(CoreRes.drawable.ic_tabler_trash),
+                            contentDescription = stringResource(AiImplRes.string.ai_memory_clear_all),
+                            tint = if (canClearAll) AppColors.onSurface else AppColors.disabledOnSurface,
+                        )
+                    }
+                },
+            ) { rows.render(this) }
         }
     }
-
-    // 删除确认：清空全部与删除单个作用域共用同一弹层形态。
     confirmation?.let { pending ->
         AiMemoryDeleteConfirmDialog(
             confirmation = pending,
@@ -135,84 +174,72 @@ internal fun AiMemoryScreen(
 
     // 写入结果提示。
     notice?.let { message ->
-        AppDialog(
+        AppConfirmDialog(
             show = true,
             onDismissRequest = contract::onDismissNotice,
-            title = stringResource(AiImplRes.string.ai_memory_title),
+            title = title,
             summary = message,
-            content = {
-                DialogButtonBar(
-                    negative = null,
-                    positive = DialogButtonBarAction(
-                        text = stringResource(AiImplRes.string.ai_memory_acknowledge),
-                        recommended = true,
-                        onClick = contract::onDismissNotice,
-                    ),
-                )
-            },
+            confirmText = stringResource(AiImplRes.string.ai_memory_acknowledge),
+            onConfirm = contract::onDismissNotice,
+            onCancel = null,
         )
     }
 }
 
 /**
- * 记忆管理页内容。
- *
- * 先按作用域分组列出记忆条目，再展示当前选中条目的文档；文档区在预览与编辑两种视图间切换，
- * 存在未保存改动时展示保存栏。
- *
- * @param contract 页面契约
- * @param contentPadding 页面安全区边距
- * @param initialEditing 首次进入页面时的视图模式是否为编辑视图
- * @author Joker.X
+ * 作用域分组与文档编辑表单。
+ * @param entryRows 已保存的作用域
+ * @param selectedEntry 当前作用域
+ * @param draft 编辑内容
+ * @param draftByteSize 当前字节数
+ * @param maxByteSize 容量上限
+ * @param initialEditing 初始编辑模式
+ * @param isSaving 操作锁
+ * @param dirty 是否存在未提交修改
+ * @param error 文档错误
+ * @param onSelect 切换作用域
+ * @param onDelete 删除作用域
+ * @param onDraftChange 编辑文档
  */
-@Composable
-private fun AiMemoryContent(
-    contract: AiMemoryContract,
-    contentPadding: PaddingValues,
+private fun AppFormItems<Unit>.memoryContent(
+    entryRows: List<AiMemoryScopeEntry>,
+    selectedEntry: AiMemoryScopeEntry,
+    draft: String,
+    draftByteSize: Int,
+    maxByteSize: Int,
     initialEditing: Boolean,
+    isSaving: Boolean,
+    dirty: Boolean,
+    error: String?,
+    onSelect: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
 ) {
-    // 页面阶段：空内容阶段没有可管理的作用域条目。
-    val uiState by contract.uiState.collectAsStateWithLifecycle()
-    // 按作用域分组的记忆条目。
-    val scopeEntries by contract.scopeEntries.collectAsStateWithLifecycle()
-    // 当前选中的作用域条目。
-    val selectedEntry by contract.selectedEntry.collectAsStateWithLifecycle()
-    // 编辑草稿。
-    val draft by contract.draft.collectAsStateWithLifecycle()
-    // 草稿的 UTF-8 字节数。
-    val draftByteSize by contract.draftByteSize.collectAsStateWithLifecycle()
-    // 是否正在写入记忆。
-    val isSaving by contract.isSaving.collectAsStateWithLifecycle()
-    // 是否存在未保存改动。
-    val hasUnsavedChanges by contract.hasUnsavedChanges.collectAsStateWithLifecycle()
-    // 当前草稿是否允许保存。
-    val canSave by contract.canSave.collectAsStateWithLifecycle()
-    // 空内容阶段只展示全局文档。
-    val entryRows = if (uiState == AiMemoryUiState.Empty) emptyList() else scopeEntries
-    MiuixPageLazyColumn(contentPadding = contentPadding) {
-        // 首个分组标题紧贴页面顶部，后续分组使用 SectionHeading 默认区块间距。
-        var firstGroup = true
-        AiMemoryScopeKind.entries.forEach { kind ->
-            val rows = entryRows.filter { entry -> entry.kind == kind }
-            if (rows.isEmpty()) return@forEach
-            item(key = "memory-heading-" + kind.name) {
-                SectionHeading(
-                    titleText = memoryGroupTitle(kind),
-                    topSpacing = if (firstGroup) 0.dp else SpaceVerticalMedium,
-                )
-            }
-            firstGroup = false
-            item(key = "memory-card-" + kind.name) {
-                // 同一作用域类型的条目属于一个列表分组：一张卡片承载全部行，行间分隔线由 COUI 分组绘制。
-                AppCard(modifier = Modifier.fillMaxWidth()) {
+    val groups = entryRows.groupBy { it.kind }
+    AiMemoryScopeKind.entries.filter { it in groups }.forEachIndexed { index, kind ->
+        val entries = groups.getValue(kind)
+        row("memory-heading-" + kind.name) {
+            SectionHeading(
+                titleText = memoryGroupTitle(kind),
+                topSpacing = if (index == 0) 0.dp else SpaceVerticalMedium,
+            )
+        }
+        row("memory-card-" + kind.name) {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AnimatedContent(
+                    targetState = entries,
+                    contentKey = { items -> items.map { it.storageKey } },
+                    label = "memory-scopes",
+                ) { visible ->
                     AppListGroup {
-                        rows.forEach { entry ->
+                        visible.forEach { entry ->
                             item(key = entry.storageKey) {
                                 AiMemoryScopeCard(
                                     entry = entry,
+                                    enabled = !isSaving,
                                     selected = entry.storageKey == selectedEntry.storageKey,
-                                    onSelect = { contract.onSelectScope(entry.storageKey) },
-                                    onDelete = { contract.onRequestDeleteScope(entry.storageKey) },
+                                    onSelect = { onSelect(entry.storageKey) },
+                                    onDelete = { onDelete(entry.storageKey) },
                                 )
                             }
                         }
@@ -220,28 +247,31 @@ private fun AiMemoryContent(
                 }
             }
         }
-        item(key = "memory-document") {
-            AiMemoryDocumentCard(
-                entry = selectedEntry,
-                draft = draft,
-                draftByteSize = draftByteSize,
-                maxByteSize = contract.maxByteSize,
-                isSaving = isSaving,
-                initialEditing = initialEditing,
-                onDraftChange = contract::onDraftChange,
+    }
+    row("memory-document", Unit) {
+        AiMemoryDocumentCard(
+            entry = selectedEntry,
+            draft = draft,
+            draftByteSize = draftByteSize,
+            maxByteSize = maxByteSize,
+            isSaving = isSaving,
+            initialEditing = initialEditing,
+            onDraftChange = onDraftChange,
+        )
+        AppFormFieldError(error)
+        AppExpandableGroupContent(expanded = dirty || isSaving) {
+            val overLimit = draftByteSize > maxByteSize
+            AppText(
+                text = stringResource(
+                    when {
+                        isSaving -> AiImplRes.string.ai_memory_saving
+                        overLimit -> AiImplRes.string.ai_memory_over_limit
+                        else -> AiImplRes.string.ai_memory_dirty
+                    },
+                ),
+                level = AppTextLevel.CAPTION,
+                color = if (overLimit) AppColors.error else AppColors.onSurfaceVariantSummary,
             )
-        }
-        if (hasUnsavedChanges || isSaving) {
-            item(key = "memory-save-bar") {
-                AiMemorySaveBar(
-                    draftByteSize = draftByteSize,
-                    maxByteSize = contract.maxByteSize,
-                    isSaving = isSaving,
-                    canSave = canSave,
-                    onDiscard = contract::onDiscardDraft,
-                    onSave = contract::onSave,
-                )
-            }
         }
     }
 }
@@ -288,7 +318,7 @@ private fun AiMemoryScreenEmptyPreview() {
 }
 
 /**
- * 记忆管理页浅色预览：编辑视图与保存栏。
+ * 记忆管理页浅色预览：编辑视图与草稿状态。
  *
  * @author Joker.X
  */
@@ -353,7 +383,7 @@ private fun AiMemoryScreenEmptyPreviewDark() {
 }
 
 /**
- * 记忆管理页深色预览：编辑视图与保存栏。
+ * 记忆管理页深色预览：编辑视图与草稿状态。
  *
  * @author Joker.X
  */

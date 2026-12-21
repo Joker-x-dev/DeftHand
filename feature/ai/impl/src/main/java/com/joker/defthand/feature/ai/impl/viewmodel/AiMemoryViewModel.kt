@@ -2,9 +2,15 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
+import com.joker.defthand.core.base.form.FormController
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.feature.ai.impl.R
+import com.joker.defthand.feature.ai.impl.component.message
+import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
+import com.joker.defthand.feature.ai.impl.model.AiMemoryContentChunker
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryMutation
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryScope
@@ -14,6 +20,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemor
 import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,11 +31,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
-import com.joker.defthand.feature.ai.impl.model.AiMemoryContentChunker
-import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
-import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
-import com.joker.defthand.feature.ai.impl.component.message
 
 /**
  * 记忆管理页 ViewModel。
@@ -68,11 +70,22 @@ internal class AiMemoryViewModel @Inject constructor(
     /** 对外暴露的当前选中条目，空内容时指向全局作用域。 */
     val selectedEntry: StateFlow<AiMemoryScopeEntry> = _selectedEntry.asStateFlow()
 
-    /** 编辑草稿可变状态源。 */
-    private val _draft = MutableStateFlow("")
+    /** 单文档表单，作用域切换时重新加载基准。 */
+    private val form = FormController<String, Unit, String>("") { content ->
+        memoryDraftError(content)?.let { mapOf(Unit to string(it)) }.orEmpty()
+    }
+
+    /** 表单确认独立于删除确认。 */
+    val formConfirmation = form.confirmation
+
+    /** 文档校验错误。 */
+    val formErrors = form.errors
+
+    /** 放弃草稿后切换的作用域，空值表示退出页面。 */
+    private var pendingScope: String? = null
 
     /** 对外暴露的编辑草稿。 */
-    val draft: StateFlow<String> = _draft.asStateFlow()
+    val draft: StateFlow<String> = form.value
 
     /** 草稿字节数可变状态源。 */
     private val _draftByteSize = MutableStateFlow(0)
@@ -108,18 +121,12 @@ internal class AiMemoryViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     /** 对外暴露的未保存改动标记。 */
-    val hasUnsavedChanges: StateFlow<Boolean> = combine(_draft, _selectedEntry) { draft, entry ->
-        draft != entry.content
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = false,
-    )
+    val hasUnsavedChanges = form.isDirty
 
     /** 对外暴露的保存可用标记。 */
     val canSave: StateFlow<Boolean> =
-        combine(_draft, _draftByteSize, _isSaving, _selectedEntry) { draft, bytes, saving, entry ->
-            !saving && draft != entry.content && bytes <= AgentMemoryRepository.MAX_CONTENT_BYTES
+        combine(hasUnsavedChanges, _draftByteSize, _isSaving) { dirty, bytes, saving ->
+            !saving && dirty && bytes <= AgentMemoryRepository.MAX_CONTENT_BYTES
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -137,7 +144,7 @@ internal class AiMemoryViewModel @Inject constructor(
      */
     fun refresh() {
         _uiState.value = AiMemoryUiState.Loading
-        load(keepDraft = false)
+        load(keepDraft = form.isDirty.value)
     }
 
     /**
@@ -149,9 +156,15 @@ internal class AiMemoryViewModel @Inject constructor(
     fun onSelectScope(storageKey: String) {
         val entry = _scopeEntries.value.firstOrNull { it.storageKey == storageKey } ?: return
         if (entry.storageKey == _selectedEntry.value.storageKey) return
+        if (_isSaving.value) return
+        if (form.isDirty.value) {
+            pendingScope = storageKey
+            form.requestDiscard()
+            return
+        }
         selectedStorageKey = entry.storageKey
         _selectedEntry.value = entry
-        _draft.value = entry.content
+        form.load(entry.content)
         _draftByteSize.value = entry.byteSize
         _notice.value = null
     }
@@ -163,20 +176,48 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onDraftChange(value: String) {
-        _draft.value = value
+        if (_isSaving.value) return
+        form.update(value)
         _draftByteSize.value = value.toByteArray(Charsets.UTF_8).size
         _notice.value = null
     }
 
-    /**
-     * 放弃草稿改动，恢复到当前选中条目的已保存内容。
-     *
-     * @author Joker.X
-     */
+    /** @return 是否可以直接退出页面 */
+    fun requestExit(): Boolean {
+        if (_isSaving.value) return false
+        if (!form.isDirty.value) return true
+        pendingScope = null
+        form.requestDiscard()
+        return false
+    }
+
+    /** 请求恢复当前文档。 */
+    fun requestReset() {
+        if (!_isSaving.value) form.requestReset()
+    }
+
+    /** 确认恢复当前文档。 */
     fun onDiscardDraft() {
-        val entry = _selectedEntry.value
-        _draft.value = entry.content
-        _draftByteSize.value = entry.byteSize
+        if (_isSaving.value || !form.confirmReset()) return
+        form.reset()
+        _draftByteSize.value = _selectedEntry.value.byteSize
+    }
+
+    /** @return 确认放弃后是否需要关闭页面 */
+    fun confirmExit(): Boolean {
+        if (_isSaving.value || !form.confirmDiscard()) return false
+        val target = pendingScope ?: return true
+        pendingScope = null
+        form.reset()
+        _draftByteSize.value = _selectedEntry.value.byteSize
+        onSelectScope(target)
+        return false
+    }
+
+    /** 取消重置或放弃，不影响删除对话框。 */
+    fun dismissFormConfirmation() {
+        pendingScope = null
+        form.dismissConfirmation()
     }
 
     /**
@@ -196,6 +237,7 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onRequestDeleteScope(storageKey: String) {
+        if (_isSaving.value) return
         val entry = _scopeEntries.value.firstOrNull { it.storageKey == storageKey } ?: return
         _confirmation.value = AiMemoryConfirmation.DeleteScope(
             storageKey = entry.storageKey,
@@ -245,18 +287,13 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onSave() {
-        if (!canSave.value) return
+        if (_isSaving.value || !form.isDirty.value || form.validate() != null) return
         val entry = _selectedEntry.value
         val scope = scopeOf(entry.storageKey) ?: return
-        val target = _draft.value
-        validateDraft(target)?.let { reason ->
-            _notice.value = reason
-            return
-        }
+        val target = draft.value
         _isSaving.value = true
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) { writeScope(scope, entry, target) }
-            _isSaving.value = false
             applyWriteOutcome(outcome, R.string.ai_memory_saved)
         }
     }
@@ -270,11 +307,17 @@ internal class AiMemoryViewModel @Inject constructor(
     private fun load(keepDraft: Boolean) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { readScopeEntries() } }
-                .fold(
-                    onSuccess = { entries -> applyEntries(entries, keepDraft) },
-                    onFailure = { _uiState.value = AiMemoryUiState.Error },
-                )
+            // 写入锁覆盖重新读取基准的过程，防止回填覆盖新输入。
+            try {
+                val entries = withContext(Dispatchers.IO) { readScopeEntries() }
+                applyEntries(entries, keepDraft)
+                _isSaving.value = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _isSaving.value = false
+                _uiState.value = AiMemoryUiState.Error
+            }
         }
     }
 
@@ -296,10 +339,15 @@ internal class AiMemoryViewModel @Inject constructor(
         // 同一作用域仍有未保存内容时保留草稿，其余情况以仓库内容回填。
         val keepCurrentDraft = keepDraft &&
             previous.storageKey == next.storageKey &&
-            _draft.value != previous.content
+            draft.value != previous.content
         _selectedEntry.value = next
-        if (!keepCurrentDraft) {
-            _draft.value = next.content
+        if (keepCurrentDraft && previous.content != next.content) {
+            // 刷新基准时保留未提交的草稿。
+            val current = draft.value
+            form.load(next.content)
+            form.update(current)
+        } else if (!keepCurrentDraft) {
+            form.load(next.content)
             _draftByteSize.value = next.byteSize
         }
         _uiState.value = if (entries.isEmpty()) AiMemoryUiState.Empty else AiMemoryUiState.Success
@@ -396,8 +444,7 @@ internal class AiMemoryViewModel @Inject constructor(
         _isSaving.value = true
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) { clearScope(scope, entry) }
-            _isSaving.value = false
-            applyWriteOutcome(outcome, R.string.ai_memory_deleted)
+            applyWriteOutcome(outcome, R.string.ai_memory_deleted, storageKey != selectedStorageKey)
         }
     }
 
@@ -420,7 +467,6 @@ internal class AiMemoryViewModel @Inject constructor(
                 }
                 failure
             }
-            _isSaving.value = false
             applyWriteOutcome(outcome, R.string.ai_memory_cleared)
         }
     }
@@ -459,19 +505,24 @@ internal class AiMemoryViewModel @Inject constructor(
      * 根据写入结果更新提示并重新加载。
      *
      * @param outcome 页面处理结果
+     * @param preserveOtherScope 是否保留其他作用域的草稿
      * @param successMessageResId 写入成功时的提示文案资源
      * @author Joker.X
      */
-    private fun applyWriteOutcome(outcome: MemoryWriteOutcome, @StringRes successMessageResId: Int) {
+    private fun applyWriteOutcome(
+        outcome: MemoryWriteOutcome,
+        @StringRes successMessageResId: Int,
+        preserveOtherScope: Boolean = false,
+    ) {
         when (outcome) {
             MemoryWriteOutcome.Success -> {
                 _notice.value = string(successMessageResId)
-                load(keepDraft = false)
+                load(keepDraft = preserveOtherScope)
             }
 
             MemoryWriteOutcome.Conflict -> {
                 _notice.value = string(R.string.ai_memory_conflict)
-                load(keepDraft = false)
+                load(keepDraft = preserveOtherScope)
             }
 
             is MemoryWriteOutcome.Failure -> {
@@ -480,26 +531,6 @@ internal class AiMemoryViewModel @Inject constructor(
                 load(keepDraft = true)
             }
         }
-    }
-
-    /**
-     * 校验草稿是否满足单作用域的容量与行数上限。
-     *
-     * @param content 待写入内容
-     * @return 不满足时返回提示文案，满足时返回空
-     * @author Joker.X
-     */
-    private fun validateDraft(content: String): String? = when {
-        content.toByteArray(Charsets.UTF_8).size > AgentMemoryRepository.MAX_CONTENT_BYTES ->
-            string(R.string.ai_memory_over_capacity)
-
-        content.split(LINE_SEPARATOR).size > AgentMemoryRepository.MAX_LINES ->
-            string(R.string.ai_memory_over_lines)
-
-        AiMemoryContentChunker.hasOverlongLine(content) ->
-            string(R.string.ai_memory_line_too_long)
-
-        else -> null
     }
 
     /**
@@ -601,9 +632,6 @@ internal class AiMemoryViewModel @Inject constructor(
         /** 命名空间作用域标识前缀。 */
         const val NAMESPACE_STORAGE_PREFIX = "namespace/"
 
-        /** 记忆文本的行分隔符。 */
-        const val LINE_SEPARATOR = '\n'
-
         /** 派生状态流在无订阅者后保持活跃的时长（毫秒）。 */
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
@@ -631,4 +659,21 @@ private sealed interface MemoryWriteOutcome {
     data class Failure(
         val message: String,
     ) : MemoryWriteOutcome
+}
+
+
+/**
+ * 校验文档容量、行数与单行写入限制。
+ * @param content 编辑内容
+ * @return 错误文案资源，允许保存时为空
+ */
+@StringRes
+internal fun memoryDraftError(content: String): Int? = when {
+    content.toByteArray(Charsets.UTF_8).size > AgentMemoryRepository.MAX_CONTENT_BYTES ->
+        R.string.ai_memory_over_capacity
+    content.count { it == '\n' } >= AgentMemoryRepository.MAX_LINES ->
+        R.string.ai_memory_over_lines
+    AiMemoryContentChunker.hasOverlongLine(content) ->
+        R.string.ai_memory_line_too_long
+    else -> null
 }

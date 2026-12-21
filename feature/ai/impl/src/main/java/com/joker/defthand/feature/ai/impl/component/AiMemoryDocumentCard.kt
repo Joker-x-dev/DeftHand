@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,13 +27,13 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
-import io.github.suqi8.coui.kmp.basic.HorizontalDivider
+import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 
 /**
  * 文档卡片。
@@ -99,17 +100,17 @@ internal fun AiMemoryDocumentCard(
                 onEditingChange = { editing = it },
             )
         }
-        HorizontalDivider(color = AppColors.dividerLine)
-        when {
-            editing -> AiMemoryEditor(
-                value = draft,
-                enabled = !isSaving,
-                onValueChange = onDraftChange,
-            )
-
-            draft.isBlank() -> AiMemoryEmptyDocument(onStartEditing = { editing = true })
-
-            else -> AiMemoryPreview(content = draft)
+        AppHorizontalDivider()
+        AnimatedContent(targetState = editing, label = "memory-editor") { editMode ->
+            when {
+                editMode -> AiMemoryEditor(
+                    value = draft,
+                    enabled = !isSaving,
+                    onValueChange = onDraftChange,
+                )
+                draft.isBlank() -> AiMemoryEmptyDocument(onStartEditing = { if (!isSaving) editing = true })
+                else -> AiMemoryPreview(content = draft)
+            }
         }
     }
 }

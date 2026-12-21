@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.preview
 
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
@@ -8,10 +9,16 @@ import com.joker.defthand.feature.ai.impl.contract.AgentToolsContract
 import com.joker.defthand.feature.ai.impl.contract.AiChatScreenContract
 import com.joker.defthand.feature.ai.impl.contract.AiComposerContract
 import com.joker.defthand.feature.ai.impl.contract.AiMemoryContract
+import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
+import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
 import com.joker.defthand.feature.ai.impl.model.AiSessionStats
+import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
+import com.joker.defthand.feature.ai.impl.model.AiToolGroup
+import com.joker.defthand.feature.ai.impl.model.AiToolItem
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentPendingApproval
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunCompaction
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
@@ -19,18 +26,12 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunUsag
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.state.AgentToolsUiState
 import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
-import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
 import com.joker.defthand.feature.ai.impl.state.AiUiState
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPlayer
-import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
-import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.joker.defthand.feature.ai.impl.model.AiToolItem
-import com.joker.defthand.feature.ai.impl.model.AiToolGroup
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * 预览用对话页契约。
@@ -305,6 +306,24 @@ internal class AiMemoryPreviewContract(
 
     /** 当前草稿是否允许保存。 */
     override val canSave: StateFlow<Boolean> = MutableStateFlow(canSave).asStateFlow()
+
+    /** 关闭表单确认。 */
+    override fun dismissFormConfirmation() = Unit
+
+    /** 请求重置草稿。 */
+    override fun requestReset() = Unit
+
+    /** @return 放弃草稿后是否退出 */
+    override fun confirmExit(): Boolean = false
+
+    /** @return 是否允许直接返回 */
+    override fun requestExit(): Boolean = false
+
+    /** 当前文档错误。 */
+    override val formErrors: StateFlow<Map<Unit, String>> = MutableStateFlow(emptyMap())
+
+    /** 表单确认状态。 */
+    override val formConfirmation: StateFlow<FormConfirmation> = MutableStateFlow(FormConfirmation.None)
 
     /** 单作用域容量上限（字节）。 */
     override val maxByteSize: Int = 64 * 1_024
