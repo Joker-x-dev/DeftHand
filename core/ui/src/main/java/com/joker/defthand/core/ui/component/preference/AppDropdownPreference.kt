@@ -23,6 +23,7 @@ import io.github.suqi8.coui.kmp.basic.DropdownDefaults
 import io.github.suqi8.coui.kmp.basic.DropdownEntry
 import io.github.suqi8.coui.kmp.basic.DropdownItem
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
+import io.github.suqi8.coui.kmp.preference.WindowDropdownPreference
 import com.joker.defthand.core.resource.R as CoreRes
 
 /**
@@ -156,4 +157,36 @@ private fun AppDropdownPreferencePreview() {
             }
         }
     }
+}
+
+/**
+ * 在独立窗口展示选项，供底部弹层中的表单使用。
+ * @param items 可选文本
+ * @param selectedIndex 当前选项下标
+ * @param title 设置项标题
+ * @param modifier 布局修饰符
+ * @param summary 补充说明
+ * @param enabled 是否允许选择
+ * @param onSelectedIndexChange 选中项回调
+ */
+@Composable
+fun AppWindowDropdownPreference(
+    items: List<String>,
+    selectedIndex: Int,
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+    onSelectedIndexChange: (Int) -> Unit,
+) {
+    WindowDropdownPreference(
+        items = items,
+        selectedIndex = selectedIndex,
+        title = title,
+        modifier = modifier,
+        summary = summary,
+        enabled = enabled,
+        insideMargin = AppBasicComponentDefaults.InsideMargin,
+        onSelectedIndexChange = onSelectedIndexChange,
+    )
 }
