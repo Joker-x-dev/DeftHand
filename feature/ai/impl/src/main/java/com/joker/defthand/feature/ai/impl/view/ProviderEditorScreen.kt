@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,9 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.base.form.FormConfirmation
@@ -32,18 +33,19 @@ import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
+import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
-import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.model.agent.ApiProtocol
 import com.joker.defthand.feature.ai.api.model.agent.ModelReasoningCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.ProviderAccountSummary
@@ -53,6 +55,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
 import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.ProviderCustomBodySection
 import com.joker.defthand.feature.ai.impl.component.ProviderHeadersSection
 import com.joker.defthand.feature.ai.impl.component.ProviderModelField
@@ -60,10 +63,9 @@ import com.joker.defthand.feature.ai.impl.model.ProviderConfigDraft
 import com.joker.defthand.feature.ai.impl.model.ProviderEditorField
 import com.joker.defthand.feature.ai.impl.model.ProviderFormNotice
 import com.joker.defthand.feature.ai.impl.state.ProviderEditorUiState
+import com.joker.defthand.feature.ai.impl.viewmodel.ProviderAction
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderEditorViewModel
 import com.joker.defthand.feature.ai.impl.viewmodel.ProviderLoginPhase
-import com.joker.defthand.feature.ai.api.R as AiRes
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * 供应商表单页路由入口。
@@ -88,8 +90,9 @@ internal fun ProviderEditorRoute(
     val draft by viewModel.draft.collectAsState()
     // 保存是否进行中。
     val saving by viewModel.saving.collectAsState()
-    // 连接测试是否进行中。
-    val isTesting by viewModel.isTesting.collectAsState()
+    // 两个探测入口共享互斥状态，只有所属入口显示进度。
+    val operation by viewModel.activeAction.collectAsState()
+    DisposableEffect(viewModel) { onDispose { viewModel.cancelFormAction() } }
     // 表单内提示：校验失败原因或连接测试结果。
     val notice by viewModel.notice.collectAsState()
     // 字段级校验错误。
@@ -100,8 +103,6 @@ internal fun ProviderEditorRoute(
     val confirmation by viewModel.confirmation.collectAsState()
     // 已拉取或已保存的模型标识候选。
     val models by viewModel.models.collectAsState()
-    // 模型候选拉取是否进行中。
-    val fetchingModels by viewModel.isFetchingModels.collectAsState()
     // 订阅账号摘要。
     val account by viewModel.account.collectAsState()
     // 账号登录阶段。
@@ -118,11 +119,11 @@ internal fun ProviderEditorRoute(
         isSaving = saving,
         dirty = dirty,
         confirmation = confirmation,
-        isTesting = isTesting,
+        isTesting = operation == ProviderAction.Test,
         notice = notice,
         fieldErrors = fieldErrors,
         models = models,
-        fetchingModels = fetchingModels,
+        fetchingModels = operation == ProviderAction.Fetch,
         account = account,
         loginPhase = loginPhase,
         loginPrompt = loginPrompt,
@@ -154,6 +155,7 @@ internal fun ProviderEditorRoute(
         onModelBaseUrlOverrideChange = viewModel::onModelBaseUrlOverrideChange,
         onSystemPromptChange = viewModel::onSystemPromptChange,
         onTestConnection = viewModel::onTestConnection,
+        onCancelAction = viewModel::cancelFormAction,
         onBackRequest = viewModel::requestBack,
         onResetRequest = viewModel::requestReset,
         onConfirmDiscard = viewModel::confirmDiscard,
@@ -215,6 +217,7 @@ internal fun ProviderEditorRoute(
  * @param onModelProtocolOverrideChange 模型级协议覆写回调
  * @param onModelBaseUrlOverrideChange 模型级接口地址覆写回调
  * @param onSystemPromptChange 系统提示变化回调
+ * @param onCancelAction 取消当前探测
  * @param onTestConnection 测试连接回调
  * @param onBackRequest 返回请求
  * @param onResetRequest 重置请求
@@ -275,6 +278,7 @@ internal fun ProviderEditorScreen(
     onModelBaseUrlOverrideChange: (String) -> Unit = {},
     onSystemPromptChange: (String) -> Unit = {},
     onTestConnection: () -> Unit = {},
+    onCancelAction: () -> Unit = {},
     onBackRequest: () -> Unit = {},
     onResetRequest: () -> Unit = {},
     onConfirmDiscard: () -> Unit = {},
@@ -325,6 +329,7 @@ internal fun ProviderEditorScreen(
             AppFormScaffold(
                 title = title,
                 saving = isSaving,
+                actionRunning = isTesting || fetchingModels || loginPhase != ProviderLoginPhase.IDLE,
                 dirty = dirty,
                 confirmation = confirmation,
                 onBackRequest = onBackRequest,
@@ -376,6 +381,7 @@ internal fun ProviderEditorScreen(
                 onModelBaseUrlOverrideChange = onModelBaseUrlOverrideChange,
                 onSystemPromptChange = onSystemPromptChange,
                 onTestConnection = onTestConnection,
+                onCancelAction = onCancelAction,
                 onLogin = onLogin,
                 onCancelLogin = onCancelLogin,
                 onDisconnect = onDisconnect,
@@ -434,6 +440,7 @@ internal fun ProviderEditorScreen(
  * @param onModelProtocolOverrideChange 模型级协议覆写回调
  * @param onModelBaseUrlOverrideChange 模型级接口地址覆写回调
  * @param onSystemPromptChange 系统提示变化回调
+ * @param onCancelAction 取消当前探测
  * @param onTestConnection 测试连接回调
  * @param onLogin 发起登录回调
  * @param onCancelLogin 取消登录回调
@@ -483,12 +490,14 @@ private fun LazyListScope.providerEditorContent(
     onModelBaseUrlOverrideChange: (String) -> Unit,
     onSystemPromptChange: (String) -> Unit,
     onTestConnection: () -> Unit,
+    onCancelAction: () -> Unit,
     onLogin: () -> Unit,
     onCancelLogin: () -> Unit,
     onDisconnect: () -> Unit,
     onOpenBrowser: () -> Unit,
     onManageUsage: () -> Unit,
 ) {
+    val editable = !isSaving && !isTesting && !fetchingModels && loginPhase == ProviderLoginPhase.IDLE
     // 认证方式仅在服务商具备真实账号登录配置时展示，选项固定为 API Key 与对应订阅登录。
     val accountMode = draft.accountAuthMode?.takeIf { draft.accountLoginSupported }
         item {
@@ -511,7 +520,7 @@ private fun LazyListScope.providerEditorContent(
                     onSelectedIndexChange = { index ->
                         protocols.getOrNull(index)?.let(onProtocolChange)
                     },
-                    enabled = !isSaving,
+                    enabled = editable,
                 )
             }
         }
@@ -525,7 +534,7 @@ private fun LazyListScope.providerEditorContent(
                 title = stringResource(AiImplRes.string.ai_provider_name),
                 showClearButton = true,
                 errorMessage = fieldErrors[ProviderEditorField.Name].orEmpty(),
-                enabled = !isSaving,
+                enabled = editable,
             )
         }
         if (accountMode != null) {
@@ -543,7 +552,7 @@ private fun LazyListScope.providerEditorContent(
                         onSelectedIndexChange = { index ->
                             authModes.getOrNull(index)?.let(onAuthModeChange)
                         },
-                        enabled = !isSaving,
+                        enabled = editable,
                     )
                 }
             }
@@ -560,7 +569,7 @@ private fun LazyListScope.providerEditorContent(
         } else if (draft.isOAuth) {
             item {
                 ProviderAccountSummaryCard(
-                    enabled = !isSaving,
+                    enabled = !isSaving && !isTesting && !fetchingModels,
                     draft = draft,
                     account = account,
                     loginPhase = loginPhase,
@@ -585,7 +594,7 @@ private fun LazyListScope.providerEditorContent(
                     showClearButton = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     errorMessage = fieldErrors[ProviderEditorField.BaseUrl].orEmpty(),
-                    enabled = !isSaving,
+                    enabled = editable,
                 )
             }
             draft.endpointPreview?.let { preview ->
@@ -609,7 +618,7 @@ private fun LazyListScope.providerEditorContent(
                     showPasswordToggle = true,
                     initialPasswordVisible = false,
                     errorMessage = fieldErrors[ProviderEditorField.ApiKey].orEmpty(),
-                    enabled = !isSaving,
+                    enabled = editable,
                 )
             }
             if (draft.supportsVertexConfig) {
@@ -620,7 +629,7 @@ private fun LazyListScope.providerEditorContent(
                         onValueChange = onVertexProjectChange,
                         title = stringResource(AiImplRes.string.ai_provider_vertex_project),
                         showClearButton = true,
-                        enabled = !isSaving,
+                        enabled = editable,
                     )
                 }
                 item {
@@ -629,7 +638,7 @@ private fun LazyListScope.providerEditorContent(
                         onValueChange = onVertexLocationChange,
                         title = stringResource(AiImplRes.string.ai_provider_vertex_location),
                         showClearButton = true,
-                        enabled = !isSaving,
+                        enabled = editable,
                     )
                 }
                 item {
@@ -653,7 +662,7 @@ private fun LazyListScope.providerEditorContent(
                         onValueChange = onAnthropicVersionChange,
                         title = stringResource(AiImplRes.string.ai_provider_anthropic_version),
                         showClearButton = true,
-                        enabled = !isSaving,
+                        enabled = editable,
                     )
                 }
             }
@@ -667,29 +676,21 @@ private fun LazyListScope.providerEditorContent(
                             ),
                             checked = draft.hostedWebSearchEnabled,
                             onCheckedChange = onWebSearchChange,
-                            enabled = !isSaving,
+                            enabled = editable,
                         )
                     }
                 }
             }
         }
         item {
-            // 测试连接：只探测接口与密钥，不写入配置。
-            AppCard {
-                if (isTesting) {
-                    AppStatusSwitchingPreference(
-                        title = stringResource(AiImplRes.string.ai_provider_test),
-                        status = stringResource(AiImplRes.string.ai_provider_testing),
-                        switching = true,
-                    )
-                } else {
-                    AppBasicComponent(
-                        title = stringResource(AiImplRes.string.ai_provider_test),
-                        enabled = !isSaving,
-                        onClick = onTestConnection,
-                    )
-                }
-            }
+            AppFormAsyncAction(
+                title = stringResource(AiImplRes.string.ai_provider_test),
+                status = if (isTesting) stringResource(AiImplRes.string.ai_provider_testing) else "",
+                running = isTesting,
+                enabled = editable,
+                onStart = onTestConnection,
+                onCancel = onCancelAction,
+            )
         }
         item {
             SectionHeading(titleResId = AiImplRes.string.ai_provider_section_headers)
@@ -697,7 +698,7 @@ private fun LazyListScope.providerEditorContent(
         item {
             ProviderHeadersSection(
                 headers = draft.headerRows,
-                enabled = !isSaving,
+                enabled = editable,
                 expanded = headersExpanded,
                 onExpandedChange = onHeadersExpandedChange,
                 onAdd = onAddHeader,
@@ -710,7 +711,7 @@ private fun LazyListScope.providerEditorContent(
         item {
             ProviderCustomBodySection(
                 customBodyJson = draft.customBodyJson,
-                enabled = !isSaving,
+                enabled = editable,
                 errorMessage = fieldErrors[ProviderEditorField.CustomBody],
                 expanded = bodyExpanded,
                 onExpandedChange = onBodyExpandedChange,
@@ -723,10 +724,19 @@ private fun LazyListScope.providerEditorContent(
         }
         item {
             // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
-            ProviderModelField(
+            if (fetchingModels) {
+                AppFormAsyncAction(
+                    title = stringResource(AiImplRes.string.ai_provider_model_fetch),
+                    status = stringResource(AiImplRes.string.ai_provider_model_fetching),
+                    running = true,
+                    enabled = false,
+                    onStart = onFetchModels,
+                    onCancel = onCancelAction,
+                )
+            } else ProviderModelField(
                 value = draft.model,
                 required = draft.modelRequired,
-                enabled = !isSaving,
+                enabled = editable,
                 models = models,
                 fetching = fetchingModels,
                 onModelChange = onSelectModel,
@@ -751,7 +761,7 @@ private fun LazyListScope.providerEditorContent(
                 showClearButton = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 errorMessage = fieldErrors[ProviderEditorField.ContextWindow].orEmpty(),
-                enabled = !isSaving,
+                enabled = editable,
             )
         }
         item {
@@ -764,7 +774,7 @@ private fun LazyListScope.providerEditorContent(
                 showClearButton = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 errorMessage = fieldErrors[ProviderEditorField.MaxOutputTokens].orEmpty(),
-                enabled = !isSaving,
+                enabled = editable,
             )
         }
         item {
@@ -775,7 +785,7 @@ private fun LazyListScope.providerEditorContent(
                     summary = stringResource(AiImplRes.string.ai_provider_support_vision_summary),
                     checked = draft.supportsVision,
                     onCheckedChange = onSupportsVisionChange,
-                    enabled = !isSaving,
+                    enabled = editable,
                 )
             }
         }
@@ -796,7 +806,7 @@ private fun LazyListScope.providerEditorContent(
                             },
                             checked = draft.thinkingLocked || draft.thinkingEnabled,
                             onCheckedChange = onThinkingChange,
-                            enabled = !draft.thinkingLocked && !isSaving,
+                            enabled = !draft.thinkingLocked && editable,
                         )
                     }
                     item {
@@ -804,7 +814,7 @@ private fun LazyListScope.providerEditorContent(
                             title = stringResource(AiImplRes.string.ai_provider_effort),
                             items = effortLabels,
                             selectedIndex = effortIndex,
-                            enabled = (draft.thinkingEnabled || draft.thinkingLocked) && !isSaving,
+                            enabled = (draft.thinkingEnabled || draft.thinkingLocked) && editable,
                             onSelectedIndexChange = { index ->
                                 reasoningOptions.getOrNull(index)?.let(onReasoningEffortChange)
                             },
@@ -830,7 +840,7 @@ private fun LazyListScope.providerEditorContent(
                         onSelectedIndexChange = { index ->
                             modelProtocolValues.getOrNull(index)?.let(onModelProtocolOverrideChange)
                         },
-                        enabled = !isSaving,
+                        enabled = editable,
                     )
                 }
             }
@@ -843,7 +853,7 @@ private fun LazyListScope.providerEditorContent(
                     showClearButton = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     errorMessage = fieldErrors[ProviderEditorField.ModelBaseUrlOverride].orEmpty(),
-                    enabled = !isSaving,
+                    enabled = editable,
                 )
             }
         }
@@ -858,7 +868,7 @@ private fun LazyListScope.providerEditorContent(
                 title = stringResource(AiImplRes.string.ai_provider_system_prompt),
                 label = stringResource(AiImplRes.string.ai_provider_system_prompt_hint),
                 singleLine = false,
-                enabled = !isSaving,
+                enabled = editable,
             )
         }
         if (notice != null) {
@@ -1296,6 +1306,34 @@ private fun ProviderEditorAccountWaitingPreviewZh() {
             draft = accountLoginDraft(ProviderAuthModes.XAI_GROK),
             loginPhase = ProviderLoginPhase.AUTHORIZING,
             loginPrompt = ProviderLoginPrompt("https://accounts.x.ai/device", userCode = "ABCD-1234"),
+        )
+    }
+}
+
+/** 拉取候选模型期间保留取消或停止入口，其余控件锁定。 */
+@Preview(name = "拉取候选模型", locale = "zh-rCN", widthDp = 390, heightDp = 1900)
+@Composable
+private fun ProviderFetchPreview() {
+    AppTheme {
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = openAiKeyDraft(),
+            isNew = false,
+            fetchingModels = true,
+        )
+    }
+}
+
+/** 连接测试期间保留取消或停止入口，其余控件锁定。 */
+@Preview(name = "连接测试", locale = "zh-rCN", widthDp = 390, heightDp = 1900)
+@Composable
+private fun ProviderProbePreview() {
+    AppTheme {
+        ProviderEditorScreen(
+            uiState = ProviderEditorUiState.Success,
+            draft = openAiKeyDraft(),
+            isNew = false,
+            isTesting = true,
         )
     }
 }

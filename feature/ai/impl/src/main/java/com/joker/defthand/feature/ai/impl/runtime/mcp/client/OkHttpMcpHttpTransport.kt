@@ -3,6 +3,7 @@ package com.joker.defthand.feature.ai.impl.runtime.mcp.client
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -34,14 +35,20 @@ internal class OkHttpMcpHttpTransport(
             // DELETE 不带正文，POST 必须携带正文对象。
             val body = request.body?.toRequestBody(JSON_MEDIA_TYPE)
             builder.method(request.method, body)
-            client.newCall(builder.build()).execute().use { response ->
-                McpHttpResponse(
-                    statusCode = response.code,
-                    headers = response.headers.toMultimap()
-                        .mapValues { (_, values) -> values.joinToString("\n") },
-                    body = response.body.byteStream().use { stream -> readBounded(stream) },
-                    statusMessage = response.message,
-                )
+            val call = client.newCall(builder.build())
+            suspendCancellableCoroutine { continuation ->
+                continuation.invokeOnCancellation { call.cancel() }
+                continuation.resumeWith(runCatching {
+                    call.execute().use { response ->
+                        McpHttpResponse(
+                            statusCode = response.code,
+                            headers = response.headers.toMultimap()
+                                .mapValues { (_, values) -> values.joinToString("\n") },
+                            body = response.body.byteStream().use { stream -> readBounded(stream) },
+                            statusMessage = response.message,
+                        )
+                    }
+                })
             }
         }
 

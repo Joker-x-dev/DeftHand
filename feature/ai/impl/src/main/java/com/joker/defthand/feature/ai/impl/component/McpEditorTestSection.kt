@@ -1,9 +1,7 @@
 package com.joker.defthand.feature.ai.impl.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -11,12 +9,10 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
-import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
+import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.runtime.mcp.client.McpFailureCode
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器连接测试区。
@@ -27,6 +23,7 @@ import com.joker.defthand.feature.ai.impl.R as AiImplRes
  * @param state 测试状态
  * @param enabled 是否允许发起测试
  * @param validationMessage 阻止测试的首个错误，长表单在测试入口同步提示
+ * @param onCancel 取消当前测试
  * @param onTest 测试回调
  * @author Joker.X
  */
@@ -36,6 +33,7 @@ internal fun McpTestSection(
     enabled: Boolean,
     onTest: () -> Unit,
     validationMessage: String? = null,
+    onCancel: () -> Unit = {},
 ) {
     val running = state == McpServerTestState.Running
     val resultText = validationMessage ?: when (state) {
@@ -63,27 +61,20 @@ internal fun McpTestSection(
             }
         }
     }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        if (running) {
-            AppStatusSwitchingPreference(
-                title = stringResource(AiImplRes.string.ai_mcp_test),
-                status = stringResource(AiImplRes.string.ai_mcp_testing),
-                switching = true,
-            )
-        } else {
-            AppBasicComponent(
-                title = stringResource(AiImplRes.string.ai_mcp_test),
-                summary = resultText,
-                summaryColor = when {
-                    validationMessage != null || state is McpServerTestState.Failure -> AppColors.error
-                    resultText != null -> AppColors.onSurfaceVariantSummary
-                    else -> null
-                },
-                enabled = enabled,
-                onClick = onTest,
-            )
-        }
-    }
+    AppFormAsyncAction(
+        title = stringResource(AiImplRes.string.ai_mcp_test),
+        status = if (running) stringResource(AiImplRes.string.ai_mcp_testing) else "",
+        running = running,
+        enabled = enabled,
+        onStart = onTest,
+        onCancel = onCancel,
+        summary = resultText,
+        summaryColor = when {
+            validationMessage != null || state is McpServerTestState.Failure -> AppColors.error
+            resultText != null -> AppColors.onSurfaceVariantSummary
+            else -> null
+        },
+    )
 }
 
 /** 测试失败说明最大展示字符数。 */

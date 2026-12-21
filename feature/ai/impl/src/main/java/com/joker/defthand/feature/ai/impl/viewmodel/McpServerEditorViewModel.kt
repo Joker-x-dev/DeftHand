@@ -4,8 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.core.base.form.FormController
+import com.joker.defthand.core.base.form.FormActionController
 import com.joker.defthand.core.base.form.FormConfirmation
+import com.joker.defthand.core.base.form.FormController
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.navigation.navigateBack
@@ -39,6 +40,8 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,6 +76,11 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
     private val form = FormController(McpServerEditorDraft()) { draft ->
         val base = if (validatingSave) repository.servers.value.firstOrNull { it.id == draft.serverId } else null
         validateMcpEditorDraft(draft, base)
+    }
+
+    /** 连接测试与表单提交互斥，OAuth 提交由授权流程持有。 */
+    private val tests = FormActionController(viewModelScope) {
+        saving.value || confirmation.value != FormConfirmation.None
     }
 
     /** 当前草稿。 */
@@ -176,6 +184,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onNameChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(name = value))
     }
 
@@ -186,6 +195,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onUrlChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(url = value))
         _testState.value = McpServerTestState.Idle
     }
@@ -197,6 +207,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onProtocolModeChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(protocolMode = McpProtocolMode.normalize(value)))
         _testState.value = McpServerTestState.Idle
     }
@@ -208,6 +219,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onAuthorizationTypeChange(value: String) {
+        if (saving.value || tests.running.value) return
         val mode = McpAuthorizationType.normalize(value)
         form.update(editor.value.copy(authorizationType = mode))
         _testState.value = McpServerTestState.Idle
@@ -222,6 +234,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onTokenChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(token = value))
         _testState.value = McpServerTestState.Idle
     }
@@ -233,6 +246,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onOAuthClientIdChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(oauthClientId = value))
     }
 
@@ -243,6 +257,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onOAuthClientSecretChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(oauthClientSecret = value))
     }
 
@@ -253,11 +268,13 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onOAuthScopeChange(value: String) {
+        if (saving.value || tests.running.value) return
         form.update(editor.value.copy(oauthScope = value))
     }
 
     /** 切换 OAuth 高级选项区展开状态。 */
     fun onOAuthAdvancedToggle() {
+        if (saving.value || tests.running.value) return
         _oauthAdvancedExpanded.value = !_oauthAdvancedExpanded.value
     }
 
@@ -270,6 +287,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @param header 已确认的请求头
      */
     fun onHeaderConfirm(id: Int?, header: ProviderCustomHeader) {
+        if (saving.value || tests.running.value) return
         val draft = editor.value
         if (id != null && id !in draft.headers) return
         val key = id ?: nextHeaderId--
@@ -284,6 +302,7 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onHeaderRemove(id: Int) {
+        if (saving.value || tests.running.value) return
         val draft = editor.value
         if (id !in draft.headers) return
         form.update(draft.copy(headers = draft.headers - id))
@@ -300,16 +319,25 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
         val config = draft.toConfig(base)
         // 新端点按未保存的服务器测试，避免通过旧标识读取其他地址的授权凭据。
         val testConfig = if (base?.url == config.url) config else config.copy(id = "")
-        viewModelScope.launch {
+        tests.start {
             _testState.value = McpServerTestState.Running
-            val result = when (draft.authorizationType) {
-                // 编辑已保存令牌的 Bearer 服务器时令牌框留空，测试沿用安全存储中的既有令牌。
-                McpAuthorizationType.BEARER -> manager.testConnection(
-                    testConfig,
-                    draftBearerToken = draft.token.trim().takeIf(String::isNotEmpty),
-                )
-                else -> manager.testConnection(testConfig)
+            val result = try {
+                when (draft.authorizationType) {
+                    // 编辑已保存令牌的 Bearer 服务器时令牌框留空，测试沿用安全存储中的既有令牌。
+                    McpAuthorizationType.BEARER -> manager.testConnection(
+                        testConfig,
+                        draftBearerToken = draft.token.trim().takeIf(String::isNotEmpty),
+                    )
+                    else -> manager.testConnection(testConfig)
+                }
+            } catch (cancelled: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                _testState.value = McpServerTestState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                McpConnectionTest.Failure(code = error.toFailureCode(), detail = "")
             }
+            currentCoroutineContext().ensureActive()
             _testState.value = when (result) {
                 is McpConnectionTest.Success -> McpServerTestState.Success(
                     protocolVersion = result.protocolVersion,
@@ -325,7 +353,8 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
                     if (detected && current.serverId == draft.serverId &&
                         current.authorizationType == McpAuthorizationType.NONE
                     ) {
-                        onAuthorizationTypeChange(McpAuthorizationType.OAUTH)
+                        form.update(current.copy(authorizationType = McpAuthorizationType.OAUTH))
+                        _oauthFlow.value = McpOAuthFlowState.Idle
                     }
                     McpServerTestState.Failure(
                         code = result.code,
@@ -337,9 +366,16 @@ internal class McpServerEditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** 连接测试或提交期间禁止返回；存在未保存修改时进入放弃确认。 */
+    /** 取消测试并忽略晚到的连接响应。 */
+    fun cancelTest() {
+        tests.cancel()
+        if (_testState.value == McpServerTestState.Running) _testState.value = McpServerTestState.Idle
+    }
+
+    /** 返回先终止连接测试，再处理未保存修改。 */
     fun requestBack() {
-        if (saving.value || _testState.value == McpServerTestState.Running ||
+        cancelTest()
+        if (saving.value ||
             confirmation.value != FormConfirmation.None
         ) {
             return

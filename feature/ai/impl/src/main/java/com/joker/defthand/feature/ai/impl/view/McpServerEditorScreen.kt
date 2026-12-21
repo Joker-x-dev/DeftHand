@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
 import com.joker.defthand.feature.ai.api.model.mcp.McpAuthorizationType
 import com.joker.defthand.feature.ai.api.model.mcp.McpProtocolMode
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpHeaderEditor
 import com.joker.defthand.feature.ai.impl.component.McpHeaderRow
 import com.joker.defthand.feature.ai.impl.component.McpOAuthAdvancedFields
@@ -57,7 +59,6 @@ import com.joker.defthand.feature.ai.impl.model.McpServerEditorDraft
 import com.joker.defthand.feature.ai.impl.model.McpServerTestState
 import com.joker.defthand.feature.ai.impl.state.McpServersUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.McpServerEditorViewModel
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
 
 /**
  * MCP 服务器新增与编辑入口。
@@ -71,6 +72,7 @@ internal fun McpServerEditorRoute(
         creationCallback = { it.create(navKey) },
     ),
 ) {
+    DisposableEffect(viewModel) { onDispose { viewModel.cancelTest() } }
     // 读取服务器配置的页面阶段。
     val uiState by viewModel.uiState.collectAsState()
     // 当前表单草稿。
@@ -119,6 +121,7 @@ internal fun McpServerEditorRoute(
             onHeaderConfirm = viewModel::onHeaderConfirm,
             onHeaderRemove = viewModel::onHeaderRemove,
             onTest = viewModel::onTestConnection,
+            onCancelTest = viewModel::cancelTest,
             onSave = viewModel::onSave,
             onBackRequest = viewModel::requestBack,
             onResetRequest = viewModel::requestReset,
@@ -144,6 +147,7 @@ internal fun McpServerEditorRoute(
  * @param onOAuthAdvancedToggle 切换 OAuth 高级选项展开状态
  * @param onHeaderConfirm 合并请求头草稿
  * @param onHeaderRemove 删除请求头回调
+ * @param onCancelTest 取消测试
  * @param onTest 测试连接回调
  * @param onSave 保存并返回首个错误字段
  * @param onBackRequest 返回请求
@@ -167,6 +171,7 @@ private class McpEditorActions(
     val onHeaderConfirm: (Int?, ProviderCustomHeader) -> Unit = { _, _ -> },
     val onHeaderRemove: (Int) -> Unit = {},
     val onTest: () -> Unit = {},
+    val onCancelTest: () -> Unit = {},
     val onSave: () -> McpEditorField? = { null },
     val onBackRequest: () -> Unit = {},
     val onResetRequest: () -> Unit = {},
@@ -221,7 +226,8 @@ private fun McpServerEditorScreen(
     }
     AppFormScaffold(
         title = title,
-        saving = busy,
+        saving = saving,
+        actionRunning = testState == McpServerTestState.Running,
         dirty = dirty,
         confirmation = confirmation,
         onBackRequest = actions.onBackRequest,
@@ -440,6 +446,7 @@ private fun LazyListScope.mcpServerEditorContent(
             validationMessage = errors.values.firstOrNull()?.let { mcpEditorErrorText(it) },
             enabled = enabled,
             onTest = actions.onTest,
+            onCancel = actions.onCancelTest,
         )
     }
 }
@@ -552,6 +559,20 @@ private fun McpServerEditorWaitingPreview() {
             ),
             saving = true,
             oauthFlow = McpOAuthFlowState.WaitingForBrowser("https://notes.example.com/authorize"),
+        )
+    }
+}
+
+/** 服务器测试期间保留取消或停止入口，其余控件锁定。 */
+@Preview(name = "服务器测试", locale = "zh-rCN", widthDp = 390, heightDp = 1900)
+@Composable
+private fun McpTestingPreview() {
+    AppTheme {
+        McpServerEditorScreen(
+            uiState = McpServersUiState.Success,
+            isNew = true,
+            draft = McpServerEditorDraft(name = "Weather", url = "https://example.com/mcp"),
+            testState = McpServerTestState.Running,
         )
     }
 }

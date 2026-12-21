@@ -68,15 +68,18 @@ class SubscriptionRequestAuthorizer @Inject constructor(
                     }
                 }
                 .build()
-            httpClient.newCall(authorized).execute().use { response ->
-                if (profile != null && response.code == 401 && !refreshed) {
-                    rejectedToken = token
-                    refreshed = true
-                    return@use Unit
-                } else if (profile != null && response.code == 401) {
-                    throw ProviderAuthException("oauth_unauthorized", "订阅登录已失效，请重新登录服务商账户")
-                } else {
-                    return consume(response)
+            val call = httpClient.newCall(authorized)
+            controller.addCancelListener { call.cancel() }.use {
+                call.execute().use responseBlock@{ response ->
+                    if (profile != null && response.code == 401 && !refreshed) {
+                        rejectedToken = token
+                        refreshed = true
+                        return@responseBlock Unit
+                    } else if (profile != null && response.code == 401) {
+                        throw ProviderAuthException("oauth_unauthorized", "订阅登录已失效，请重新登录服务商账户")
+                    } else {
+                        return consume(response)
+                    }
                 }
             }
             // 仅重放尚未把响应交给调用方的 401 请求。

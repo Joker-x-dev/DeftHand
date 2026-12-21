@@ -14,11 +14,13 @@ import com.joker.defthand.feature.ai.api.model.agent.ProviderModel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceRegistry
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
 import com.joker.defthand.feature.ai.api.model.agent.ProviderTypes
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.CoordinatedRunControl
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -149,7 +151,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param preferredModel 当前模型标识
      * @return 探测成功的模型标识
      */
-    private fun probeVertex(config: AiProviderConfig, preferredModel: String?): String {
+    private suspend fun probeVertex(config: AiProviderConfig, preferredModel: String?): String {
         require(config.apiKey.isNotBlank()) { "请先填写 API Key" }
         ProviderUrls.validateVertexChatEndpoint(config.baseUrl, config.vertexProject, config.vertexLocation)
         val modelId = vertexProbeModel(config, preferredModel) ?: error("请先为当前地域添加或启用一个 Gemini 4 模型后再测试连接。")
@@ -176,7 +178,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param preferredModel 当前模型标识
      * @return 探测成功的模型标识
      */
-    private fun probeGemini(config: AiProviderConfig, preferredModel: String?): String {
+    private suspend fun probeGemini(config: AiProviderConfig, preferredModel: String?): String {
         require(config.apiKey.isNotBlank()) { "请先填写 API Key" }
         val selectedKey = preferredModel?.takeIf { it.isNotBlank() } ?: config.selectedModelKey
         val modelId = config.models.firstOrNull { it.enabled && (it.modelKey == selectedKey || it.modelId == preferredModel) }?.modelId
@@ -226,7 +228,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param config 供应商连接配置
      * @return 模型条目
      */
-    private fun fetchOpenAi(config: AiProviderConfig): List<ProviderModel> {
+    private suspend fun fetchOpenAi(config: AiProviderConfig): List<ProviderModel> {
         val profile = ProviderConnectionProfile.forAuthMode(config.authMode)
         val baseUrl = (profile?.baseUrl ?: config.baseUrl).trim().trimEnd('/')
         val url = if (profile != null) profile.modelsUrl else ProviderUrls.openAiModelsUrl(baseUrl)
@@ -348,7 +350,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param config 连接配置
      * @return 模型条目
      */
-    private fun fetchAnthropic(config: AiProviderConfig): List<ProviderModel> {
+    private suspend fun fetchAnthropic(config: AiProviderConfig): List<ProviderModel> {
         val base = config.baseUrl.trim().trimEnd('/')
         val url = ProviderUrls.anthropicModelsUrl(base)
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
@@ -400,7 +402,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param config 连接配置
      * @return 模型条目
      */
-    private fun fetchGemini(config: AiProviderConfig): List<ProviderModel> {
+    private suspend fun fetchGemini(config: AiProviderConfig): List<ProviderModel> {
         val models = linkedMapOf<String, ProviderModel>()
         val seen = mutableSetOf<String>()
         var pageToken: String? = null
@@ -457,7 +459,7 @@ class RemoteModelCatalogRepository @Inject constructor(
      * @param providerId 连接标识
      * @return 响应文本
      */
-    private fun execute(
+    private suspend fun execute(
         request: Request,
         config: AiProviderConfig,
         baseUrl: String,
@@ -478,13 +480,19 @@ class RemoteModelCatalogRepository @Inject constructor(
             ProviderRequestHeaders.mergeInto(this, baseUrl, headers, "catalog-" + providerId, authMode = config.authMode)
         }.build()
         val authorized = request.newBuilder().headers(merged).build()
-        return authorizer.execute(providerId, config.authMode, authorized, NoopRunControl, probeClient) { response ->
-            if (!response.isSuccessful) {
-                throw AgentModelFailure.http(response.code, response.peekBody(16_384).string(), includeParameterDetails = true)
-            }
-            val bytes = response.peekBody(MAX_CATALOG_BYTES + 1).bytes()
-            require(bytes.size <= MAX_CATALOG_BYTES) { "服务商模型目录超过大小限制" }
-            bytes.toString(Charsets.UTF_8)
+        return suspendCancellableCoroutine { continuation ->
+            val control = CoordinatedRunControl()
+            continuation.invokeOnCancellation { control.cancel() }
+            continuation.resumeWith(runCatching {
+                authorizer.execute(providerId, config.authMode, authorized, control, probeClient) { response ->
+                    if (!response.isSuccessful) {
+                        throw AgentModelFailure.http(response.code, response.peekBody(16_384).string(), includeParameterDetails = true)
+                    }
+                    val bytes = response.peekBody(MAX_CATALOG_BYTES + 1).bytes()
+                    require(bytes.size <= MAX_CATALOG_BYTES) { "服务商模型目录超过大小限制" }
+                    bytes.toString(Charsets.UTF_8)
+                }
+            })
         }
     }
 
