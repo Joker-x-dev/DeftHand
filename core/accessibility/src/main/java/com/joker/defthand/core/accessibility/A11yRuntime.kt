@@ -2,19 +2,32 @@ package com.joker.defthand.core.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Path
+import android.os.Build
 import android.view.Display
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /**
  * 无障碍通道运行时。
@@ -38,6 +51,18 @@ object A11yRuntime {
 
     /** 无障碍窗口宿主，未连接时为 null。 */
     var windowHost: A11yWindowHost? = null
+
+    /** 无障碍事件流，仅在存在订阅者时复制事件。 */
+    private val displayEvents = MutableSharedFlow<A11yDisplayEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** 辅助通道激活状态，系统无障碍服务据此在未启用规则时临时绑定通道。 */
+    private val _assistActive = MutableStateFlow(false)
+
+    /** 辅助通道激活状态，供系统无障碍服务订阅。 */
+    val assistActive: StateFlow<Boolean> = _assistActive.asStateFlow()
 
     /** 窗口内容代际，窗口内容变化时递增，用于判断节点快照是否过期。 */
     private val windowContentGenerations = WindowContentGenerations()
@@ -67,6 +92,10 @@ object A11yRuntime {
     /** 当前生效的通道实例。 */
     val service: A11yChannelHost?
         get() = automationChannel.value?.takeIf(::isEffective) ?: systemChannel.value
+
+    /** 系统无障碍服务上下文，优先使用可启动系统页面的宿主。 */
+    val hostContext: Context?
+        get() = systemChannel.value?.hostContext ?: automationChannel.value?.hostContext
 
     /**
      * 注册系统无障碍服务实例。
@@ -103,6 +132,50 @@ object A11yRuntime {
      */
     fun bindWindowHost(host: A11yWindowHost?) {
         windowHost = host
+    }
+
+    /**
+     * 设置辅助通道激活状态。
+     *
+     * 激活后系统无障碍服务会临时绑定通道与手势执行者，供配对引导使用；
+     * 不触发通道切换，避免关闭已连接的特权自动化通道。
+     *
+     * @param active 是否激活辅助通道
+     * @author Joker.X
+     */
+    fun setAssistActive(active: Boolean) {
+        _assistActive.value = active
+    }
+
+    /**
+     * 等待无障碍通道就绪。
+     *
+     * 辅助通道激活后系统无障碍服务会在主线程绑定通道，调用方需要先让出调度再读取；
+     * 超时仍不可用时返回 null，由调用方决定回退策略。
+     *
+     * @param timeoutMillis 等待超时毫秒数
+     * @return 可用通道实例，超时后为 null
+     * @author Joker.X
+     */
+    suspend fun awaitService(timeoutMillis: Long = 1_000L): A11yChannelHost? {
+        service?.let { return it }
+        return withTimeoutOrNull(timeoutMillis) {
+            while (service == null) delay(50L)
+            service
+        }
+    }
+
+    /**
+     * 释放系统无障碍服务为辅助功能绑定的通道。
+     *
+     * 仅当通道与手势执行者仍属于该宿主时解绑，避免影响其他通道。
+     *
+     * @param host 无障碍宿主
+     * @author Joker.X
+     */
+    fun releaseSystemChannel(host: A11yChannelHost) {
+        if (systemChannel.value === host) bindSystemChannel(null)
+        unbindGesturePerformer(host)
     }
 
     /**
@@ -237,6 +310,55 @@ object A11yRuntime {
      */
     fun windowsOn(displayId: Int): List<AccessibilityWindowInfo> =
         compatWindows().filter { it.displayId == displayId }
+
+    /**
+     * 分发无障碍事件到事件流。
+     *
+     * 仅在存在订阅者时复制事件，避免无订阅时产生额外开销；
+     * 显示标识优先取事件字段，低版本按窗口标识反查窗口所在显示。
+     *
+     * @param event 系统无障碍事件
+     * @author Joker.X
+     */
+    fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (displayEvents.subscriptionCount.value == 0) return
+        val displayId = resolveDisplayId(event)
+        val copy = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                AccessibilityEvent(event)
+            } else {
+                @Suppress("DEPRECATION")
+                AccessibilityEvent.obtain(event)
+            }
+        }.getOrNull() ?: return
+        displayEvents.tryEmit(A11yDisplayEvent(displayId, copy))
+    }
+
+    /**
+     * 订阅指定显示上的无障碍事件。
+     *
+     * @param displayId 显示标识，主屏为 DEFAULT_DISPLAY
+     * @return 事件流
+     * @author Joker.X
+     */
+    fun eventsFor(displayId: Int): Flow<AccessibilityEvent> =
+        displayEvents.filter { it.displayId == displayId }.map { it.event }
+
+    /**
+     * 解析事件所属显示标识。
+     *
+     * @param event 无障碍事件
+     * @return 显示标识
+     * @author Joker.X
+     */
+    private fun resolveDisplayId(event: AccessibilityEvent): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return event.displayId
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return compatWindows().firstOrNull { it.id == event.windowId }?.displayId
+                ?: Display.DEFAULT_DISPLAY
+        }
+        return Display.DEFAULT_DISPLAY
+    }
 
     /**
      * 读取指定显示上的应用窗口根节点。
@@ -405,6 +527,65 @@ object A11yRuntime {
         gesturePerformer?.dispatchGesture(gesture) == true
 
     /**
+     * 在指定显示上连续点按坐标。
+     *
+     * 通过无障碍手势完成点击并等待系统回调，超时视为已下发，与系统设置自动引导的容错一致。
+     *
+     * @param displayId 显示标识，主屏为 DEFAULT_DISPLAY
+     * @param x 点击横坐标
+     * @param y 点击纵坐标
+     * @param count 点击次数
+     * @param holdMs 每次按压时长
+     * @param gapMs 两次点击间隔
+     * @return 手势已下发时为 true
+     * @author Joker.X
+     */
+    suspend fun taps(
+        displayId: Int,
+        x: Float,
+        y: Float,
+        count: Int = 1,
+        holdMs: Long = 50L,
+        gapMs: Long = 0L,
+    ): Boolean {
+        val performer = gesturePerformer ?: return false
+        if (count <= 0) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && displayId != Display.DEFAULT_DISPLAY) {
+            return false
+        }
+        val path = Path().apply { moveTo(x, y) }
+        val hold = holdMs.coerceAtLeast(1L)
+        val gap = gapMs.coerceAtLeast(0L)
+        val builder = GestureDescription.Builder()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) builder.setDisplayId(displayId)
+        repeat(count) { index ->
+            val start = index * (hold + gap)
+            builder.addStroke(GestureDescription.StrokeDescription(path, start, hold))
+        }
+        val gesture = runCatching { builder.build() }.getOrNull() ?: return false
+        val timeout = count * (hold + gap) + 500L
+        return withContext(Dispatchers.Main.immediate) {
+            withTimeoutOrNull(timeout) {
+                suspendCancellableCoroutine { continuation ->
+                    val callback = object : AccessibilityService.GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) {
+                            if (continuation.isActive) continuation.resume(true)
+                        }
+
+                        override fun onCancelled(gestureDescription: GestureDescription?) {
+                            if (continuation.isActive) continuation.resume(false)
+                        }
+                    }
+                    val dispatched = runCatching {
+                        performer.dispatchGesture(gesture, callback)
+                    }.getOrDefault(false)
+                    if (!dispatched && continuation.isActive) continuation.resume(false)
+                }
+            } ?: true
+        }
+    }
+
+    /**
      * 截取当前屏幕。
      *
      * @return 屏幕截图
@@ -412,3 +593,15 @@ object A11yRuntime {
      */
     suspend fun screenshot(): Bitmap? = withContext(Dispatchers.IO) { service?.capture() }
 }
+
+/**
+ * 带显示标识的无障碍事件。
+ *
+ * @param displayId 事件所属显示标识
+ * @param event 复制后的无障碍事件
+ * @author Joker.X
+ */
+private data class A11yDisplayEvent(
+    val displayId: Int,
+    val event: AccessibilityEvent,
+)

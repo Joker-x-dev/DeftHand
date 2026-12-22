@@ -11,6 +11,7 @@ dependencies {
     implementation(projects.core.accessibility)
     implementation(projects.core.automation)
     implementation(projects.core.permission)
+    implementation(projects.core.service)
     implementation(projects.feature.common.api)
     // 设置页调试入口跳转输入区形态示例
     implementation(projects.feature.demo.api)

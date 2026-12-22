@@ -1,5 +1,6 @@
 package com.joker.defthand.core.accessibility
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -16,6 +17,10 @@ interface A11yChannelHost {
 
     /** 当前执行通道。 */
     val channel: A11yChannel
+
+    /** 通道宿主上下文，用于发起系统页面或返回应用；非界面宿主为 null。 */
+    val hostContext: Context?
+        get() = null
 
     /** 当前活跃窗口的根节点。 */
     val rootNode: AccessibilityNodeInfo?

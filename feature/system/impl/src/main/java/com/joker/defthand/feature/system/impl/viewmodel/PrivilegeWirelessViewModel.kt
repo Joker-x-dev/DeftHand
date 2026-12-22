@@ -1,133 +1,164 @@
 package com.joker.defthand.feature.system.impl.viewmodel
 
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.system.api.R
-import com.joker.defthand.core.automation.privilege.adb.WirelessAdbDiscovery
+import com.joker.defthand.core.accessibility.A11yRuntime
+import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
-import com.joker.defthand.core.state.AppDialogState
+import com.joker.defthand.core.permission.Capability
+import com.joker.defthand.core.permission.CapabilityState
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.core.automation.privilege.PrivilegeState
-import com.joker.defthand.core.foundation.util.log.AppLogger
+import com.joker.defthand.feature.system.impl.pairing.PairingChannelHealth
+import com.joker.defthand.feature.system.impl.pairing.WirelessPairingCoordinator
+import com.joker.defthand.feature.system.impl.pairing.WirelessPairingStatus
+import com.joker.defthand.feature.system.impl.pairing.notification.WirelessPairingNotifier
+import com.joker.defthand.feature.system.impl.pairing.setup.AssistedDeveloperSetup
+import com.joker.defthand.feature.system.impl.pairing.setup.AssistedDeveloperSetup.AssistOutcome
+import com.joker.defthand.feature.system.impl.pairing.setup.PairingSettingsLauncher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.core.resource.R as CoreRes
+import kotlinx.coroutines.withContext
 import com.joker.defthand.feature.system.api.R as SystemRes
 
 /**
  * 无线调试子标签 ViewModel。
  *
- * 负责发现系统配对服务、提交配对码、发现连接服务并拉起特权服务；
- * 全部依赖系统无线调试，无需安装第三方应用。
+ * 聚合配对会话状态、通知权限与通知渠道状态，并承接一键协助、重试和跳转系统设置等操作；
+ * 配对码的自动读取、通知栏输入与自动返回由进程级配对协调器统一驱动。
  *
  * @author Joker.X
  */
 @HiltViewModel
-class PrivilegeWirelessViewModel @Inject constructor() : BaseViewModel() {
+internal class PrivilegeWirelessViewModel @Inject constructor() : BaseViewModel() {
 
     /** 特权服务是否正在启动。 */
     val starting: StateFlow<Boolean> = PrivilegeState.uiState
         .map { it.starting }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** 无线调试是否已在本会话完成配对。 */
-    private val _adbPaired = MutableStateFlow(false)
+    /** 无线调试是否已连接。 */
+    val connected: StateFlow<Boolean> = PrivilegeState.uiState
+        .map { it.privilegeConnected }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** 对外暴露的无线调试配对状态。 */
-    val adbPaired: StateFlow<Boolean> = _adbPaired.asStateFlow()
+    /** 当前配对状态。 */
+    val pairingStatus = WirelessPairingCoordinator.status
+
+    /** 配对服务发现状态。 */
+    val pairingDiscovery = WirelessPairingCoordinator.discovery
+
+    /** 配对会话是否进行中。 */
+    val pairingActive = WirelessPairingCoordinator.active
+
+    /** 是否处于重新配对流程。 */
+    val pairingRepairing = WirelessPairingCoordinator.repairing
+
+    /** 通知权限是否已开启。 */
+    val notificationsEnabled: StateFlow<Boolean> = CapabilityState.observe(listOf(Capability.NOTIFY))
+        .map { it[Capability.NOTIFY] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** 无障碍通道是否可用。 */
+    val accessibilityEnabled: StateFlow<Boolean> = A11yRuntime.windowRunning
+
+    /** 配对通知渠道健康度，用于提示渠道被关闭或降级。 */
+    private val _channelHealth = MutableStateFlow(PairingChannelHealth.Ready)
+
+    /** 对外暴露的配对通知渠道健康度。 */
+    val channelHealth: StateFlow<PairingChannelHealth> = _channelHealth.asStateFlow()
 
     /**
-     * 无线调试连接：自动发现系统配对服务，再弹出配对码输入。
+     * 刷新配对通知渠道健康度。
      *
-     * 配对服务只有在系统「使用配对码配对设备」弹层打开时才会广播，因此用户需先打开该弹层。
+     * 由页面在进入前台与通知权限变化时调用，读取渠道状态不创建或修改渠道。
      *
      * @author Joker.X
      */
-    fun onConnectWireless() {
+    fun refreshChannelHealth() {
+        viewModelScope.launch {
+            _channelHealth.value = withContext(Dispatchers.IO) {
+                WirelessPairingNotifier.channelHealth(AppRuntimeContext.application)
+            }
+        }
+    }
+
+    /**
+     * 一键开始配对：通过无障碍自动完成开发者选项与无线调试引导，并启动配对会话。
+     *
+     * 无障碍不可用时回退为打开开发者选项并启动会话，由用户在系统配对弹窗出现后从通知栏输入配对码。
+     *
+     * @author Joker.X
+     */
+    fun onStartPairing() {
+        if (!ensurePairingAvailable()) return
+        viewModelScope.launch {
+            // 已连接或已失败时先重置状态，使自动引导进入重新配对流程
+            val status = WirelessPairingCoordinator.status.value
+            if (status is WirelessPairingStatus.Running || status is WirelessPairingStatus.Failed) {
+                WirelessPairingCoordinator.rePair()
+            }
+            runAssistedSetup()
+        }
+    }
+
+    /** 取消当前配对会话。 */
+    fun onCancelPairing() {
+        WirelessPairingCoordinator.cancel()
+    }
+
+    /**
+     * 重新配对：重置配对状态并再次执行自动引导。
+     *
+     * @author Joker.X
+     */
+    fun onRePair() {
+        if (!ensurePairingAvailable()) return
+        WirelessPairingCoordinator.rePair()
+        viewModelScope.launch {
+            runAssistedSetup()
+        }
+    }
+
+    /**
+     * 校验无线调试配对的前置条件。
+     *
+     * @return 满足 Android 11 且通知或无障碍至少一项可用时返回 true
+     */
+    private fun ensurePairingAvailable(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             AppSnackbar.show(SystemRes.string.privilege_wireless_requires_android11)
-            return
+            return false
         }
-        viewModelScope.launch {
-            AppSnackbar.show(SystemRes.string.privilege_wireless_searching)
-            val pairing = WirelessAdbDiscovery.discover(WirelessAdbDiscovery.TLS_PAIRING)
-            if (pairing == null) {
-                AppSnackbar.show(SystemRes.string.privilege_wireless_pairing_service_not_found)
-                return@launch
+        if (!notificationsEnabled.value && !accessibilityEnabled.value) {
+            AppSnackbar.show(SystemRes.string.privilege_wireless_requires_notify_or_a11y)
+            return false
+        }
+        return true
+    }
+
+    /** 执行自动引导并按结果处理回退流程。 */
+    private suspend fun runAssistedSetup() {
+        when (AssistedDeveloperSetup.run(AppRuntimeContext.application)) {
+            AssistOutcome.Done -> Unit
+            AssistOutcome.Stopped -> {
+                PairingSettingsLauncher.openDeveloperSettings(AppRuntimeContext.application)
+                WirelessPairingCoordinator.begin()
             }
-            AppDialogState.input(
-                title = AppDialogState.resolveString(SystemRes.string.privilege_wireless_pair_title),
-                summary = AppDialogState.resolveString(SystemRes.string.privilege_wireless_pair_summary),
-                label = AppDialogState.resolveString(SystemRes.string.privilege_wireless_pair_code_label),
-                maxLength = 6,
-                onConfirm = { code -> onPairingCodeSubmit(code, pairing.second) },
-            )
+            AssistOutcome.NeedsComputer -> AppSnackbar.show(SystemRes.string.privilege_wireless_needs_computer)
+            AssistOutcome.Failed -> {
+                PairingSettingsLauncher.openDeveloperSettings(AppRuntimeContext.application)
+                WirelessPairingCoordinator.begin()
+                AppSnackbar.show(SystemRes.string.privilege_wireless_assist_failed)
+            }
         }
-    }
-
-    /**
-     * 提交配对码：配对成功后发现连接服务并连接。
-     *
-     * @param code 系统「使用配对码配对设备」显示的配对码
-     * @param pairingPort 发现到的配对端口
-     * @author Joker.X
-     */
-    private fun onPairingCodeSubmit(code: String, pairingPort: Int) {
-        viewModelScope.launch {
-            PrivilegeState.pairAdb(code, pairingPort)
-                .onSuccess { _adbPaired.value = true }
-                .onFailure { error ->
-                    AppSnackbar.show(
-                        AppSnackbar.resolveString(
-                            SystemRes.string.privilege_wireless_pair_failed,
-                            error.message.orEmpty(),
-                        ),
-                    )
-                    return@launch
-                }
-            connectWireless()
-        }
-    }
-
-    /**
-     * 发现无线调试连接服务并拉起特权服务。
-     *
-     * @author Joker.X
-     */
-    private suspend fun connectWireless() {
-        val connect = WirelessAdbDiscovery.discover(WirelessAdbDiscovery.TLS_CONNECT)
-        if (connect == null) {
-            AppSnackbar.show(SystemRes.string.privilege_wireless_connect_service_not_found)
-            return
-        }
-        PrivilegeState.startByAdb(connect.second).onFailure { error ->
-            AppSnackbar.show(
-                AppSnackbar.resolveString(CoreRes.string.system_privilege_start_failed, error.message.orEmpty()),
-            )
-        }
-    }
-
-    /**
-     * 打开系统开发者选项页面，供用户开启无线调试。
-     *
-     * @author Joker.X
-     */
-    fun onOpenDeveloperSettings() {
-        runCatching {
-            AppRuntimeContext.application.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.onFailure { AppLogger.d("打开开发者选项失败", it) }
     }
 }

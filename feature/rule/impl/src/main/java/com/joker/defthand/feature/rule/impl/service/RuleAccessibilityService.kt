@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.rule.impl.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityService.GestureResultCallback
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.Display
 import android.view.View
 import android.view.WindowManager
@@ -58,11 +60,26 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
 
     override val mode = A11yChannel.A11yMode
 
+    /** 无障碍服务上下文，用于从系统设置返回应用。 */
+    override val hostContext: Context
+        get() = this
+
     override val windowNodeInfo: AccessibilityNodeInfo?
         get() = rootInActiveWindow
 
     override val windowInfos: List<AccessibilityWindowInfo>
-        get() = windows
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Android 11 起按显示分组读取窗口，部分厂商的旧版 windows 列表会返回空
+            val displays = windowsOnAllDisplays
+            buildList {
+                for (index in 0 until displays.size()) {
+                    addAll(displays.valueAt(index))
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            windows
+        }
 
     override val ruleEngine by lazy { A11yRuleEngine(this) }
 
@@ -71,6 +88,12 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
 
     /** 当前连接的系统事件配置观察任务，重连时替换。 */
     private var eventSubscription: Job? = null
+
+    /** 辅助通道状态观察任务，重连时替换。 */
+    private var assistSubscription: Job? = null
+
+    /** 当前通道与手势执行者是否由辅助模式绑定。 */
+    private var assistBound = false
 
     /** 本连接实际需要的事件，用于过滤掩码切换前已在途的回调。 */
     private var requestedEventTypes = 0
@@ -81,8 +104,10 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         val hasRules = RuleSubscriptionState.ruleSummaryFlow.map { summary ->
             summary.globalRules.isNotEmpty() || summary.appIdToRules.values.any { it.isNotEmpty() }
         }.distinctUntilChanged()
-        eventSubscription = combine(RuleSettingsState.storeFlow, hasRules) { settings, rules ->
-            RuleServiceEventPolicy.eventTypes(settings, rules)
+        // 配对引导期间订阅窗口事件，保证系统刷新窗口列表与节点根
+        val assistEvents = AccessibilityEvent.TYPES_ALL_MASK
+        eventSubscription = combine(RuleSettingsState.storeFlow, hasRules, A11yRuntime.assistActive) { settings, rules, assist ->
+            if (assist) assistEvents else RuleServiceEventPolicy.eventTypes(settings, rules)
         }.distinctUntilChanged().onEach { eventTypes ->
             requestedEventTypes = eventTypes
             val info = serviceInfo
@@ -97,7 +122,10 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
 
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType and requestedEventTypes == 0) return
+        if (event == null) return
+        // 先向运行时分发事件，配对码读取等辅助能力不依赖规则事件掩码
+        A11yRuntime.onAccessibilityEvent(event)
+        if (event.eventType and requestedEventTypes == 0) return
         ruleEngine.onA11yEvent(event)
     }
 
@@ -171,6 +199,29 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
             A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
             A11yRuntime.onChannelConnected(this)
         }
+        observeAssistChannel()
+    }
+
+    /**
+     * 观察辅助通道状态。
+     *
+     * 配对引导期间临时绑定系统通道与手势执行者，不参与通道切换；
+     * 结束后若规则未使用无障碍则释放绑定。
+     *
+     * @author Joker.X
+     */
+    private fun observeAssistChannel() {
+        assistSubscription?.cancel()
+        assistSubscription = A11yRuntime.assistActive.onEach { active ->
+            if (active) {
+                A11yRuntime.bindSystemChannel(this)
+                A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
+                assistBound = true
+            } else if (assistBound) {
+                assistBound = false
+                if (!currentAppUseA11y) A11yRuntime.releaseSystemChannel(this)
+            }
+        }.launchIn(scope)
     }
 
     /**
@@ -246,10 +297,17 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
 
         override fun dispatchGesture(gesture: GestureDescription): Boolean =
             this@RuleAccessibilityService.dispatchGesture(gesture, null, null)
+
+        override fun dispatchGesture(
+            gesture: GestureDescription,
+            callback: GestureResultCallback?,
+        ): Boolean = this@RuleAccessibilityService.dispatchGesture(gesture, callback, null)
     }
 
     override fun onDestroy() {
         scope.cancel()
+        assistSubscription?.cancel()
+        assistSubscription = null
         if (instance === this) {
             instance = null
             // 通道、窗口宿主、手势执行者与快照来源统一按身份解绑：

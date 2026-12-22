@@ -1,6 +1,7 @@
 package com.joker.defthand.core.accessibility
 
 import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.AccessibilityService.GestureResultCallback
 
 /**
  * 无障碍手势执行能力。
@@ -31,4 +32,17 @@ interface A11yGesturePerformer {
      * @author Joker.X
      */
     fun dispatchGesture(gesture: GestureDescription): Boolean
+
+    /**
+     * 派发手势并监听完成结果。
+     *
+     * 默认实现忽略回调直接派发，支持回调的宿主应覆盖此方法。
+     *
+     * @param gesture 手势描述
+     * @param callback 手势结果回调
+     * @return 派发成功时为 true
+     * @author Joker.X
+     */
+    fun dispatchGesture(gesture: GestureDescription, callback: GestureResultCallback?): Boolean =
+        dispatchGesture(gesture)
 }

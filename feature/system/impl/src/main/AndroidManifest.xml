@@ -41,6 +41,21 @@
             </intent-filter>
         </service>
 
+        <!-- 无线调试配对会话前台服务：切换到系统设置时保持配对会话存活 -->
+        <service
+            android:name="com.joker.defthand.feature.system.impl.pairing.session.WirelessPairingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="wireless_debugging_pairing" />
+        </service>
+
+        <!-- 通知栏配对码回复广播：仅由本应用通知的 RemoteInput 触发 -->
+        <receiver
+            android:name="com.joker.defthand.feature.system.impl.pairing.session.WirelessPairingCodeReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>
