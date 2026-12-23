@@ -149,6 +149,40 @@ class RuleEditorGroupViewModelTest {
     }
 
     @Test
+    fun interleavedLazyItemsAndAnchorsResolveIndexes() {
+        val rows = AppFormItems<GroupField>().apply {
+            row("name", GroupField.NAME) {}
+            lazyItems {
+                item(key = "list-empty") {}
+                items(count = 3, key = { index -> "list-row-$index" }) {}
+            }
+            row("list", GroupField.ACTIVITY_IDS) {}
+            lazyItems { item(key = "list-add") {} }
+            anchor("apps", GroupField.APPS, visible = true)
+            lazyItems { item(key = "apps-empty") {} }
+            row("rules", GroupField.RULES) {}
+            anchor("hidden", GroupField.MATCH_TIME, visible = false)
+            lazyItems { item(key = "hidden-add") {} }
+        }
+
+        assertEquals(0, rows.indexOf(GroupField.NAME))
+        assertEquals(5, rows.indexOf(GroupField.ACTIVITY_IDS), "前面的懒加载条目累计到字段下标")
+        assertEquals(7, rows.indexOf(GroupField.APPS), "锚点指向其后的首个条目")
+        assertEquals(8, rows.indexOf(GroupField.RULES))
+        assertNull(rows.indexOf(GroupField.MATCH_TIME), "隐藏锚点不参与定位")
+    }
+
+    @Test
+    fun trailingAnchorWithoutEntriesHasNoIndex() {
+        val rows = AppFormItems<GroupField>().apply {
+            row("name", GroupField.NAME) {}
+            anchor("apps", GroupField.APPS, visible = true)
+        }
+
+        assertNull(rows.indexOf(GroupField.APPS), "末尾锚点没有可滚动目标")
+    }
+
+    @Test
     fun groupRulesFlowOnlyEmitsWhenRulesChange() = runBlocking {
         val firstRule = RuleDraft(
             scope = RuleRoutes.RuleGroupScope.App,
