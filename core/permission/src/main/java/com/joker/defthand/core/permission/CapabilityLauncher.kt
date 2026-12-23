@@ -47,10 +47,9 @@ object CapabilityLauncher {
     private fun launchA11y() {
         if (A11yServiceController.isWriteSecureSettingsGranted()) {
             appScope.launch {
-                // 用户主动开通：已登记但未连接时重启一次，避免开关卡在连接中导致点击无效果
-                if (!A11yServiceController.startService() && A11yServiceController.isServiceEnabled()) {
-                    A11yServiceController.restartService()
-                }
+                // 已登记但未连接时仅等待系统完成绑定；此时移除再添加会中断正在初始化的旧服务，
+                // 旧服务可能被系统侧 Binder 代理持有而无法回收，导致反复出现内存泄漏。
+                A11yServiceController.startService()
             }
         } else {
             A11yServiceController.openAccessibilitySettings()

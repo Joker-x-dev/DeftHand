@@ -41,10 +41,10 @@ object A11yServiceController {
     private const val RESTART_GAP_MILLIS = 1000L
 
     /** 写入服务列表后等待系统拉起服务的时间。 */
-    private const val START_WAIT_MILLIS = 3000L
+    private const val START_WAIT_MILLIS = 8000L
 
     /** 启动冷却窗口，窗口内不重复写入安全设置，避免连续拉起把正在连接的实例杀掉重建。 */
-    private const val START_COOLDOWN_MILLIS = 5000L
+    private const val START_COOLDOWN_MILLIS = 10_000L
 
     /** 启动互斥，并发调用串行化，不会交错执行移除与添加。 */
     private val startMutex = Mutex()
@@ -198,6 +198,12 @@ object A11yServiceController {
      */
     suspend fun restartService(): Boolean = startMutex.withLock {
         val component = A11yPresence.serviceComponent ?: return@withLock false
+        // 服务未连接时系统可能仍处于绑定流程，此时移除组件会中断旧服务的初始化并触发重建，
+        // 旧服务实例可能被系统侧残留的 Binder 代理长期持有，因此只允许在已连接状态下重启。
+        if (!A11yPresence.running.value) {
+            AppLogger.d("重启无障碍跳过", "服务尚未连接")
+            return@withLock false
+        }
         val names = readEnabledServices().toMutableSet()
         if (names.remove(component)) {
             writeEnabledServices(names)
@@ -248,9 +254,15 @@ object A11yServiceController {
         val value = services.joinToString(ENABLED_ACCESSIBILITY_SERVICES_SEPARATOR.toString()) {
             it.flattenToShortString()
         }
+        val resolver = AppRuntimeContext.application.contentResolver
+        val current = Settings.Secure.getString(
+            resolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        )
+        if (current == value) return
         runCatching {
             Settings.Secure.putString(
-                AppRuntimeContext.application.contentResolver,
+                resolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
                 value,
             )
@@ -265,8 +277,10 @@ object A11yServiceController {
      * @author Joker.X
      */
     private fun putSecureInt(name: String, value: Int) {
+        val resolver = AppRuntimeContext.application.contentResolver
+        if (Settings.Secure.getInt(resolver, name, 0) == value) return
         runCatching {
-            Settings.Secure.putInt(AppRuntimeContext.application.contentResolver, name, value)
+            Settings.Secure.putInt(resolver, name, value)
         }.onFailure { AppLogger.d("写入安全设置失败", name, it) }
     }
 

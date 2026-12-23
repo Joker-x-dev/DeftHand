@@ -31,6 +31,7 @@ import com.joker.defthand.core.designsystem.theme.resolveDarkTheme
 import com.joker.defthand.navigation.AppNavHost
 import com.joker.defthand.navigation.ScheduledTaskDeepLink
 import com.joker.defthand.feature.ai.api.navigation.AiRoutes
+import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.api.state.AiConversationState
 import com.joker.defthand.feature.main.api.navigation.MainRoutes
 import com.joker.defthand.bootstrap.ResumeServiceSync
@@ -91,6 +92,9 @@ class MainActivity : ComponentActivity() {
 
     /** 启动页动图是否仍在播放，播放结束前保持系统启动页可见。 */
     private var splashAnimationRunning = true
+
+    /** 本 Activity 注册的归档会话入口，用于销毁时按引用身份清理。 */
+    private var archivedConversationOpener: ((String) -> Unit)? = null
 
     /**
      * 创建 Activity 界面并挂载应用主题、全局反馈宿主与导航宿主。
@@ -210,10 +214,14 @@ class MainActivity : ComponentActivity() {
         }
 
         // 归档会话入口由主界面接管：切换当前会话并回到主聊天界面
-        com.joker.defthand.feature.ai.api.navigation.AiNavigator.archivedConversationOpener = { key ->
+        // 仅捕获应用级导航管理器，避免静态回调持有 Activity 实例
+        val appNavigator = navigator
+        val opener: (String) -> Unit = { key ->
             AiConversationState.selectConversation(key)
-            navigator.navigateBackTo(MainRoutes.Main)
+            appNavigator.navigateBackTo(MainRoutes.Main)
         }
+        archivedConversationOpener = opener
+        AiNavigator.archivedConversationOpener = opener
         // 通知点击进入时按动作打开归档会话或任务详情
         handleScheduledIntent(intent)
 
@@ -290,6 +298,18 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         umengAnalytics.onPause(this)
+    }
+
+    /**
+     * 销毁时清理本 Activity 注册的归档会话入口，避免静态字段保留失效回调。
+     */
+    override fun onDestroy() {
+        // 仅清理本 Activity 注册的入口，避免影响新创建 Activity 的注册结果
+        if (AiNavigator.archivedConversationOpener === archivedConversationOpener) {
+            AiNavigator.archivedConversationOpener = null
+        }
+        archivedConversationOpener = null
+        super.onDestroy()
     }
 
     /**
