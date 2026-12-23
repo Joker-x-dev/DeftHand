@@ -261,6 +261,51 @@ object RuleDraftValidator {
     }
 
     /**
+     * 从订阅校验结果中提取指定等级的字段问题。
+     *
+     * 每个字段只保留首个同等级问题，结果按 [SubscriptionEditorField] 展示顺序排列；
+     * 仅包含具有对应校验字段的订阅字段，隐藏与不适用字段不参与映射。
+     *
+     * @param validation 校验结果
+     * @param level 问题等级
+     * @return 字段到问题的映射
+     * @author Joker.X
+     */
+    fun subscriptionFieldIssues(
+        validation: RuleEditorValidation,
+        level: RuleEditorIssueLevel,
+    ): Map<SubscriptionEditorField, RuleEditorIssue> {
+        val result = linkedMapOf<SubscriptionEditorField, RuleEditorIssue>()
+        SubscriptionEditorField.entries.forEach { field ->
+            val validatorField = field.validatorField ?: return@forEach
+            validation.issues
+                .firstOrNull { issue -> issue.level == level && issue.target.field == validatorField }
+                ?.let { issue -> result[field] = issue }
+        }
+        return result
+    }
+
+    /**
+     * 校验订阅表单并返回字段级错误映射。
+     *
+     * @param draft 订阅草稿
+     * @return 字段到错误信息的映射
+     * @author Joker.X
+     */
+    fun validateSubscriptionFieldErrors(draft: SubscriptionDraft): Map<SubscriptionEditorField, RuleEditorIssue> =
+        subscriptionFieldIssues(validateSubscription(draft), RuleEditorIssueLevel.Error)
+
+    /**
+     * 校验订阅表单并返回字段级警告映射。
+     *
+     * @param draft 订阅草稿
+     * @return 字段到警告信息的映射
+     * @author Joker.X
+     */
+    fun validateSubscriptionFieldWarnings(draft: SubscriptionDraft): Map<SubscriptionEditorField, RuleEditorIssue> =
+        subscriptionFieldIssues(validateSubscription(draft), RuleEditorIssueLevel.Warning)
+
+    /**
      * 校验规则表单的统一入口。
      *
      * @param draft 规则草稿

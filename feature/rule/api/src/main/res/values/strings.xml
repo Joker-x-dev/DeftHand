@@ -229,7 +229,8 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 <string name="rule_activity_service_channel">Activity service</string>
 <string name="rule_editor_load_failed">Failed to load the subscription content</string>
 <string name="rule_editor_default_category_name">Category %1$d</string>
-<string name="rule_editor_save_failed">Failed to save the subscription</string>
+    <string name="rule_editor_save_failed">Failed to save the subscription</string>
+    <string name="rule_editor_saved">Subscription saved</string>
 <string name="rule_editor_default_subscription_name">Subscription %1$d</string>
 <string name="rule_editor_ai_group_name">AI rule group %1$d</string>
 <string name="rule_editor_ai_rule_name">AI rule %1$d</string>

@@ -27,15 +27,18 @@ import com.joker.defthand.core.resource.R as CoreRes
  *
  * @param textResId 按钮文案资源 ID
  * @param onClick 点击回调
+ * @param enabled 是否可用
  * @author Joker.X
  */
 @Composable
 fun RuleEditorAddButton(
     textResId: Int,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     AppButton(text = stringResource(textResId),
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth()
     )
 }
