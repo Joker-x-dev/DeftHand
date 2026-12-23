@@ -230,6 +230,7 @@
 <string name="rule_editor_load_failed">订阅内容读取失败</string>
 <string name="rule_editor_default_category_name">类别 %1$d</string>
 <string name="rule_editor_save_failed">订阅保存失败</string>
+<string name="rule_editor_saved">订阅已保存</string>
 <string name="rule_editor_default_subscription_name">订阅 %1$d</string>
 <string name="rule_editor_ai_group_name">AI 规则组 %1$d</string>
 <string name="rule_editor_ai_rule_name">AI 规则 %1$d</string>

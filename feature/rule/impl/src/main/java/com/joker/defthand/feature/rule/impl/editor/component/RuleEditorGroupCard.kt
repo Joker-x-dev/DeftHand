@@ -28,6 +28,7 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * @param onDelete 删除规则组回调
  * @param onOpen 进入规则组编辑回调；为空时行不可点击
  * @param onDuplicate 复制规则组回调；为空时不展示复制入口
+ * @param enabled 是否可用；禁用时整行与动作均不可点击
  * @author Joker.X
  */
 @Composable
@@ -36,6 +37,7 @@ fun RuleEditorGroupCard(
     onDelete: () -> Unit,
     onOpen: (() -> Unit)? = null,
     onDuplicate: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     // 摘要由「规则条数」与「说明」拼成，两者都为空时保留条数以免行内出现空白。
     val ruleCountText = stringResource(RuleRes.string.rule_editor_group_rules, row.ruleCount)
@@ -58,18 +60,21 @@ fun RuleEditorGroupCard(
             }
         },
         onClick = onOpen,
+        enabled = enabled,
         actions = {
             if (onDuplicate != null) {
                 CardActionButton(
                     icon = painterResource(CoreRes.drawable.ic_tabler_copy),
                     contentDescription = stringResource(RuleRes.string.rule_editor_group_copy),
                     onClick = onDuplicate,
+                    enabled = enabled,
                 )
             }
             CardActionButton(
                 icon = painterResource(CoreRes.drawable.ic_tabler_trash),
                 contentDescription = stringResource(RuleRes.string.rule_editor_group_delete),
                 onClick = onDelete,
+                enabled = enabled,
             )
         },
     )

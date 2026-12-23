@@ -312,6 +312,61 @@ class RuleDraftValidatorTest {
     }
 
     @Test
+    fun subscriptionFieldErrorsFollowPageOrderAndSkipHiddenFields() {
+        val draft = SubscriptionDraft(
+            name = "  ",
+            version = "十秒",
+            categories = listOf(
+                CategoryDraft(key = "0", name = "开屏广告"),
+                CategoryDraft(key = "0", name = "开屏广告"),
+            ),
+        )
+
+        val errors = RuleDraftValidator.validateSubscriptionFieldErrors(draft)
+        assertEquals(
+            listOf(SubscriptionEditorField.VERSION, SubscriptionEditorField.CATEGORIES),
+            errors.keys.toList(),
+            "字段错误应按页面展示顺序返回，名称留空仅产生警告",
+        )
+        assertEquals(
+            RuleRes.string.rule_editor_issue_category_key_duplicate,
+            errors[SubscriptionEditorField.CATEGORIES]?.messageResId,
+            "同一字段只保留首个错误",
+        )
+        assertFalse(errors.containsKey(SubscriptionEditorField.GLOBAL_GROUPS), "全局规则组不参与订阅字段校验")
+        assertFalse(errors.containsKey(SubscriptionEditorField.APPS), "应用规则组不参与订阅字段校验")
+
+        val warnings = RuleDraftValidator.subscriptionFieldIssues(
+            RuleDraftValidator.validateSubscription(draft),
+            com.joker.defthand.feature.rule.api.model.RuleEditorIssueLevel.Warning,
+        )
+        assertEquals(
+            listOf(SubscriptionEditorField.NAME, SubscriptionEditorField.CATEGORIES),
+            warnings.keys.toList(),
+            "字段警告应按页面展示顺序返回",
+        )
+    }
+
+    @Test
+    fun subscriptionFieldTabsFollowEnumOrder() {
+        assertEquals(
+            listOf(
+                SubscriptionEditorField.NAME,
+                SubscriptionEditorField.VERSION,
+                SubscriptionEditorField.CATEGORIES,
+                SubscriptionEditorField.GLOBAL_GROUPS,
+                SubscriptionEditorField.APPS,
+            ),
+            SubscriptionEditorField.entries.toList(),
+        )
+        assertEquals(RuleEditorTab.Info, SubscriptionEditorField.NAME.tab)
+        assertEquals(RuleEditorTab.Info, SubscriptionEditorField.VERSION.tab)
+        assertEquals(RuleEditorTab.Category, SubscriptionEditorField.CATEGORIES.tab)
+        assertEquals(RuleEditorTab.Global, SubscriptionEditorField.GLOBAL_GROUPS.tab)
+        assertEquals(RuleEditorTab.App, SubscriptionEditorField.APPS.tab)
+    }
+
+    @Test
     fun fieldErrorsFollowDisplayOrder() {
         val group = GroupDraft(
             scope = RuleGroupScope.App,

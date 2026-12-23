@@ -3,7 +3,9 @@ package com.joker.defthand.feature.rule.impl.preview
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
 import com.joker.defthand.feature.rule.api.model.CategoryDraft
+import com.joker.defthand.feature.rule.api.model.RawSubscription
 import com.joker.defthand.feature.rule.api.model.SubscriptionDraft
+import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorDraft
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorCategoryRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupRow
@@ -26,14 +28,26 @@ import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorUiState
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
- * 规则编辑模式主页预览数据。
+ * 订阅编辑页预览数据。
  *
- * 覆盖「已有订阅」「新建订阅」「空订阅」三种形态，供页面预览在不加载真实订阅的前提下检查布局。
+ * 页面状态与草稿成对提供，覆盖「已有订阅」「新建订阅」「空订阅」三种形态。
+ *
+ * @param uiState 页面阶段与派生数据
+ * @param draft 订阅编辑草稿
+ * @author Joker.X
+ */
+data class RuleEditorPreviewState(
+    val uiState: RuleEditorUiState,
+    val draft: SubscriptionEditorDraft,
+)
+
+/**
+ * 订阅编辑页预览数据提供器。
  *
  * @author Joker.X
  */
-class RuleEditorPreviewStateProvider : PreviewParameterProvider<RuleEditorUiState> {
-    override val values: Sequence<RuleEditorUiState> = sequenceOf(
+class RuleEditorPreviewStateProvider : PreviewParameterProvider<RuleEditorPreviewState> {
+    override val values: Sequence<RuleEditorPreviewState> = sequenceOf(
         loadedState(),
         newSubscriptionState(),
         emptyState(),
@@ -43,14 +57,11 @@ class RuleEditorPreviewStateProvider : PreviewParameterProvider<RuleEditorUiStat
 /**
  * 构造已有订阅的预览状态。
  *
- * @return 页面状态
+ * @return 页面状态与草稿
  * @author Joker.X
  */
-private fun loadedState(): RuleEditorUiState = RuleEditorUiState(
-    loaded = true,
-    isNew = false,
-    isRemote = true,
-    draft = SubscriptionDraft(
+private fun loadedState(): RuleEditorPreviewState {
+    val info = SubscriptionDraft(
         id = 9,
         name = "Mrlc的战神—天下无敌",
         version = "152",
@@ -63,94 +74,160 @@ private fun loadedState(): RuleEditorUiState = RuleEditorUiState(
             CategoryDraft(key = "1", name = "青少年模式"),
             CategoryDraft(key = "6", name = "局部广告", desc = "浮窗类"),
         ),
-    ),
-    categories = listOf(
-        RuleEditorCategoryRow(key = 0, name = "开屏广告", desc = null, groupCount = 12, appCount = 9),
-        RuleEditorCategoryRow(key = 1, name = "青少年模式", desc = null, groupCount = 3, appCount = 2),
-        RuleEditorCategoryRow(key = 6, name = "局部广告", desc = "浮窗类", groupCount = 21, appCount = 14),
-    ),
-    installedApps = listOf(
-        InstalledAppRow(appId = "tv.danmaku.bili", name = "哔哩哔哩"),
-        InstalledAppRow(appId = "com.baidu.input", name = "百度输入法"),
-        InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
-    ),
-    globalGroups = listOf(
-        RuleEditorGroupRow(
-            scope = RuleGroupScope.Global,
-            appId = null,
-            groupKey = 0,
-            name = "开屏广告-全局关闭应用的开屏广告",
-            desc = "关闭应用的开屏广告",
-            ruleCount = 1,
-            valid = true,
+    )
+    val draft = SubscriptionEditorDraft(
+        info = info,
+        globalGroups = listOf(
+            RawSubscription.RawGlobalGroup(
+                key = 0,
+                name = "开屏广告-全局关闭应用的开屏广告",
+                desc = "关闭应用的开屏广告",
+            ),
+            RawSubscription.RawGlobalGroup(
+                key = 1,
+                name = "更新提示-全局关闭应用的更新弹窗",
+            ),
         ),
-        RuleEditorGroupRow(
-            scope = RuleGroupScope.Global,
-            appId = null,
-            groupKey = 1,
-            name = "更新提示-全局关闭应用的更新弹窗",
-            desc = null,
-            ruleCount = 2,
-            valid = false,
-        ),
-    ),
-    apps = listOf(
-        RuleEditorAppRow(
-            appId = "tv.danmaku.bili",
-            appName = "哔哩哔哩",
-            groups = listOf(
-                RuleEditorGroupRow(
-                    scope = RuleGroupScope.App,
-                    appId = "tv.danmaku.bili",
-                    groupKey = 10,
-                    name = "分段广告-首页推荐视频卡片广告",
-                    desc = "点击右上角关闭",
-                    ruleCount = 2,
-                    valid = true,
+        apps = listOf(
+            RawSubscription.RawApp(
+                id = "tv.danmaku.bili",
+                name = "哔哩哔哩",
+                groups = listOf(
+                    RawSubscription.RawAppGroup(
+                        key = 10,
+                        name = "分段广告-首页推荐视频卡片广告",
+                        desc = "点击右上角关闭",
+                    ),
+                ),
+            ),
+            RawSubscription.RawApp(
+                id = "com.baidu.input",
+                groups = listOf(
+                    RawSubscription.RawAppGroup(
+                        key = 2,
+                        name = "局部广告-底部会员悬浮卡片",
+                    ),
                 ),
             ),
         ),
-        RuleEditorAppRow(
-            appId = "com.baidu.input",
-            appName = null,
-            groups = listOf(
+    )
+    return RuleEditorPreviewState(
+        uiState = RuleEditorUiState.Ready(
+            isNew = false,
+            isRemote = true,
+            remoteNoticeShown = false,
+            globalGroups = listOf(
                 RuleEditorGroupRow(
-                    scope = RuleGroupScope.App,
-                    appId = "com.baidu.input",
-                    groupKey = 2,
-                    name = "局部广告-底部会员悬浮卡片",
+                    scope = RuleGroupScope.Global,
+                    appId = null,
+                    groupKey = 0,
+                    name = "开屏广告-全局关闭应用的开屏广告",
+                    desc = "关闭应用的开屏广告",
+                    ruleCount = 1,
+                    valid = true,
+                ),
+                RuleEditorGroupRow(
+                    scope = RuleGroupScope.Global,
+                    appId = null,
+                    groupKey = 1,
+                    name = "更新提示-全局关闭应用的更新弹窗",
                     desc = null,
                     ruleCount = 2,
                     valid = true,
                 ),
             ),
+            apps = listOf(
+                RuleEditorAppRow(
+                    appId = "tv.danmaku.bili",
+                    appName = "哔哩哔哩",
+                    groups = listOf(
+                        RuleEditorGroupRow(
+                            scope = RuleGroupScope.App,
+                            appId = "tv.danmaku.bili",
+                            groupKey = 10,
+                            name = "分段广告-首页推荐视频卡片广告",
+                            desc = "点击右上角关闭",
+                            ruleCount = 2,
+                            valid = true,
+                        ),
+                    ),
+                ),
+                RuleEditorAppRow(
+                    appId = "com.baidu.input",
+                    appName = null,
+                    groups = listOf(
+                        RuleEditorGroupRow(
+                            scope = RuleGroupScope.App,
+                            appId = "com.baidu.input",
+                            groupKey = 2,
+                            name = "局部广告-底部会员悬浮卡片",
+                            desc = null,
+                            ruleCount = 2,
+                            valid = true,
+                        ),
+                    ),
+                ),
+            ),
+            categories = listOf(
+                RuleEditorCategoryRow(key = 0, name = "开屏广告", desc = null, groupCount = 12, appCount = 9),
+                RuleEditorCategoryRow(key = 1, name = "青少年模式", desc = null, groupCount = 3, appCount = 2),
+                RuleEditorCategoryRow(key = 6, name = "局部广告", desc = "浮窗类", groupCount = 21, appCount = 14),
+            ),
+            groupCount = 4,
+            ruleCount = 7,
+            installedApps = listOf(
+                InstalledAppRow(appId = "tv.danmaku.bili", name = "哔哩哔哩"),
+                InstalledAppRow(appId = "com.baidu.input", name = "百度输入法"),
+                InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
+            ),
         ),
-    ),
-)
+        draft = draft,
+    )
+}
 
 /**
  * 构造新建订阅的预览状态。
  *
- * @return 页面状态
+ * @return 页面状态与草稿
  * @author Joker.X
  */
-private fun newSubscriptionState(): RuleEditorUiState = RuleEditorUiState(
-    loaded = true,
-    isNew = true,
-    draft = SubscriptionDraft(version = "1"),
+private fun newSubscriptionState(): RuleEditorPreviewState = RuleEditorPreviewState(
+    uiState = RuleEditorUiState.Ready(
+        isNew = true,
+        isRemote = false,
+        remoteNoticeShown = false,
+        globalGroups = emptyList(),
+        apps = emptyList(),
+        categories = emptyList(),
+        groupCount = 0,
+        ruleCount = 0,
+        installedApps = emptyList(),
+    ),
+    draft = SubscriptionEditorDraft(info = SubscriptionDraft(version = "1")),
 )
 
 /**
  * 构造空订阅的预览状态。
  *
- * @return 页面状态
+ * @return 页面状态与草稿
  * @author Joker.X
  */
-private fun emptyState(): RuleEditorUiState = RuleEditorUiState(
-    loaded = true,
-    draft = SubscriptionDraft(id = -1, name = "空订阅", version = "1"),
+private fun emptyState(): RuleEditorPreviewState = RuleEditorPreviewState(
+    uiState = RuleEditorUiState.Ready(
+        isNew = false,
+        isRemote = false,
+        remoteNoticeShown = false,
+        globalGroups = emptyList(),
+        apps = emptyList(),
+        categories = emptyList(),
+        groupCount = 0,
+        ruleCount = 0,
+        installedApps = emptyList(),
+    ),
+    draft = SubscriptionEditorDraft(
+        info = SubscriptionDraft(id = -1, name = "空订阅", version = "1"),
+    ),
 )
-
 /**
  * 规则组编辑页预览状态。
  *

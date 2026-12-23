@@ -99,6 +99,7 @@ object RuleDraftConverter {
         name = draft.name,
         version = draft.version.toIntValue() ?: 1,
         author = draft.author.blankToNull(),
+        updateUrl = draft.updateUrl.blankToNull(),
         supportUri = draft.supportUri.blankToNull(),
         checkUpdateUrl = draft.checkUpdateUrl.blankToNull(),
         categories = draft.categories.map { category ->

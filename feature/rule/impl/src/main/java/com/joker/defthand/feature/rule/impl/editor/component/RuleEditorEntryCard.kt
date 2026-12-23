@@ -36,6 +36,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param leadingIcon 前置图标；为空时不展示图标
  * @param bottomAction 标题下方的附加内容，用于展示状态标记
  * @param actions 右侧动作区，为空时不画分隔线、只保留左侧点击
+ * @param enabled 是否可用；禁用时整行与右侧动作均不可点击
  * @author Joker.X
  */
 @Composable
@@ -46,6 +47,7 @@ fun RuleEditorEntryCard(
     leadingIcon: (@Composable () -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         // 左侧整行可点，右侧动作属于独立操作，两者之间由竖分隔线隔开；没有动作时不画分隔线。
@@ -54,6 +56,7 @@ fun RuleEditorEntryCard(
                 title = title,
                 summary = summary,
                 onClick = onClick,
+                enabled = enabled,
                 startAction = leadingIcon,
                 trailing = {
                     // Miuix 的动作区本身没有间距，这里统一补上条目动作之间的间隔
@@ -73,6 +76,7 @@ fun RuleEditorEntryCard(
                 startAction = leadingIcon,
                 bottomAction = bottomAction,
                 onClick = onClick,
+                enabled = enabled,
             )
         }
     }
