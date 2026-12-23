@@ -1,18 +1,15 @@
 package com.joker.defthand.feature.rule.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
-import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.form.AppFormCardSection
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
@@ -30,7 +27,6 @@ import com.joker.defthand.core.accessibility.A11yChannel
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.rule.api.model.RuleSettingsEditField
 import com.joker.defthand.feature.rule.impl.state.RuleSettingsUiState
 import com.joker.defthand.feature.rule.impl.preview.RuleSettingsUiStatePreviewParameterProvider
@@ -239,337 +235,304 @@ private fun RuleSettingsContent(
     onOpenA11yEventLogs: () -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        // 每个区块拆成「区块标题」与「设置卡片」两个 item，由列表统一提供区块间距
-        item(key = "settings-work-mode-title") {
-            SectionHeading(
-                titleResId = RuleRes.string.rule_settings_group_work_mode,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "settings-work-mode-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppDropdownPreference(
-                    title = stringResource(RuleRes.string.rule_work_mode_title),
-                    startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_route) },
-                    itemIcons = A11yChannel.all.map {
-                        if (it == A11yChannel.AutomationMode) {
-                            RuleRes.drawable.ic_tabler_bolt
-                        } else {
-                            RuleRes.drawable.ic_tabler_accessible
-                        }
-                    },
-                    summary = stringResource(
-                        if (A11yChannel.findByValue(uiState.automatorMode) ==
-                            A11yChannel.AutomationMode
-                        ) {
-                            RuleRes.string.rule_work_mode_automation_summary
-                        } else {
-                            RuleRes.string.rule_work_mode_accessibility_summary
-                        },
-                    ),
-                    // 选项顺序与执行通道集合一致，序号即下标。
-                    items = A11yChannel.all.map {
-                        stringResource(
+        // 每个设置分组作为一个页面条目，分组标题与卡片在同一动画容器内紧邻。
+        animatedPageItem(key = "settings-work-mode") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_work_mode),
+            ) {
+                item {
+                    AppDropdownPreference(
+                        title = stringResource(RuleRes.string.rule_work_mode_title),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_route) },
+                        itemIcons = A11yChannel.all.map {
                             if (it == A11yChannel.AutomationMode) {
-                                RuleRes.string.rule_work_mode_automation
+                                RuleRes.drawable.ic_tabler_bolt
                             } else {
-                                RuleRes.string.rule_work_mode_accessibility
+                                RuleRes.drawable.ic_tabler_accessible
+                            }
+                        },
+                        summary = stringResource(
+                            if (A11yChannel.findByValue(uiState.automatorMode) ==
+                                A11yChannel.AutomationMode
+                            ) {
+                                RuleRes.string.rule_work_mode_automation_summary
+                            } else {
+                                RuleRes.string.rule_work_mode_accessibility_summary
                             },
-                        )
-                    },
-                    selectedIndex = A11yChannel.all.indexOf(
-                        A11yChannel.findByValue(uiState.automatorMode),
-                    ).coerceAtLeast(0),
-                    onSelectedIndexChange = { index ->
-                        A11yChannel.all.getOrNull(index)?.let(onSelectAutomatorMode)
-                    },
-                )
+                        ),
+                        // 选项顺序与执行通道集合一致，序号即下标。
+                        items = A11yChannel.all.map {
+                            stringResource(
+                                if (it == A11yChannel.AutomationMode) {
+                                    RuleRes.string.rule_work_mode_automation
+                                } else {
+                                    RuleRes.string.rule_work_mode_accessibility
+                                },
+                            )
+                        },
+                        selectedIndex = A11yChannel.all.indexOf(
+                            A11yChannel.findByValue(uiState.automatorMode),
+                        ).coerceAtLeast(0),
+                        onSelectedIndexChange = { index ->
+                            A11yChannel.all.getOrNull(index)?.let(onSelectAutomatorMode)
+                        },
+                    )
+                }
             }
         }
-        item(key = "settings-toast-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_toast)
+        animatedPageItem(key = "settings-toast") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_toast),
+            ) {
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_settings_toast_enabled),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell) },
+                        checked = uiState.actionToastEnabled,
+                        onCheckedChange = { onToggleActionToast() },
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_toast_text),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_message) },
+                        summary = stringResource(RuleRes.string.rule_settings_toast_text_summary),
+                        endActions = { SettingsValueText(value = uiState.actionToastText) },
+                        onClick = { onStartEditField(RuleSettingsEditField.ToastText) },
+                    )
+                }
+            }
         }
-        item(key = "settings-toast-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_settings_toast_enabled),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell) },
-                            checked = uiState.actionToastEnabled,
-                            onCheckedChange = { onToggleActionToast() },
+        animatedPageItem(key = "settings-notification") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_notif),
+            ) {
+                item(key = "settings-status-notification") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_settings_status_notif),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell_ringing) },
+                        summary = stringResource(RuleRes.string.rule_settings_status_notif_summary),
+                        checked = uiState.statusNotification,
+                        onCheckedChange = { onToggleStatusNotification() },
+                    )
+                }
+                // 通知文案行常驻声明，展开分组承担出现与收起动画，收起时不绘制行间分隔线。
+                item(key = "settings-notif-title", showDivider = uiState.statusNotification) {
+                    AppExpandableGroupContent(expanded = uiState.statusNotification) {
+                        AppArrowPreference(
+                            title = stringResource(RuleRes.string.rule_settings_notif_title),
+                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_heading) },
+                            summary = stringResource(RuleRes.string.rule_settings_notif_title_summary),
+                            endActions = { SettingsValueText(value = uiState.notifTitle) },
+                            onClick = { onStartEditField(RuleSettingsEditField.NotifTitle) },
                         )
                     }
-                    item {
+                }
+                item(key = "settings-notif-text", showDivider = uiState.statusNotification) {
+                    AppExpandableGroupContent(expanded = uiState.statusNotification) {
                         AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_toast_text),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_message) },
-                            summary = stringResource(RuleRes.string.rule_settings_toast_text_summary),
-                            endActions = { SettingsValueText(value = uiState.actionToastText) },
-                            onClick = { onStartEditField(RuleSettingsEditField.ToastText) },
+                            title = stringResource(RuleRes.string.rule_settings_notif_text),
+                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_align_left) },
+                            summary = stringResource(RuleRes.string.rule_settings_notif_text_summary),
+                            endActions = { SettingsValueText(value = uiState.notifText) },
+                            onClick = { onStartEditField(RuleSettingsEditField.NotifText) },
                         )
                     }
                 }
             }
         }
-        item(key = "settings-notification-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_notif)
-        }
-        item(key = "settings-notification-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item(key = "settings-status-notification") {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_settings_status_notif),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell_ringing) },
-                            summary = stringResource(RuleRes.string.rule_settings_status_notif_summary),
-                            checked = uiState.statusNotification,
-                            onCheckedChange = { onToggleStatusNotification() },
-                        )
-                    }
-                    // 通知文案行常驻声明，展开分组承担出现与收起动画，收起时不绘制行间分隔线。
-                    item(key = "settings-notif-title", showDivider = uiState.statusNotification) {
-                        AppExpandableGroupContent(expanded = uiState.statusNotification) {
-                            AppArrowPreference(
-                                title = stringResource(RuleRes.string.rule_settings_notif_title),
-                                startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_heading) },
-                                summary = stringResource(RuleRes.string.rule_settings_notif_title_summary),
-                                endActions = { SettingsValueText(value = uiState.notifTitle) },
-                                onClick = { onStartEditField(RuleSettingsEditField.NotifTitle) },
+        animatedPageItem(key = "settings-scope") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_access),
+            ) {
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_disable_apps),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_apps_off) },
+                        summary = stringResource(RuleRes.string.rule_settings_disable_apps_summary),
+                        endActions = { SettingsValueText(value = uiState.blockMatchCount.toString()) },
+                        onClick = onOpenDisableApps,
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_disable_pages),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout_off) },
+                        summary = stringResource(RuleRes.string.rule_settings_disable_pages_summary),
+                        endActions = { SettingsValueText(value = uiState.disabledPageCount.toString()) },
+                        onClick = onOpenDisablePages,
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_scope_apps),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_list_check) },
+                        summary = stringResource(RuleRes.string.rule_settings_scope_apps_summary),
+                        endActions = {
+                            SettingsValueText(
+                                value = if (uiState.scopeAppCount > 0) {
+                                    stringResource(
+                                        RuleRes.string.rule_settings_scope_apps_count,
+                                        uiState.scopeAppCount,
+                                    )
+                                } else {
+                                    stringResource(RuleRes.string.rule_settings_scope_apps_none)
+                                },
                             )
-                        }
-                    }
-                    item(key = "settings-notif-text", showDivider = uiState.statusNotification) {
-                        AppExpandableGroupContent(expanded = uiState.statusNotification) {
-                            AppArrowPreference(
-                                title = stringResource(RuleRes.string.rule_settings_notif_text),
-                                startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_align_left) },
-                                summary = stringResource(RuleRes.string.rule_settings_notif_text_summary),
-                                endActions = { SettingsValueText(value = uiState.notifText) },
-                                onClick = { onStartEditField(RuleSettingsEditField.NotifText) },
-                            )
-                        }
-                    }
+                        },
+                        onClick = onOpenScopeApps,
+                    )
                 }
             }
         }
-        item(key = "settings-scope-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_access)
-        }
-        item(key = "settings-scope-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_disable_apps),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_apps_off) },
-                            summary = stringResource(RuleRes.string.rule_settings_disable_apps_summary),
-                            endActions = { SettingsValueText(value = uiState.blockMatchCount.toString()) },
-                            onClick = onOpenDisableApps,
+        animatedPageItem(key = "settings-partial") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_partial),
+            ) {
+                item(key = "settings-block-a11y") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_settings_block_a11y),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_shield_off) },
+                        // 开关切换不改变摘要文案与换行，避免行高变化导致设置项上下跳动
+                        summary = stringResource(RuleRes.string.rule_settings_block_a11y_summary),
+                        checked = uiState.enableBlockA11y,
+                        onCheckedChange = { onToggleBlockA11y() },
+                    )
+                }
+                // 跟随开关与白名单行常驻声明，展开分组承担出现与收起动画，收起时不绘制行间分隔线。
+                item(key = "settings-block-a11y-follow", showDivider = uiState.enableBlockA11y) {
+                    AppExpandableGroupContent(expanded = uiState.enableBlockA11y) {
+                        AppSwitchPreference(
+                            title = stringResource(RuleRes.string.rule_settings_block_follow),
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_link) },
+                            summary = stringResource(RuleRes.string.rule_settings_block_follow_summary),
+                            checked = uiState.blockA11yFollowMatch,
+                            onCheckedChange = { onToggleBlockA11yFollowMatch() },
                         )
                     }
-                    item {
+                }
+                item(key = "settings-block-a11y-apps", showDivider = uiState.enableBlockA11y) {
+                    AppExpandableGroupContent(expanded = uiState.enableBlockA11y) {
                         AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_disable_pages),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout_off) },
-                            summary = stringResource(RuleRes.string.rule_settings_disable_pages_summary),
-                            endActions = { SettingsValueText(value = uiState.disabledPageCount.toString()) },
-                            onClick = onOpenDisablePages,
-                        )
-                    }
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_scope_apps),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_list_check) },
-                            summary = stringResource(RuleRes.string.rule_settings_scope_apps_summary),
+                            title = stringResource(RuleRes.string.rule_block_a11y_apps_title),
+                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_list_details) },
+                            summary = stringResource(RuleRes.string.rule_settings_block_a11y_list_summary),
                             endActions = {
                                 SettingsValueText(
-                                    value = if (uiState.scopeAppCount > 0) {
-                                        stringResource(
-                                            RuleRes.string.rule_settings_scope_apps_count,
-                                            uiState.scopeAppCount,
-                                        )
+                                    value = if (uiState.blockA11yFollowMatch) {
+                                        stringResource(RuleRes.string.rule_settings_block_follow_value)
                                     } else {
-                                        stringResource(RuleRes.string.rule_settings_scope_apps_none)
-                                    }
+                                        uiState.blockA11yCount.toString()
+                                    },
                                 )
                             },
-                            onClick = onOpenScopeApps,
+                            onClick = onOpenBlockA11yApps,
                         )
                     }
                 }
             }
         }
-        item(key = "settings-partial-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_partial)
-        }
-        item(key = "settings-partial-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item(key = "settings-block-a11y") {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_settings_block_a11y),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_shield_off) },
-                            // 开关切换不改变摘要文案与换行，避免行高变化导致设置项上下跳动
-                            summary = stringResource(RuleRes.string.rule_settings_block_a11y_summary),
-                            checked = uiState.enableBlockA11y,
-                            onCheckedChange = { onToggleBlockA11y() },
-                        )
-                    }
-                    // 跟随开关与白名单行常驻声明，展开分组承担出现与收起动画，收起时不绘制行间分隔线。
-                    item(key = "settings-block-a11y-follow", showDivider = uiState.enableBlockA11y) {
-                        AppExpandableGroupContent(expanded = uiState.enableBlockA11y) {
-                            AppSwitchPreference(
-                                title = stringResource(RuleRes.string.rule_settings_block_follow),
-                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_link) },
-                                summary = stringResource(RuleRes.string.rule_settings_block_follow_summary),
-                                checked = uiState.blockA11yFollowMatch,
-                                onCheckedChange = { onToggleBlockA11yFollowMatch() },
-                            )
-                        }
-                    }
-                    item(key = "settings-block-a11y-apps", showDivider = uiState.enableBlockA11y) {
-                        AppExpandableGroupContent(expanded = uiState.enableBlockA11y) {
-                            AppArrowPreference(
-                                title = stringResource(RuleRes.string.rule_block_a11y_apps_title),
-                                startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_list_details) },
-                                summary = stringResource(RuleRes.string.rule_settings_block_a11y_list_summary),
-                                endActions = {
-                                    SettingsValueText(
-                                        value = if (uiState.blockA11yFollowMatch) {
-                                            stringResource(RuleRes.string.rule_settings_block_follow_value)
-                                        } else {
-                                            uiState.blockA11yCount.toString()
-                                        },
-                                    )
-                                },
-                                onClick = onOpenBlockA11yApps,
-                            )
-                        }
-                    }
+        animatedPageItem(key = "settings-snapshot") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_snapshot),
+            ) {
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_snapshot),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera) },
+                        summary = stringResource(RuleRes.string.rule_settings_snapshot_summary),
+                        onClick = onOpenSnapshot,
+                    )
+                }
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_button),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_picture_in_picture) },
+                        summary = stringResource(RuleRes.string.rule_snapshot_button_summary),
+                        checked = uiState.snapshotButton,
+                        onCheckedChange = { onToggleSnapshotButton() },
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_snapshot_settings),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_adjustments) },
+                        onClick = onOpenSnapshotSettings,
+                    )
                 }
             }
         }
-        item(key = "settings-snapshot-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_snapshot)
-        }
-        item(key = "settings-snapshot-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_snapshot),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera) },
-                            summary = stringResource(RuleRes.string.rule_settings_snapshot_summary),
-                            onClick = onOpenSnapshot,
-                        )
-                    }
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_snapshot_button),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_picture_in_picture) },
-                            summary = stringResource(RuleRes.string.rule_snapshot_button_summary),
-                            checked = uiState.snapshotButton,
-                            onCheckedChange = { onToggleSnapshotButton() },
-                        )
-                    }
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_snapshot_settings),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_adjustments) },
-                            onClick = onOpenSnapshotSettings,
-                        )
-                    }
+        animatedPageItem(key = "settings-logs") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_logs),
+            ) {
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_activity_log),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_logs) },
+                        onClick = onOpenActivityLogs,
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_trigger_log),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_history) },
+                        onClick = onOpenTriggerLogs,
+                    )
+                }
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_a11y_event_log_title),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_accessible) },
+                        onClick = onOpenA11yEventLogs,
+                    )
                 }
             }
         }
-        item(key = "settings-logs-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_logs)
-        }
-        item(key = "settings-logs-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_activity_log),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_logs) },
-                            onClick = onOpenActivityLogs,
-                        )
-                    }
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_trigger_log),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_history) },
-                            onClick = onOpenTriggerLogs,
-                        )
-                    }
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_a11y_event_log_title),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_accessible) },
-                            onClick = onOpenA11yEventLogs,
-                        )
-                    }
+        animatedPageItem(key = "settings-debug") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_live),
+            ) {
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_activity_service),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout) },
+                        summary = stringResource(RuleRes.string.rule_activity_service_summary),
+                        checked = uiState.activityService,
+                        onCheckedChange = { onToggleActivityService() },
+                    )
+                }
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_event_service),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bolt) },
+                        summary = stringResource(RuleRes.string.rule_event_service_summary),
+                        checked = uiState.eventService,
+                        onCheckedChange = { onToggleEventService() },
+                    )
+                }
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_track_overlay),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_app_window) },
+                        summary = stringResource(RuleRes.string.rule_track_overlay_summary),
+                        checked = uiState.trackService,
+                        onCheckedChange = { onToggleTrackService() },
+                    )
                 }
             }
         }
-        item(key = "settings-debug-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_live)
-        }
-        item(key = "settings-debug-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_activity_service),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout) },
-                            summary = stringResource(RuleRes.string.rule_activity_service_summary),
-                            checked = uiState.activityService,
-                            onCheckedChange = { onToggleActivityService() },
-                        )
-                    }
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_event_service),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bolt) },
-                            summary = stringResource(RuleRes.string.rule_event_service_summary),
-                            checked = uiState.eventService,
-                            onCheckedChange = { onToggleEventService() },
-                        )
-                    }
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_track_overlay),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_app_window) },
-                            summary = stringResource(RuleRes.string.rule_track_overlay_summary),
-                            checked = uiState.trackService,
-                            onCheckedChange = { onToggleTrackService() },
-                        )
-                    }
-                }
-            }
-        }
-        item(key = "settings-tools-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_settings_group_tools)
-        }
-        item(key = "settings-tools-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppListGroup {
-                    item {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_settings_node_inspector),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_hierarchy) },
-                            summary = stringResource(RuleRes.string.rule_settings_node_inspector_summary),
-                            onClick = onOpenNodeInspector,
-                        )
-                    }
+        animatedPageItem(key = "settings-tools") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_settings_group_tools),
+            ) {
+                item {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_settings_node_inspector),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_hierarchy) },
+                        summary = stringResource(RuleRes.string.rule_settings_node_inspector_summary),
+                        onClick = onOpenNodeInspector,
+                    )
                 }
             }
         }

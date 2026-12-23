@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.rule.impl.editor.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.form.AppFormFieldError
+import com.joker.defthand.core.ui.component.form.AppFormCardSection
 import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
@@ -45,10 +47,12 @@ import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
 import com.joker.defthand.feature.rule.api.model.GroupDraft
 import com.joker.defthand.feature.rule.api.model.PositionDraft
@@ -560,38 +564,42 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             action = "",
             onAction = null,
         ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                AppInputView(
-                    value = RuleTextField.KEY.valueOf(draft),
-                    onValueChange = { onTextChange(RuleTextField.KEY, it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    title = stringResource(RuleTextField.KEY.labelResId),
-                    label = RuleTextField.KEY.hintResId?.let { stringResource(it) }.orEmpty(),
-                    errorMessage = errors[RuleField.KEY].orEmpty(),
-                    enabled = editable,
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    required = RuleField.KEY.isRequired(draft),
-                )
-                RuleEditorWarning(warnings[RuleField.KEY])
-            }
+            AppInputView(
+                value = RuleTextField.KEY.valueOf(draft),
+                onValueChange = { onTextChange(RuleTextField.KEY, it) },
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(RuleTextField.KEY.labelResId),
+                label = RuleTextField.KEY.hintResId?.let { stringResource(it) }.orEmpty(),
+                errorMessage = errors[RuleField.KEY].orEmpty(),
+                enabled = editable,
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                required = RuleField.KEY.isRequired(draft),
+                trailingIcon = warnings[RuleField.KEY]?.takeIf { it.isNotBlank() }?.let { message ->
+                    {
+                        AppInfoTooltip(text = message, showArrow = false)
+                    }
+                },
+            )
         }
     }
     row("name", RuleField.NAME) {
-        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-            AppInputView(
-                value = RuleTextField.NAME.valueOf(draft),
-                onValueChange = { onTextChange(RuleTextField.NAME, it) },
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(RuleTextField.NAME.labelResId),
-                label = RuleTextField.NAME.hintResId?.let { stringResource(it) }.orEmpty(),
-                errorMessage = errors[RuleField.NAME].orEmpty(),
-                enabled = editable,
-                showClearButton = true,
-                required = RuleField.NAME.isRequired(draft),
-            )
-            RuleEditorWarning(warnings[RuleField.NAME])
-        }
+        AppInputView(
+            value = RuleTextField.NAME.valueOf(draft),
+            onValueChange = { onTextChange(RuleTextField.NAME, it) },
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(RuleTextField.NAME.labelResId),
+            label = RuleTextField.NAME.hintResId?.let { stringResource(it) }.orEmpty(),
+            errorMessage = errors[RuleField.NAME].orEmpty(),
+            enabled = editable,
+            showClearButton = true,
+            required = RuleField.NAME.isRequired(draft),
+            trailingIcon = warnings[RuleField.NAME]?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, showArrow = false)
+                }
+            },
+        )
     }
 
     // 执行动作
@@ -600,15 +608,17 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             title = stringResource(RuleRes.string.rule_editor_rule_section_action),
             action = "",
             onAction = null,
+            endWidget = warnings[RuleField.ACTION]?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, compact = true)
+                }
+            },
         ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                RuleEditorActionCard(
-                    action = draft.action,
-                    enabled = editable,
-                    onActionChange = onActionChange,
-                )
-                RuleEditorWarning(warnings[RuleField.ACTION])
-            }
+            RuleEditorActionCard(
+                action = draft.action,
+                enabled = editable,
+                onActionChange = onActionChange,
+            )
         }
     }
 
@@ -619,6 +629,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             title = stringResource(RuleRes.string.rule_editor_rule_section_position),
             action = "",
             onAction = null,
+            endWidget = warnings[RuleField.POSITION]?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, compact = true)
+                }
+            },
         ) {
             AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 RuleEditorPositionCard(
@@ -628,7 +643,6 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     onPositionChange = onPositionChange,
                 )
                 AppFormFieldError(errors[RuleField.POSITION])
-                RuleEditorWarning(warnings[RuleField.POSITION])
             }
         }
     }
@@ -643,6 +657,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             ),
             action = "",
             onAction = null,
+            endWidget = warnings[RuleField.SWIPE_ARG]?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, compact = true)
+                }
+            },
         ) {
             AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 RuleEditorSwipeCard(
@@ -652,7 +671,6 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     onSwipeChange = onSwipeChange,
                 )
                 AppFormFieldError(errors[RuleField.SWIPE_ARG])
-                RuleEditorWarning(warnings[RuleField.SWIPE_ARG])
             }
         }
     }
@@ -661,30 +679,31 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     RuleSelectorField.entries.forEach { field ->
         val ruleField = RuleField.of(field)
         val fieldTitle = stringResource(field.labelResId)
-        row("selector-${field.key}", ruleField) {
-            val header: @Composable () -> Unit = {
+        anchor("selector-${field.key}", ruleField)
+        lazyItems {
+            val values = field.valueOf(draft)
+            val selectorHeading: @Composable () -> Unit = {
+                if (field == RuleSelectorField.entries.first()) {
+                    AppPreferenceCategory(
+                        title = stringResource(RuleRes.string.rule_editor_rule_section_selectors),
+                    )
+                }
                 AppCard(modifier = Modifier.fillMaxWidth()) {
-                    RuleEditorFieldHeader(
-                        fieldTitleResId = field.labelResId,
-                        fieldSummaryResId = field.hintResId,
+                    AppBasicComponent(
+                        title = fieldTitle,
+                        summary = stringResource(field.hintResId),
+                        endActions = warnings[ruleField]?.takeIf { it.isNotBlank() }?.let { message ->
+                            {
+                                AppInfoTooltip(text = message, showArrow = false)
+                            }
+                        },
                     )
                 }
             }
-            if (field == RuleSelectorField.entries.first()) {
-                AppFormSection(
-                    title = stringResource(RuleRes.string.rule_editor_rule_section_selectors),
-                    action = "",
-                    onAction = null,
-                ) { header() }
-            } else {
-                header()
-            }
-        }
-        lazyItems {
-            val values = field.valueOf(draft)
             if (values.isEmpty()) {
                 item(key = "selector-${field.key}-empty") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                        selectorHeading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             AppBasicComponent(
                                 title = stringResource(RuleRes.string.rule_editor_list_empty),
@@ -698,7 +717,12 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     count = values.size,
                     key = { index -> "selector-${field.key}-row-$index" },
                 ) { index ->
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
+                    ) {
+                        if (index == 0) selectorHeading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             RuleEditorFieldRow(
                                 title = values.getOrNull(index).orEmpty()
@@ -755,30 +779,27 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
-            val selectorWarning = warnings[ruleField]
-            if (!selectorWarning.isNullOrBlank()) {
-                item(key = "selector-${field.key}-warning") {
-                    AppColumn(modifier = Modifier.animateItem()) {
-                        RuleEditorWarning(selectorWarning)
-                    }
-                }
-            }
         }
     }
 
     // 前置规则
-    row("prekeys", RuleField.PRE_KEYS) {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_rule_section_prekeys),
-            action = "",
-            onAction = null,
-        ) {}
-    }
+    anchor("prekeys", RuleField.PRE_KEYS)
     lazyItems {
         val values = draft.preKeys
+        val preKeysHeading: @Composable () -> Unit = {
+            AppPreferenceCategory(
+                title = stringResource(RuleRes.string.rule_editor_rule_section_prekeys),
+                endWidget = warnings[RuleField.PRE_KEYS]?.takeIf { it.isNotBlank() }?.let { message ->
+                    {
+                        AppInfoTooltip(text = message, compact = true)
+                    }
+                },
+            )
+        }
         if (values.isEmpty()) {
             item(key = "prekeys-empty") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                    preKeysHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
                             title = stringResource(RuleRes.string.rule_editor_rule_prekeys_empty),
@@ -791,7 +812,12 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 count = values.size,
                 key = { index -> "prekeys-$index" },
             ) { index ->
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
+                ) {
+                    if (index == 0) preKeysHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppActionWithDividerPreference(
                             title = values.getOrNull(index).orEmpty(),
@@ -839,14 +865,6 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 }
             }
         }
-        val preKeysWarning = warnings[RuleField.PRE_KEYS]
-        if (!preKeysWarning.isNullOrBlank()) {
-            item(key = "prekeys-warning") {
-                AppColumn(modifier = Modifier.animateItem()) {
-                    RuleEditorWarning(preKeysWarning)
-                }
-            }
-        }
     }
 
     // 页面与版本：仅应用规则可覆盖规则组声明
@@ -869,22 +887,29 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     RuleListField.of(meta.scope).filter { it.inheritable }.forEach { field ->
         val ruleField = RuleField.of(field)
         val visible = !meta.isGlobal
-        row("list-${field.name}", ruleField, visible = visible) {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                RuleEditorFieldHeader(
-                    fieldTitleResId = field.labelResId,
-                    fieldSummaryResId = field.hintResId,
-                )
-            }
-        }
+        anchor("list-${field.name}", ruleField, visible = visible)
         if (visible) {
             lazyItems {
                 val values = field.valueOf(draft)
                 val declared = field.isDeclared(draft)
                 val groupValues = group?.let { field.groupValueOf(it) }.orEmpty()
+                val listHeading: @Composable () -> Unit = {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppBasicComponent(
+                            title = stringResource(field.labelResId),
+                            summary = field.hintResId?.let { stringResource(it) },
+                            endActions = warnings[ruleField]?.takeIf { it.isNotBlank() }?.let { message ->
+                                {
+                                    AppInfoTooltip(text = message, showArrow = false)
+                                }
+                            },
+                        )
+                    }
+                }
                 if (values.isEmpty()) {
                     item(key = "list-${field.name}-empty") {
-                        AppColumn(modifier = Modifier.animateItem()) {
+                        AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                            listHeading()
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 AppBasicComponent(
                                     title = if (groupValues.isEmpty()) {
@@ -905,7 +930,12 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         count = values.size,
                         key = { index -> "list-${field.name}-row-$index" },
                     ) { index ->
-                        AppColumn(modifier = Modifier.animateItem()) {
+                        AppColumn(
+                            modifier = Modifier
+                                .animateItem()
+                                .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
+                        ) {
+                            if (index == 0) listHeading()
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 RuleEditorFieldRow(
                                     title = values.getOrNull(index).orEmpty(),
@@ -963,62 +993,62 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         }
                     }
                 }
-                val listWarning = warnings[ruleField]
-                if (!listWarning.isNullOrBlank()) {
-                    item(key = "list-${field.name}-warning") {
-                        AppColumn(modifier = Modifier.animateItem()) {
-                            RuleEditorWarning(listWarning)
-                        }
-                    }
-                }
             }
         }
     }
-    RuleMatcherField.of(meta.scope).forEachIndexed { index, field ->
-        val ruleField = RuleField.of(field)
-        row("matcher-${field.name}", ruleField, visible = !meta.isGlobal) {
-            val content: @Composable () -> Unit = {
-                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                    RuleEditorMatcherSection(
-                        field = field,
+    val matcherVisible = !meta.isGlobal
+    // 版本名错误定位到同一张版本卡片的首行，锚点放在卡片行之前
+    anchor("matcher-version-name-anchor", RuleField.VERSION_NAME, visible = matcherVisible)
+    row("matcher-version-code", RuleField.VERSION_CODE, visible = matcherVisible) {
+        val onMatcherEdit: (RuleMatcherField) -> Unit = { matcherField ->
+            when (matcherField) {
+                RuleMatcherField.VERSION_CODE -> RuleEditorMatcherSheet.show(
+                    target = RuleEditorMatcherTarget.of(draft.versionCode),
+                    onConfirm = { edited -> onVersionCodeChange(edited.toIntMatcher()) },
+                    onClear = { onVersionCodeChange(null) },
+                )
+
+                RuleMatcherField.VERSION_NAME -> RuleEditorMatcherSheet.show(
+                    target = RuleEditorMatcherTarget.of(draft.versionName),
+                    onConfirm = { edited -> onVersionNameChange(edited.toStringMatcher()) },
+                    onClear = { onVersionNameChange(null) },
+                )
+            }
+        }
+        val onMatcherClear: (RuleMatcherField) -> Unit = { matcherField ->
+            when (matcherField) {
+                RuleMatcherField.VERSION_CODE -> onVersionCodeChange(null)
+                RuleMatcherField.VERSION_NAME -> onVersionNameChange(null)
+            }
+        }
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_editor_rule_section_version),
+            ) {
+                item(key = "matcher-version-code-row") {
+                    RuleEditorMatcherRow(
+                        field = RuleMatcherField.VERSION_CODE,
                         draft = draft,
                         group = group,
+                        warning = warnings[RuleField.VERSION_CODE],
                         enabled = editable,
-                        onEdit = { matcherField ->
-                            when (matcherField) {
-                                RuleMatcherField.VERSION_CODE -> RuleEditorMatcherSheet.show(
-                                    target = RuleEditorMatcherTarget.of(draft.versionCode),
-                                    onConfirm = { edited -> onVersionCodeChange(edited.toIntMatcher()) },
-                                    onClear = { onVersionCodeChange(null) },
-                                )
-
-                                RuleMatcherField.VERSION_NAME -> RuleEditorMatcherSheet.show(
-                                    target = RuleEditorMatcherTarget.of(draft.versionName),
-                                    onConfirm = { edited -> onVersionNameChange(edited.toStringMatcher()) },
-                                    onClear = { onVersionNameChange(null) },
-                                )
-                            }
-                        },
-                        onClear = { matcherField ->
-                            when (matcherField) {
-                                RuleMatcherField.VERSION_CODE -> onVersionCodeChange(null)
-                                RuleMatcherField.VERSION_NAME -> onVersionNameChange(null)
-                            }
-                        },
+                        onEdit = onMatcherEdit,
+                        onClear = onMatcherClear,
                     )
-                    AppFormFieldError(errors[ruleField])
-                    RuleEditorWarning(warnings[ruleField])
+                }
+                item(key = "matcher-version-name-row") {
+                    RuleEditorMatcherRow(
+                        field = RuleMatcherField.VERSION_NAME,
+                        draft = draft,
+                        group = group,
+                        warning = warnings[RuleField.VERSION_NAME],
+                        enabled = editable,
+                        onEdit = onMatcherEdit,
+                        onClear = onMatcherClear,
+                    )
                 }
             }
-            if (index == 0) {
-                AppFormSection(
-                    title = stringResource(RuleRes.string.rule_editor_rule_section_version),
-                    action = "",
-                    onAction = null,
-                ) { content() }
-            } else {
-                content()
-            }
+            AppFormFieldError(errors[RuleField.VERSION_CODE] ?: errors[RuleField.VERSION_NAME])
         }
     }
 
@@ -1028,6 +1058,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             title = stringResource(RuleRes.string.rule_editor_rule_section_apps),
             action = "",
             onAction = null,
+            endWidget = warnings[RuleField.APP_EXCEPTIONS]?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, compact = true)
+                }
+            },
         ) {
             AppFormGroup {
                 item(key = "apps-override") {
@@ -1123,14 +1158,6 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
-            val appsWarning = warnings[RuleField.APP_EXCEPTIONS]
-            if (!appsWarning.isNullOrBlank()) {
-                item(key = "apps-warning") {
-                    AppColumn(modifier = Modifier.animateItem()) {
-                        RuleEditorWarning(appsWarning)
-                    }
-                }
-            }
         }
     }
 
@@ -1154,37 +1181,33 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             val unit = field.unitResId?.let { stringResource(it) }
             val label = unit?.let { "${stringResource(field.labelResId)} · $it" }
                 ?: stringResource(field.labelResId)
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                AppInputView(
-                    value = field.valueOf(draft),
-                    onValueChange = { value -> onInheritNumberChange(field, value) },
-                    modifier = Modifier.fillMaxWidth(),
-                    title = label,
-                    showClearButton = true,
-                    errorMessage = errors[ruleField].orEmpty(),
-                    enabled = editable,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    required = ruleField.isRequired(draft),
-                )
-                val groupValue = group?.let { field.groupValueOf(it) }.orEmpty()
-                val supporting = if (field.valueOf(draft).isEmpty()) {
-                    if (groupValue.isEmpty()) {
-                        stringResource(RuleRes.string.rule_editor_rule_inherit_none)
-                    } else {
-                        stringResource(RuleRes.string.rule_editor_rule_inherit_follow, groupValue)
-                    }
+            val groupValue = group?.let { field.groupValueOf(it) }.orEmpty()
+            val supporting = if (field.valueOf(draft).isEmpty()) {
+                if (groupValue.isEmpty()) {
+                    stringResource(RuleRes.string.rule_editor_rule_inherit_none)
                 } else {
-                    field.hintResId?.let { stringResource(it) }
+                    stringResource(RuleRes.string.rule_editor_rule_inherit_follow, groupValue)
                 }
-                if (supporting != null) {
-                    AppText(
-                        text = supporting,
-                        level = AppTextLevel.LABEL,
-                        color = AppColors.onSurfaceContainerVariant,
-                    )
-                }
-                RuleEditorWarning(warnings[ruleField])
+            } else {
+                field.hintResId?.let { stringResource(it) }.orEmpty()
             }
+            AppInputView(
+                value = field.valueOf(draft),
+                onValueChange = { value -> onInheritNumberChange(field, value) },
+                modifier = Modifier.fillMaxWidth(),
+                title = label,
+                label = supporting,
+                showClearButton = true,
+                errorMessage = errors[ruleField].orEmpty(),
+                enabled = editable,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                required = ruleField.isRequired(draft),
+                trailingIcon = warnings[ruleField]?.takeIf { it.isNotBlank() }?.let { message ->
+                    {
+                        AppInfoTooltip(text = message, showArrow = false)
+                    }
+                },
+            )
         }
     }
     row("advanced-switches", visible = advancedExpanded) {
@@ -1245,14 +1268,16 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
  * @param group 所属规则组草稿，用于展示继承状态
  * @param enabled 是否允许编辑
  * @param onEdit 点击编辑回调
+ * @param warning 字段提醒文案，非空时在行尾提供说明入口
  * @param onClear 清除回调
  * @author Joker.X
  */
 @Composable
-private fun RuleEditorMatcherSection(
+private fun RuleEditorMatcherRow(
     field: RuleMatcherField,
     draft: RuleDraft,
     group: GroupDraft?,
+    warning: String?,
     enabled: Boolean,
     onEdit: (RuleMatcherField) -> Unit,
     onClear: (RuleMatcherField) -> Unit,
@@ -1279,50 +1304,35 @@ private fun RuleEditorMatcherSection(
             },
         )
     }
-    AppFormGroup {
-        item(key = field) {
-            if (declared) {
-                AppActionWithDividerPreference(
-                    title = stringResource(field.labelResId),
-                    summary = summary,
+    if (declared) {
+        AppActionWithDividerPreference(
+            title = stringResource(field.labelResId),
+            summary = summary,
+            enabled = enabled,
+            onClick = { onEdit(field) },
+            trailing = {
+                if (!warning.isNullOrBlank()) {
+                    AppInfoTooltip(text = warning, showArrow = false)
+                }
+                CardActionButton(
+                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                    contentDescription = stringResource(RuleRes.string.rule_editor_matcher_clear),
                     enabled = enabled,
-                    onClick = { onEdit(field) },
-                    trailing = {
-                        CardActionButton(
-                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                            contentDescription = stringResource(RuleRes.string.rule_editor_matcher_clear),
-                            enabled = enabled,
-                            onClick = { onClear(field) },
-                        )
-                    },
+                    onClick = { onClear(field) },
                 )
-            } else {
-                AppArrowPreference(
-                    title = stringResource(field.labelResId),
-                    summary = summary,
-                    enabled = enabled,
-                    onClick = { onEdit(field) },
-                )
-            }
-        }
-    }
-}
-
-/**
- * 字段级提醒文案。
- *
- * 提醒不阻断保存，仅在对应字段下方就近说明。
- *
- * @param message 提醒文案，为空时不展示
- * @author Joker.X
- */
-@Composable
-private fun RuleEditorWarning(message: String?) {
-    if (!message.isNullOrBlank()) {
-        AppText(
-            text = message,
-            level = AppTextLevel.CAPTION,
-            color = AppColors.onSurfaceContainerVariant,
+            },
+        )
+    } else {
+        AppArrowPreference(
+            title = stringResource(field.labelResId),
+            summary = summary,
+            enabled = enabled,
+            onClick = { onEdit(field) },
+            endActions = warning?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    AppInfoTooltip(text = message, showArrow = false)
+                }
+            } ?: {},
         )
     }
 }

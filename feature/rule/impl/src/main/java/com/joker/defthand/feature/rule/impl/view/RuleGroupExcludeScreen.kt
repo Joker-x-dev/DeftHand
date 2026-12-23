@@ -3,7 +3,6 @@ package com.joker.defthand.feature.rule.impl.view
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,22 +12,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.search.AppSearchBar
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.state.TriStateSwitch
-import com.joker.defthand.feature.rule.impl.component.SubsPanelEmpty
-import com.joker.defthand.feature.rule.impl.component.SubsPanelHint
 import com.joker.defthand.feature.rule.api.model.RuleExcludeAppRow
 import com.joker.defthand.feature.rule.api.model.RuleExcludePageRow
 import com.joker.defthand.feature.rule.impl.state.RuleGroupExcludeUiState
@@ -131,40 +133,89 @@ private fun RuleGroupExcludeContent(
     onToggleApp: (String) -> Unit,
     onTogglePage: (String) -> Unit,
 ) {
+    // 标题气泡文案需要在组合期解析，不能放在 LazyColumn 的非组合作用域内
+    val appsHint = stringResource(
+        if (uiState.isGlobal) {
+            RuleRes.string.rule_group_exclude_global_hint
+        } else {
+            RuleRes.string.rule_group_exclude_apps_hint
+        }
+    )
+    val pagesHint = stringResource(RuleRes.string.rule_group_exclude_pages_hint)
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "exclude-apps-header") {
-            SectionHeading(titleResId = RuleRes.string.rule_group_exclude_section_apps)
-            SubsPanelHint(
-                text = stringResource(
-                    if (uiState.isGlobal) {
-                        RuleRes.string.rule_group_exclude_global_hint
-                    } else {
-                        RuleRes.string.rule_group_exclude_apps_hint
-                    }
-                )
+        // 应用与页面两个分组：分组标题与首条卡片合并为一个懒加载项，说明收进标题信息气泡
+        val appsHeading: @Composable () -> Unit = {
+            AppPreferenceCategory(
+                title = stringResource(RuleRes.string.rule_group_exclude_section_apps),
+                endWidget = {
+                    AppInfoTooltip(text = appsHint, showArrow = false, compact = true)
+                },
             )
         }
-        // 每个应用作为独立列表项，保留 LazyColumn 回收效果
-        items(uiState.apps, key = { it.appId }) { row ->
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                RuleExcludeAppItem(row = row, onToggle = { onToggleApp(row.appId) })
+        if (uiState.apps.isEmpty()) {
+            animatedPageItem(key = "exclude-apps-empty") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    appsHeading()
+                }
+            }
+        } else {
+            uiState.apps.forEachIndexed { index, row ->
+                animatedPageItem(key = "exclude-app-${row.appId}") {
+                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        if (index == 0) {
+                            appsHeading()
+                        }
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
+                            RuleExcludeAppItem(row = row, onToggle = { onToggleApp(row.appId) })
+                        }
+                    }
+                }
             }
         }
         if (!uiState.isGlobal) {
-            item(key = "exclude-pages-header") {
-                SectionHeading(titleResId = RuleRes.string.rule_group_exclude_section_pages)
-                if (uiState.pages.isNotEmpty()) {
-                    SubsPanelHint(text = stringResource(RuleRes.string.rule_group_exclude_pages_hint))
-                } else {
-                    SubsPanelEmpty(messageResId = RuleRes.string.rule_group_exclude_pages_empty)
-                }
+            val pagesHeading: @Composable (Boolean) -> Unit = { showHint ->
+                AppPreferenceCategory(
+                    title = stringResource(RuleRes.string.rule_group_exclude_section_pages),
+                    endWidget = if (showHint) {
+                        {
+                            AppInfoTooltip(
+                                text = pagesHint,
+                                showArrow = false,
+                                compact = true,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
-            items(uiState.pages, key = { it.activityId }) { row ->
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    RuleExcludePageItem(
-                        row = row,
-                        onToggle = { onTogglePage(row.activityId) },
-                    )
+            if (uiState.pages.isEmpty()) {
+                animatedPageItem(key = "exclude-pages-empty") {
+                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        pagesHeading(false)
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
+                            AppBasicComponent(
+                                title = stringResource(RuleRes.string.rule_group_exclude_pages_empty),
+                                titleColor = AppColors.onSurfaceContainerVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                uiState.pages.forEachIndexed { index, row ->
+                    animatedPageItem(key = "exclude-page-${row.activityId}") {
+                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                            if (index == 0) {
+                                pagesHeading(true)
+                            }
+                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                                RuleExcludePageItem(
+                                    row = row,
+                                    onToggle = { onTogglePage(row.activityId) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

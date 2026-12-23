@@ -2,7 +2,7 @@ package com.joker.defthand.feature.rule.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -10,20 +10,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.ui.component.preference.AppButtonPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.AppColors
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.feature.rule.impl.component.SubsPanelEmpty
-import com.joker.defthand.feature.rule.impl.component.SubsPanelHint
 import com.joker.defthand.feature.rule.api.model.RuleDisabledPageRow
 import com.joker.defthand.feature.rule.impl.state.RuleDisablePagesUiState
 import com.joker.defthand.feature.rule.impl.preview.RuleDisablePagesUiStatePreviewParameterProvider
@@ -91,41 +93,79 @@ private fun RuleDisablePagesContent(
     uiState: RuleDisablePagesUiState,
     onTogglePage: (String, String) -> Unit,
 ) {
+    // 标题气泡文案需要在组合期解析，不能放在 LazyColumn 的非组合作用域内
+    val disabledHint = stringResource(RuleRes.string.rule_disable_pages_hint, uiState.disabled.size)
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "disable-pages-hint") {
-            SubsPanelHint(
-                text = stringResource(RuleRes.string.rule_disable_pages_hint, uiState.disabled.size)
+        // 禁用与候选两个分组：分组标题与首条页面卡片合并为一个懒加载项，说明收进标题信息气泡
+        val disabledHeading: @Composable () -> Unit = {
+            AppPreferenceCategory(
+                title = stringResource(RuleRes.string.rule_disable_pages_disabled_section),
+                endWidget = {
+                    AppInfoTooltip(text = disabledHint, showArrow = false, compact = true)
+                },
             )
         }
-        item(key = "disable-pages-disabled-header") {
-            SectionHeading(titleResId = RuleRes.string.rule_disable_pages_disabled_section)
-            if (uiState.disabled.isEmpty()) {
-                SubsPanelEmpty(messageResId = RuleRes.string.rule_disable_pages_disabled_empty)
+        if (uiState.disabled.isEmpty()) {
+            animatedPageItem(key = "disable-pages-disabled-empty") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    disabledHeading()
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppBasicComponent(
+                            title = stringResource(RuleRes.string.rule_disable_pages_disabled_empty),
+                            titleColor = AppColors.onSurfaceContainerVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            uiState.disabled.forEachIndexed { index, row ->
+                animatedPageItem(key = "disable-page-disabled-${row.appId}-${row.activityId}") {
+                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        if (index == 0) {
+                            disabledHeading()
+                        }
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
+                            RulePageRow(
+                                row = row,
+                                actionTextResId = RuleRes.string.rule_disable_pages_remove,
+                                onAction = { onTogglePage(row.appId, row.activityId) },
+                            )
+                        }
+                    }
+                }
             }
         }
-        // 每个页面作为独立列表项，保留 LazyColumn 回收效果
-        items(uiState.disabled, key = { "${it.appId}-${it.activityId}" }) { row ->
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                RulePageRow(
-                    row = row,
-                    actionTextResId = RuleRes.string.rule_disable_pages_remove,
-                    onAction = { onTogglePage(row.appId, row.activityId) },
-                )
-            }
+        val candidatesHeading: @Composable () -> Unit = {
+            AppPreferenceCategory(title = stringResource(RuleRes.string.rule_disable_pages_candidates_section))
         }
-        item(key = "disable-pages-candidates-header") {
-            SectionHeading(titleResId = RuleRes.string.rule_disable_pages_candidates_section)
-            if (uiState.candidates.isEmpty()) {
-                SubsPanelEmpty(messageResId = RuleRes.string.rule_disable_pages_candidates_empty)
+        if (uiState.candidates.isEmpty()) {
+            animatedPageItem(key = "disable-pages-candidates-empty") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    candidatesHeading()
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppBasicComponent(
+                            title = stringResource(RuleRes.string.rule_disable_pages_candidates_empty),
+                            titleColor = AppColors.onSurfaceContainerVariant,
+                        )
+                    }
+                }
             }
-        }
-        items(uiState.candidates, key = { "${it.appId}-${it.activityId}" }) { row ->
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                RulePageRow(
-                    row = row,
-                    actionTextResId = RuleRes.string.rule_disable_pages_add,
-                    onAction = { onTogglePage(row.appId, row.activityId) },
-                )
+        } else {
+            uiState.candidates.forEachIndexed { index, row ->
+                animatedPageItem(key = "disable-page-candidate-${row.appId}-${row.activityId}") {
+                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        if (index == 0) {
+                            candidatesHeading()
+                        }
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
+                            RulePageRow(
+                                row = row,
+                                actionTextResId = RuleRes.string.rule_disable_pages_add,
+                                onAction = { onTogglePage(row.appId, row.activityId) },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -147,16 +187,11 @@ private fun RulePageRow(
     actionTextResId: Int,
     onAction: () -> Unit,
 ) {
-    AppBasicComponent(
+    AppButtonPreference(
         title = row.activityId.substringAfterLast('.'),
         summary = "${row.appName} · ${row.activityId}",
-        endActions = {
-            AppTextButton(
-                text = stringResource(actionTextResId),
-                onClick = onAction,
-                tone = AppTextButtonTone.FILLED,
-            )
-        },
+        buttonText = stringResource(actionTextResId),
+        onButtonClick = onAction,
     )
 }
 

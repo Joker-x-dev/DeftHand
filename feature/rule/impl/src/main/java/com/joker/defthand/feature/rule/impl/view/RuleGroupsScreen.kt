@@ -3,15 +3,18 @@ package com.joker.defthand.feature.rule.impl.view
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -28,7 +31,6 @@ import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.search.AppSearchBar
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.rule.impl.component.AppFilterMenuButton
 import com.joker.defthand.feature.rule.impl.component.AppSortMenuButton
 import com.joker.defthand.feature.rule.api.model.RuleGroupRow
@@ -190,19 +192,28 @@ private fun RuleGroupsContent(
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         val sections = uiState.sections.filter { it.rows.isNotEmpty() }
         sections.forEach { section ->
-            if (section.title.isNotEmpty()) {
-                item(key = "group-heading-${section.appId}") {
-                    SectionHeading(titleText = section.title)
+            val hasHeading = section.title.isNotEmpty()
+            val sectionKey = section.appId ?: "global"
+            section.rows.forEachIndexed { index, row ->
+                val card: @Composable () -> Unit = {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        RuleGroupItem(
+                            row = row,
+                            onToggle = { enable -> onToggleGroup(row, enable) },
+                            onClick = { onOpenGroupDetail(row) },
+                        )
+                    }
                 }
-            }
-            // 每个规则组作为独立列表项，保留 LazyColumn 回收效果
-            items(section.rows, key = { "${it.appId ?: "global"}-${it.groupKey}" }) { row ->
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    RuleGroupItem(
-                        row = row,
-                        onToggle = { enable -> onToggleGroup(row, enable) },
-                        onClick = { onOpenGroupDetail(row) },
-                    )
+                // 每个规则组作为独立列表项，分组标题与首条规则组共用同一项，保留懒加载回收效果
+                animatedPageItem(key = "group-row-$sectionKey-${row.groupKey}") {
+                    if (hasHeading && index == 0) {
+                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                            AppPreferenceCategory(title = section.title)
+                            card()
+                        }
+                    } else {
+                        card()
+                    }
                 }
             }
         }

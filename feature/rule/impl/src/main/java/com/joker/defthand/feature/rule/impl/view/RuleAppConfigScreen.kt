@@ -2,11 +2,12 @@ package com.joker.defthand.feature.rule.impl.view
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +24,16 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppCheckbox
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.preference.AppSwitch
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -34,7 +41,8 @@ import com.joker.defthand.core.base.state.BaseDbListUiState
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
+import com.joker.defthand.core.designsystem.theme.squircleShape
 import com.joker.defthand.feature.rule.api.model.RuleSortOption
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
@@ -46,19 +54,16 @@ import com.joker.defthand.core.ui.component.list.MultiSelectionState
 import com.joker.defthand.core.ui.component.list.rememberMultiSelectionState
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.rule.impl.component.RuleAppRestrictionCard
 import com.joker.defthand.feature.rule.impl.component.RuleGroupSortFilterMenuButton
 import com.joker.defthand.feature.rule.api.model.RuleGroupRow
+import com.joker.defthand.feature.rule.api.model.RuleGroupSection
 import com.joker.defthand.feature.rule.impl.state.RuleAppConfigUiState
 import com.joker.defthand.feature.rule.impl.viewmodel.RuleAppConfigViewModel
-import io.github.suqi8.coui.kmp.basic.Checkbox
 import com.joker.defthand.core.ui.component.menu.AppMenuIcon
 import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
 import com.joker.defthand.core.ui.component.menu.AppDropdownItem
 import com.joker.defthand.core.ui.component.menu.AppIconDropdownMenu
-import io.github.suqi8.coui.kmp.basic.Switch
-import io.github.suqi8.coui.kmp.squircle.squircleBorder
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
@@ -399,19 +404,7 @@ private fun RuleAppConfigContent(
     val hasRestriction = whitelisted || partialDisabled
     // 目标行在列表中的下标，用于打开页面时滚动定位
     val focusIndex = remember(uiState.sections, focus, hasRestriction) {
-        if (focus == null) return@remember null
-        var index = if (hasRestriction) 1 else 0
-        var result: Int? = null
-        uiState.sections.forEach { section ->
-            index++
-            section.rows.forEach { row ->
-                if (row.subscriptionId == focus.first && row.groupKey == focus.second && row.global == focus.third) {
-                    result = index
-                }
-                index++
-            }
-        }
-        result
+        resolveAppConfigFocusIndex(uiState.sections, focus, hasRestriction)
     }
     var scrolled by remember(focus) { mutableStateOf(false) }
     LaunchedEffect(focusIndex) {
@@ -427,7 +420,7 @@ private fun RuleAppConfigContent(
     ) {
         // 定位目标已不存在时给出提示，避免用户看到无高亮且无解释的页面
         if (focus != null && focusIndex == null) {
-            item(key = "app-config-focus-missing") {
+            animatedPageItem(key = "app-config-focus-missing") {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppBasicComponent(
                         title = stringResource(RuleRes.string.rule_app_config_focus_missing),
@@ -436,7 +429,7 @@ private fun RuleAppConfigContent(
             }
         }
         if (hasRestriction) {
-            item(key = "app-config-restriction") {
+            animatedPageItem(key = "app-config-restriction") {
                 RuleAppRestrictionCard(
                     whitelisted = whitelisted,
                     partialDisabled = partialDisabled,
@@ -446,36 +439,103 @@ private fun RuleAppConfigContent(
             }
         }
         uiState.sections.forEach { section ->
-            item(key = "app-config-section-${section.title}") {
-                // 分节标题可点击进入该订阅的规则组列表，与 gkd 一致
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSubscription(section.subscriptionId) },
-                ) {
-                    SectionHeading(titleText = section.title)
+            val sectionKey = "app-config-section-${section.subscriptionId}"
+            if (section.rows.isEmpty()) {
+                animatedPageItem(key = "$sectionKey-heading") {
+                    RuleSectionHeading(
+                        title = section.title,
+                        onClick = { onOpenSubscription(section.subscriptionId) },
+                    )
+                }
+            } else {
+                section.rows.forEachIndexed { index, row ->
+                    val target = row.toTarget()
+                    val highlighted = focus != null &&
+                        row.subscriptionId == focus.first &&
+                        row.groupKey == focus.second &&
+                        row.global == focus.third
+                    val rowContent: @Composable () -> Unit = {
+                        RuleGroupItem(
+                            row = row,
+                            selected = target in selection.selectedKeys,
+                            selectedMode = selection.active,
+                            highlighted = highlighted,
+                            onClick = {
+                                if (selection.active) selection.toggle(target) else onOpenGroupDetail(row)
+                            },
+                            onLongClick = { selection.select(target) },
+                            onToggle = { enable -> onToggleGroup(row, enable) },
+                        )
+                    }
+                    animatedPageItem(key = "$sectionKey-${row.global}-${row.groupKey}") {
+                        if (index == 0) {
+                            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                                RuleSectionHeading(
+                                    title = section.title,
+                                    onClick = { onOpenSubscription(section.subscriptionId) },
+                                )
+                                rowContent()
+                            }
+                        } else {
+                            rowContent()
+                        }
+                    }
                 }
             }
-            // 每个规则组作为独立列表项，保留 LazyColumn 回收效果
-            items(section.rows, key = { "${it.subscriptionId}-${it.global}-${it.groupKey}" }) { row ->
-                val target = row.toTarget()
-                val highlighted = focus != null &&
-                    row.subscriptionId == focus.first &&
-                    row.groupKey == focus.second &&
-                    row.global == focus.third
-                RuleGroupItem(
-                    row = row,
-                    selected = target in selection.selectedKeys,
-                    selectedMode = selection.active,
-                    highlighted = highlighted,
-                    onClick = {
-                        if (selection.active) selection.toggle(target) else onOpenGroupDetail(row)
-                    },
-                    onLongClick = { selection.select(target) },
-                    onToggle = { enable -> onToggleGroup(row, enable) },
-                )
+        }
+    }
+}
+
+/**
+ * 计算定位目标在列表中的下标。
+ *
+ * 受限提示占一个条目；空分节只占分组标题一个条目；非空分节的分组标题与首条规则组合并
+ * 为同一个条目，其余规则组各占一个条目。
+ *
+ * @param sections 按订阅划分的规则组分节
+ * @param focus 需要定位的规则组
+ * @param hasRestriction 是否存在应用限制提示
+ * @return 目标条目下标，目标不存在或未指定时返回 null
+ */
+internal fun resolveAppConfigFocusIndex(
+    sections: List<RuleGroupSection>,
+    focus: Triple<Long, Int, Boolean>?,
+    hasRestriction: Boolean,
+): Int? {
+    if (focus == null) return null
+    var index = if (hasRestriction) 1 else 0
+    var result: Int? = null
+    sections.forEach { section ->
+        if (section.rows.isEmpty()) {
+            index++
+        } else {
+            section.rows.forEach { row ->
+                if (row.subscriptionId == focus.first && row.groupKey == focus.second && row.global == focus.third) {
+                    result = index
+                }
+                index++
             }
         }
+    }
+    return result
+}
+
+/**
+ * 分节标题。
+ *
+ * 标题区域可点击进入所属订阅的规则组列表，与分组标题保持相同的内边距规范。
+ *
+ * @param title 分节标题文案
+ * @param onClick 点击回调
+ */
+@Composable
+private fun RuleSectionHeading(title: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        AppPreferenceCategory(title = title)
     }
 }
 
@@ -504,10 +564,10 @@ private fun RuleGroupItem(
     onToggle: (Boolean) -> Unit,
 ) {
     val borderModifier = if (highlighted) {
-        Modifier.squircleBorder(
+        Modifier.border(
             width = 2.dp,
             color = AppColors.primary,
-            cornerRadius = RadiusLarge,
+            shape = squircleShape(radius = RadiusExtraLarge),
         )
     } else {
         Modifier
@@ -533,18 +593,18 @@ private fun RuleGroupItem(
             onLongClick = onLongClick,
             trailing = {
                 if (selectedMode) {
-                    Checkbox(
+                    AppCheckbox(
                         state = if (selected) ToggleableState.On else ToggleableState.Off,
                         onClick = onClick,
                     )
                 } else if (row.canEnable) {
-                    Switch(
+                    AppSwitch(
                         checked = row.checked,
                         onCheckedChange = onToggle,
                     )
                 } else {
                     Box(modifier = Modifier.clickable { showReason = true }) {
-                        Switch(
+                        AppSwitch(
                             checked = row.checked,
                             onCheckedChange = null,
                             enabled = false,

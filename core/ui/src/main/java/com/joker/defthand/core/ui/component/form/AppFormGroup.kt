@@ -15,6 +15,7 @@ import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
 import com.joker.defthand.core.ui.component.list.AppListGroup
@@ -74,15 +75,48 @@ fun AppFormRow(content: @Composable RowScope.() -> Unit) {
  * @param title 分组标题
  * @param action 操作文案
  * @param onAction 操作事件，为空时隐藏按钮
+ * @param endWidget 标题右侧内容槽，用于说明入口
  * @param content 正文
  */
 @Composable
-fun AppFormSection(title: String, action: String, onAction: (() -> Unit)?, content: @Composable () -> Unit) {
+fun AppFormSection(
+    title: String,
+    action: String,
+    onAction: (() -> Unit)?,
+    endWidget: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     AppColumn {
-        AppPreferenceCategory(title = title) {
-            if (onAction != null) AppCategoryTextButton(action, onClick = onAction)
-        }
+        AppPreferenceCategory(
+            title = title,
+            endWidget = if (endWidget != null || onAction != null) {
+                {
+                    endWidget?.invoke(this)
+                    if (onAction != null) AppCategoryTextButton(action, onClick = onAction)
+                }
+            } else {
+                null
+            },
+        )
         content()
+    }
+}
+
+/**
+ * 标题与设置卡片同属一个列表项，沿用分组标题间距并补齐分组底部留白。
+ * @param title 分组标题
+ * @param endWidget 标题右侧内容槽
+ * @param content 卡片内设置项
+ */
+@Composable
+fun AppFormCardSection(
+    title: String,
+    endWidget: (@Composable RowScope.() -> Unit)? = null,
+    content: AppListGroupScope.() -> Unit,
+) {
+    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+        AppPreferenceCategory(title = title, endWidget = endWidget)
+        AppFormGroup(content = content)
     }
 }
 

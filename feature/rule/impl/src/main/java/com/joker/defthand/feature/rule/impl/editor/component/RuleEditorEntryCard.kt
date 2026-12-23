@@ -3,12 +3,13 @@ package com.joker.defthand.feature.rule.impl.editor.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
+import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -16,15 +17,16 @@ import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall as SpaceHorizontalSmallValue
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.resource.R as CoreRes
 
 /**
  * 编辑模式列表条目卡片。
  *
- * 编辑模式里各层级的条目（应用 / 规则组 / 规则类别）信息结构一致：前置图标 + 标题 + 摘要 + 右侧动作。
- * 左侧整行可点进入对应层级，右侧动作由竖分隔线隔开、各自独立响应。统一由本组件渲染，
+ * 编辑模式里各层级的条目（应用 / 规则组 / 规则类别）信息结构一致：前置图标 + 标题 + 摘要 + 底部操作行。
+ * 整行可点进入对应层级，复制、删除等低频动作集中在卡片底部分隔线下方。统一由本组件渲染，
  * 避免同类条目在不同页面出现「有的有图标、有的没有」的不一致。
  *
  * 每个条目独立成卡并作为列表的独立条目参与懒加载：早期把同一应用下的规则组或整份应用清单
@@ -35,7 +37,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param onClick 整行点击回调；为空时行不可点击
  * @param leadingIcon 前置图标；为空时不展示图标
  * @param bottomAction 标题下方的附加内容，用于展示状态标记
- * @param actions 右侧动作区，为空时不画分隔线、只保留左侧点击
+ * @param actions 卡片底部操作区，为空时不画分隔线、只保留整行点击
  * @param enabled 是否可用；禁用时整行与右侧动作均不可点击
  * @author Joker.X
  */
@@ -50,34 +52,28 @@ fun RuleEditorEntryCard(
     enabled: Boolean = true,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        // 左侧整行可点，右侧动作属于独立操作，两者之间由竖分隔线隔开；没有动作时不画分隔线。
+        AppBasicComponent(
+            title = title,
+            summary = summary,
+            startAction = leadingIcon,
+            bottomAction = bottomAction,
+            onClick = onClick,
+            enabled = enabled,
+        )
+        // 低频动作统一放在卡片底部分隔线下方；没有动作时不画分隔线。
         if (actions != null) {
-            AppActionWithDividerPreference(
-                title = title,
-                summary = summary,
-                onClick = onClick,
-                enabled = enabled,
-                startAction = leadingIcon,
-                trailing = {
-                    // Miuix 的动作区本身没有间距，这里统一补上条目动作之间的间隔
-                    AppRow(
-                        fillMaxWidth = false,
-                        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
-                    ) {
-                        actions()
-                    }
-                },
-                bottomAction = bottomAction,
-            )
-        } else {
-            AppBasicComponent(
-                title = title,
-                summary = summary,
-                startAction = leadingIcon,
-                bottomAction = bottomAction,
-                onClick = onClick,
-                enabled = enabled,
-            )
+            AppHorizontalDivider(modifier = Modifier.padding(horizontal = SpacePaddingLarge))
+            AppRow(
+                padding = SpacePaddingLarge,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AppRow(
+                    fillMaxWidth = false,
+                    horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+                ) {
+                    actions()
+                }
+            }
         }
     }
 }

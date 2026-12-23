@@ -21,7 +21,6 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
@@ -31,6 +30,7 @@ import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -42,6 +42,7 @@ import com.joker.defthand.core.designsystem.component.HorizontalScroll
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall as SpaceHorizontalSmallValue
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
@@ -53,7 +54,6 @@ import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.feature.rule.api.selector.SourceRange
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorMatchRow
@@ -422,22 +422,19 @@ private fun RuleEditorSelectorSheetContent(
         }
         if (match.rows.isNotEmpty()) {
             item {
-                SectionHeading(
-                    titleResId = RuleRes.string.rule_editor_match_nodes,
-                    topSpacing = 0.dp,
-                )
-            }
-            item {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                    AppListGroup {
-                        match.rows.take(MATCH_ROW_LIMIT).forEach { row ->
-                            item(key = row.index) {
-                                RuleEditorMatchNodeRow(
-                                    row = row,
-                                    authoringRunning = authoring.running,
-                                    onAuthor = { intent -> onAuthorForNode(row.index, intent) },
-                                )
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppPreferenceCategory(title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_match_nodes))
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        // 行间分隔线与首末行位置由 COUI 列表分组绘制。
+                        AppListGroup {
+                            match.rows.take(MATCH_ROW_LIMIT).forEach { row ->
+                                item(key = row.index) {
+                                    RuleEditorMatchNodeRow(
+                                        row = row,
+                                        authoringRunning = authoring.running,
+                                        onAuthor = { intent -> onAuthorForNode(row.index, intent) },
+                                    )
+                                }
                             }
                         }
                     }

@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.rule.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +14,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -26,15 +24,14 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.core.ui.component.button.AppIconButton
-import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.form.AppFormCardSection
 import com.joker.defthand.core.ui.component.input.AppInputView
-import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSheetContent
 import com.joker.defthand.feature.rule.impl.preview.RuleSnapshotSettingsUiStatePreviewParameterProvider
@@ -167,86 +164,81 @@ private fun RuleSnapshotSettingsContent(
     onOpenConfig: () -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        // 每个区块拆成「区块标题」与「设置卡片」两个 item，由列表统一提供区块间距
-        item(key = "snapshot-methods-title") {
-            SectionHeading(
-                titleResId = RuleRes.string.rule_snapshot_capture_methods,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "snapshot-methods-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item(key = "snapshot-volume-trigger") {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_snapshot_volume),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_volume) },
-                            summary = stringResource(RuleRes.string.rule_snapshot_volume_summary),
-                            checked = uiState.volumeTrigger,
-                            onCheckedChange = { onToggleVolumeTrigger() },
-                        )
-                    }
-                    item(key = "snapshot-screenshot-trigger") {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_snapshot_screenshot),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera_plus) },
-                            summary = stringResource(RuleRes.string.rule_snapshot_screenshot_summary),
-                            checked = uiState.screenshotTrigger,
-                            onCheckedChange = { onToggleScreenshotTrigger() },
-                        )
-                    }
-                    item(key = "snapshot-config") {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_snapshot_config_title),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera) },
-                            summary = if (uiState.targetAppId.isBlank()) {
-                                stringResource(RuleRes.string.rule_snapshot_config_required)
-                            } else {
-                                stringResource(
-                                    RuleRes.string.rule_snapshot_config_summary,
-                                    uiState.targetAppId,
-                                    uiState.eventSelector,
-                                )
-                            },
-                            onClick = onOpenConfig,
-                        )
-                    }
-                    item(key = "snapshot-save-toast") {
-                        AppSwitchPreference(
-                            title = stringResource(RuleRes.string.rule_snapshot_toast),
-                            startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell) },
-                            checked = uiState.saveToast,
-                            onCheckedChange = { onToggleSaveToast() },
-                        )
-                    }
+        // 每个设置分组作为一个页面条目，分组标题与卡片在同一动画容器内紧邻。
+        animatedPageItem(key = "snapshot-methods") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_snapshot_capture_methods),
+            ) {
+                item(key = "snapshot-volume-trigger") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_volume),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_volume) },
+                        summary = stringResource(RuleRes.string.rule_snapshot_volume_summary),
+                        checked = uiState.volumeTrigger,
+                        onCheckedChange = { onToggleVolumeTrigger() },
+                    )
+                }
+                item(key = "snapshot-screenshot-trigger") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_screenshot),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera_plus) },
+                        summary = stringResource(RuleRes.string.rule_snapshot_screenshot_summary),
+                        checked = uiState.screenshotTrigger,
+                        onCheckedChange = { onToggleScreenshotTrigger() },
+                    )
+                }
+                item(key = "snapshot-config") {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_config_title),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera) },
+                        summary = if (uiState.targetAppId.isBlank()) {
+                            stringResource(RuleRes.string.rule_snapshot_config_required)
+                        } else {
+                            stringResource(
+                                RuleRes.string.rule_snapshot_config_summary,
+                                uiState.targetAppId,
+                                uiState.eventSelector,
+                            )
+                        },
+                        onClick = onOpenConfig,
+                    )
+                }
+                item(key = "snapshot-save-toast") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_toast),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_bell) },
+                        checked = uiState.saveToast,
+                        onCheckedChange = { onToggleSaveToast() },
+                    )
                 }
             }
         }
-        item(key = "snapshot-processing-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_snapshot_screenshot_processing)
-        }
-        item(key = "snapshot-processing-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppSwitchPreference(
-                    title = stringResource(RuleRes.string.rule_snapshot_hide_status_bar),
-                    startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout_navbar) },
-                    checked = uiState.hideStatusBar,
-                    onCheckedChange = { onToggleHideStatusBar() },
-                )
+        animatedPageItem(key = "snapshot-processing") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_snapshot_screenshot_processing),
+            ) {
+                item(key = "snapshot-hide-status-bar") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_hide_status_bar),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout_navbar) },
+                        checked = uiState.hideStatusBar,
+                        onCheckedChange = { onToggleHideStatusBar() },
+                    )
+                }
             }
         }
-        item(key = "snapshot-export-title") {
-            SectionHeading(titleResId = RuleRes.string.rule_snapshot_export)
-        }
-        item(key = "snapshot-export-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppSwitchPreference(
-                    title = stringResource(RuleRes.string.rule_snapshot_auto_export),
-                    startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_download) },
-                    checked = uiState.autoExport,
-                    onCheckedChange = { onToggleAutoExport() },
-                )
+        animatedPageItem(key = "snapshot-export") {
+            AppFormCardSection(
+                title = stringResource(RuleRes.string.rule_snapshot_export),
+            ) {
+                item(key = "snapshot-auto-export") {
+                    AppSwitchPreference(
+                        title = stringResource(RuleRes.string.rule_snapshot_auto_export),
+                        startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_download) },
+                        checked = uiState.autoExport,
+                        onCheckedChange = { onToggleAutoExport() },
+                    )
+                }
             }
         }
     }
