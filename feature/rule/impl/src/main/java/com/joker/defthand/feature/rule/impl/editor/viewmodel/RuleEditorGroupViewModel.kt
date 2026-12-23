@@ -158,6 +158,12 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     /** 对外暴露的页面元信息。 */
     val meta: StateFlow<RuleEditorGroupMeta> = _meta.asStateFlow()
 
+    /** 进入下级页前保存校验失败后待定位的首错字段。 */
+    private val _focusField = MutableStateFlow<GroupField?>(null)
+
+    /** 对外暴露的待定位首错字段。 */
+    val focusField: StateFlow<GroupField?> = _focusField.asStateFlow()
+
     /** 订阅索引快照，用于计算同作用域兄弟规则组的键与名称。 */
     private val entries = MutableStateFlow<List<RuleSubsViewEntry>>(emptyList())
 
@@ -449,6 +455,13 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     }
 
     /**
+     * 消费待定位首错字段。
+     */
+    fun onFocusFieldConsumed() {
+        _focusField.value = null
+    }
+
+    /**
      * 删除规则。
      *
      * @param row 目标规则
@@ -495,14 +508,17 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
      */
     private fun saveThenNavigate(navigation: PendingNavigation) {
         if (saving.value || actionRunning.value || confirmation.value != FormConfirmation.None) return
+        _focusField.value = null
         val existingKey = _meta.value.originalKey
         if (existingKey != null && !isDirty.value) {
             navigateTo(navigation, existingKey)
             return
         }
         pendingNavigation = navigation
-        if (save() != null) {
+        val firstError = save()
+        if (firstError != null) {
             pendingNavigation = null
+            _focusField.value = firstError
         }
     }
 

@@ -304,6 +304,8 @@ fun RuleEditorRuleScreen(
         RuleEditorRuleUiState.Ready -> {
             // 独立输入与设置行共用编辑锁：保存或辅助任务运行期间全部只读
             val editable = !saving && !actionRunning
+            // 校验失败后待滚动定位的首错字段，由最新组合状态下的表单条目解析下标
+            var focusTarget by remember { mutableStateOf<RuleField?>(null) }
             val rows = AppFormItems<RuleField>().apply {
                 ruleEditorRuleContent(
                     meta = meta,
@@ -341,18 +343,27 @@ fun RuleEditorRuleScreen(
                     onDismissMatch = onDismissMatch,
                 )
             }
+            val focusIndex = resolveFocusIndex(rows, focusTarget)
             AppFormScaffold(
                 title = title,
                 saving = saving,
                 dirty = dirty,
                 confirmation = confirmation,
                 onBackRequest = onBackRequest,
-                onSave = { onSave()?.let(rows::indexOf) },
+                onSave = {
+                    val field = onSave()
+                    if (field != null) {
+                        focusTarget = field
+                    }
+                    null
+                },
                 onResetRequest = onResetRequest,
                 onConfirmDiscard = onConfirmDiscard,
                 onConfirmReset = onConfirmReset,
                 onDismissConfirmation = onDismissConfirmation,
                 actionRunning = actionRunning,
+                focusIndex = focusIndex,
+                onFocusHandled = { focusTarget = null },
                 actions = {
                     // AI 写规则入口：生成链路尚未完善，保持屏蔽
                 },
@@ -362,9 +373,6 @@ fun RuleEditorRuleScreen(
         }
     }
 }
-
-/** 高级设置中的可继承数值字段集合，用于首错定位时保持展开。 */
-private val ADVANCED_FIELDS: Set<RuleField> = RuleInheritNumberField.entries.map(RuleField::of).toSet()
 
 /**
  * 规则编辑表单正文。
@@ -444,8 +452,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     var authoringField by remember { mutableStateOf(RuleSelectorField.MATCHES) }
     // 高级设置默认折叠，存在高级字段错误时保持展开以便定位首错
     var advancedUserExpanded by remember { mutableStateOf(false) }
-    val hasAdvancedError = errors.keys.any { it in ADVANCED_FIELDS }
-    val advancedExpanded = advancedUserExpanded || hasAdvancedError
+    val advancedExpanded = resolveAdvancedExpanded(
+        userExpanded = advancedUserExpanded,
+        errors = errors,
+        advancedFields = ADVANCED_RULE_FIELDS,
+    )
     // 包名到应用名的映射按已安装应用列表缓存
     val appNames = remember(meta.installedApps) {
         meta.installedApps.associate { it.appId to it.name }

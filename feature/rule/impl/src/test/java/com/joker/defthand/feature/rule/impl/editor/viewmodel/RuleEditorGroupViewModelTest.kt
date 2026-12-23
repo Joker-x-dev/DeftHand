@@ -2,6 +2,7 @@ package com.joker.defthand.feature.rule.impl.editor.viewmodel
 
 import android.net.Uri
 import com.joker.defthand.core.base.form.FormConfirmation
+import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.ModelCapabilities
 import com.joker.defthand.feature.ai.api.runtime.AiEngineProvider
@@ -19,6 +20,9 @@ import com.joker.defthand.feature.rule.api.snapshot.NodeSnapshot
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleRow
 import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorSnapshotGateway
+import com.joker.defthand.feature.rule.impl.editor.view.ADVANCED_GROUP_FIELDS
+import com.joker.defthand.feature.rule.impl.editor.view.resolveAdvancedExpanded
+import com.joker.defthand.feature.rule.impl.editor.view.resolveFocusIndex
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -79,6 +83,46 @@ class RuleEditorGroupViewModelTest {
 
         vm.onTextChange(GroupTextField.MATCH_TIME, "100")
         assertTrue(vm.errors.value.isEmpty(), "首次提交后输入变化应立即复验")
+    }
+
+    @Test
+    fun advancedFieldErrorExpandsAndResolvesFocusIndexAfterChildNavigationFailure() {
+        val env = environment(groupKey = 1)
+        val vm = env.createViewModel()
+        waitUntil { vm.uiState.value == RuleEditorGroupUiState.Ready }
+
+        vm.onTextChange(GroupTextField.MATCH_TIME, "十秒")
+        vm.onAddRule()
+
+        assertEquals(GroupField.MATCH_TIME, vm.focusField.value, "进入下级页前校验失败应暴露首错字段")
+        assertTrue(vm.navigations.isEmpty(), "校验失败不跳转下级页面")
+        assertTrue(vm.errors.value.containsKey(GroupField.MATCH_TIME))
+        val expanded = resolveAdvancedExpanded(false, vm.errors.value, ADVANCED_GROUP_FIELDS)
+        assertTrue(expanded, "存在高级字段错误时高级区自动展开")
+        val collapsedRows = groupRows(vm.meta.value.scope, expanded = false)
+        assertNull(resolveFocusIndex(collapsedRows, vm.focusField.value), "折叠高级区时不可见字段无法定位")
+        val latestRows = groupRows(vm.meta.value.scope, expanded = expanded)
+        val index = resolveFocusIndex(latestRows, vm.focusField.value)
+        assertNotNull(index, "展开后的最新表单条目应解析出可见下标")
+        assertEquals(latestRows.indexOf(GroupField.MATCH_TIME), index)
+        vm.onFocusFieldConsumed()
+        assertNull(vm.focusField.value, "消费后清空待定位字段")
+    }
+
+    @Test
+    fun topBarSaveReturnsAdvancedFieldAfterExpansion() {
+        val env = environment(groupKey = 1)
+        val vm = env.createViewModel()
+        waitUntil { vm.uiState.value == RuleEditorGroupUiState.Ready }
+
+        vm.onTextChange(GroupTextField.MATCH_TIME, "十秒")
+        val firstError = vm.save()
+
+        assertEquals(GroupField.MATCH_TIME, firstError, "顶栏保存返回首错高级字段")
+        val expanded = resolveAdvancedExpanded(false, vm.errors.value, ADVANCED_GROUP_FIELDS)
+        assertTrue(expanded, "高级字段错误触发高级区展开")
+        val rows = groupRows(vm.meta.value.scope, expanded = expanded)
+        assertNotNull(resolveFocusIndex(rows, firstError), "最新表单条目应解析出可见下标")
     }
 
     @Test
@@ -308,6 +352,20 @@ class RuleEditorGroupViewModelTest {
         val index = FakeIndexDataSource(RuleSubsItemEntity(id = 1L))
         val repository = SubscriptionRepository(index, file)
         return TestEnvironment(file, repository, groupKey)
+    }
+
+    private fun groupRows(
+        scope: RuleRoutes.RuleGroupScope,
+        expanded: Boolean,
+    ): AppFormItems<GroupField> = AppFormItems<GroupField>().apply {
+        row("name", GroupField.NAME) {}
+        row("desc", GroupField.DESC) {}
+        row("advanced-toggle") {}
+        GroupField.entries
+            .filter { field -> field.advanced && field.scope.matches(scope) }
+            .forEach { field ->
+                row("advanced-${field.name}", field, visible = expanded) {}
+            }
     }
 
     private fun subscription(): RawSubscription = RawSubscription(

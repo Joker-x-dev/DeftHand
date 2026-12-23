@@ -122,6 +122,8 @@ internal fun RuleEditorGroupRoute(
     val activeAction by viewModel.activeAction.collectAsState()
     // 辅助任务是否运行中：运行期间锁定表单编辑与跳转
     val actionRunning by viewModel.actionRunning.collectAsState()
+    // 进入下级页前保存失败时需要定位的首错字段
+    val focusField by viewModel.focusField.collectAsState()
 
     RuleEditorGroupScreen(
         uiState = uiState,
@@ -136,7 +138,9 @@ internal fun RuleEditorGroupRoute(
         aiAuthoring = aiAuthoring,
         activeAction = activeAction,
         actionRunning = actionRunning,
+        focusField = focusField,
         onSave = viewModel::save,
+        onFocusFieldConsumed = viewModel::onFocusFieldConsumed,
         onResetRequest = viewModel::requestReset,
         onBackRequest = viewModel::requestBack,
         onConfirmDiscard = viewModel::confirmDiscard,
@@ -178,7 +182,9 @@ internal fun RuleEditorGroupRoute(
  * @param aiAuthoring AI 写规则状态
  * @param activeAction 当前运行的辅助任务标识
  * @param actionRunning 辅助任务是否运行中
+ * @param focusField 进入下级页前保存失败时需要定位的首错字段
  * @param onSave 保存回调，返回首个错误字段
+ * @param onFocusFieldConsumed 消费待定位首错字段的回调
  * @param onResetRequest 请求重置回调
  * @param onBackRequest 请求返回回调
  * @param onConfirmDiscard 确认放弃修改回调
@@ -215,7 +221,9 @@ fun RuleEditorGroupScreen(
     aiAuthoring: RuleEditorAuthoringUiState = RuleEditorAuthoringUiState(),
     activeAction: FormActionKey? = null,
     actionRunning: Boolean = false,
+    focusField: GroupField? = null,
     onSave: () -> GroupField? = { null },
+    onFocusFieldConsumed: () -> Unit = {},
     onResetRequest: () -> Unit = {},
     onBackRequest: () -> Unit = {},
     onConfirmDiscard: () -> Unit = {},
@@ -299,6 +307,14 @@ fun RuleEditorGroupScreen(
         RuleEditorGroupUiState.Ready -> {
             // 保存或辅助任务期间表单输入、显隐切换、增删、弹层入口全部锁定
             val editable = !saving && !actionRunning
+            // 校验失败后待滚动定位的首错字段，由最新组合状态下的表单条目解析下标
+            var focusTarget by remember { mutableStateOf<GroupField?>(null) }
+            LaunchedEffect(focusField) {
+                focusField?.let { field ->
+                    focusTarget = field
+                    onFocusFieldConsumed()
+                }
+            }
             val rows = AppFormItems<GroupField>().apply {
                 ruleEditorGroupContent(
                     meta = meta,
@@ -321,18 +337,27 @@ fun RuleEditorGroupScreen(
                     onDuplicateRule = onDuplicateRule,
                 )
             }
+            val focusIndex = resolveFocusIndex(rows, focusTarget)
             AppFormScaffold(
                 title = title,
                 saving = saving,
                 dirty = dirty,
                 confirmation = confirmation,
                 onBackRequest = onBackRequest,
-                onSave = { onSave()?.let(rows::indexOf) },
+                onSave = {
+                    val field = onSave()
+                    if (field != null) {
+                        focusTarget = field
+                    }
+                    null
+                },
                 onResetRequest = onResetRequest,
                 onConfirmDiscard = onConfirmDiscard,
                 onConfirmReset = onConfirmReset,
                 onDismissConfirmation = onDismissConfirmation,
                 actionRunning = actionRunning,
+                focusIndex = focusIndex,
+                onFocusHandled = { focusTarget = null },
                 actions = {
                     // AI 写规则入口：生成链路尚未完善，保持屏蔽
                 },
@@ -342,9 +367,6 @@ fun RuleEditorGroupScreen(
         }
     }
 }
-
-/** 高级参数折叠区包含的字段集合，用于首错定位时保持展开。 */
-private val ADVANCED_GROUP_FIELDS: Set<GroupField> = GroupField.entries.filter { it.advanced }.toSet()
 
 /**
  * 规则组编辑表单正文。
@@ -396,8 +418,11 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
     val scope = meta.scope
     // 高级参数默认折叠，存在高级字段错误时保持展开以便定位首错
     var advancedUserExpanded by remember { mutableStateOf(false) }
-    val hasAdvancedError = errors.keys.any { it in ADVANCED_GROUP_FIELDS }
-    val advancedExpanded = advancedUserExpanded || hasAdvancedError
+    val advancedExpanded = resolveAdvancedExpanded(
+        userExpanded = advancedUserExpanded,
+        errors = errors,
+        advancedFields = ADVANCED_GROUP_FIELDS,
+    )
     // 已加入应用例外的包名，用于在选择器中标记「已在订阅中」
     val usedAppIds = remember(draft.apps) { draft.apps.orEmpty().map { it.id }.toSet() }
     // 包名到应用名的映射按已安装应用列表缓存

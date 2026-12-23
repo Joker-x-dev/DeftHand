@@ -2,6 +2,7 @@ package com.joker.defthand.feature.rule.impl.editor.viewmodel
 
 import android.net.Uri
 import com.joker.defthand.core.base.form.FormConfirmation
+import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.feature.ai.api.runtime.AiEngineProvider
 import com.joker.defthand.feature.ai.api.runtime.AiInferenceEngine
 import com.joker.defthand.feature.ai.api.model.ModelCapabilities
@@ -11,12 +12,16 @@ import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
 import com.joker.defthand.feature.rule.api.file.SubscriptionFileDataSource
 import com.joker.defthand.feature.rule.api.model.RawSubscription
 import com.joker.defthand.feature.rule.api.model.RuleField
+import com.joker.defthand.feature.rule.api.model.RuleInheritNumberField
 import com.joker.defthand.feature.rule.api.model.RuleSnapshotRow
 import com.joker.defthand.feature.rule.api.model.RuleTextField
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
 import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorSnapshotGateway
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleUiState
+import com.joker.defthand.feature.rule.impl.editor.view.ADVANCED_RULE_FIELDS
+import com.joker.defthand.feature.rule.impl.editor.view.resolveAdvancedExpanded
+import com.joker.defthand.feature.rule.impl.editor.view.resolveFocusIndex
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -77,6 +82,27 @@ class RuleEditorRuleViewModelTest {
 
         vm.onInheritNumberChange(com.joker.defthand.feature.rule.api.model.RuleInheritNumberField.MATCH_TIME, "100")
         assertTrue(vm.errors.value.isEmpty(), "首次提交后输入变化应立即复验")
+    }
+
+    @Test
+    fun advancedFieldErrorExpandsAndResolvesLatestFocusIndex() {
+        val env = environment(ruleIndex = 0)
+        val vm = env.createViewModel()
+        waitUntil { vm.uiState.value == RuleEditorRuleUiState.Ready }
+
+        vm.onInheritNumberChange(RuleInheritNumberField.MATCH_TIME, "十秒")
+        val firstError = vm.save()
+
+        assertEquals(RuleField.MATCH_TIME, firstError, "顶栏保存返回首错高级字段")
+        assertTrue(vm.errors.value.containsKey(RuleField.MATCH_TIME))
+        val expanded = resolveAdvancedExpanded(false, vm.errors.value, ADVANCED_RULE_FIELDS)
+        assertTrue(expanded, "高级字段错误触发高级区展开")
+        val collapsedRows = ruleRows(expanded = false)
+        assertNull(resolveFocusIndex(collapsedRows, firstError), "折叠高级区时字段不可见")
+        val latestRows = ruleRows(expanded = expanded)
+        val index = resolveFocusIndex(latestRows, firstError)
+        assertNotNull(index, "展开后的最新表单条目应解析出可见下标")
+        assertEquals(latestRows.indexOf(RuleField.MATCH_TIME), index)
     }
 
     @Test
@@ -213,6 +239,15 @@ class RuleEditorRuleViewModelTest {
         val index = FakeIndexDataSource(RuleSubsItemEntity(id = 1L))
         val repository = SubscriptionRepository(index, file)
         return TestEnvironment(file, index, repository, ruleIndex)
+    }
+
+    private fun ruleRows(expanded: Boolean): AppFormItems<RuleField> = AppFormItems<RuleField>().apply {
+        row("name", RuleField.NAME) {}
+        row("advanced-toggle") {}
+        RuleInheritNumberField.entries.forEach { field ->
+            val ruleField = RuleField.of(field)
+            row("advanced-${field.name}", ruleField, visible = expanded) {}
+        }
     }
 
     private fun subscription(): RawSubscription = RawSubscription(
