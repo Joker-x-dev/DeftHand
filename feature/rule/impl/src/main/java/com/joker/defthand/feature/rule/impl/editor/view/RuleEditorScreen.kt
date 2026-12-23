@@ -1,17 +1,22 @@
 package com.joker.defthand.feature.rule.impl.editor.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -33,23 +38,22 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.button.CardActionButton
+import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.form.AppFormFieldError
 import com.joker.defthand.core.ui.component.form.AppFormGroup
-import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.form.AppFormSection
 import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.icon.AppIcon
 import com.joker.defthand.core.ui.component.icon.rememberAppIconByPackage
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
+import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.segment.AppSegmentButton
-import com.joker.defthand.core.ui.component.empty.EmptyData
-import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.rule.api.model.RuleEditorValidation
 import com.joker.defthand.feature.rule.api.model.SubscriptionDraft
 import com.joker.defthand.feature.rule.api.model.SubscriptionInfoField
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
@@ -61,15 +65,20 @@ import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorCategoryT
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorEntryCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorGroupCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorScaleCard
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorTab
 import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorDraft
 import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorField
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorTab
+import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorFocusTarget
+import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorLayout
+import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppRow
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorCategoryRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorUiState
 import com.joker.defthand.feature.rule.impl.editor.viewmodel.RuleEditorViewModel
 import com.joker.defthand.feature.rule.impl.preview.RuleEditorPreviewState
 import com.joker.defthand.feature.rule.impl.preview.RuleEditorPreviewStateProvider
+import kotlinx.coroutines.launch
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
@@ -80,6 +89,9 @@ private val EditorTabTitles = listOf(
     RuleRes.string.rule_editor_tab_global,
     RuleRes.string.rule_editor_tab_app,
 )
+
+/** 标签页数量，与 [EditorTabTitles] 一致。 */
+private const val EDITOR_TAB_COUNT = 4
 
 /**
  * 订阅编辑页路由入口。
@@ -108,6 +120,14 @@ internal fun RuleEditorRoute(
     val errors by viewModel.errors.collectAsState()
     // 字段级提醒信息：不阻断保存，仅作为提示展示
     val warnings by viewModel.fieldWarnings.collectAsState()
+    // 全局规则组列表：仅在全局规则组变化时重建
+    val globalGroups by viewModel.globalGroups.collectAsState()
+    // 应用列表：仅在应用或本机应用信息变化时重建
+    val apps by viewModel.apps.collectAsState()
+    // 类别列表：仅在类别或应用规则组变化时重建
+    val categories by viewModel.categories.collectAsState()
+    // 本机已安装应用列表：用于应用选择弹层
+    val installedApps by viewModel.installedApps.collectAsState()
     // 保存进行中标记：保存期间禁用全部编辑与返回
     val saving by viewModel.saving.collectAsState()
     // 是否存在未保存改动：控制返回确认流程
@@ -129,6 +149,10 @@ internal fun RuleEditorRoute(
         draft = draft,
         errors = errors,
         warnings = warnings,
+        globalGroups = globalGroups,
+        apps = apps,
+        categories = categories,
+        installedApps = installedApps,
         saving = saving,
         dirty = dirty,
         confirmation = confirmation,
@@ -161,14 +185,17 @@ internal fun RuleEditorRoute(
 /**
  * 订阅编辑页。
  *
- * 四个标签页共用同一份草稿，标签切换只改变展示范围，不触发保存。
+ * 四个标签页通过水平分页容器切换并保持各自滚动位置，共用同一份草稿；标签切换只改变展示范围，不触发保存。
  * 保存、重置与返回确认由 [AppFormScaffold] 统一处理。
  *
  * @param uiState 页面阶段状态
  * @param draft 当前订阅草稿
  * @param errors 字段级阻断错误
  * @param warnings 字段级提醒信息
- * @param validation 完整校验结果
+ * @param globalGroups 全局规则组列表
+ * @param apps 应用列表
+ * @param categories 类别列表
+ * @param installedApps 本机已安装应用列表
  * @param saving 是否正在保存
  * @param dirty 是否存在未保存改动
  * @param confirmation 当前确认弹窗
@@ -203,6 +230,10 @@ fun RuleEditorScreen(
     draft: SubscriptionEditorDraft = SubscriptionEditorDraft(info = SubscriptionDraft(version = "1")),
     errors: Map<SubscriptionEditorField, String> = emptyMap(),
     warnings: Map<SubscriptionEditorField, String> = emptyMap(),
+    globalGroups: List<RuleEditorGroupRow> = emptyList(),
+    apps: List<RuleEditorAppRow> = emptyList(),
+    categories: List<RuleEditorCategoryRow> = emptyList(),
+    installedApps: List<InstalledAppRow> = emptyList(),
     saving: Boolean = false,
     dirty: Boolean = false,
     confirmation: FormConfirmation = FormConfirmation.None,
@@ -260,8 +291,11 @@ fun RuleEditorScreen(
         }
 
         is RuleEditorUiState.Ready -> {
-            var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-            var focusTarget by remember { mutableStateOf<SubscriptionEditorField?>(null) }
+            val pagerState = rememberPagerState(pageCount = { EDITOR_TAB_COUNT })
+            // 每个标签页独立的列表滚动状态，切换标签不丢失各自位置
+            val tabListStates = remember { List(EDITOR_TAB_COUNT) { LazyListState() } }
+            val scope = rememberCoroutineScope()
+            var pendingFocus by remember { mutableStateOf<SubscriptionEditorFocusTarget?>(null) }
             // 保存或辅助任务期间统一锁定全部编辑入口
             val editable = !saving && !actionRunning
             // 远程订阅首次进入时提示，提示后不重复展示
@@ -273,35 +307,18 @@ fun RuleEditorScreen(
             }
             // 进入下级页前的保存失败定位请求
             LaunchedEffect(focusField) {
-                val target = focusField ?: return@LaunchedEffect
-                selectedTab = target.tab.ordinal
-                focusTarget = target
+                val field = focusField ?: return@LaunchedEffect
+                pendingFocus = SubscriptionEditorLayout.focusTarget(field)
                 onFocusFieldConsumed()
             }
-            val rows = AppFormItems<SubscriptionEditorField>().apply {
-                subscriptionEditorContent(
-                    ready = uiState,
-                    selectedTab = selectedTab,
-                    draft = draft,
-                    errors = errors,
-                    warnings = warnings,
-                    editable = editable,
-                    onNameChange = onNameChange,
-                    onVersionChange = onVersionChange,
-                    onAddCategory = onAddCategory,
-                    onUpdateCategory = onUpdateCategory,
-                    onDeleteCategory = onDeleteCategory,
-                    onDeleteGroup = onDeleteGroup,
-                    onOpenGroup = onOpenGroup,
-                    onAddGlobalGroup = onAddGlobalGroup,
-                    onOpenApp = onOpenApp,
-                    onUpsertApp = onUpsertApp,
-                    onRenameApp = onRenameApp,
-                    onDeleteApp = onDeleteApp,
-                    onDuplicateGroup = onDuplicateGroup,
-                )
+            // 先切换到目标标签页，再滚动到该页目标条目；MiuixPageLazyColumn 在正文前插入一个边缘占位
+            LaunchedEffect(pendingFocus) {
+                val target = pendingFocus ?: return@LaunchedEffect
+                val page = target.tab.ordinal
+                pagerState.scrollToPage(page)
+                tabListStates[page].scrollToItem(target.itemIndex + 1)
+                pendingFocus = null
             }
-            val focusIndex = focusTarget?.let(rows::indexOf)
             AppFormScaffold(
                 title = title,
                 subtitle = draft.info.name,
@@ -312,8 +329,7 @@ fun RuleEditorScreen(
                 onSave = {
                     val field = onSave()
                     if (field != null) {
-                        selectedTab = field.tab.ordinal
-                        focusTarget = field
+                        pendingFocus = SubscriptionEditorLayout.focusTarget(field)
                     }
                     null
                 },
@@ -322,17 +338,17 @@ fun RuleEditorScreen(
                 onConfirmReset = onConfirmReset,
                 onDismissConfirmation = onDismissConfirmation,
                 actionRunning = actionRunning,
-                focusIndex = focusIndex,
-                onFocusHandled = { focusTarget = null },
                 actions = {
                     // AI 写规则入口：生成链路尚未完善，保持屏蔽
                 },
                 topBarBottomContent = {
                     AppSegmentButton(
                         items = EditorTabTitles.map { stringResource(it) },
-                        selectedIndex = selectedTab,
+                        selectedIndex = pagerState.currentPage,
                         onSelectedIndexChange = { index ->
-                            if (editable) selectedTab = index
+                            if (editable) {
+                                scope.launch { pagerState.animateScrollToPage(index) }
+                            }
                         },
                         enabled = editable,
                         modifier = Modifier
@@ -341,314 +357,420 @@ fun RuleEditorScreen(
                             .padding(bottom = SpaceVerticalSmall),
                     )
                 },
-            ) {
-                rows.render(this)
-            }
+                body = { padding ->
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        userScrollEnabled = editable,
+                    ) { page ->
+                        when (page) {
+                            RuleEditorTab.Info.ordinal -> SubscriptionInfoPage(
+                                listState = tabListStates[page],
+                                contentPadding = padding,
+                                draft = draft,
+                                appCount = apps.size,
+                                groupCount = uiState.groupCount,
+                                ruleCount = uiState.ruleCount,
+                                errors = errors,
+                                warnings = warnings,
+                                editable = editable,
+                                onNameChange = onNameChange,
+                                onVersionChange = onVersionChange,
+                            )
+
+                            RuleEditorTab.Category.ordinal -> SubscriptionCategoryPage(
+                                listState = tabListStates[page],
+                                contentPadding = padding,
+                                categories = categories,
+                                error = errors[SubscriptionEditorField.CATEGORIES],
+                                warning = warnings[SubscriptionEditorField.CATEGORIES],
+                                editable = editable,
+                                onAddCategory = onAddCategory,
+                                onUpdateCategory = onUpdateCategory,
+                                onDeleteCategory = onDeleteCategory,
+                            )
+
+                            RuleEditorTab.Global.ordinal -> SubscriptionGlobalPage(
+                                listState = tabListStates[page],
+                                contentPadding = padding,
+                                globalGroups = globalGroups,
+                                editable = editable,
+                                onAddGlobalGroup = onAddGlobalGroup,
+                                onOpenGroup = onOpenGroup,
+                                onDeleteGroup = onDeleteGroup,
+                                onDuplicateGroup = onDuplicateGroup,
+                            )
+
+                            else -> SubscriptionAppPage(
+                                listState = tabListStates[page],
+                                contentPadding = padding,
+                                apps = apps,
+                                installedApps = installedApps,
+                                editable = editable,
+                                onOpenApp = onOpenApp,
+                                onUpsertApp = onUpsertApp,
+                                onRenameApp = onRenameApp,
+                                onDeleteApp = onDeleteApp,
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 }
 
-/** 订阅编辑表单正文，按页面展示顺序注册全部字段。 */
-private fun AppFormItems<SubscriptionEditorField>.subscriptionEditorContent(
-    ready: RuleEditorUiState.Ready,
-    selectedTab: Int,
+/** 订阅信息标签页，展示规模统计、可编辑基础字段与只读信息。 */
+@Composable
+private fun SubscriptionInfoPage(
+    listState: LazyListState,
+    contentPadding: PaddingValues,
     draft: SubscriptionEditorDraft,
+    appCount: Int,
+    groupCount: Int,
+    ruleCount: Int,
     errors: Map<SubscriptionEditorField, String>,
     warnings: Map<SubscriptionEditorField, String>,
     editable: Boolean,
     onNameChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
+) {
+    MiuixPageLazyColumn(state = listState, contentPadding = contentPadding) {
+        item(key = SubscriptionEditorLayout.INFO_SCALE_KEY) {
+            RuleEditorScaleCard(
+                categoryCount = draft.info.categories.size,
+                appCount = appCount,
+                groupCount = groupCount,
+                ruleCount = ruleCount,
+            )
+        }
+        item(key = SubscriptionEditorLayout.INFO_NAME_KEY) {
+            AppFormSection(
+                title = stringResource(RuleRes.string.rule_editor_info_heading),
+                action = "",
+                onAction = null,
+            ) {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    AppInputView(
+                        value = draft.info.name,
+                        onValueChange = onNameChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(SubscriptionInfoField.NAME.titleResId),
+                        label = SubscriptionInfoField.NAME.hintResId?.let { stringResource(it) }.orEmpty(),
+                        errorMessage = errors[SubscriptionEditorField.NAME].orEmpty(),
+                        enabled = editable,
+                        showClearButton = true,
+                    )
+                    SubscriptionEditorWarning(warnings[SubscriptionEditorField.NAME])
+                }
+            }
+        }
+        item(key = SubscriptionEditorLayout.INFO_VERSION_KEY) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppInputView(
+                    value = draft.info.version.orEmpty(),
+                    onValueChange = onVersionChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    title = stringResource(SubscriptionInfoField.VERSION.titleResId),
+                    label = SubscriptionInfoField.VERSION.hintResId?.let { stringResource(it) }.orEmpty(),
+                    errorMessage = errors[SubscriptionEditorField.VERSION].orEmpty(),
+                    enabled = editable,
+                    showClearButton = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                SubscriptionEditorWarning(warnings[SubscriptionEditorField.VERSION])
+            }
+        }
+        item(key = SubscriptionEditorLayout.INFO_READONLY_KEY) {
+            AppFormGroup {
+                item("info-id") {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_editor_info_id),
+                        summary = draft.info.id?.toString() ?: stringResource(RuleRes.string.rule_editor_info_not_set),
+                        enabled = false,
+                        onClick = null,
+                    )
+                }
+                item("info-author") {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_editor_info_author),
+                        summary = draft.info.author?.takeIf { it.isNotBlank() }
+                            ?: stringResource(RuleRes.string.rule_editor_info_not_set),
+                        enabled = false,
+                        onClick = null,
+                    )
+                }
+                animatedFormItem(
+                    key = "info-update-url",
+                    expanded = !draft.info.updateUrl.isNullOrBlank(),
+                ) {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_editor_info_update_url),
+                        summary = draft.info.updateUrl.orEmpty(),
+                        enabled = false,
+                        onClick = null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 规则类别标签页，每个类别卡片作为独立懒加载条目。 */
+@Composable
+private fun SubscriptionCategoryPage(
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    categories: List<RuleEditorCategoryRow>,
+    error: String?,
+    warning: String?,
+    editable: Boolean,
     onAddCategory: (String, String) -> Unit,
     onUpdateCategory: (Int, String, String) -> Unit,
     onDeleteCategory: (Int) -> Unit,
-    onDeleteGroup: (RuleEditorGroupRow) -> Unit,
-    onOpenGroup: (RuleEditorGroupRow) -> Unit,
-    onAddGlobalGroup: () -> Unit,
-    onOpenApp: (String) -> Unit,
-    onUpsertApp: (String?, String, String?) -> Unit,
-    onRenameApp: (RuleEditorAppRow, String) -> Unit,
-    onDeleteApp: (String) -> Unit,
-    onDuplicateGroup: (RuleEditorGroupRow, String?) -> Unit,
 ) {
-    row("scale", null, visible = selectedTab == RuleEditorTab.Info.ordinal) {
-        RuleEditorScaleCard(
-            categoryCount = draft.info.categories.size,
-            appCount = ready.apps.size,
-            groupCount = ready.groupCount,
-            ruleCount = ready.ruleCount,
-        )
-    }
-    row("info-name", SubscriptionEditorField.NAME, visible = selectedTab == RuleEditorTab.Info.ordinal) {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_info_heading),
-            action = "",
-            onAction = null,
-        ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                AppInputView(
-                    value = draft.info.name,
-                    onValueChange = onNameChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    title = stringResource(SubscriptionInfoField.NAME.titleResId),
-                    label = SubscriptionInfoField.NAME.hintResId?.let { stringResource(it) }.orEmpty(),
-                    errorMessage = errors[SubscriptionEditorField.NAME].orEmpty(),
-                    enabled = editable,
-                    showClearButton = true,
-                )
-                SubscriptionEditorWarning(warnings[SubscriptionEditorField.NAME])
+    MiuixPageLazyColumn(state = listState, contentPadding = contentPadding) {
+        if (!error.isNullOrBlank() || !warning.isNullOrBlank()) {
+            item(key = SubscriptionEditorLayout.CATEGORY_FEEDBACK_KEY) {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    AppFormFieldError(error)
+                    SubscriptionEditorWarning(warning)
+                }
             }
         }
-    }
-    row("info-version", SubscriptionEditorField.VERSION, visible = selectedTab == RuleEditorTab.Info.ordinal) {
-        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-            AppInputView(
-                value = draft.info.version.orEmpty(),
-                onValueChange = onVersionChange,
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(SubscriptionInfoField.VERSION.titleResId),
-                label = SubscriptionInfoField.VERSION.hintResId?.let { stringResource(it) }.orEmpty(),
-                errorMessage = errors[SubscriptionEditorField.VERSION].orEmpty(),
-                enabled = editable,
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            SubscriptionEditorWarning(warnings[SubscriptionEditorField.VERSION])
-        }
-    }
-    row("info-readonly", null, visible = selectedTab == RuleEditorTab.Info.ordinal) {
-        AppFormGroup {
-            item("info-id") {
-                AppArrowPreference(
-                    title = stringResource(RuleRes.string.rule_editor_info_id),
-                    summary = draft.info.id?.toString() ?: stringResource(RuleRes.string.rule_editor_info_not_set),
-                    enabled = false,
-                    onClick = null,
-                )
-            }
-            item("info-author") {
-                AppArrowPreference(
-                    title = stringResource(RuleRes.string.rule_editor_info_author),
-                    summary = draft.info.author?.takeIf { it.isNotBlank() }
-                        ?: stringResource(RuleRes.string.rule_editor_info_not_set),
-                    enabled = false,
-                    onClick = null,
-                )
-            }
-            animatedFormItem(
-                key = "info-update-url",
-                expanded = !draft.info.updateUrl.isNullOrBlank(),
-            ) {
-                AppArrowPreference(
-                    title = stringResource(RuleRes.string.rule_editor_info_update_url),
-                    summary = draft.info.updateUrl.orEmpty(),
-                    enabled = false,
-                    onClick = null,
-                )
-            }
-        }
-    }
-    row("categories", SubscriptionEditorField.CATEGORIES, visible = selectedTab == RuleEditorTab.Category.ordinal) {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_tab_category),
-            action = "",
-            onAction = null,
-        ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                AppFormFieldError(errors[SubscriptionEditorField.CATEGORIES])
-                SubscriptionEditorWarning(warnings[SubscriptionEditorField.CATEGORIES])
-                if (ready.categories.isEmpty()) {
+        if (categories.isEmpty()) {
+            item(key = SubscriptionEditorLayout.CATEGORY_EMPTY_KEY) {
+                AppColumn {
                     AppText(
                         text = stringResource(RuleRes.string.rule_editor_category_empty),
                         level = AppTextLevel.SECONDARY,
                         color = AppColors.onSurfaceContainerVariant,
                     )
-                } else {
-                    ready.categories.forEach { category ->
-                        RuleEditorEntryCard(
-                            title = category.name,
-                            summary = stringResource(
-                                RuleRes.string.rule_editor_category_scope,
-                                category.groupCount,
-                                category.appCount,
-                            ),
-                            onClick = {
-                                RuleEditorCategorySheet.show(
-                                    target = RuleEditorCategoryTarget(
-                                        originalKey = category.key,
-                                        name = category.name,
-                                        keyText = category.key.toString(),
-                                    ),
-                                    onConfirm = { name, keyText ->
-                                        onUpdateCategory(category.key, name, keyText)
-                                    },
-                                )
-                            },
-                            enabled = editable,
-                            actions = {
-                                CardActionButton(
-                                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                                    contentDescription = stringResource(RuleRes.string.rule_editor_category_delete),
-                                    enabled = editable,
-                                    onClick = {
-                                        AppDialogState.confirm(
-                                            title = AppDialogState.resolveString(RuleRes.string.rule_editor_category_delete),
-                                            summary = AppDialogState.resolveString(RuleRes.string.rule_editor_category_delete_text),
-                                            confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
-                                            cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
-                                            onConfirm = { onDeleteCategory(category.key) },
-                                        )
-                                    },
-                                )
-                            },
-                        )
-                    }
                 }
-                RuleEditorAddButton(
-                    textResId = RuleRes.string.rule_editor_category_add,
-                    enabled = editable,
+            }
+        } else {
+            itemsIndexed(
+                items = categories,
+                key = { index, category -> SubscriptionEditorLayout.categoryKey(index, category.key) },
+            ) { _, category ->
+                RuleEditorEntryCard(
+                    title = category.name,
+                    summary = stringResource(
+                        RuleRes.string.rule_editor_category_scope,
+                        category.groupCount,
+                        category.appCount,
+                    ),
                     onClick = {
                         RuleEditorCategorySheet.show(
-                            target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
-                            onConfirm = { name, keyText -> onAddCategory(name, keyText) },
+                            target = RuleEditorCategoryTarget(
+                                originalKey = category.key,
+                                name = category.name,
+                                keyText = category.key.toString(),
+                            ),
+                            onConfirm = { name, keyText ->
+                                onUpdateCategory(category.key, name, keyText)
+                            },
+                        )
+                    },
+                    enabled = editable,
+                    actions = {
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_category_delete),
+                            enabled = editable,
+                            onClick = {
+                                AppDialogState.confirm(
+                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_category_delete),
+                                    summary = AppDialogState.resolveString(RuleRes.string.rule_editor_category_delete_text),
+                                    confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
+                                    cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
+                                    onConfirm = { onDeleteCategory(category.key) },
+                                )
+                            },
                         )
                     },
                 )
             }
         }
+        item(key = SubscriptionEditorLayout.CATEGORY_ADD_KEY) {
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_category_add,
+                enabled = editable,
+                onClick = {
+                    RuleEditorCategorySheet.show(
+                        target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
+                        onConfirm = { name, keyText -> onAddCategory(name, keyText) },
+                    )
+                },
+            )
+        }
     }
-    row("global-groups", SubscriptionEditorField.GLOBAL_GROUPS, visible = selectedTab == RuleEditorTab.Global.ordinal) {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_tab_global),
-            action = "",
-            onAction = null,
-        ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                if (ready.globalGroups.isEmpty()) {
+}
+
+/** 全局规则组标签页，每个规则组卡片作为独立懒加载条目。 */
+@Composable
+private fun SubscriptionGlobalPage(
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    globalGroups: List<RuleEditorGroupRow>,
+    editable: Boolean,
+    onAddGlobalGroup: () -> Unit,
+    onOpenGroup: (RuleEditorGroupRow) -> Unit,
+    onDeleteGroup: (RuleEditorGroupRow) -> Unit,
+    onDuplicateGroup: (RuleEditorGroupRow, String?) -> Unit,
+) {
+    MiuixPageLazyColumn(state = listState, contentPadding = contentPadding) {
+        if (globalGroups.isEmpty()) {
+            item(key = SubscriptionEditorLayout.GLOBAL_EMPTY_KEY) {
+                AppColumn {
                     AppText(
                         text = stringResource(RuleRes.string.rule_editor_global_empty),
                         level = AppTextLevel.SECONDARY,
                         color = AppColors.onSurfaceContainerVariant,
                     )
-                } else {
-                    ready.globalGroups.forEach { group ->
-                        RuleEditorGroupCard(
-                            row = group,
-                            enabled = editable,
-                            onDelete = { confirmDeleteGroup(group, onDeleteGroup) },
-                            onOpen = { onOpenGroup(group) },
-                            onDuplicate = {
-                                onDuplicateGroup(
-                                    group,
-                                    AppDialogState.resolveString(RuleRes.string.rule_editor_group_copy_name, group.name),
-                                )
-                            },
-                        )
-                    }
                 }
-                RuleEditorAddButton(
-                    textResId = RuleRes.string.rule_editor_group_add_global,
+            }
+        } else {
+            itemsIndexed(
+                items = globalGroups,
+                key = { index, group ->
+                    SubscriptionEditorLayout.groupKey(index, group.scope.name, group.appId, group.groupKey)
+                },
+            ) { _, group ->
+                RuleEditorGroupCard(
+                    row = group,
                     enabled = editable,
-                    onClick = onAddGlobalGroup,
+                    onDelete = { confirmDeleteGroup(group, onDeleteGroup) },
+                    onOpen = { onOpenGroup(group) },
+                    onDuplicate = {
+                        onDuplicateGroup(
+                            group,
+                            AppDialogState.resolveString(RuleRes.string.rule_editor_group_copy_name, group.name),
+                        )
+                    },
                 )
             }
         }
+        item(key = SubscriptionEditorLayout.GLOBAL_ADD_KEY) {
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_group_add_global,
+                enabled = editable,
+                onClick = onAddGlobalGroup,
+            )
+        }
     }
-    row("apps", SubscriptionEditorField.APPS, visible = selectedTab == RuleEditorTab.App.ordinal) {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_tab_app),
-            action = "",
-            onAction = null,
-        ) {
-            val usedAppIds = remember(ready.apps) { ready.apps.map { it.appId }.toSet() }
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                if (ready.apps.isEmpty()) {
+}
+
+/** 应用规则标签页，每个应用卡片作为独立懒加载条目，应用图标仅在条目可见时加载。 */
+@Composable
+private fun SubscriptionAppPage(
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    apps: List<RuleEditorAppRow>,
+    installedApps: List<InstalledAppRow>,
+    editable: Boolean,
+    onOpenApp: (String) -> Unit,
+    onUpsertApp: (String?, String, String?) -> Unit,
+    onRenameApp: (RuleEditorAppRow, String) -> Unit,
+    onDeleteApp: (String) -> Unit,
+) {
+    val usedAppIds = remember(apps) { apps.map { it.appId }.toSet() }
+    MiuixPageLazyColumn(state = listState, contentPadding = contentPadding) {
+        if (apps.isEmpty()) {
+            item(key = SubscriptionEditorLayout.APP_EMPTY_KEY) {
+                AppColumn {
                     AppText(
                         text = stringResource(RuleRes.string.rule_editor_app_empty),
                         level = AppTextLevel.SECONDARY,
                         color = AppColors.onSurfaceContainerVariant,
                     )
-                } else {
-                    ready.apps.forEach { app ->
-                        RuleEditorEntryCard(
-                            title = app.appName ?: app.appId,
-                            summary = if (app.appName != null) {
-                                app.appId
-                            } else {
-                                stringResource(RuleRes.string.rule_editor_app_groups_count, app.groups.size)
-                            },
-                            onClick = { onOpenApp(app.appId) },
-                            leadingIcon = {
-                                AppIcon(
-                                    name = app.appName ?: app.appId,
-                                    icon = rememberAppIconByPackage(app.appId),
-                                )
-                            },
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = apps,
+                key = { index, app -> SubscriptionEditorLayout.appKey(index, app.appId) },
+            ) { _, app ->
+                RuleEditorEntryCard(
+                    title = app.appName ?: app.appId,
+                    summary = if (app.appName != null) {
+                        app.appId
+                    } else {
+                        stringResource(RuleRes.string.rule_editor_app_groups_count, app.groups.size)
+                    },
+                    onClick = { onOpenApp(app.appId) },
+                    leadingIcon = {
+                        AppIcon(
+                            name = app.appName ?: app.appId,
+                            icon = rememberAppIconByPackage(app.appId),
+                        )
+                    },
+                    enabled = editable,
+                    actions = {
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_app_rename),
                             enabled = editable,
-                            actions = {
-                                CardActionButton(
-                                    icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
-                                    contentDescription = stringResource(RuleRes.string.rule_editor_app_rename),
-                                    enabled = editable,
-                                    onClick = {
-                                        AppDialogState.input(
-                                            title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_rename),
-                                            label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_name_hint),
-                                            initialValue = app.appName.orEmpty(),
-                                            onConfirm = { text -> onRenameApp(app, text) },
-                                        )
-                                    },
-                                )
-                                CardActionButton(
-                                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                                    contentDescription = stringResource(RuleRes.string.rule_editor_app_delete),
-                                    enabled = editable,
-                                    onClick = {
-                                        AppDialogState.confirm(
-                                            title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_delete),
-                                            summary = AppDialogState.resolveString(RuleRes.string.rule_editor_app_delete_text) +
-                                                "\n" + (app.appName ?: app.appId),
-                                            confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
-                                            cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
-                                            onConfirm = { onDeleteApp(app.appId) },
-                                        )
-                                    },
+                            onClick = {
+                                AppDialogState.input(
+                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_rename),
+                                    label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_name_hint),
+                                    initialValue = app.appName.orEmpty(),
+                                    onConfirm = { text -> onRenameApp(app, text) },
                                 )
                             },
                         )
-                    }
-                }
-                RuleEditorAddButton(
-                    textResId = RuleRes.string.rule_editor_app_add,
-                    enabled = editable,
-                    onClick = {
-                        RuleEditorAppPickerSheet.show(
-                            installed = ready.installedApps,
-                            usedAppIds = usedAppIds,
-                            onPick = { appId ->
-                                onUpsertApp(
-                                    null,
-                                    appId,
-                                    ready.installedApps.firstOrNull { it.appId == appId }?.name,
-                                )
-                            },
-                            onManualInput = {
-                                AppDialogState.input(
-                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
-                                    label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
-                                    onConfirm = { text ->
-                                        val appId = text.trim()
-                                        when {
-                                            appId.isEmpty() -> Unit
-                                            !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
-                                            else -> onUpsertApp(null, appId, null)
-                                        }
-                                    },
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_app_delete),
+                            enabled = editable,
+                            onClick = {
+                                AppDialogState.confirm(
+                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_delete),
+                                    summary = AppDialogState.resolveString(RuleRes.string.rule_editor_app_delete_text) +
+                                        "\n" + (app.appName ?: app.appId),
+                                    confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
+                                    cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
+                                    onConfirm = { onDeleteApp(app.appId) },
                                 )
                             },
                         )
                     },
                 )
             }
+        }
+        item(key = SubscriptionEditorLayout.APP_ADD_KEY) {
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_app_add,
+                enabled = editable,
+                onClick = {
+                    RuleEditorAppPickerSheet.show(
+                        installed = installedApps,
+                        usedAppIds = usedAppIds,
+                        onPick = { appId ->
+                            onUpsertApp(
+                                null,
+                                appId,
+                                installedApps.firstOrNull { it.appId == appId }?.name,
+                            )
+                        },
+                        onManualInput = {
+                            AppDialogState.input(
+                                title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
+                                label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
+                                onConfirm = { text ->
+                                    val appId = text.trim()
+                                    when {
+                                        appId.isEmpty() -> Unit
+                                        !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
+                                        else -> onUpsertApp(null, appId, null)
+                                    }
+                                },
+                            )
+                        },
+                    )
+                },
+            )
         }
     }
 }
@@ -686,6 +808,10 @@ private fun RuleEditorScreenPreview(
         RuleEditorScreen(
             uiState = state.uiState,
             draft = state.draft,
+            globalGroups = state.globalGroups,
+            apps = state.apps,
+            categories = state.categories,
+            installedApps = state.installedApps,
         )
     }
 }
@@ -700,6 +826,10 @@ private fun RuleEditorScreenPreviewDark(
         RuleEditorScreen(
             uiState = state.uiState,
             draft = state.draft,
+            globalGroups = state.globalGroups,
+            apps = state.apps,
+            categories = state.categories,
+            installedApps = state.installedApps,
         )
     }
 }

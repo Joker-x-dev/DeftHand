@@ -26,6 +26,7 @@ import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftNaming
 import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftValidator
 import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorDraft
 import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorField
+import com.joker.defthand.feature.rule.impl.editor.domain.SubscriptionEditorRows
 import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorCategoryRow
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -130,14 +132,61 @@ internal open class RuleEditorViewModel @AssistedInject constructor(
     /** 需要页面滚动定位的字段，消费后清空。 */
     val focusField: StateFlow<SubscriptionEditorField?> = _focusField.asStateFlow()
 
+    /** 全局规则组列表，仅在全局规则组变化时重建。 */
+    val globalGroups: StateFlow<List<RuleEditorGroupRow>> = draft
+        .map { snapshot -> snapshot.globalGroups }
+        .distinctUntilChanged()
+        .map(SubscriptionEditorRows::globalGroups)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 应用列表，仅在应用列表或本机应用信息变化时重建。 */
+    val apps: StateFlow<List<RuleEditorAppRow>> = combine(
+        draft.map { snapshot -> snapshot.apps }.distinctUntilChanged(),
+        AppInfoRepository.appInfoMapFlow,
+    ) { appList, appInfoMap -> SubscriptionEditorRows.apps(appList, appInfoMap) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 类别列表，仅在类别或应用规则组变化时重建。 */
+    val categories: StateFlow<List<RuleEditorCategoryRow>> = combine(
+        draft.map { snapshot -> snapshot.info.categories }.distinctUntilChanged(),
+        draft.map { snapshot -> snapshot.apps }.distinctUntilChanged(),
+    ) { categoryList, appList -> SubscriptionEditorRows.categories(categoryList, appList) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 本机已安装应用列表，仅在本机应用信息变化时重建。 */
+    val installedApps: StateFlow<List<InstalledAppRow>> = AppInfoRepository.appInfoMapFlow
+        .map(SubscriptionEditorRows::installedApps)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 订阅是否为远程订阅源。 */
+    private val isRemote: StateFlow<Boolean> = draft
+        .map { snapshot ->
+            !snapshot.info.updateUrl.isNullOrBlank() || !snapshot.info.checkUpdateUrl.isNullOrBlank()
+        }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 规则组总数与规则总数，仅在规则组或应用变化时重算。 */
+    private val groupAndRuleCount: StateFlow<Pair<Int, Int>> = combine(
+        draft.map { snapshot -> snapshot.globalGroups }.distinctUntilChanged(),
+        draft.map { snapshot -> snapshot.apps }.distinctUntilChanged(),
+    ) { groups, appList ->
+        SubscriptionEditorRows.groupCount(groups, appList) to SubscriptionEditorRows.ruleCount(groups, appList)
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0 to 0)
+
     /** 页面阶段与只读派生数据。 */
     val uiState: StateFlow<RuleEditorUiState> = combine(
         _stage,
-        draft,
         _meta,
-        AppInfoRepository.appInfoMapFlow,
-    ) { stage, snapshot, meta, appInfoMap ->
-        buildUiState(stage, snapshot, meta, appInfoMap)
+        isRemote,
+        groupAndRuleCount,
+    ) { stage, meta, remote, counts ->
+        buildUiState(stage, meta, remote, counts.first, counts.second)
     }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
@@ -450,75 +499,20 @@ internal open class RuleEditorViewModel @AssistedInject constructor(
     /** 按当前草稿构建页面状态。 */
     private fun buildUiState(
         stage: LoadStage,
-        snapshot: SubscriptionEditorDraft,
         meta: RuleEditorMeta,
-        appInfoMap: Map<String, com.joker.defthand.core.model.entity.AppInfo>,
+        remote: Boolean,
+        groupCount: Int,
+        ruleCount: Int,
     ): RuleEditorUiState = when (stage) {
         LoadStage.Loading -> RuleEditorUiState.Loading
         LoadStage.NotFound -> RuleEditorUiState.NotFound
-        LoadStage.Ready -> {
-            val info = snapshot.info
-            val globalGroups = snapshot.globalGroups.map { group ->
-                RuleEditorGroupRow(
-                    scope = RuleGroupScope.Global,
-                    appId = null,
-                    groupKey = group.key,
-                    name = group.name,
-                    desc = group.desc,
-                    ruleCount = group.rules.size,
-                    valid = group.valid,
-                )
-            }
-            val apps = snapshot.apps.map { app ->
-                RuleEditorAppRow(
-                    appId = app.id,
-                    appName = appInfoMap[app.id]?.name,
-                    groups = app.groups.map { group ->
-                        RuleEditorGroupRow(
-                            scope = RuleGroupScope.App,
-                            appId = app.id,
-                            groupKey = group.key,
-                            name = group.name,
-                            desc = group.desc,
-                            ruleCount = group.rules.size,
-                            valid = group.valid,
-                        )
-                    },
-                )
-            }
-            val categories = info.categories.map { category ->
-                val counts = countByPrefix(snapshot, category.name)
-                RuleEditorCategoryRow(
-                    key = category.key?.trim()?.toIntOrNull() ?: -1,
-                    name = category.name,
-                    desc = category.desc,
-                    groupCount = counts.first,
-                    appCount = counts.second,
-                )
-            }
-            val groupCount = snapshot.globalGroups.size + snapshot.apps.sumOf { it.groups.size }
-            val ruleCount = snapshot.globalGroups.sumOf { it.rules.size } +
-                snapshot.apps.sumOf { app -> app.groups.sumOf { it.rules.size } }
-            RuleEditorUiState.Ready(
-                isNew = meta.subscriptionId == null,
-                isRemote = !info.updateUrl.isNullOrBlank() || !info.checkUpdateUrl.isNullOrBlank(),
-                remoteNoticeShown = meta.remoteNoticeShown,
-                globalGroups = globalGroups,
-                apps = apps,
-                categories = categories,
-                groupCount = groupCount,
-                ruleCount = ruleCount,
-                installedApps = appInfoMap.values.sortedBy { it.name }.map { InstalledAppRow(it.id, it.name) },
-            )
-        }
-    }
-
-    /** 按类别名称前缀统计规则组与应用数量。 */
-    private fun countByPrefix(snapshot: SubscriptionEditorDraft, prefix: String): Pair<Int, Int> {
-        val matched = snapshot.apps.mapNotNull { app ->
-            app.groups.filter { it.name.startsWith(prefix) }.takeIf { it.isNotEmpty() }
-        }
-        return matched.sumOf { it.size } to matched.size
+        LoadStage.Ready -> RuleEditorUiState.Ready(
+            isNew = meta.subscriptionId == null,
+            isRemote = remote,
+            remoteNoticeShown = meta.remoteNoticeShown,
+            groupCount = groupCount,
+            ruleCount = ruleCount,
+        )
     }
 
     /**
