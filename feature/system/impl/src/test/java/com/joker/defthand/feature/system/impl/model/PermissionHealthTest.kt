@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.system.impl.model
 
+import com.joker.defthand.feature.system.impl.R
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -25,6 +26,28 @@ private const val SDK_17 = 37
  * @author Joker.X
  */
 class PermissionHealthTest {
+
+    /** 已授权时隐藏引导，位置受限时提示与跳转目标一致。 */
+    @Test
+    fun locationGuidanceMatchesAccess() {
+        val location = PermissionHealthItem(PermissionHealthItemId.LOCATION, PermissionStatus.MISSING)
+        assertEquals(location.id.summaryResId, location.guidanceResId)
+        assertEquals(R.string.permission_location_background, location.copy(status = PermissionStatus.WARNING).guidanceResId)
+        assertEquals(R.string.permission_location_service, location.copy(status = PermissionStatus.DISABLED).guidanceResId)
+        assertEquals(null, location.copy(status = PermissionStatus.AVAILABLE).guidanceResId)
+    }
+
+    /** 非位置权限出现受限或停用状态时，不显示位置说明也不跳转定位设置。 */
+    @Test
+    fun nonLocationPermissionsDoNotShowLocationGuidance() {
+        PermissionHealthItemId.entries.filter { it != PermissionHealthItemId.LOCATION }.forEach { id ->
+            listOf(PermissionStatus.WARNING, PermissionStatus.DISABLED).forEach { status ->
+                val item = PermissionHealthItem(id, status)
+                assertEquals(null, item.guidanceResId, "权限项 $id 状态 $status")
+                assertEquals(PermissionHealthAction.Idle, item.action(SDK_17), "权限项 $id 状态 $status")
+            }
+        }
+    }
 
     /** 七项补充权限覆盖执行与辅助两组，且每项只出现一次。 */
     @Test
@@ -79,7 +102,7 @@ class PermissionHealthTest {
         )
     }
 
-    /** 位置权限按前台受限与系统定位服务关闭分别映射为需处理与已停用。 */
+    /** 位置权限按前台受限与系统定位服务关闭分别映射为需处理与未开启。 */
     @Test
     fun `位置状态映射为权限项状态`() {
         val expected = mapOf(

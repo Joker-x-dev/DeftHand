@@ -8,21 +8,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.system.api.R as SystemRes
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.feature.system.api.R as SystemRes
+import com.joker.defthand.feature.system.impl.R as ImplRes
 
 /**
  * 能力状态行。
  *
- * 使用 ArrowPreference 展示名称、说明与右侧状态文本，已就绪的能力禁用点击。
+ * 已就绪的能力禁用整行，可操作项统一显示箭头。
  *
  * @param iconRes 能力图标资源 ID
  * @param nameResId 能力名称资源 ID
@@ -43,20 +38,14 @@ internal fun PermissionCapabilityRow(
     @StringRes offTextResId: Int,
     onClick: () -> Unit,
 ) {
-    AppArrowPreference(
+    PermissionListRow(
         title = stringResource(nameResId),
-        summary = stringResource(summaryResId),
-        startAction = { AppPreferenceIcon(iconRes) },
-        onClick = onClick,
-        // 已就绪的能力禁用该行，避免重复操作。
+        summary = if (granted) null else stringResource(summaryResId),
+        iconRes = iconRes,
+        value = stringResource(if (granted) onTextResId else offTextResId),
+        showArrow = true,
         enabled = !granted,
-        endActions = {
-            AppText(
-                text = stringResource(if (granted) onTextResId else offTextResId),
-                level = AppTextLevel.SECONDARY,
-                color = AppColors.onSurfaceVariantSummary,
-            )
-        },
+        onClick = onClick,
     )
 }
 
@@ -82,7 +71,7 @@ internal data class PermissionCapabilityRowPreviewCase(
 /**
  * 能力状态行预览参数提供者。
  *
- * 既有五项能力各自提供已就绪与未就绪两种输入，覆盖右侧状态文案与禁用状态的两种渲染。
+ * 既有五项能力各自提供已就绪与未就绪两种输入，覆盖右侧状态文案与只读状态的两种渲染。
  *
  * @author Joker.X
  */
@@ -94,31 +83,31 @@ internal class PermissionCapabilityRowPreviewParameterProvider :
         get() = listOf(
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_a11y_name,
-                summaryResId = CoreRes.string.capability_a11y_summary,
+                summaryResId = ImplRes.string.permission_a11y_summary,
                 onTextResId = SystemRes.string.permission_center_a11y_on,
                 offTextResId = SystemRes.string.permission_center_a11y_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_privilege_name,
-                summaryResId = CoreRes.string.capability_privilege_summary,
+                summaryResId = ImplRes.string.permission_privilege_summary,
                 onTextResId = SystemRes.string.permission_center_privilege_on,
                 offTextResId = SystemRes.string.permission_center_privilege_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_app_list_name,
-                summaryResId = CoreRes.string.capability_app_list_summary,
+                summaryResId = ImplRes.string.permission_app_list_summary,
                 onTextResId = SystemRes.string.permission_center_app_list_on,
                 offTextResId = SystemRes.string.permission_center_app_list_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_overlay_name,
-                summaryResId = CoreRes.string.capability_overlay_summary,
+                summaryResId = ImplRes.string.permission_overlay_summary,
                 onTextResId = SystemRes.string.permission_center_overlay_on,
                 offTextResId = SystemRes.string.permission_center_overlay_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_notify_name,
-                summaryResId = CoreRes.string.capability_notify_summary,
+                summaryResId = ImplRes.string.permission_notify_summary,
                 onTextResId = SystemRes.string.permission_center_notify_on,
                 offTextResId = SystemRes.string.permission_center_notify_off,
             ),

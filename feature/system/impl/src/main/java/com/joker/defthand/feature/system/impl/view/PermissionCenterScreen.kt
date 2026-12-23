@@ -9,41 +9,43 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.accessibility.A11yServiceController
 import com.joker.defthand.core.automation.privilege.PrivilegeUiState
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
-import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.permission.Capability
 import com.joker.defthand.core.permission.CapabilityLauncher
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.ui.component.button.AppButton
 import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.feature.system.api.R as SystemRes
+import com.joker.defthand.feature.system.impl.R as ImplRes
 import com.joker.defthand.feature.system.impl.component.PermissionCapabilityRow
 import com.joker.defthand.feature.system.impl.component.PermissionHealthRow
+import com.joker.defthand.feature.system.impl.component.permissionSection
 import com.joker.defthand.feature.system.impl.model.PermissionGroup
 import com.joker.defthand.feature.system.impl.model.PermissionHealthAction
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItem
@@ -51,8 +53,6 @@ import com.joker.defthand.feature.system.impl.model.action
 import com.joker.defthand.feature.system.impl.preview.PermissionCenterPreviewParameterProvider
 import com.joker.defthand.feature.system.impl.preview.PermissionCenterPreviewState
 import com.joker.defthand.feature.system.impl.viewmodel.PermissionCenterViewModel
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.system.api.R as SystemRes
 
 /**
  * 权限中心路由入口。
@@ -197,21 +197,14 @@ private fun PermissionCenterContent(
     val auxiliaryItems = healthItems.filter { item -> item.id.group == PermissionGroup.AUXILIARY }
 
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "permission-exec-title") {
-            // 页面首组标题不叠加顶部区块间距。
-            SectionHeading(
-                titleResId = SystemRes.string.permission_center_section_exec,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "permission-exec-card") {
+        permissionSection("permission-exec", SystemRes.string.permission_center_section_exec) {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item(key = "permission-exec-a11y") {
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_accessible,
                             nameResId = CoreRes.string.capability_a11y_name,
-                            summaryResId = CoreRes.string.capability_a11y_summary,
+                            summaryResId = ImplRes.string.permission_a11y_summary,
                             granted = uiState.a11yRunning,
                             onTextResId = SystemRes.string.permission_center_a11y_on,
                             offTextResId = SystemRes.string.permission_center_a11y_off,
@@ -222,7 +215,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_shield,
                             nameResId = CoreRes.string.capability_privilege_name,
-                            summaryResId = CoreRes.string.capability_privilege_summary,
+                            summaryResId = ImplRes.string.permission_privilege_summary,
                             granted = uiState.privilegeConnected,
                             onTextResId = SystemRes.string.permission_center_privilege_on,
                             offTextResId = SystemRes.string.permission_center_privilege_off,
@@ -233,7 +226,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_apps,
                             nameResId = CoreRes.string.capability_app_list_name,
-                            summaryResId = CoreRes.string.capability_app_list_summary,
+                            summaryResId = ImplRes.string.permission_app_list_summary,
                             granted = appListGranted,
                             onTextResId = SystemRes.string.permission_center_app_list_on,
                             offTextResId = SystemRes.string.permission_center_app_list_off,
@@ -248,17 +241,14 @@ private fun PermissionCenterContent(
                 }
             }
         }
-        item(key = "permission-assist-title") {
-            SectionHeading(titleResId = SystemRes.string.permission_center_section_assist)
-        }
-        item(key = "permission-assist-card") {
+        permissionSection("permission-assist", SystemRes.string.permission_center_section_assist) {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item(key = "permission-assist-overlay") {
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_picture_in_picture,
                             nameResId = CoreRes.string.capability_overlay_name,
-                            summaryResId = CoreRes.string.capability_overlay_summary,
+                            summaryResId = ImplRes.string.permission_overlay_summary,
                             granted = overlayGranted,
                             onTextResId = SystemRes.string.permission_center_overlay_on,
                             offTextResId = SystemRes.string.permission_center_overlay_off,
@@ -269,7 +259,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_bell,
                             nameResId = CoreRes.string.capability_notify_name,
-                            summaryResId = CoreRes.string.capability_notify_summary,
+                            summaryResId = ImplRes.string.permission_notify_summary,
                             granted = notifyGranted,
                             onTextResId = SystemRes.string.permission_center_notify_on,
                             offTextResId = SystemRes.string.permission_center_notify_off,
@@ -299,30 +289,35 @@ private fun A11yGuideSheet() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = SpacePaddingLarge, vertical = SpaceVerticalMedium),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalMedium),
     ) {
-        AppText(
-            text = stringResource(SystemRes.string.permission_center_a11y_guide_title),
-            level = AppTextLevel.TITLE,
+        AppBasicComponent(
+            title = stringResource(SystemRes.string.permission_center_a11y_guide_title),
+            summary = stringResource(SystemRes.string.permission_center_a11y_guide_summary),
         )
-        Spacer(modifier = Modifier.height(SpaceVerticalSmall))
-        AppText(
-            text = stringResource(SystemRes.string.permission_center_a11y_guide_summary),
-            level = AppTextLevel.CAPTION,
-            color = AppColors.onSurfaceVariantSummary,
-        )
+        AppCard {
+            AppListGroup {
+                item(key = "settings") {
+                    A11yGuideStep(number = 1, textResId = SystemRes.string.permission_center_a11y_guide_step1)
+                }
+                item(key = "service") {
+                    A11yGuideStep(number = 2, textResId = SystemRes.string.permission_center_a11y_guide_step2)
+                }
+                item(key = "return") {
+                    A11yGuideStep(number = 3, textResId = SystemRes.string.permission_center_a11y_guide_step3)
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(SpaceVerticalMedium))
-        A11yGuideStep(number = 1, textResId = SystemRes.string.permission_center_a11y_guide_step1)
-        A11yGuideStep(number = 2, textResId = SystemRes.string.permission_center_a11y_guide_step2)
-        A11yGuideStep(number = 3, textResId = SystemRes.string.permission_center_a11y_guide_step3)
-        Spacer(modifier = Modifier.height(SpaceVerticalLarge))
-        AppButton(text = stringResource(SystemRes.string.permission_center_a11y_action_go),
+        AppButton(
+            text = stringResource(SystemRes.string.permission_center_a11y_action_go),
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 AppBottomSheetState.hide()
                 A11yServiceController.openAccessibilitySettings()
             },
-            style = AppButtonStyle.OUTLINED
+            style = AppButtonStyle.OUTLINED,
         )
     }
 }
@@ -336,11 +331,9 @@ private fun A11yGuideSheet() {
  */
 @Composable
 private fun A11yGuideStep(number: Int, textResId: Int) {
-    AppText(
-        text = "$number. ${stringResource(textResId)}",
-        level = AppTextLevel.SECONDARY,
-        color = AppColors.onSurface,
-        modifier = Modifier.padding(vertical = SpaceVerticalSmall),
+    AppBasicComponent(
+        title = stringResource(textResId),
+        startAction = { AppText(number.toString(), level = AppTextLevel.SECONDARY) },
     )
 }
 
@@ -351,6 +344,7 @@ private fun A11yGuideStep(number: Int, textResId: Int) {
  * @author Joker.X
  */
 @ScreenPreview
+@Preview(name = "中文", locale = "zh-rCN", widthDp = 360, heightDp = 1320, showBackground = true)
 @Composable
 private fun PermissionCenterPreview(
     // 覆盖全部就绪、全部未授权与部分授权三种权限组合。

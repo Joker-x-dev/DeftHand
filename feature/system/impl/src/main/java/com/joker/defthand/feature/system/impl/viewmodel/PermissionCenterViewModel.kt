@@ -98,7 +98,8 @@ internal class PermissionCenterViewModel @Inject constructor(
 
     /** 打开开启高级权限页面。 */
     fun onOpenPrivilege() {
-        SystemNavigator.toPrivilegeService()
+        // 权限刷新与点击可能发生在同一帧，导航前复核实时连接状态。
+        if (!uiState.value.privilegeConnected) SystemNavigator.toPrivilegeService()
     }
 
     /**

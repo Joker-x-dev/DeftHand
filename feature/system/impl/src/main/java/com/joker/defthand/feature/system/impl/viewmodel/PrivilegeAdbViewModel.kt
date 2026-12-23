@@ -13,7 +13,7 @@ import priv.kit.core.Privilege
 import com.joker.defthand.feature.system.api.R as SystemRes
 
 /**
- * 电脑 ADB 子标签 ViewModel。
+ * 电脑 ADB 分组 ViewModel。
  *
  * 提供在电脑上一次性执行的启动命令，用户执行后即可拉起特权服务。
  *

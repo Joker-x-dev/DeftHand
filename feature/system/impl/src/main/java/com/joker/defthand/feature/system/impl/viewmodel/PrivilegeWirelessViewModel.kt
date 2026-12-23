@@ -3,7 +3,6 @@ package com.joker.defthand.feature.system.impl.viewmodel
 import android.os.Build
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.accessibility.A11yRuntime
-import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.permission.Capability
@@ -30,7 +29,7 @@ import kotlinx.coroutines.withContext
 import com.joker.defthand.feature.system.api.R as SystemRes
 
 /**
- * 无线调试子标签 ViewModel。
+ * 无线调试分组 ViewModel。
  *
  * 聚合配对会话状态、通知权限与通知渠道状态，并承接一键协助、重试和跳转系统设置等操作；
  * 配对码的自动读取、通知栏输入与自动返回由进程级配对协调器统一驱动。
@@ -39,16 +38,6 @@ import com.joker.defthand.feature.system.api.R as SystemRes
  */
 @HiltViewModel
 internal class PrivilegeWirelessViewModel @Inject constructor() : BaseViewModel() {
-
-    /** 特权服务是否正在启动。 */
-    val starting: StateFlow<Boolean> = PrivilegeState.uiState
-        .map { it.starting }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    /** 无线调试是否已连接。 */
-    val connected: StateFlow<Boolean> = PrivilegeState.uiState
-        .map { it.privilegeConnected }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** 当前配对状态。 */
     val pairingStatus = WirelessPairingCoordinator.status

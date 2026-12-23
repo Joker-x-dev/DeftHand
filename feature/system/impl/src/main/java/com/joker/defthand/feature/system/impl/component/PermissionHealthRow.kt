@@ -1,29 +1,25 @@
 package com.joker.defthand.feature.system.impl.component
 
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.feature.system.impl.model.PermissionHealthAction
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItem
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItemId
 import com.joker.defthand.feature.system.impl.model.PermissionStatus
-import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.feature.system.impl.model.action
 
 /**
  * 补充权限项状态行。
  *
- * 使用 ArrowPreference 展示名称、用途说明与右侧状态文案；未就绪的权限项保留点击，
+ * 权限操作类型决定箭头与点击区域，
  * 由页面按权限项类型发起系统授权弹窗或跳转系统设置页。
  *
  * @param item 权限项与当前授权状态
@@ -35,43 +31,22 @@ internal fun PermissionHealthRow(
     item: PermissionHealthItem,
     onClick: () -> Unit,
 ) {
-    AppArrowPreference(
+    val action = item.action(Build.VERSION.SDK_INT)
+    PermissionListRow(
         title = stringResource(item.id.titleResId),
-        summary = stringResource(item.id.summaryResId),
-        startAction = { AppPreferenceIcon(permissionHealthIcon(item.id)) },
+        summary = item.guidanceResId?.let { stringResource(it) },
+        iconRes = permissionHealthIcon(item.id),
+        value = stringResource(item.status.labelResId),
+        showArrow = true,
+        enabled = action != PermissionHealthAction.Idle,
         onClick = onClick,
-        // 已就绪的权限项禁用点击，避免重复授权引导。
-        enabled = item.status != PermissionStatus.AVAILABLE,
-        endActions = {
-            AppText(
-                text = stringResource(item.status.labelResId),
-                level = AppTextLevel.SECONDARY,
-                color = item.status.statusColor(),
-            )
-        },
     )
-}
-
-/**
- * 读取权限状态对应的文本颜色。
- *
- * 已就绪与已停用使用次要文本色，未授权使用错误色，受限状态使用警告色。
- *
- * @return 状态文本颜色
- * @author Joker.X
- */
-@Composable
-private fun PermissionStatus.statusColor(): Color = when (this) {
-    PermissionStatus.AVAILABLE -> AppColors.onSurfaceVariantSummary
-    PermissionStatus.MISSING -> AppColors.error
-    PermissionStatus.WARNING -> AppColors.onWarningContainer
-    PermissionStatus.DISABLED -> AppColors.onSurfaceVariantSummary
 }
 
 /**
  * 补充权限项预览参数提供者。
  *
- * 七项权限各自提供已授权与未授权两种输入，覆盖状态文案、文本颜色与点击可用性。
+ * 七项权限各自提供已授权与未授权两种输入，覆盖状态文案与点击可用性。
  *
  * @author Joker.X
  */

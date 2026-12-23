@@ -152,7 +152,27 @@ enum class PermissionHealthItemId(
 data class PermissionHealthItem(
     val id: PermissionHealthItemId,
     val status: PermissionStatus,
-)
+) {
+    /** 已授权时仅展示结果，位置受限时说明对应的系统设置。 */
+    @get:StringRes
+    val guidanceResId: Int?
+        get() = when (status) {
+            PermissionStatus.AVAILABLE -> null
+            PermissionStatus.MISSING -> id.summaryResId
+            PermissionStatus.WARNING -> id.locationGuidance(R.string.permission_location_background)
+            PermissionStatus.DISABLED -> id.locationGuidance(R.string.permission_location_service)
+        }
+}
+
+/**
+ * 仅位置权限返回对应系统设置说明，其他权限项不显示位置文案。
+ *
+ * @param messageResId 位置权限的系统设置说明资源 ID
+ * @return 位置权限返回说明资源 ID，其他权限项返回 null
+ * @author Joker.X
+ */
+private fun PermissionHealthItemId.locationGuidance(@StringRes messageResId: Int): Int? =
+    if (this == PermissionHealthItemId.LOCATION) messageResId else null
 
 /**
  * 权限项未就绪时的引导动作。
@@ -281,8 +301,16 @@ fun PermissionHealthItem.action(sdkInt: Int): PermissionHealthAction = when (sta
     }
 
     // 位置权限仅前台授权时，需要到应用详情页改为允许后台读取。
-    PermissionStatus.WARNING -> PermissionHealthAction.OpenSettings(PermissionSettingsTarget.APP_DETAILS)
+    PermissionStatus.WARNING -> if (id == PermissionHealthItemId.LOCATION) {
+        PermissionHealthAction.OpenSettings(PermissionSettingsTarget.APP_DETAILS)
+    } else {
+        PermissionHealthAction.Idle
+    }
 
     // 系统定位服务关闭时，只能由用户在系统定位开关处重新打开。
-    PermissionStatus.DISABLED -> PermissionHealthAction.OpenSettings(PermissionSettingsTarget.LOCATION_SOURCE)
+    PermissionStatus.DISABLED -> if (id == PermissionHealthItemId.LOCATION) {
+        PermissionHealthAction.OpenSettings(PermissionSettingsTarget.LOCATION_SOURCE)
+    } else {
+        PermissionHealthAction.Idle
+    }
 }
