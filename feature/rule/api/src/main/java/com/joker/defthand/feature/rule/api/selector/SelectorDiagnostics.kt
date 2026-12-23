@@ -31,6 +31,22 @@ data class SelectorDiagnostic(
  */
 object SelectorDiagnostics {
 
+    /** 诊断缓存容量，限制输入过程中不同文本占用的内存。 */
+    private const val DIAGNOSTIC_CACHE_CAPACITY = 256
+
+    /** 诊断结果缓存，按最近最少使用淘汰，避免每次校验重复解析与类型检查。 */
+    private val diagnosticCache = object : LinkedHashMap<String, CachedDiagnostic>(
+        DIAGNOSTIC_CACHE_CAPACITY,
+        0.75f,
+        true,
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedDiagnostic>?): Boolean =
+            size > DIAGNOSTIC_CACHE_CAPACITY
+    }
+
+    /** 单条选择器文本的诊断缓存值，允许合法文本缓存空结果。 */
+    private data class CachedDiagnostic(val diagnostic: SelectorDiagnostic?)
+
     /**
      * 校验选择器文本。
      *
@@ -40,6 +56,24 @@ object SelectorDiagnostics {
      */
     fun diagnose(source: String): SelectorDiagnostic? {
         if (source.isBlank()) return null
+        synchronized(diagnosticCache) {
+            diagnosticCache[source]?.let { cached -> return cached.diagnostic }
+        }
+        val diagnostic = diagnoseUncached(source)
+        synchronized(diagnosticCache) {
+            diagnosticCache[source] = CachedDiagnostic(diagnostic)
+        }
+        return diagnostic
+    }
+
+    /**
+     * 解析并校验选择器文本，不读取缓存。
+     *
+     * @param source 选择器文本
+     * @return 首个诊断结果，文本合法时返回 null
+     * @author Joker.X
+     */
+    private fun diagnoseUncached(source: String): SelectorDiagnostic? {
         val selector = when (val result = Selector.parse(source)) {
             is SelectorParseResult.Success -> result.value
             is SelectorParseResult.Failure -> {

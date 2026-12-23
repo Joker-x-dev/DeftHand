@@ -91,8 +91,13 @@ object RuleDraftValidator {
             warning(RuleRes.string.rule_editor_issue_subscription_name, field = SubscriptionInfoField.NAME)
         }
         requireInteger(draft.version, SubscriptionInfoField.VERSION, RuleRes.string.rule_editor_info_version)
+        val nameCounts = draft.categories.groupingBy { it.name }.eachCount()
+        val keyCounts = draft.categories
+            .mapNotNull { category -> category.key?.trim()?.toIntOrNull() }
+            .groupingBy { key -> key }
+            .eachCount()
         draft.categories.forEachIndexed { index, category ->
-            validateCategory(category, index, draft.categories)
+            validateCategory(category, index, nameCounts, keyCounts)
         }
     }
 
@@ -107,6 +112,30 @@ object RuleDraftValidator {
      * @author Joker.X
      */
     fun validateGroup(
+        draft: GroupDraft,
+        siblingGroupKeys: Set<Int> = emptySet(),
+        siblingGroupNames: Set<String> = emptySet(),
+        originalKey: Int? = null,
+    ): RuleEditorValidation {
+        return mergeGroupValidation(
+            fields = validateGroupFields(draft, siblingGroupKeys, siblingGroupNames, originalKey),
+            rules = validateGroupRules(draft.rules, draft.scope),
+        )
+    }
+
+    /**
+     * 只校验规则组自身字段与同作用域重名/重键，不遍历组内规则。
+     *
+     * 规则组页输入组字段时只需重算这一部分，组内规则校验由 [validateGroupRules] 按规则列表变化单独计算。
+     *
+     * @param draft 规则组草稿
+     * @param siblingGroupKeys 同作用域下其它规则组的键
+     * @param siblingGroupNames 同作用域下其它规则组的名称
+     * @param originalKey 编辑前的规则组键，新建时为 null
+     * @return 组字段校验结果
+     * @author Joker.X
+     */
+    fun validateGroupFields(
         draft: GroupDraft,
         siblingGroupKeys: Set<Int> = emptySet(),
         siblingGroupNames: Set<String> = emptySet(),
@@ -171,9 +200,35 @@ object RuleDraftValidator {
             if (EditFieldScope.GlobalOnly.matches(draft.scope)) {
                 draft.apps?.let { apps -> validateAppExceptions(apps, GroupField.APPS) }
             }
+        }
+        return validation.copy(
+            issues = validation.issues.sortedBy { issue ->
+                (issue.target.field as? GroupField)?.ordinal ?: Int.MAX_VALUE
+            },
+        )
+    }
 
+    /**
+     * 校验组内全部规则并汇总到组级问题。
+     *
+     * 组内规则键集合只构建一次，避免逐条规则重复扫描全部规则；结果包含跨规则重复键错误与各规则问题。
+     *
+     * @param rules 组内规则草稿
+     * @param scope 规则组作用域
+     * @return 规则列表校验结果
+     * @author Joker.X
+     */
+    fun validateGroupRules(
+        rules: List<RuleDraft>,
+        scope: com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope,
+    ): RuleEditorValidation {
+        val group = GroupDraft(scope = scope, rules = rules)
+        val groupKeys = rules
+            .mapNotNull { rule -> rule.key?.trim()?.toIntOrNull() }
+            .toSet()
+        val validation = build {
             // 单条规则的校验会排除自身，跨规则的重复键必须在这里统一检查
-            draft.rules
+            rules
                 .mapNotNull { it.key?.trim()?.takeIf(String::isNotEmpty)?.toIntOrNull() }
                 .groupingBy { it }
                 .eachCount()
@@ -186,27 +241,51 @@ object RuleDraftValidator {
                     )
                 }
 
-            draft.rules.forEachIndexed { index, rule ->
+            rules.forEachIndexed { index, rule ->
+                val ruleKey = rule.key?.trim()?.toIntOrNull()
                 val ruleValidation = validateRuleInternal(
                     draft = rule,
-                    group = draft,
-                    originalKey = rule.key?.trim()?.toIntOrNull(),
+                    group = group,
+                    originalKey = ruleKey,
                     editorMode = true,
+                    precomputedGroupKeys = groupKeys,
                 )
                 ruleValidation.issues.forEach { issue ->
-                    add(issue.copy(ruleIndex = index, scope = draft.scope))
+                    add(issue.copy(ruleIndex = index, scope = scope))
                 }
             }
         }
-        val sorted = validation.issues.sortedWith(
+        return validation.copy(
+            issues = validation.issues.sortedWith(
+                compareBy(
+                    { issue -> (issue.target.field as? GroupField)?.ordinal ?: Int.MAX_VALUE },
+                    { issue -> issue.ruleIndex ?: Int.MAX_VALUE },
+                    { issue -> (issue.target.field as? RuleField)?.ordinal ?: Int.MAX_VALUE },
+                ),
+            ),
+        )
+    }
+
+    /**
+     * 合并组字段与组内规则校验结果，保持原校验顺序。
+     *
+     * @param fields 组字段校验结果
+     * @param rules 组内规则校验结果
+     * @return 完整规则组校验结果
+     * @author Joker.X
+     */
+    fun mergeGroupValidation(
+        fields: RuleEditorValidation,
+        rules: RuleEditorValidation,
+    ): RuleEditorValidation = RuleEditorValidation(
+        issues = (fields.issues + rules.issues).sortedWith(
             compareBy(
                 { issue -> (issue.target.field as? GroupField)?.ordinal ?: Int.MAX_VALUE },
                 { issue -> issue.ruleIndex ?: Int.MAX_VALUE },
                 { issue -> (issue.target.field as? RuleField)?.ordinal ?: Int.MAX_VALUE },
             ),
-        )
-        return validation.copy(issues = sorted)
-    }
+        ),
+    )
 
     /**
      * 校验规则表单。
@@ -414,14 +493,19 @@ object RuleDraftValidator {
         group: GroupDraft,
         originalKey: Int?,
         editorMode: Boolean,
+        precomputedGroupKeys: Set<Int>? = null,
     ): RuleEditorValidation {
         val validation = build {
             val key = requireInteger(draft.key, RuleField.KEY, RuleRes.string.rule_editor_field_rule_key)
-            val siblingKeys = group.rules
-                .mapNotNull { it.key?.trim()?.toIntOrNull() }
-                .filter { it != originalKey }
-                .toSet()
-            if (key != null && key in siblingKeys) {
+            // 组内批量校验复用预计算键集合，并排除当前规则自身的键；单条校验按需构建同作用域兄弟键
+            val duplicatedKey = if (precomputedGroupKeys != null) {
+                key != null && key != originalKey && key in precomputedGroupKeys
+            } else {
+                key != null && group.rules
+                    .mapNotNull { it.key?.trim()?.toIntOrNull() }
+                    .any { sibling -> sibling != originalKey && sibling == key }
+            }
+            if (duplicatedKey && key != null) {
                 error(
                     RuleRes.string.rule_editor_issue_rule_key_duplicate,
                     listOf(key),
@@ -479,7 +563,8 @@ object RuleDraftValidator {
                     )
                 }
             }
-            val groupKeys = group.rules.mapNotNull { it.key?.trim()?.toIntOrNull() }.toSet()
+            val groupKeys = precomputedGroupKeys
+                ?: group.rules.mapNotNull { it.key?.trim()?.toIntOrNull() }.toSet()
             draft.preKeys
                 .mapNotNull { it.trim().toIntOrNull() }
                 .filter { it !in groupKeys }
@@ -560,7 +645,8 @@ object RuleDraftValidator {
     private fun RuleEditorValidationBuilder.validateCategory(
         category: com.joker.defthand.feature.rule.api.model.CategoryDraft,
         index: Int,
-        all: List<com.joker.defthand.feature.rule.api.model.CategoryDraft>,
+        nameCounts: Map<String, Int>,
+        keyCounts: Map<Int, Int>,
     ) {
         if (category.name.isBlank()) {
             warning(
@@ -568,7 +654,7 @@ object RuleDraftValidator {
                 listOf(index + 1),
                 field = RuleEditorSharedField.CATEGORIES,
             )
-        } else if (all.count { it.name == category.name } > 1) {
+        } else if ((nameCounts[category.name] ?: 0) > 1) {
             warning(
                 RuleRes.string.rule_editor_issue_category_name_duplicate,
                 listOf(category.name),
@@ -581,7 +667,7 @@ object RuleDraftValidator {
             labelResId = RuleRes.string.rule_editor_label_category_key,
             labelArgs = listOf(index + 1),
         )
-        if (key != null && all.count { it.key?.trim()?.toIntOrNull() == key } > 1) {
+        if (key != null && (keyCounts[key] ?: 0) > 1) {
             error(
                 RuleRes.string.rule_editor_issue_category_key_duplicate,
                 listOf(key),

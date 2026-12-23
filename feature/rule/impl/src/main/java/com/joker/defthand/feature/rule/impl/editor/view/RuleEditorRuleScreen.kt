@@ -306,6 +306,52 @@ fun RuleEditorRuleScreen(
             val editable = !saving && !actionRunning
             // 校验失败后待滚动定位的首错字段，由最新组合状态下的表单条目解析下标
             var focusTarget by remember { mutableStateOf<RuleField?>(null) }
+            // 内容函数只负责注册表单条目，交互状态统一由页面阶段持有，避免条目重组时丢失状态
+            // AI 结果写回哪个选择器字段，从字段弹层内发起生成时记录
+            var authoringField by remember { mutableStateOf(RuleSelectorField.MATCHES) }
+            // 高级设置默认折叠，存在高级字段错误时保持展开以便定位首错
+            var advancedUserExpanded by remember { mutableStateOf(false) }
+            val advancedExpanded = resolveAdvancedExpanded(
+                userExpanded = advancedUserExpanded,
+                errors = errors,
+                advancedFields = ADVANCED_RULE_FIELDS,
+            )
+            // 包名到应用名的映射按已安装应用列表缓存
+            val appNames = remember(meta.installedApps) {
+                meta.installedApps.associate { it.appId to it.name }
+            }
+            // AI 生成结果与失败提示统一用确认弹窗呈现，候选应用后写回当前选择器字段
+            LaunchedEffect(authoring.suggestions, authoring.message) {
+                val suggestion = authoring.suggestions.firstOrNull()
+                when {
+                    suggestion != null -> AppDialogState.confirm(
+                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_suggestion_title),
+                        summary = AppDialogState.resolveString(
+                            RuleRes.string.rule_editor_ai_suggestion_summary,
+                            authoring.targetText.orEmpty(),
+                            suggestion.selector,
+                            suggestion.matchCount,
+                        ),
+                        confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_apply),
+                        cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
+                        onConfirm = {
+                            onSelectorChange(
+                                authoringField,
+                                authoringField.valueOf(draft) + suggestion.selector,
+                            )
+                            AppBottomSheetState.hide()
+                            onDismissAuthoring()
+                        },
+                    )
+
+                    authoring.message != null -> AppDialogState.confirm(
+                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
+                        summary = authoring.message,
+                        confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_confirm),
+                        onConfirm = onDismissAuthoring,
+                    )
+                }
+            }
             val rows = AppFormItems<RuleField>().apply {
                 ruleEditorRuleContent(
                     meta = meta,
@@ -318,6 +364,11 @@ fun RuleEditorRuleScreen(
                     actionRunning = actionRunning,
                     onCancelAction = onCancelAction,
                     authoring = authoring,
+                    authoringField = authoringField,
+                    onAuthoringFieldChange = { authoringField = it },
+                    advancedExpanded = advancedExpanded,
+                    onAdvancedToggle = { advancedUserExpanded = !advancedExpanded },
+                    appNames = appNames,
                     matchState = matchState,
                     onTextChange = onTextChange,
                     onInheritNumberChange = onInheritNumberChange,
@@ -388,6 +439,11 @@ fun RuleEditorRuleScreen(
  * @param activeAction 当前运行的辅助任务标识
  * @param actionRunning 是否存在正在运行的辅助任务
  * @param authoring AI 生成选择器状态
+ * @param authoringField AI 结果写回的目标选择器字段
+ * @param onAuthoringFieldChange AI 目标选择器字段变更回调
+ * @param advancedExpanded 高级设置是否展开
+ * @param onAdvancedToggle 高级设置展开状态切换回调
+ * @param appNames 包名到应用名的映射
  * @param matchState 选择器试匹配状态
  * @param onTextChange 规则文本字段变更回调
  * @param onInheritNumberChange 可继承数值字段变更回调
@@ -424,6 +480,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     actionRunning: Boolean,
     onCancelAction: () -> Unit,
     authoring: RuleEditorAuthoringUiState,
+    authoringField: RuleSelectorField,
+    onAuthoringFieldChange: (RuleSelectorField) -> Unit,
+    advancedExpanded: Boolean,
+    onAdvancedToggle: () -> Unit,
+    appNames: Map<String, String>,
     matchState: RuleEditorMatchUiState,
     onTextChange: (RuleTextField, String) -> Unit,
     onInheritNumberChange: (RuleInheritNumberField, String) -> Unit,
@@ -448,56 +509,10 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     onDismissAuthoring: () -> Unit,
     onDismissMatch: () -> Unit,
 ) {
-    // AI 结果写回哪个选择器字段，从字段弹层内发起生成时记录
-    var authoringField by remember { mutableStateOf(RuleSelectorField.MATCHES) }
-    // 高级设置默认折叠，存在高级字段错误时保持展开以便定位首错
-    var advancedUserExpanded by remember { mutableStateOf(false) }
-    val advancedExpanded = resolveAdvancedExpanded(
-        userExpanded = advancedUserExpanded,
-        errors = errors,
-        advancedFields = ADVANCED_RULE_FIELDS,
-    )
-    // 包名到应用名的映射按已安装应用列表缓存
-    val appNames = remember(meta.installedApps) {
-        meta.installedApps.associate { it.appId to it.name }
-    }
     val group = meta.group
     val selectorActionRunning = activeAction is RuleEditorActionKey
     val testing = activeAction == RuleEditorActionKey.TestSelector
     val capturing = activeAction == RuleEditorActionKey.CaptureSnapshot
-
-    // AI 生成结果与失败提示统一用确认弹窗呈现，候选应用后写回当前选择器字段
-    LaunchedEffect(authoring.suggestions, authoring.message) {
-        val suggestion = authoring.suggestions.firstOrNull()
-        when {
-            suggestion != null -> AppDialogState.confirm(
-                title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_suggestion_title),
-                summary = AppDialogState.resolveString(
-                    RuleRes.string.rule_editor_ai_suggestion_summary,
-                    authoring.targetText.orEmpty(),
-                    suggestion.selector,
-                    suggestion.matchCount,
-                ),
-                confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_apply),
-                cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
-                onConfirm = {
-                    onSelectorChange(
-                        authoringField,
-                        authoringField.valueOf(draft) + suggestion.selector,
-                    )
-                    AppBottomSheetState.hide()
-                    onDismissAuthoring()
-                },
-            )
-
-            authoring.message != null -> AppDialogState.confirm(
-                title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-                summary = authoring.message,
-                confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_confirm),
-                onConfirm = onDismissAuthoring,
-            )
-        }
-    }
 
     // 选择器弹层入口：replaceIndex 为空表示追加，非空表示替换对应条目
     val openSelectorSheet: (RuleSelectorField, String, String, Int?) -> Unit = { field, title, initialText, replaceIndex ->
@@ -515,7 +530,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             onCancelAction = onCancelAction,
             authoring = authoring,
             onAuthorForNode = { nodeIndex, intent ->
-                authoringField = field
+                onAuthoringFieldChange(field)
                 onAuthorSelectorForNode(nodeIndex, intent)
             },
             onConfirm = { text ->
@@ -911,7 +926,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     RuleRes.string.rule_editor_group_advanced_expand
                 },
             ),
-            onAction = if (editable) { { advancedUserExpanded = !advancedExpanded } } else null,
+            onAction = if (editable) onAdvancedToggle else null,
         ) {}
     }
     RuleInheritNumberField.entries.forEach { field ->

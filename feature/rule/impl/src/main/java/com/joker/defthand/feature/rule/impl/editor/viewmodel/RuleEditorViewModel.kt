@@ -61,6 +61,12 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  */
 internal class RuleEditorFormState @Inject constructor() {
 
+    /** 最近一次校验对应的订阅信息，订阅信息未变化时复用结果。 */
+    private var cachedInfo: SubscriptionDraft? = null
+
+    /** 最近一次订阅信息校验结果。 */
+    private var cachedErrors: Map<SubscriptionEditorField, String> = emptyMap()
+
     /**
      * 校验订阅草稿并返回字段级错误信息。
      *
@@ -69,8 +75,17 @@ internal class RuleEditorFormState @Inject constructor() {
      * @author Joker.X
      */
     fun validate(draft: SubscriptionEditorDraft): Map<SubscriptionEditorField, String> =
-        RuleDraftValidator.validateSubscriptionFieldErrors(draft.info)
-            .mapValues { (_, issue) -> issue.resolveMessage() }
+        draft.info.let { info ->
+            if (info == cachedInfo) {
+                cachedErrors
+            } else {
+                val result = RuleDraftValidator.validateSubscriptionFieldErrors(info)
+                    .mapValues { (_, issue) -> issue.resolveMessage() }
+                cachedInfo = info
+                cachedErrors = result
+                result
+            }
+        }
 }
 
 /**
@@ -195,7 +210,9 @@ internal open class RuleEditorViewModel @AssistedInject constructor(
 
     /** 当前草稿的完整校验结果。 */
     val validation: StateFlow<RuleEditorValidation> = draft
-        .map { snapshot -> RuleDraftValidator.validateSubscription(snapshot.info) }
+        .map { snapshot -> snapshot.info }
+        .distinctUntilChanged()
+        .map { info -> RuleDraftValidator.validateSubscription(info) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RuleEditorValidation())
 
@@ -443,13 +460,18 @@ internal open class RuleEditorViewModel @AssistedInject constructor(
             )
             writeSubscription(raw)
         } else {
-            val existing = subscriptionRepository.getSubscription(currentId)
-                ?: throw IllegalStateException("Subscription not found: $currentId")
-            val updated = RuleDraftConverter.applySubscriptionDraft(existing, resolvedInfo).copy(
-                globalGroups = snapshot.globalGroups,
-                apps = snapshot.apps,
-            )
-            writeSubscription(updated)
+            val result = subscriptionRepository.mutateSubscription(currentId) { existing ->
+                RuleDraftConverter.applySubscriptionDraft(existing, resolvedInfo).copy(
+                    globalGroups = snapshot.globalGroups,
+                    apps = snapshot.apps,
+                )
+            }
+            if (result !is SubscriptionImportResult.Success) {
+                throw IllegalStateException(
+                    "Failed to save subscription: " + (result as? SubscriptionImportResult.Failure)?.detail,
+                )
+            }
+            result.subscription
         }
         return SubscriptionEditorDraft.from(saved)
     }
