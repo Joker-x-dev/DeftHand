@@ -907,12 +907,6 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
 }
 
 /**
- * 解析校验问题文案，先把标签引用解析成当前语言文本。
- *
- * @return 当前语言下的完整文案
- * @author Joker.X
- */
-/**
  * 组内规则列表流：仅在规则列表变化时重新生成摘要，组名称等无关字段变化不触发映射。
  *
  * @param draft 规则组草稿流
@@ -961,6 +955,12 @@ private fun RuleDraft.toRow(index: Int): RuleEditorRuleRow {
     )
 }
 
+/**
+ * 解析校验问题文案，先把标签引用解析成当前语言文本。
+ *
+ * @return 当前语言下的完整文案
+ * @author Joker.X
+ */
 private fun RuleEditorIssue.resolveMessage(): String {
     val resolvedArgs = formatArgs.map { arg ->
         if (arg is RuleEditorLabelRef) {
