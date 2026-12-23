@@ -61,7 +61,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -230,13 +232,14 @@ internal open class RuleEditorRuleViewModel @AssistedInject constructor(
     /** 完整校验结果，供字段警告提示使用。 */
     val validation: StateFlow<RuleEditorValidation> = combine(
         draft,
-        meta,
-    ) { currentDraft, currentMeta ->
-        val group = currentMeta.group ?: return@combine RuleEditorValidation()
+        meta.map { current -> current.group to current.originalKey }.distinctUntilChanged(),
+    ) { currentDraft, groupContext ->
+        val (group, originalKey) = groupContext
+        group ?: return@combine RuleEditorValidation()
         RuleDraftValidator.validateRule(
             draft = currentDraft,
             group = group,
-            originalKey = currentMeta.originalKey,
+            originalKey = originalKey,
         )
     }
         .flowOn(Dispatchers.Default)
@@ -247,13 +250,11 @@ internal open class RuleEditorRuleViewModel @AssistedInject constructor(
         )
 
     /** 字段警告文案，按字段聚合首条。 */
-    val fieldWarnings: StateFlow<Map<RuleField, String>> = combine(
-        validation,
-        meta,
-    ) { currentValidation, _ ->
+    val fieldWarnings: StateFlow<Map<RuleField, String>> = validation
+        .map { currentValidation ->
         RuleDraftValidator.ruleFieldIssues(currentValidation, com.joker.defthand.feature.rule.api.model.RuleEditorIssueLevel.Warning)
             .mapValues { (_, issue) -> issue.resolveMessage() }
-    }
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
@@ -324,14 +325,7 @@ internal open class RuleEditorRuleViewModel @AssistedInject constructor(
             }
             // 规则下标可能因规则组页增删而偏移，原始键用于保存时校验下标是否仍指向同一条规则
             val originalKey = index?.let { group.rules.getOrNull(it)?.key?.trim()?.toIntOrNull() }
-            // 前置候选键优先取最新正文中的规则列表，取不到时退回会话内的规则组
-            val latestRules = RuleDraftMutations.groupDraft(
-                subscription = subscription,
-                scope = navKey.scope,
-                appId = navKey.appId,
-                groupKey = navKey.groupKey,
-            )?.rules ?: group.rules
-            val availablePreKeys = latestRules
+            val availablePreKeys = group.rules
                 .mapNotNull { rule -> rule.key?.trim()?.toIntOrNull() }
                 .filter { key -> key != originalKey }
             formState.group = group

@@ -10,6 +10,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -92,6 +93,28 @@ class SubscriptionRepository @Inject constructor(
                     )
                 }
             }
+            .flowOn(Dispatchers.IO)
+    }
+
+    /**
+     * 观察单个订阅索引项及其正文。
+     *
+     * 编辑页只需要当前订阅正文，按索引变化仅读取目标订阅，避免每次索引变化解析全部订阅文件。
+     *
+     * @param id 订阅 ID
+     * @return 订阅组合项 Flow，订阅不存在时发出 null
+     * @author Joker.X
+     */
+    fun observeSubsEntry(id: Long): Flow<RuleSubsViewEntry?> {
+        return indexDataSource.observeItems()
+            .map { items ->
+                val item = items.firstOrNull { it.id == id } ?: return@map null
+                RuleSubsViewEntry(
+                    subsItem = item,
+                    subscription = runCatching { fileDataSource.read(id) }.getOrNull(),
+                )
+            }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
     }
 

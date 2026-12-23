@@ -10,9 +10,11 @@ import com.joker.defthand.feature.ai.api.runtime.AiInferenceEngine
 import com.joker.defthand.feature.rule.api.database.SubscriptionIndexDataSource
 import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
 import com.joker.defthand.feature.rule.api.file.SubscriptionFileDataSource
+import com.joker.defthand.feature.rule.api.model.GroupDraft
 import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.GroupTextField
 import com.joker.defthand.feature.rule.api.model.RawSubscription
+import com.joker.defthand.feature.rule.api.model.RuleDraft
 import com.joker.defthand.feature.rule.api.model.RuleSnapshotRow
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
@@ -40,6 +42,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -123,6 +127,54 @@ class RuleEditorGroupViewModelTest {
         assertTrue(expanded, "高级字段错误触发高级区展开")
         val rows = groupRows(vm.meta.value.scope, expanded = expanded)
         assertNotNull(resolveFocusIndex(rows, firstError), "最新表单条目应解析出可见下标")
+    }
+
+    @Test
+    fun lazyItemsDoNotChangeFieldIndexes() {
+        val rows = AppFormItems<GroupField>().apply {
+            row("name", GroupField.NAME) {}
+            row("desc", GroupField.DESC) {}
+            row("advanced-match-time", GroupField.MATCH_TIME, visible = false) {}
+            row("rules", GroupField.RULES) {}
+            lazyItems {
+                item(key = "rules-card") {}
+                item(key = "rules-add") {}
+            }
+        }
+
+        assertEquals(0, rows.indexOf(GroupField.NAME))
+        assertEquals(1, rows.indexOf(GroupField.DESC))
+        assertEquals(2, rows.indexOf(GroupField.RULES), "追加懒加载条目不影响字段行下标")
+        assertNull(rows.indexOf(GroupField.MATCH_TIME), "隐藏字段不参与定位")
+    }
+
+    @Test
+    fun groupRulesFlowOnlyEmitsWhenRulesChange() = runBlocking {
+        val firstRule = RuleDraft(
+            scope = RuleRoutes.RuleGroupScope.App,
+            key = "1",
+            name = "原规则",
+            matches = listOf("[text=\"a\"]"),
+        )
+        val secondRule = firstRule.copy(name = "新规则")
+        val baseDraft = GroupDraft(
+            scope = RuleRoutes.RuleGroupScope.App,
+            appId = "com.example.app",
+            name = "示例组",
+            rules = listOf(firstRule),
+        )
+
+        val emissions = flowOf(
+            baseDraft,
+            baseDraft.copy(name = "改名不重算"),
+            baseDraft.copy(desc = "描述不重算"),
+            baseDraft.copy(rules = listOf(secondRule)),
+        ).let { groupRulesFlow(it).toList() }
+
+        assertEquals(2, emissions.size, "仅规则列表变化时重新生成规则条目")
+        assertEquals("原规则", emissions.first().single().name)
+        assertEquals("新规则", emissions.last().single().name)
+        assertEquals(0, emissions.last().single().index)
     }
 
     @Test

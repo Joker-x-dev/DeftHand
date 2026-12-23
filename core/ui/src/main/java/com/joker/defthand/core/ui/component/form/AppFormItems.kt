@@ -27,6 +27,9 @@ class AppFormItems<K : Any> {
     /** 校验字段所属的正文条目。 */
     private val targets = mutableMapOf<K, String>()
 
+    /** 追加在字段行之后的独立懒加载条目块，保留注册顺序。 */
+    private val lazyBlocks = mutableListOf<LazyListScope.() -> Unit>()
+
     /** 单个正文条目，隐藏条目仍保留键与字段映射。 */
     private data class Row(
         val visible: Boolean,
@@ -50,6 +53,18 @@ class AppFormItems<K : Any> {
     }
 
     /**
+     * 在全部字段行之后追加独立懒加载条目块。
+     *
+     * 追加条目由调用方声明稳定键并直接挂载到列表，字段定位下标仅按已注册可见字段行计算，
+     * 不受追加条目数量和显隐影响。
+     *
+     * @param content 懒加载条目声明
+     */
+    fun lazyItems(content: LazyListScope.() -> Unit) {
+        lazyBlocks += content
+    }
+
+    /**
      * @param field 首个错误字段
      * @return 不含页面边缘占位的正文下标，未注册时为空
      */
@@ -66,6 +81,7 @@ class AppFormItems<K : Any> {
         rows.forEach { (key, row) ->
             if (row.visible) scope.animatedPageItem(key, row.content)
         }
+        lazyBlocks.forEach { block -> scope.block() }
     }
 }
 

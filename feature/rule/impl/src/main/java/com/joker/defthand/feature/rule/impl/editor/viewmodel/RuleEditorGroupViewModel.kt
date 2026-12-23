@@ -47,11 +47,13 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -87,6 +89,15 @@ internal class RuleEditorGroupFormState @Inject constructor() {
     /** 当前订阅正文，提供同作用域兄弟规则组的键与名称。 */
     var subscription: RawSubscription? = null
 
+    /** 最近一次组内规则校验对应的规则列表引用。 */
+    private var cachedRules: List<RuleDraft>? = null
+
+    /** 最近一次组内规则校验对应的作用域。 */
+    private var cachedRulesScope: RuleGroupScope? = null
+
+    /** 最近一次组内规则校验结果，规则列表未变化时复用。 */
+    private var cachedRulesValidation: RuleEditorValidation? = null
+
     /**
      * 校验规则组草稿并按字段产出可读错误。
      *
@@ -96,7 +107,7 @@ internal class RuleEditorGroupFormState @Inject constructor() {
      */
     fun validate(draft: GroupDraft): Map<GroupField, String> {
         val currentSubscription = subscription
-        return RuleDraftValidator.validateGroupFieldErrors(
+        val fields = RuleDraftValidator.validateGroupFields(
             draft = draft,
             siblingGroupKeys = currentSubscription
                 ?.let { entry ->
@@ -109,7 +120,34 @@ internal class RuleEditorGroupFormState @Inject constructor() {
                 }
                 .orEmpty(),
             originalKey = meta.originalKey,
-        ).mapValues { (_, issue) -> issue.resolveMessage() }
+        )
+        val validation = RuleDraftValidator.mergeGroupValidation(
+            fields = fields,
+            rules = rulesValidation(draft),
+        )
+        return RuleDraftValidator.groupFieldIssues(validation, RuleEditorIssueLevel.Error)
+            .mapValues { (_, issue) -> issue.resolveMessage() }
+    }
+
+    /**
+     * 获取组内规则校验结果，规则列表引用未变化时复用上次结果。
+     *
+     * 规则组字段输入只修改草稿中的组字段，规则列表仍保持同一引用，因此无需重复校验全部规则。
+     *
+     * @param draft 规则组草稿
+     * @return 组内规则校验结果
+     * @author Joker.X
+     */
+    private fun rulesValidation(draft: GroupDraft): RuleEditorValidation {
+        val cached = cachedRulesValidation
+        if (cached != null && cachedRules === draft.rules && cachedRulesScope == draft.scope) {
+            return cached
+        }
+        val computed = RuleDraftValidator.validateGroupRules(draft.rules, draft.scope)
+        cachedRules = draft.rules
+        cachedRulesScope = draft.scope
+        cachedRulesValidation = computed
+        return computed
     }
 }
 
@@ -164,8 +202,8 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     /** 对外暴露的待定位首错字段。 */
     val focusField: StateFlow<GroupField?> = _focusField.asStateFlow()
 
-    /** 订阅索引快照，用于计算同作用域兄弟规则组的键与名称。 */
-    private val entries = MutableStateFlow<List<RuleSubsViewEntry>>(emptyList())
+    /** 当前订阅正文，用于计算同作用域兄弟规则组的键与名称并同步规则列表。 */
+    private val currentSubscription = MutableStateFlow<RawSubscription?>(null)
 
     /** 规则组页的 AI 会话：与本组内容绑定，生成结果直接作为本组的新规则。 */
     private val aiSession = RuleAiAuthoringSession(aiEngineProvider, snapshotGateway)
@@ -184,16 +222,13 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     /** 待保存完成后执行的下级页面跳转。 */
     private var pendingNavigation: PendingNavigation? = null
 
-    /** 完整校验结果，供字段提示与规则列表问题汇总使用。 */
-    private val validation: StateFlow<RuleEditorValidation> = combine(
-        draft,
+    /** 组字段校验结果，输入组字段时只重算这一部分。 */
+    private val groupFieldsValidation: Flow<RuleEditorValidation> = combine(
+        draft.map { current -> current.copy(rules = emptyList()) }.distinctUntilChanged(),
         meta,
-        entries,
-    ) { currentDraft, currentMeta, currentEntries ->
-        val subscription = currentEntries
-            .firstOrNull { entry -> entry.subsItem.id == navKey.subscriptionId }
-            ?.subscription
-        RuleDraftValidator.validateGroup(
+        currentSubscription,
+    ) { currentDraft, currentMeta, subscription ->
+        RuleDraftValidator.validateGroupFields(
             draft = currentDraft,
             siblingGroupKeys = subscription
                 ?.let { entry ->
@@ -218,6 +253,18 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
             originalKey = currentMeta.originalKey,
         )
     }
+
+    /** 组内规则校验结果，仅在规则列表或作用域变化时重算。 */
+    private val groupRulesValidation: Flow<RuleEditorValidation> = draft
+        .map { current -> current.rules to current.scope }
+        .distinctUntilChanged()
+        .map { (rules, scope) -> RuleDraftValidator.validateGroupRules(rules, scope) }
+
+    /** 完整校验结果，供字段提示与规则列表问题汇总使用。 */
+    private val validation: StateFlow<RuleEditorValidation> = combine(
+        groupFieldsValidation,
+        groupRulesValidation,
+    ) { fields, rules -> RuleDraftValidator.mergeGroupValidation(fields, rules) }
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
@@ -238,9 +285,8 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
             initialValue = emptyMap(),
         )
 
-    /** 组内规则列表条目。 */
-    val rules: StateFlow<List<RuleEditorRuleRow>> = draft
-        .map { current -> current.rules.mapIndexed { index, rule -> rule.toRow(index) } }
+    /** 组内规则列表条目，仅在规则列表变化时重新生成摘要。 */
+    val rules: StateFlow<List<RuleEditorRuleRow>> = groupRulesFlow(draft)
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
@@ -249,39 +295,63 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
         )
 
     init {
-        loadDraft()
-        observeEntries()
+        observeSubscription()
         observeInstalledApps()
     }
 
     /**
-     * 读取一次订阅正文并定位目标规则组。
+     * 观察当前订阅正文：首次发射定位目标规则组，后续正文变化时同步规则列表。
+     *
+     * 只订阅当前订阅索引项，避免解析全部订阅正文；同步直接复用本次发射的正文，不重复读盘。
      *
      * @author Joker.X
      */
-    private fun loadDraft() {
+    private fun observeSubscription() {
         viewModelScope.launch {
-            val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId)
-            if (subscription == null) {
-                _uiState.value = RuleEditorGroupUiState.Missing
-                AppSnackbar.show(RuleRes.string.rule_editor_load_failed)
-                return@launch
+            subscriptionRepository.observeSubsEntry(navKey.subscriptionId).collect { entry ->
+                val subscription = entry?.subscription
+                if (subscription == null) {
+                    currentSubscription.value = null
+                    formState.subscription = null
+                    if (_uiState.value == RuleEditorGroupUiState.Loading) {
+                        _uiState.value = RuleEditorGroupUiState.Missing
+                        if (entry == null) AppSnackbar.show(RuleRes.string.rule_editor_load_failed)
+                    }
+                    return@collect
+                }
+                currentSubscription.value = subscription
+                formState.subscription = subscription
+                if (_uiState.value == RuleEditorGroupUiState.Loading) {
+                    initializeDraft(subscription)
+                } else {
+                    // 连续写盘时合并读取，避免每次写入都重新同步规则列表
+                    delay(RULE_SYNC_DEBOUNCE_MILLIS)
+                    syncRulesFromContent(subscription)
+                }
             }
-            val groupKey = navKey.groupKey
-            val draft = if (groupKey == null) {
-                newGroupDraft(subscription)
-            } else {
-                RuleDraftMutations.groupDraft(subscription, navKey.scope, navKey.appId, groupKey)
-            }
-            if (draft == null) {
-                _uiState.value = RuleEditorGroupUiState.Missing
-                return@launch
-            }
-            formState.subscription = subscription
-            formState.meta = _meta.value
-            form.load(draft)
-            _uiState.value = RuleEditorGroupUiState.Ready
         }
+    }
+
+    /**
+     * 根据订阅正文初始化目标规则组草稿。
+     *
+     * @param subscription 订阅正文
+     * @author Joker.X
+     */
+    private fun initializeDraft(subscription: RawSubscription) {
+        val groupKey = navKey.groupKey
+        val draft = if (groupKey == null) {
+            newGroupDraft(subscription)
+        } else {
+            RuleDraftMutations.groupDraft(subscription, navKey.scope, navKey.appId, groupKey)
+        }
+        if (draft == null) {
+            _uiState.value = RuleEditorGroupUiState.Missing
+            return
+        }
+        formState.meta = _meta.value
+        form.load(draft)
+        _uiState.value = RuleEditorGroupUiState.Ready
     }
 
     /**
@@ -301,28 +371,6 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
             key = key.toString(),
             enable = true,
         )
-    }
-
-    /**
-     * 观察订阅索引并同步规则列表。
-     *
-     * 规则的新增、复制、删除都会直接写正文（也包括从规则编辑页返回后的写入），
-     * 这里按最新正文刷新当前草稿；本地规则增删尚未保存时不回填。
-     *
-     * @author Joker.X
-     */
-    private fun observeEntries() {
-        viewModelScope.launch {
-            subscriptionRepository.observeSubsEntries().collect { currentEntries ->
-                entries.value = currentEntries
-                formState.subscription = currentEntries
-                    .firstOrNull { entry -> entry.subsItem.id == navKey.subscriptionId }
-                    ?.subscription
-                // 连续写盘时合并读取，避免每次写入都重新解析订阅正文
-                delay(RULE_SYNC_DEBOUNCE_MILLIS)
-                syncRulesFromContent()
-            }
-        }
     }
 
     /** 观察已安装应用，供规则组应用例外选择使用。 */
@@ -349,12 +397,11 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
      *
      * @author Joker.X
      */
-    private suspend fun syncRulesFromContent() {
+    private suspend fun syncRulesFromContent(subscription: RawSubscription) {
         if (rulesDirty) return
         if (saving.value || _uiState.value != RuleEditorGroupUiState.Ready) return
         val currentKey = _meta.value.originalKey ?: return
         val currentDraft = draft.value
-        val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId) ?: return
         val latest = RuleDraftMutations.groupDraft(
             subscription = subscription,
             scope = navKey.scope,
@@ -371,39 +418,6 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * 把规则草稿映射为列表条目。
-     *
-     * 选择器摘要取首个已填写的选择器并截断，避免超长表达式撑破列表行。
-     *
-     * @return 规则条目
-     * @author Joker.X
-     */
-    private fun RuleDraft.toRow(index: Int): RuleEditorRuleRow {
-        val preview = (matches + anyMatches + excludeMatches + excludeAllMatches)
-            .firstOrNull { it.isNotBlank() }
-        return RuleEditorRuleRow(
-            index = index,
-            ruleKey = key?.trim()?.toIntOrNull(),
-            name = name?.takeIf { it.isNotBlank() },
-            action = action ?: RuleDraft.DEFAULT_ACTION,
-            selectorPreview = preview?.let {
-                if (it.length > SELECTOR_PREVIEW_LIMIT) it.take(SELECTOR_PREVIEW_LIMIT) + "…" else it
-            },
-            // 必中/任一选择器一个都没有时规则永远不会触发，列表据此给出原因提示
-            problemResId = when {
-                (matches + anyMatches).none { it.isNotBlank() } -> RuleRes.string.rule_editor_rule_no_selector
-                (matches + anyMatches + excludeMatches + excludeAllMatches)
-                    .any { it.isNotBlank() && SelectorDiagnostics.diagnose(it) != null } ->
-                    RuleRes.string.rule_editor_rule_selector_invalid
-                else -> null
-            },
-            valid = (matches + anyMatches).any { it.isNotBlank() } &&
-                (matches + anyMatches + excludeMatches + excludeAllMatches)
-                    .filter { it.isNotBlank() }
-                    .all { SelectorDiagnostics.diagnose(it) == null },
-        )
-    }
 
     /**
      * 新增应用例外。
@@ -859,8 +873,6 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
         /** 正文回流后同步规则列表的去抖窗口，合并连续写盘引起的重复解析。 */
         private const val RULE_SYNC_DEBOUNCE_MILLIS = 120L
 
-        /** 选择器摘要最大字符数。 */
-        private const val SELECTOR_PREVIEW_LIMIT = 60
     }
 
     /**
@@ -900,6 +912,55 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
  * @return 当前语言下的完整文案
  * @author Joker.X
  */
+/**
+ * 组内规则列表流：仅在规则列表变化时重新生成摘要，组名称等无关字段变化不触发映射。
+ *
+ * @param draft 规则组草稿流
+ * @return 规则条目列表流
+ * @author Joker.X
+ */
+/** 选择器摘要最大字符数。 */
+private const val SELECTOR_PREVIEW_LIMIT = 60
+
+internal fun groupRulesFlow(draft: Flow<GroupDraft>): Flow<List<RuleEditorRuleRow>> =
+    draft
+        .map { current -> current.rules }
+        .distinctUntilChanged()
+        .map { currentRules -> currentRules.mapIndexed { index, rule -> rule.toRow(index) } }
+
+/**
+ * 把规则草稿映射为列表条目。
+ *
+ * 选择器摘要取首个已填写的选择器并截断，避免超长表达式撑破列表行；
+ * 选择器诊断只执行一次并复用于问题原因与有效性判断。
+ *
+ * @return 规则条目
+ * @author Joker.X
+ */
+private fun RuleDraft.toRow(index: Int): RuleEditorRuleRow {
+    val includeSelectors = matches + anyMatches
+    val selectors = includeSelectors + excludeMatches + excludeAllMatches
+    val preview = selectors.firstOrNull { it.isNotBlank() }
+    val hasInclude = includeSelectors.any { it.isNotBlank() }
+    val invalidSelector = selectors.any { it.isNotBlank() && SelectorDiagnostics.diagnose(it) != null }
+    return RuleEditorRuleRow(
+        index = index,
+        ruleKey = key?.trim()?.toIntOrNull(),
+        name = name?.takeIf { it.isNotBlank() },
+        action = action ?: RuleDraft.DEFAULT_ACTION,
+        selectorPreview = preview?.let {
+            if (it.length > SELECTOR_PREVIEW_LIMIT) it.take(SELECTOR_PREVIEW_LIMIT) + "…" else it
+        },
+        // 必中/任一选择器一个都没有时规则永远不会触发，列表据此给出原因提示
+        problemResId = when {
+            !hasInclude -> RuleRes.string.rule_editor_rule_no_selector
+            invalidSelector -> RuleRes.string.rule_editor_rule_selector_invalid
+            else -> null
+        },
+        valid = hasInclude && !invalidSelector,
+    )
+}
+
 private fun RuleEditorIssue.resolveMessage(): String {
     val resolvedArgs = formatArgs.map { arg ->
         if (arg is RuleEditorLabelRef) {

@@ -27,7 +27,6 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.button.CardActionButton
@@ -38,6 +37,7 @@ import com.joker.defthand.core.ui.component.form.AppFormGroup
 import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.form.AppFormSection
+import com.joker.defthand.core.ui.component.form.formRepeatItems
 import com.joker.defthand.core.ui.component.icon.AppIcon
 import com.joker.defthand.core.ui.component.icon.rememberAppIconByPackage
 import com.joker.defthand.core.ui.component.input.AppInputView
@@ -315,6 +315,20 @@ fun RuleEditorGroupScreen(
                     onFocusFieldConsumed()
                 }
             }
+            // 内容函数只负责注册表单条目，交互状态统一由页面阶段持有，避免条目重组时丢失状态
+            // 高级参数默认折叠，存在高级字段错误时保持展开以便定位首错
+            var advancedUserExpanded by remember { mutableStateOf(false) }
+            val advancedExpanded = resolveAdvancedExpanded(
+                userExpanded = advancedUserExpanded,
+                errors = errors,
+                advancedFields = ADVANCED_GROUP_FIELDS,
+            )
+            // 已加入应用例外的包名，用于在选择器中标记「已在订阅中」
+            val usedAppIds = remember(draft.apps) { draft.apps.orEmpty().map { it.id }.toSet() }
+            // 包名到应用名的映射按已安装应用列表缓存
+            val appNames = remember(meta.installedApps) {
+                meta.installedApps.associate { it.appId to it.name }
+            }
             val rows = AppFormItems<GroupField>().apply {
                 ruleEditorGroupContent(
                     meta = meta,
@@ -323,6 +337,10 @@ fun RuleEditorGroupScreen(
                     warnings = warnings,
                     rules = rules,
                     editable = editable,
+                    advancedExpanded = advancedExpanded,
+                    onAdvancedToggle = { advancedUserExpanded = !advancedExpanded },
+                    usedAppIds = usedAppIds,
+                    appNames = appNames,
                     onTextChange = onTextChange,
                     onSwitchChange = onSwitchChange,
                     onListChange = onListChange,
@@ -379,6 +397,10 @@ fun RuleEditorGroupScreen(
  * @param warnings 按字段展示的提醒级校验信息
  * @param rules 组内规则列表条目
  * @param editable 是否允许编辑
+ * @param advancedExpanded 高级参数是否展开
+ * @param onAdvancedToggle 高级参数展开状态切换回调
+ * @param usedAppIds 已加入应用例外的包名集合
+ * @param appNames 包名到应用名的映射
  * @param onTextChange 文本与数值字段变更回调
  * @param onSwitchChange 开关字段变更回调
  * @param onListChange 字符串列表字段变更回调
@@ -401,6 +423,10 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
     warnings: Map<GroupField, String>,
     rules: List<RuleEditorRuleRow>,
     editable: Boolean,
+    advancedExpanded: Boolean,
+    onAdvancedToggle: () -> Unit,
+    usedAppIds: Set<String>,
+    appNames: Map<String, String>,
     onTextChange: (GroupTextField, String) -> Unit,
     onSwitchChange: (GroupSwitchField, Boolean) -> Unit,
     onListChange: (GroupListField, List<String>) -> Unit,
@@ -416,19 +442,6 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
 ) {
     val isGlobal = meta.isGlobal
     val scope = meta.scope
-    // 高级参数默认折叠，存在高级字段错误时保持展开以便定位首错
-    var advancedUserExpanded by remember { mutableStateOf(false) }
-    val advancedExpanded = resolveAdvancedExpanded(
-        userExpanded = advancedUserExpanded,
-        errors = errors,
-        advancedFields = ADVANCED_GROUP_FIELDS,
-    )
-    // 已加入应用例外的包名，用于在选择器中标记「已在订阅中」
-    val usedAppIds = remember(draft.apps) { draft.apps.orEmpty().map { it.id }.toSet() }
-    // 包名到应用名的映射按已安装应用列表缓存
-    val appNames = remember(meta.installedApps) {
-        meta.installedApps.associate { it.appId to it.name }
-    }
 
     // 基础信息：名称与说明
     row("name", GroupField.NAME) {
@@ -679,7 +692,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                     RuleRes.string.rule_editor_group_advanced_expand
                 },
             ),
-            onAction = if (editable) { { advancedUserExpanded = !advancedExpanded } } else null,
+            onAction = if (editable) onAdvancedToggle else null,
         ) {}
     }
     GroupField.entries
@@ -734,58 +747,72 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
             }
         }
 
-    // 组内规则列表：标题、问题汇总与规则卡片落在同一列表条目内
+    // 组内规则列表：标题作为字段行参与首错定位，问题汇总、卡片与操作拆分为独立懒加载条目
     row("rules", GroupField.RULES) {
         AppFormSection(
             title = stringResource(RuleRes.string.rule_editor_group_section_rules, rules.size),
             action = "",
             onAction = null,
-        ) {
-            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
-                val problemCount = rules.count { row -> row.problemResId != null }
-                if (problemCount > 0) {
+        ) {}
+    }
+    lazyItems {
+        val problemCount = rules.count { row -> row.problemResId != null }
+        if (problemCount > 0) {
+            item(key = "rules-problem") {
+                AppColumn(modifier = Modifier.animateItem()) {
                     AppText(
                         text = stringResource(RuleRes.string.rule_editor_group_rules_problem_count, problemCount),
                         level = AppTextLevel.LABEL,
                         color = AppColors.error,
                     )
                 }
-                if (rules.isEmpty()) {
+            }
+        }
+        if (rules.isEmpty()) {
+            item(key = "rules-empty") {
+                AppColumn(modifier = Modifier.animateItem()) {
                     AppText(
                         text = stringResource(RuleRes.string.rule_editor_rules_empty),
                         level = AppTextLevel.SECONDARY,
                         color = AppColors.onSurfaceContainerVariant,
                     )
-                } else {
-                    rules.forEach { row ->
-                        RuleEditorRuleCard(
-                            row = row,
-                            enabled = editable,
-                            onOpen = { onOpenRule(row) },
-                            onDuplicate = {
-                                onDuplicateRule(
-                                    row,
-                                    row.name?.let { name ->
-                                        AppDialogState.resolveString(RuleRes.string.rule_editor_rule_copy_name, name)
-                                    },
-                                )
-                            },
-                            onDelete = {
-                                if (editable) {
-                                    AppDialogState.confirm(
-                                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete),
-                                        summary = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete_text),
-                                        confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
-                                        cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
-                                        onConfirm = { onDeleteRule(row) },
-                                    )
-                                }
+                }
+            }
+        } else {
+            formRepeatItems(
+                rows = rules,
+                rowKey = { row -> "group-rule-${row.ruleKey}-${row.index}" },
+            ) { _, row ->
+                RuleEditorRuleCard(
+                    row = row,
+                    enabled = editable,
+                    onOpen = { onOpenRule(row) },
+                    onDuplicate = {
+                        onDuplicateRule(
+                            row,
+                            row.name?.let { name ->
+                                AppDialogState.resolveString(RuleRes.string.rule_editor_rule_copy_name, name)
                             },
                         )
-                    }
-                }
+                    },
+                    onDelete = {
+                        if (editable) {
+                            AppDialogState.confirm(
+                                title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete),
+                                summary = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete_text),
+                                confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
+                                cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
+                                onConfirm = { onDeleteRule(row) },
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        item(key = "rules-add") {
+            AppColumn(modifier = Modifier.animateItem()) {
                 AppFormGroup {
-                    item(key = "rules-add") {
+                    item(key = "rules-add-row") {
                         AppArrowPreference(
                             title = stringResource(RuleRes.string.rule_editor_rule_add),
                             enabled = editable,
@@ -793,8 +820,22 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                         )
                     }
                 }
-                AppFormFieldError(errors[GroupField.RULES])
-                RuleEditorGroupWarning(warnings[GroupField.RULES])
+            }
+        }
+        val rulesError = errors[GroupField.RULES]
+        if (!rulesError.isNullOrEmpty()) {
+            item(key = "rules-error") {
+                AppColumn(modifier = Modifier.animateItem()) {
+                    AppFormFieldError(rulesError)
+                }
+            }
+        }
+        val rulesWarning = warnings[GroupField.RULES]
+        if (!rulesWarning.isNullOrBlank()) {
+            item(key = "rules-warning") {
+                AppColumn(modifier = Modifier.animateItem()) {
+                    RuleEditorGroupWarning(rulesWarning)
+                }
             }
         }
     }
