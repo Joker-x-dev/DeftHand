@@ -31,6 +31,7 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppCheckbox
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitch
@@ -468,15 +469,19 @@ private fun RuleAppConfigContent(
                         )
                     }
                     animatedPageItem(key = "$sectionKey-${row.global}-${row.groupKey}") {
-                        if (index == 0) {
-                            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn(
+                            modifier = if (index == section.rows.lastIndex) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ) {
+                            if (index == 0) {
                                 RuleSectionHeading(
                                     title = section.title,
                                     onClick = { onOpenSubscription(section.subscriptionId) },
                                 )
-                                rowContent()
                             }
-                        } else {
                             rowContent()
                         }
                     }
@@ -530,13 +535,15 @@ internal fun resolveAppConfigFocusIndex(
  */
 @Composable
 private fun RuleSectionHeading(title: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        AppPreferenceCategory(title = title)
-    }
+    AppPreferenceCategory(
+        title = title,
+        endWidget = {
+            AppCategoryTextButton(
+                text = stringResource(RuleRes.string.rule_app_config_open_subscription),
+                onClick = onClick,
+            )
+        },
+    )
 }
 
 /**

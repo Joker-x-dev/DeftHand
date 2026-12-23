@@ -29,6 +29,7 @@ import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.button.CardActionButton
@@ -550,7 +551,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
     // 版本名错误定位到同一张版本卡片的首行，锚点放在卡片行之前
     anchor("version-name-anchor", GroupField.VERSION_NAME, visible = !isGlobal)
     row("version-code", GroupField.VERSION_CODE, visible = !isGlobal) {
-        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+        AppColumn {
             AppFormCardSection(
                 title = stringResource(RuleRes.string.rule_editor_rule_section_version),
             ) {
@@ -612,7 +613,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
             }
             if (apps.isEmpty()) {
                 item(key = "apps-empty") {
-                    AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         appsHeading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             AppBasicComponent(
@@ -625,11 +626,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
             } else {
                 apps.forEachIndexed { index, app ->
                     item(key = "app-exception-${app.id}") {
-                        AppColumn(
-                            modifier = Modifier
-                                .animateItem()
-                                .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                        ) {
+                        AppColumn(modifier = Modifier.animateItem()) {
                             if (index == 0) appsHeading()
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 RuleEditorFieldRow(
@@ -655,8 +652,19 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                     }
                 }
             }
+            val appsError = errors[GroupField.APPS]
             item(key = "apps-add") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .then(
+                            if (appsError.isNullOrEmpty()) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppArrowPreference(
                             title = stringResource(RuleRes.string.rule_editor_group_app_exceptions_add),
@@ -688,10 +696,13 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                     }
                 }
             }
-            val appsError = errors[GroupField.APPS]
             if (!appsError.isNullOrEmpty()) {
                 item(key = "apps-error") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(bottom = SpaceVerticalXSmall),
+                    ) {
                         AppFormFieldError(appsError)
                     }
                 }
@@ -790,7 +801,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         }
         if (rules.isEmpty()) {
             item(key = "rules-empty") {
-                AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn(modifier = Modifier.animateItem()) {
                     rulesHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -803,15 +814,15 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         } else {
             rules.forEachIndexed { index, row ->
                 item(key = "group-rule-${row.ruleKey}-${row.index}") {
-                    AppColumn(
-                        modifier = Modifier
-                            .animateItem()
-                            .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                    ) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         if (index == 0) {
                             rulesHeading()
                             if (problemCount > 0) {
-                                AppCard(modifier = Modifier.fillMaxWidth()) {
+                                AppCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = SpaceVerticalMedium),
+                                ) {
                                     AppBasicComponent(
                                         title = stringResource(
                                             RuleRes.string.rule_editor_group_rules_problem_count,
@@ -852,8 +863,19 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                 }
             }
         }
+        val rulesError = errors[GroupField.RULES]
         item(key = "rules-add") {
-            AppColumn(modifier = Modifier.animateItem()) {
+            AppColumn(
+                modifier = Modifier
+                    .animateItem()
+                    .then(
+                        if (rulesError.isNullOrEmpty()) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_editor_rule_add),
@@ -863,10 +885,13 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                 }
             }
         }
-        val rulesError = errors[GroupField.RULES]
         if (!rulesError.isNullOrEmpty()) {
             item(key = "rules-error") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(bottom = SpaceVerticalXSmall),
+                ) {
                     AppFormFieldError(rulesError)
                 }
             }
@@ -985,7 +1010,11 @@ private fun AppFormItems<GroupField>.listFieldSection(
                 if (sectionTitleResId != null) {
                     AppPreferenceCategory(title = stringResource(sectionTitleResId))
                 }
-                AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = SpaceVerticalMedium),
+                ) {
                     AppBasicComponent(
                         title = stringResource(field.labelResId),
                         summary = field.hintResId?.let { stringResource(it) },
@@ -999,7 +1028,7 @@ private fun AppFormItems<GroupField>.listFieldSection(
             }
             if (values.isEmpty()) {
                 item(key = "list-${field.name}-empty") {
-                    AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         heading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             AppBasicComponent(
@@ -1014,11 +1043,7 @@ private fun AppFormItems<GroupField>.listFieldSection(
                     count = values.size,
                     key = { index -> "list-${field.name}-row-$index" },
                 ) { index ->
-                    AppColumn(
-                        modifier = Modifier
-                            .animateItem()
-                            .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                    ) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         if (index == 0) heading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             RuleEditorFieldRow(
@@ -1037,7 +1062,17 @@ private fun AppFormItems<GroupField>.listFieldSection(
                 }
             }
             item(key = "list-${field.name}-add") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .then(
+                            if (error.isNullOrEmpty()) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         RuleEditorFieldAddRow(
                             textResId = RuleRes.string.rule_editor_list_add,
@@ -1063,7 +1098,11 @@ private fun AppFormItems<GroupField>.listFieldSection(
             }
             if (!error.isNullOrEmpty()) {
                 item(key = "list-${field.name}-error") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(bottom = SpaceVerticalXSmall),
+                    ) {
                         AppFormFieldError(error)
                     }
                 }

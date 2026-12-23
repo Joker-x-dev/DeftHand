@@ -120,7 +120,13 @@ private fun RuleDisablePagesContent(
         } else {
             uiState.disabled.forEachIndexed { index, row ->
                 animatedPageItem(key = "disable-page-disabled-${row.appId}-${row.activityId}") {
-                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(
+                        modifier = if (index == uiState.disabled.lastIndex) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         if (index == 0) {
                             disabledHeading()
                         }
@@ -153,7 +159,13 @@ private fun RuleDisablePagesContent(
         } else {
             uiState.candidates.forEachIndexed { index, row ->
                 animatedPageItem(key = "disable-page-candidate-${row.appId}-${row.activityId}") {
-                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(
+                        modifier = if (index == uiState.candidates.lastIndex) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         if (index == 0) {
                             candidatesHeading()
                         }

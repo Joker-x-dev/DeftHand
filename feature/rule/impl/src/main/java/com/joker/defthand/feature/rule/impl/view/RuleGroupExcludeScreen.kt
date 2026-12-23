@@ -161,7 +161,13 @@ private fun RuleGroupExcludeContent(
         } else {
             uiState.apps.forEachIndexed { index, row ->
                 animatedPageItem(key = "exclude-app-${row.appId}") {
-                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(
+                        modifier = if (index == uiState.apps.lastIndex) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         if (index == 0) {
                             appsHeading()
                         }
@@ -204,7 +210,13 @@ private fun RuleGroupExcludeContent(
             } else {
                 uiState.pages.forEachIndexed { index, row ->
                     animatedPageItem(key = "exclude-page-${row.activityId}") {
-                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn(
+                            modifier = if (index == uiState.pages.lastIndex) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ) {
                             if (index == 0) {
                                 pagesHeading(true)
                             }

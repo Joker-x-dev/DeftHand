@@ -199,6 +199,7 @@
 <string name="rule_app_config_batch_menu">批量操作</string>
 <string name="rule_app_config_empty">该应用暂无规则组</string>
 <string name="rule_app_config_focus_missing">目标规则组已不存在</string>
+<string name="rule_app_config_open_subscription">查看订阅</string>
 <string name="rule_subs_detail_group_rules">%1$d 条规则</string>
 <string name="rule_app_config_inner_disabled_title">内置禁用</string>
 <string name="rule_app_config_inner_disabled_summary">此规则已经在内部配置对当前应用的禁用，就算强制开启规则也是无意义或不生效的

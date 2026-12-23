@@ -16,11 +16,14 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.form.AppFormAsyncAction
+import com.joker.defthand.core.ui.component.form.AppFormCardSection
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.section.SectionHeading
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.demo.api.R.string as Label
 import com.joker.defthand.feature.demo.impl.model.FieldSamples
 import com.joker.defthand.feature.demo.impl.model.FormExample
@@ -173,6 +176,24 @@ private fun LazyListScope.formGuideContent(
         }
     }
     animatedPageItem(key = "sheet-title") { SectionHeading(Label.form_sheet_title) }
+    animatedPageItem(key = "form-card-section") {
+        AppFormCardSection(
+            title = stringResource(Label.form_card_section),
+            endWidget = {
+                AppInfoTooltip(
+                    text = stringResource(Label.form_card_section_hint),
+                    compact = true,
+                )
+            },
+        ) {
+            item(key = "form-card-section-row") {
+                AppBasicComponent(
+                    title = stringResource(Label.form_card_section_row),
+                    summary = stringResource(Label.form_card_section_row_summary),
+                )
+            }
+        }
+    }
     animatedPageItem(key = "sheet-editor") {
         val focus = LocalFocusManager.current
         val type = FormExample.MIXED

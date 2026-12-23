@@ -107,4 +107,9 @@
     <string name="form_pick_multi">Multiple choice</string>
     <string name="form_pick_cycle">Cycle value</string>
     <string name="form_cycle_hint">Tap for the next item</string>
+    <string name="form_repeat_hint">Each input row is saved independently and can be added or removed.</string>
+    <string name="form_card_section">Form card section</string>
+    <string name="form_card_section_hint">The heading and settings card share one list item with trailing section spacing.</string>
+    <string name="form_card_section_row">Setting row</string>
+    <string name="form_card_section_row_summary">Rows inside the card are provided by AppFormGroup.</string>
 </resources>

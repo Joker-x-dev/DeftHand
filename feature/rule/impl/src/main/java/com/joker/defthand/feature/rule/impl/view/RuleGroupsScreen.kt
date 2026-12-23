@@ -206,12 +206,16 @@ private fun RuleGroupsContent(
                 }
                 // 每个规则组作为独立列表项，分组标题与首条规则组共用同一项，保留懒加载回收效果
                 animatedPageItem(key = "group-row-$sectionKey-${row.groupKey}") {
-                    if (hasHeading && index == 0) {
-                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(
+                        modifier = if (index == section.rows.lastIndex) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ) {
+                        if (hasHeading && index == 0) {
                             AppPreferenceCategory(title = section.title)
-                            card()
                         }
-                    } else {
                         card()
                     }
                 }

@@ -26,6 +26,7 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppDialogState
@@ -688,7 +689,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         title = stringResource(RuleRes.string.rule_editor_rule_section_selectors),
                     )
                 }
-                AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = SpaceVerticalMedium),
+                ) {
                     AppBasicComponent(
                         title = fieldTitle,
                         summary = stringResource(field.hintResId),
@@ -702,7 +707,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             }
             if (values.isEmpty()) {
                 item(key = "selector-${field.key}-empty") {
-                    AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         selectorHeading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             AppBasicComponent(
@@ -717,11 +722,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     count = values.size,
                     key = { index -> "selector-${field.key}-row-$index" },
                 ) { index ->
-                    AppColumn(
-                        modifier = Modifier
-                            .animateItem()
-                            .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                    ) {
+                    AppColumn(modifier = Modifier.animateItem()) {
                         if (index == 0) selectorHeading()
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             RuleEditorFieldRow(
@@ -760,8 +761,19 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
+            val selectorError = errors[ruleField]
             item(key = "selector-${field.key}-add") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .then(
+                            if (selectorError.isNullOrEmpty()) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         RuleEditorFieldAddRow(
                             textResId = RuleRes.string.rule_editor_rule_selector_add,
@@ -771,10 +783,13 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
-            val selectorError = errors[ruleField]
             if (!selectorError.isNullOrEmpty()) {
                 item(key = "selector-${field.key}-error") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(bottom = SpaceVerticalXSmall),
+                    ) {
                         AppFormFieldError(selectorError)
                     }
                 }
@@ -798,7 +813,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
         }
         if (values.isEmpty()) {
             item(key = "prekeys-empty") {
-                AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn(modifier = Modifier.animateItem()) {
                     preKeysHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -812,11 +827,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 count = values.size,
                 key = { index -> "prekeys-$index" },
             ) { index ->
-                AppColumn(
-                    modifier = Modifier
-                        .animateItem()
-                        .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                ) {
+                AppColumn(modifier = Modifier.animateItem()) {
                     if (index == 0) preKeysHeading()
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppActionWithDividerPreference(
@@ -836,8 +847,19 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 }
             }
         }
+        val preKeysError = errors[RuleField.PRE_KEYS]
         item(key = "prekeys-add") {
-            AppColumn(modifier = Modifier.animateItem()) {
+            AppColumn(
+                modifier = Modifier
+                    .animateItem()
+                    .then(
+                        if (preKeysError.isNullOrEmpty()) {
+                            Modifier.padding(bottom = SpaceVerticalXSmall)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_editor_rule_prekeys_add),
@@ -857,10 +879,13 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 }
             }
         }
-        val preKeysError = errors[RuleField.PRE_KEYS]
         if (!preKeysError.isNullOrEmpty()) {
             item(key = "prekeys-error") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(bottom = SpaceVerticalXSmall),
+                ) {
                     AppFormFieldError(preKeysError)
                 }
             }
@@ -894,7 +919,11 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 val declared = field.isDeclared(draft)
                 val groupValues = group?.let { field.groupValueOf(it) }.orEmpty()
                 val listHeading: @Composable () -> Unit = {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = SpaceVerticalMedium),
+                    ) {
                         AppBasicComponent(
                             title = stringResource(field.labelResId),
                             summary = field.hintResId?.let { stringResource(it) },
@@ -908,7 +937,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 }
                 if (values.isEmpty()) {
                     item(key = "list-${field.name}-empty") {
-                        AppColumn(modifier = Modifier.animateItem().padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn(modifier = Modifier.animateItem()) {
                             listHeading()
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 AppBasicComponent(
@@ -930,11 +959,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         count = values.size,
                         key = { index -> "list-${field.name}-row-$index" },
                     ) { index ->
-                        AppColumn(
-                            modifier = Modifier
-                                .animateItem()
-                                .then(if (index == 0) Modifier.padding(bottom = SpaceVerticalXSmall) else Modifier),
-                        ) {
+                        AppColumn(modifier = Modifier.animateItem()) {
                             if (index == 0) listHeading()
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 RuleEditorFieldRow(
@@ -954,8 +979,19 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         }
                     }
                 }
+                val listError = errors[ruleField]
                 item(key = "list-${field.name}-add") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .then(
+                                if (!declared && listError.isNullOrEmpty()) {
+                                    Modifier.padding(bottom = SpaceVerticalXSmall)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             RuleEditorFieldAddRow(
                                 textResId = RuleRes.string.rule_editor_list_add,
@@ -974,7 +1010,17 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 }
                 if (declared) {
                     item(key = "list-${field.name}-restore") {
-                        AppColumn(modifier = Modifier.animateItem()) {
+                        AppColumn(
+                            modifier = Modifier
+                                .animateItem()
+                                .then(
+                                    if (listError.isNullOrEmpty()) {
+                                        Modifier.padding(bottom = SpaceVerticalXSmall)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 AppArrowPreference(
                                     title = stringResource(RuleRes.string.rule_editor_rule_inherit_restore),
@@ -985,10 +1031,13 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                         }
                     }
                 }
-                val listError = errors[ruleField]
                 if (!listError.isNullOrEmpty()) {
                     item(key = "list-${field.name}-error") {
-                        AppColumn(modifier = Modifier.animateItem()) {
+                        AppColumn(
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(bottom = SpaceVerticalXSmall),
+                        ) {
                             AppFormFieldError(listError)
                         }
                     }
@@ -1021,7 +1070,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                 RuleMatcherField.VERSION_NAME -> onVersionNameChange(null)
             }
         }
-        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+        AppColumn {
             AppFormCardSection(
                 title = stringResource(RuleRes.string.rule_editor_rule_section_version),
             ) {
@@ -1119,8 +1168,19 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
+            val appsError = errors[RuleField.APP_EXCEPTIONS]
             item(key = "apps-add") {
-                AppColumn(modifier = Modifier.animateItem()) {
+                AppColumn(
+                    modifier = Modifier
+                        .animateItem()
+                        .then(
+                            if (appsError.isNullOrEmpty()) {
+                                Modifier.padding(bottom = SpaceVerticalXSmall)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppArrowPreference(
                             title = stringResource(RuleRes.string.rule_editor_rule_apps_add),
@@ -1150,10 +1210,13 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                     }
                 }
             }
-            val appsError = errors[RuleField.APP_EXCEPTIONS]
             if (!appsError.isNullOrEmpty()) {
                 item(key = "apps-error") {
-                    AppColumn(modifier = Modifier.animateItem()) {
+                    AppColumn(
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(bottom = SpaceVerticalXSmall),
+                    ) {
                         AppFormFieldError(appsError)
                     }
                 }

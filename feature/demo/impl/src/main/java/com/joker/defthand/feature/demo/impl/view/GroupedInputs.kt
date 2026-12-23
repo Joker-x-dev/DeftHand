@@ -14,6 +14,7 @@ import com.joker.defthand.core.ui.component.form.AppFormRow
 import com.joker.defthand.core.ui.component.form.AppFormSection
 import com.joker.defthand.core.ui.component.form.formRepeatItems
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.demo.impl.model.FieldSamples
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.demo.api.R.string as Label
@@ -82,6 +83,12 @@ internal fun LazyListScope.repeatedInputs(draft: FieldSamples, errors: Map<Int, 
                 title = stringResource(Label.form_repeat),
                 action = stringResource(Label.guide_add),
                 onAction = if (enabled) ({ onEdit(draft.addRow()) }) else null,
+                endWidget = {
+                    AppInfoTooltip(
+                        text = stringResource(Label.form_repeat_hint),
+                        compact = true,
+                    )
+                },
                 content = input,
             )
         } else {

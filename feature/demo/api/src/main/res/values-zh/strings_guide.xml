@@ -107,4 +107,9 @@
     <string name="form_pick_multi">弹窗多选</string>
     <string name="form_pick_cycle">原位切换</string>
     <string name="form_cycle_hint">点击切换到下一项</string>
+    <string name="form_repeat_hint">输入项按行独立保存，可随时增删。</string>
+    <string name="form_card_section">表单卡片分组</string>
+    <string name="form_card_section_hint">标题与设置卡片同属一个列表项，末尾补齐分组间距。</string>
+    <string name="form_card_section_row">分组内设置项</string>
+    <string name="form_card_section_row_summary">卡片行由 AppFormGroup 统一承载。</string>
 </resources>

@@ -542,7 +542,7 @@ private fun SubscriptionCategoryPage(
         }
         if (categories.isEmpty()) {
             animatedPageItem(key = SubscriptionEditorLayout.CATEGORY_EMPTY_KEY) {
-                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -595,7 +595,7 @@ private fun SubscriptionCategoryPage(
                 }
                 animatedPageItem(key = SubscriptionEditorLayout.categoryKey(index, category.key)) {
                     if (index == 0) {
-                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn {
                             SubscriptionListHeading(title = title, warning = warning)
                             card()
                         }
@@ -606,16 +606,18 @@ private fun SubscriptionCategoryPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.CATEGORY_ADD_KEY) {
-            SubscriptionAddCard(
-                title = stringResource(RuleRes.string.rule_editor_category_add),
-                enabled = editable,
-                onClick = {
-                    RuleEditorCategorySheet.show(
-                        target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
-                        onConfirm = { name, keyText -> onAddCategory(name, keyText) },
-                    )
-                },
-            )
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                SubscriptionAddCard(
+                    title = stringResource(RuleRes.string.rule_editor_category_add),
+                    enabled = editable,
+                    onClick = {
+                        RuleEditorCategorySheet.show(
+                            target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
+                            onConfirm = { name, keyText -> onAddCategory(name, keyText) },
+                        )
+                    },
+                )
+            }
         }
     }
 }
@@ -643,7 +645,7 @@ private fun SubscriptionGlobalPage(
         }
         if (globalGroups.isEmpty()) {
             animatedPageItem(key = SubscriptionEditorLayout.GLOBAL_EMPTY_KEY) {
-                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -673,7 +675,7 @@ private fun SubscriptionGlobalPage(
                     key = SubscriptionEditorLayout.groupKey(index, group.scope.name, group.appId, group.groupKey),
                 ) {
                     if (index == 0) {
-                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn {
                             SubscriptionListHeading(title = title, warning = warning)
                             card()
                         }
@@ -684,11 +686,13 @@ private fun SubscriptionGlobalPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.GLOBAL_ADD_KEY) {
-            SubscriptionAddCard(
-                title = stringResource(RuleRes.string.rule_editor_group_add_global),
-                enabled = editable,
-                onClick = onAddGlobalGroup,
-            )
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                SubscriptionAddCard(
+                    title = stringResource(RuleRes.string.rule_editor_group_add_global),
+                    enabled = editable,
+                    onClick = onAddGlobalGroup,
+                )
+            }
         }
     }
 }
@@ -718,7 +722,7 @@ private fun SubscriptionAppPage(
         }
         if (apps.isEmpty()) {
             animatedPageItem(key = SubscriptionEditorLayout.APP_EMPTY_KEY) {
-                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -780,7 +784,7 @@ private fun SubscriptionAppPage(
                 }
                 animatedPageItem(key = SubscriptionEditorLayout.appKey(index, app.appId)) {
                     if (index == 0) {
-                        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                        AppColumn {
                             SubscriptionListHeading(title = title, warning = warning)
                             card()
                         }
@@ -791,37 +795,39 @@ private fun SubscriptionAppPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.APP_ADD_KEY) {
-            SubscriptionAddCard(
-                title = stringResource(RuleRes.string.rule_editor_app_add),
-                enabled = editable,
-                onClick = {
-                    RuleEditorAppPickerSheet.show(
-                        installed = installedApps,
-                        usedAppIds = usedAppIds,
-                        onPick = { appId ->
-                            onUpsertApp(
-                                null,
-                                appId,
-                                installedApps.firstOrNull { it.appId == appId }?.name,
-                            )
-                        },
-                        onManualInput = {
-                            AppDialogState.input(
-                                title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
-                                label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
-                                onConfirm = { text ->
-                                    val appId = text.trim()
-                                    when {
-                                        appId.isEmpty() -> Unit
-                                        !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
-                                        else -> onUpsertApp(null, appId, null)
-                                    }
-                                },
-                            )
-                        },
-                    )
-                },
-            )
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                SubscriptionAddCard(
+                    title = stringResource(RuleRes.string.rule_editor_app_add),
+                    enabled = editable,
+                    onClick = {
+                        RuleEditorAppPickerSheet.show(
+                            installed = installedApps,
+                            usedAppIds = usedAppIds,
+                            onPick = { appId ->
+                                onUpsertApp(
+                                    null,
+                                    appId,
+                                    installedApps.firstOrNull { it.appId == appId }?.name,
+                                )
+                            },
+                            onManualInput = {
+                                AppDialogState.input(
+                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
+                                    label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
+                                    onConfirm = { text ->
+                                        val appId = text.trim()
+                                        when {
+                                            appId.isEmpty() -> Unit
+                                            !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
+                                            else -> onUpsertApp(null, appId, null)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }

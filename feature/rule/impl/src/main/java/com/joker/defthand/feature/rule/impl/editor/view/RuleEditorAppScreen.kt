@@ -191,7 +191,7 @@ private fun RuleEditorAppContent(
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (uiState.loaded && uiState.groups.isEmpty()) {
             animatedPageItem(key = "app-groups-empty") {
-                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppColumn {
                     AppPreferenceCategory(title = sectionTitle)
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         AppBasicComponent(
@@ -226,7 +226,7 @@ private fun RuleEditorAppContent(
             }
             animatedPageItem(key = "app-group-${row.groupKey}-$index") {
                 if (index == 0) {
-                    AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppColumn {
                         AppPreferenceCategory(title = sectionTitle)
                         card()
                     }
@@ -237,11 +237,13 @@ private fun RuleEditorAppContent(
         }
         // 新增规则组放在列表末尾，配主题色
         animatedPageItem(key = "app-group-add") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppArrowPreference(
-                    title = stringResource(RuleRes.string.rule_editor_group_add_app),
-                    onClick = onAddGroup,
-                )
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_editor_group_add_app),
+                        onClick = onAddGroup,
+                    )
+                }
             }
         }
     }
