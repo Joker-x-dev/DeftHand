@@ -21,21 +21,28 @@ import com.joker.defthand.core.ui.component.text.AppTextLevel
  * @param K 表单字段类型
  */
 class AppFormItems<K : Any> {
-    /** 当前可见正文条目，保留插入顺序。 */
-    private val rows = linkedMapOf<String, @Composable () -> Unit>()
+    /** 正文条目及其可见状态，保留插入顺序。 */
+    private val rows = linkedMapOf<String, Row>()
 
     /** 校验字段所属的正文条目。 */
     private val targets = mutableMapOf<K, String>()
+
+    /** 单个正文条目，隐藏条目仍保留键与字段映射。 */
+    private data class Row(
+        val visible: Boolean,
+        val content: @Composable () -> Unit,
+    )
 
     /**
      * 注册可见条目，多个输入框可共享一个定位目标。
      * @param key 唯一稳定键
      * @param field 对应的校验字段
+     * @param visible 是否展示，隐藏条目保留注册但不参与定位
      * @param content 正文内容
      */
-    fun row(key: String, field: K? = null, content: @Composable () -> Unit) {
+    fun row(key: String, field: K? = null, visible: Boolean = true, content: @Composable () -> Unit) {
         require(key !in rows) { "重复的表单条目键 $key" }
-        rows[key] = content
+        rows[key] = Row(visible = visible, content = content)
         if (field != null) {
             require(field !in targets) { "重复的表单字段 $field" }
             targets[field] = key
@@ -46,14 +53,19 @@ class AppFormItems<K : Any> {
      * @param field 首个错误字段
      * @return 不含页面边缘占位的正文下标，未注册时为空
      */
-    fun indexOf(field: K): Int? = targets[field]?.let { rows.keys.indexOf(it) }
+    fun indexOf(field: K): Int? {
+        val key = targets[field] ?: return null
+        return rows.filterValues { it.visible }.keys.indexOf(key).takeIf { it >= 0 }
+    }
 
     /**
      * 所有相邻条目共同参与位移动画。
      * @param scope 表单正文列表
      */
     fun render(scope: LazyListScope) {
-        rows.forEach { (key, content) -> scope.animatedPageItem(key, content) }
+        rows.forEach { (key, row) ->
+            if (row.visible) scope.animatedPageItem(key, row.content)
+        }
     }
 }
 

@@ -10,22 +10,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.AppColors
+import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.input.AppInputView
-import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppSliderPreference
 import com.joker.defthand.core.ui.component.preference.AppStepperPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
-import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
-import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.feature.rule.api.model.DEFAULT_HORIZONTAL_PERCENT
 import com.joker.defthand.feature.rule.api.model.DEFAULT_VERTICAL_PERCENT
 import com.joker.defthand.feature.rule.api.model.PositionDraft
@@ -48,12 +47,14 @@ private const val DEFAULT_SWIPE_DURATION_MILLIS = 300
  * 未声明动作在 gkd 中等价于节点点击，因此下拉里把节点点击作为当前选中项展示。
  *
  * @param action 当前动作名，为空表示未声明
+ * @param enabled 是否允许修改
  * @param onActionChange 动作变更回调
  * @author Joker.X
  */
 @Composable
 fun RuleEditorActionCard(
     action: String?,
+    enabled: Boolean = true,
     onActionChange: (String) -> Unit,
 ) {
     val options = RuleEditorOptions.ACTIONS
@@ -62,17 +63,20 @@ fun RuleEditorActionCard(
     val labels = options.map { option ->
         actionLabelRes(option)?.let { resId -> stringResource(resId) } ?: option
     }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        AppDropdownPreference(
-            items = labels,
-            selectedIndex = selectedIndex,
-            title = stringResource(RuleRes.string.rule_editor_rule_action),
-            // 菜单项按动作类型给出图标，长列表里仍能快速定位。
-            itemIcons = options.map { option -> actionIconRes(option) },
-            onSelectedIndexChange = { index ->
-                options.getOrNull(index)?.let(onActionChange)
-            },
-        )
+    AppFormGroup(modifier = Modifier.fillMaxWidth()) {
+        item(key = "action") {
+            AppDropdownPreference(
+                items = labels,
+                selectedIndex = selectedIndex,
+                title = stringResource(RuleRes.string.rule_editor_rule_action),
+                enabled = enabled,
+                // 菜单项按动作类型给出图标，长列表里仍能快速定位。
+                itemIcons = options.map { option -> actionIconRes(option) },
+                onSelectedIndexChange = { index ->
+                    options.getOrNull(index)?.let(onActionChange)
+                },
+            )
+        }
     }
 }
 
@@ -83,6 +87,7 @@ fun RuleEditorActionCard(
  * 需要精确控制时可展开手写表达式；已经手写的表达式不会被滑杆静默覆盖，直到用户主动拖动。
  *
  * @param position 当前坐标草稿，为空表示未启用
+ * @param enabled 是否允许修改
  * @param onEnabledChange 启用状态变更回调
  * @param onPositionChange 坐标变更回调
  * @author Joker.X
@@ -90,8 +95,9 @@ fun RuleEditorActionCard(
 @Composable
 fun RuleEditorPositionCard(
     position: PositionDraft?,
+    enabled: Boolean = true,
     onEnabledChange: (Boolean) -> Unit,
-    onPositionChange: (PositionDraft?) -> Unit,
+    onPositionChange: (PositionDraft) -> Unit,
 ) {
     var expressionsExpanded by remember { mutableStateOf(false) }
     val current = position
@@ -100,109 +106,107 @@ fun RuleEditorPositionCard(
     LaunchedEffect(current) {
         if (current != null) lastPosition.value = current
     }
-    // 设置行在卡片内；手写表达式是卡片式输入框，展开后直接落在页面背景上，不再卡片套卡片。
+    // 设置行在卡片内；手写表达式是独立输入框，展开后直接落在页面背景上，不再卡片套卡片。
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-            AppListGroup {
-                item(key = "position-enable") {
-                    AppSwitchPreference(
-                        title = stringResource(RuleRes.string.rule_editor_rule_position_enable),
-                        checked = current != null,
-                        onCheckedChange = { enabled ->
-                            onEnabledChange(enabled)
-                            if (!enabled) expressionsExpanded = false
-                        },
+        AppFormGroup(modifier = Modifier.fillMaxWidth()) {
+            item(key = "position-enable") {
+                AppSwitchPreference(
+                    title = stringResource(RuleRes.string.rule_editor_rule_position_enable),
+                    checked = current != null,
+                    enabled = enabled,
+                    onCheckedChange = { checked ->
+                        onEnabledChange(checked)
+                        if (!checked) expressionsExpanded = false
+                    },
+                )
+            }
+            // 坐标开关联动滑杆与表达式入口：每行常驻声明，展开分组承担出现与收起动画。
+            animatedFormItem(key = "position-horizontal", expanded = current != null) {
+                val draft = current ?: lastPosition.value
+                if (draft != null) {
+                    val horizontal = draft.horizontalPercent() ?: DEFAULT_HORIZONTAL_PERCENT
+                    val vertical = draft.verticalPercent() ?: DEFAULT_VERTICAL_PERCENT
+                    AppSliderPreference(
+                        title = stringResource(RuleRes.string.rule_editor_rule_position_horizontal),
+                        value = horizontal,
+                        enabled = enabled,
+                        onValueChange = { value -> onPositionChange(draft.withPercent(value, vertical)) },
+                        valueText = "${(horizontal * 100).toInt()}%",
+                        valueRange = 0f..1f,
                     )
                 }
-                // 坐标开关联动滑杆与表达式入口：每行常驻声明，展开分组承担出现与收起动画。
-                item(key = "position-horizontal", showDivider = current != null) {
-                    AppExpandableGroupContent(expanded = current != null) {
-                        // 开关关闭后草稿为空，收起动画期间沿用最近一次草稿渲染。
-                        val draft = current ?: lastPosition.value
-                        if (draft != null) {
-                            val horizontal = draft.horizontalPercent() ?: DEFAULT_HORIZONTAL_PERCENT
-                            val vertical = draft.verticalPercent() ?: DEFAULT_VERTICAL_PERCENT
-                            AppSliderPreference(
-                                title = stringResource(RuleRes.string.rule_editor_rule_position_horizontal),
-                                value = horizontal,
-                                onValueChange = { value -> onPositionChange(draft.withPercent(value, vertical)) },
-                                valueText = "${(horizontal * 100).toInt()}%",
-                                valueRange = 0f..1f,
-                            )
-                        }
-                    }
-                }
-                item(key = "position-vertical", showDivider = current != null) {
-                    AppExpandableGroupContent(expanded = current != null) {
-                        val draft = current ?: lastPosition.value
-                        if (draft != null) {
-                            val horizontal = draft.horizontalPercent() ?: DEFAULT_HORIZONTAL_PERCENT
-                            val vertical = draft.verticalPercent() ?: DEFAULT_VERTICAL_PERCENT
-                            AppSliderPreference(
-                                title = stringResource(RuleRes.string.rule_editor_rule_position_vertical),
-                                value = vertical,
-                                onValueChange = { value -> onPositionChange(draft.withPercent(horizontal, value)) },
-                                valueText = "${(vertical * 100).toInt()}%",
-                                valueRange = 0f..1f,
-                            )
-                        }
-                    }
-                }
-                item(key = "position-raw-expression", showDivider = current != null) {
-                    AppExpandableGroupContent(expanded = current != null) {
-                        // 展开状态由箭头与标题共同表达，标题随展开状态切换文案
-                        AppExpandableGroupHeader(
-                            title = stringResource(
-                                if (expressionsExpanded) {
-                                    RuleRes.string.rule_editor_rule_position_raw_collapse
-                                } else {
-                                    RuleRes.string.rule_editor_rule_position_raw
-                                },
-                            ),
-                            expanded = expressionsExpanded,
-                            onExpandedChange = { expanded -> expressionsExpanded = expanded },
-                            // 与列表行尾部图标保持同一语义色
-                            arrowColor = AppColors.onSurfaceContainerVariant,
-                        )
-                    }
+            }
+            animatedFormItem(key = "position-vertical", expanded = current != null) {
+                val draft = current ?: lastPosition.value
+                if (draft != null) {
+                    val horizontal = draft.horizontalPercent() ?: DEFAULT_HORIZONTAL_PERCENT
+                    val vertical = draft.verticalPercent() ?: DEFAULT_VERTICAL_PERCENT
+                    AppSliderPreference(
+                        title = stringResource(RuleRes.string.rule_editor_rule_position_vertical),
+                        value = vertical,
+                        enabled = enabled,
+                        onValueChange = { value -> onPositionChange(draft.withPercent(horizontal, value)) },
+                        valueText = "${(vertical * 100).toInt()}%",
+                        valueRange = 0f..1f,
+                    )
                 }
             }
+            animatedFormItem(key = "position-raw-expression", expanded = current != null) {
+                // 展开状态由箭头与标题共同表达，标题随展开状态切换文案
+                AppExpandableGroupHeader(
+                    title = stringResource(
+                        if (expressionsExpanded) {
+                            RuleRes.string.rule_editor_rule_position_raw_collapse
+                        } else {
+                            RuleRes.string.rule_editor_rule_position_raw
+                        },
+                    ),
+                    expanded = expressionsExpanded,
+                    onExpandedChange = { expanded -> if (enabled) expressionsExpanded = expanded },
+                    // 与列表行尾部图标保持同一语义色
+                    arrowColor = AppColors.onSurfaceContainerVariant,
+                )
+            }
         }
-        // 表达式字段是卡片式输入，展开后逐块落在页面背景上，高度与透明度动画沿用展开分组默认值。
+        // 表达式字段是独立输入框，展开后逐块落在页面背景上，高度与透明度动画沿用展开分组默认值。
         AppExpandableGroupContent(expanded = current != null && expressionsExpanded) {
-            // 开关关闭后草稿为空，收起动画期间沿用最近一次草稿渲染。
             val draft = current ?: lastPosition.value
             if (draft != null) {
                 AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_left,
                         value = draft.left,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(left = value.ifEmpty { null })) },
                     )
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_top,
                         value = draft.top,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(top = value.ifEmpty { null })) },
                     )
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_right,
                         value = draft.right,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(right = value.ifEmpty { null })) },
                     )
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_bottom,
                         value = draft.bottom,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(bottom = value.ifEmpty { null })) },
                     )
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_x,
                         value = draft.x,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(x = value.ifEmpty { null })) },
                     )
                     PositionExpressionField(
                         labelResId = RuleRes.string.rule_editor_rule_position_y,
                         value = draft.y,
+                        enabled = enabled,
                         onValueChange = { value -> onPositionChange(draft.copy(y = value.ifEmpty { null })) },
                     )
                 }
@@ -216,6 +220,7 @@ fun RuleEditorPositionCard(
  *
  * @param labelResId 字段标签资源 ID
  * @param value 表达式文本
+ * @param enabled 是否允许修改
  * @param onValueChange 表达式变更回调
  * @author Joker.X
  */
@@ -223,6 +228,7 @@ fun RuleEditorPositionCard(
 private fun PositionExpressionField(
     labelResId: Int,
     value: String?,
+    enabled: Boolean,
     onValueChange: (String) -> Unit,
 ) {
     AppInputView(
@@ -230,6 +236,7 @@ private fun PositionExpressionField(
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
         title = stringResource(labelResId),
+        enabled = enabled,
         // 表达式字段通常已有滑杆生成的初值，只想改其中一项：清除入口由输入框自带按钮提供。
         showClearButton = true,
     )
@@ -241,6 +248,7 @@ private fun PositionExpressionField(
  * 滑动动作必须提供起点与时长，缺少任一项时执行必定失败，因此开启后默认补齐起点与时长。
  *
  * @param swipeArg 当前滑动参数，为空表示未启用
+ * @param enabled 是否允许修改
  * @param onEnabledChange 启用状态变更回调
  * @param onSwipeChange 滑动参数变更回调
  * @author Joker.X
@@ -248,8 +256,9 @@ private fun PositionExpressionField(
 @Composable
 fun RuleEditorSwipeCard(
     swipeArg: SwipeDraft?,
+    enabled: Boolean = true,
     onEnabledChange: (Boolean) -> Unit,
-    onSwipeChange: (SwipeDraft?) -> Unit,
+    onSwipeChange: (SwipeDraft) -> Unit,
 ) {
     val current = swipeArg
     // 关闭开关会清空滑动参数；保留最近一次参数供收起动画期间渲染，避免内容先消失导致高度瞬间归零。
@@ -257,88 +266,80 @@ fun RuleEditorSwipeCard(
     LaunchedEffect(current) {
         if (current != null) lastSwipe.value = current
     }
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-        AppListGroup {
-            item(key = "swipe-enable") {
-                AppSwitchPreference(
-                    title = stringResource(RuleRes.string.rule_editor_rule_swipe_enable),
-                    checked = swipeArg != null,
-                    onCheckedChange = { enabled ->
-                        onEnabledChange(enabled)
-                        if (enabled) {
-                            onSwipeChange(DEFAULT_SWIPE)
-                        }
-                    },
+    AppFormGroup(modifier = Modifier.fillMaxWidth()) {
+        item(key = "swipe-enable") {
+            AppSwitchPreference(
+                title = stringResource(RuleRes.string.rule_editor_rule_swipe_enable),
+                checked = swipeArg != null,
+                enabled = enabled,
+                onCheckedChange = { checked ->
+                    onEnabledChange(checked)
+                    if (checked) {
+                        onSwipeChange(DEFAULT_SWIPE)
+                    }
+                },
+            )
+        }
+        // 滑动开关联动起止点滑杆与时长：每行常驻声明，展开分组承担出现与收起动画。
+        animatedFormItem(key = "swipe-start-horizontal", expanded = current != null) {
+            val draft = current ?: lastSwipe.value
+            if (draft != null) {
+                SwipeAxisSlider(
+                    titleResId = RuleRes.string.rule_editor_rule_swipe_start,
+                    horizontal = true,
+                    position = draft.start,
+                    enabled = enabled,
+                    onPositionChange = { position -> onSwipeChange(draft.copy(start = position)) },
                 )
             }
-            // 滑动开关联动起止点滑杆与时长：每行常驻声明，展开分组承担出现与收起动画。
-            item(key = "swipe-start-horizontal", showDivider = current != null) {
-                AppExpandableGroupContent(expanded = current != null) {
-                    // 开关关闭后参数为空，收起动画期间沿用最近一次参数渲染。
-                    val draft = current ?: lastSwipe.value
-                    if (draft != null) {
-                        SwipeAxisSlider(
-                            titleResId = RuleRes.string.rule_editor_rule_swipe_start,
-                            horizontal = true,
-                            position = draft.start,
-                            onPositionChange = { position -> onSwipeChange(draft.copy(start = position)) },
-                        )
-                    }
-                }
+        }
+        animatedFormItem(key = "swipe-start-vertical", expanded = current != null) {
+            val draft = current ?: lastSwipe.value
+            if (draft != null) {
+                SwipeAxisSlider(
+                    titleResId = RuleRes.string.rule_editor_rule_swipe_start,
+                    horizontal = false,
+                    position = draft.start,
+                    enabled = enabled,
+                    onPositionChange = { position -> onSwipeChange(draft.copy(start = position)) },
+                )
             }
-            item(key = "swipe-start-vertical", showDivider = current != null) {
-                AppExpandableGroupContent(expanded = current != null) {
-                    val draft = current ?: lastSwipe.value
-                    if (draft != null) {
-                        SwipeAxisSlider(
-                            titleResId = RuleRes.string.rule_editor_rule_swipe_start,
-                            horizontal = false,
-                            position = draft.start,
-                            onPositionChange = { position -> onSwipeChange(draft.copy(start = position)) },
-                        )
-                    }
-                }
+        }
+        animatedFormItem(key = "swipe-end-horizontal", expanded = current != null) {
+            val draft = current ?: lastSwipe.value
+            if (draft != null) {
+                SwipeAxisSlider(
+                    titleResId = RuleRes.string.rule_editor_rule_swipe_end,
+                    horizontal = true,
+                    position = draft.end,
+                    enabled = enabled,
+                    onPositionChange = { position -> onSwipeChange(draft.copy(end = position)) },
+                )
             }
-            item(key = "swipe-end-horizontal", showDivider = current != null) {
-                AppExpandableGroupContent(expanded = current != null) {
-                    val draft = current ?: lastSwipe.value
-                    if (draft != null) {
-                        SwipeAxisSlider(
-                            titleResId = RuleRes.string.rule_editor_rule_swipe_end,
-                            horizontal = true,
-                            position = draft.end,
-                            onPositionChange = { position -> onSwipeChange(draft.copy(end = position)) },
-                        )
-                    }
-                }
+        }
+        animatedFormItem(key = "swipe-end-vertical", expanded = current != null) {
+            val draft = current ?: lastSwipe.value
+            if (draft != null) {
+                SwipeAxisSlider(
+                    titleResId = RuleRes.string.rule_editor_rule_swipe_end,
+                    horizontal = false,
+                    position = draft.end,
+                    enabled = enabled,
+                    onPositionChange = { position -> onSwipeChange(draft.copy(end = position)) },
+                )
             }
-            item(key = "swipe-end-vertical", showDivider = current != null) {
-                AppExpandableGroupContent(expanded = current != null) {
-                    val draft = current ?: lastSwipe.value
-                    if (draft != null) {
-                        SwipeAxisSlider(
-                            titleResId = RuleRes.string.rule_editor_rule_swipe_end,
-                            horizontal = false,
-                            position = draft.end,
-                            onPositionChange = { position -> onSwipeChange(draft.copy(end = position)) },
-                        )
-                    }
-                }
-            }
-            // 时长是纯毫秒整数：由 COUI 步进器承担加减与长按连续步进，负值被最小值挡住。
-            item(key = "swipe-duration", showDivider = current != null) {
-                AppExpandableGroupContent(expanded = current != null) {
-                    val draft = current ?: lastSwipe.value
-                    if (draft != null) {
-                        AppStepperPreference(
-                            title = stringResource(RuleRes.string.rule_editor_field_swipe_duration),
-                            value = draft.duration?.toIntOrNull() ?: DEFAULT_SWIPE_DURATION_MILLIS,
-                            onValueChange = { value -> onSwipeChange(draft.copy(duration = value.toString())) },
-                            minValue = 0,
-                        )
-                    }
-                }
+        }
+        // 时长是纯毫秒整数：由 COUI 步进器承担加减与长按连续步进，负值被最小值挡住。
+        animatedFormItem(key = "swipe-duration", expanded = current != null) {
+            val draft = current ?: lastSwipe.value
+            if (draft != null) {
+                AppStepperPreference(
+                    title = stringResource(RuleRes.string.rule_editor_field_swipe_duration),
+                    value = draft.duration?.toIntOrNull() ?: DEFAULT_SWIPE_DURATION_MILLIS,
+                    enabled = enabled,
+                    onValueChange = { value -> onSwipeChange(draft.copy(duration = value.toString())) },
+                    minValue = 0,
+                )
             }
         }
     }
@@ -350,6 +351,7 @@ fun RuleEditorSwipeCard(
  * @param titleResId 分组标题资源 ID
  * @param horizontal true 表示横向百分比，false 表示纵向百分比
  * @param position 目标位置
+ * @param enabled 是否允许修改
  * @param onPositionChange 位置变更回调
  * @author Joker.X
  */
@@ -358,6 +360,7 @@ private fun SwipeAxisSlider(
     titleResId: Int,
     horizontal: Boolean,
     position: PositionDraft,
+    enabled: Boolean,
     onPositionChange: (PositionDraft) -> Unit,
 ) {
     val horizontalPercent = position.horizontalPercent() ?: DEFAULT_HORIZONTAL_PERCENT
@@ -373,6 +376,7 @@ private fun SwipeAxisSlider(
             },
         ),
         value = value,
+        enabled = enabled,
         onValueChange = { newValue ->
             onPositionChange(
                 if (horizontal) {

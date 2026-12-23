@@ -4,6 +4,7 @@ import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.feature.ai.api.runtime.AiEngineProvider
 import com.joker.defthand.feature.ai.api.rule.RuleSelectorAuthoring
 import com.joker.defthand.feature.rule.api.repository.RuleSnapshotRepository
+import com.joker.defthand.feature.rule.api.snapshot.NodeSnapshot
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringMessage
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringRole
@@ -26,10 +27,28 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * @param snapshotRepository 快照仓库
  * @author Joker.X
  */
-class RuleAiAuthoringSession(
+class RuleAiAuthoringSession internal constructor(
     private val engineProvider: AiEngineProvider,
-    private val snapshotRepository: RuleSnapshotRepository,
+    private val snapshotRepository: RuleEditorSnapshotSource,
 ) {
+
+    /**
+     * 基于快照仓库创建会话。
+     *
+     * @param engineProvider 推理引擎提供者
+     * @param snapshotRepository 快照仓库
+     */
+    constructor(
+        engineProvider: AiEngineProvider,
+        snapshotRepository: RuleSnapshotRepository,
+    ) : this(
+        engineProvider = engineProvider,
+        snapshotRepository = object : RuleEditorSnapshotSource {
+            override suspend fun capture(): Boolean = snapshotRepository.capture()
+
+            override suspend fun latestSnapshot(): NodeSnapshot? = snapshotRepository.latestSnapshot()
+        },
+    )
 
     /** 对外暴露的对话状态 */
     private val _state = MutableStateFlow(RuleEditorAuthoringUiState())

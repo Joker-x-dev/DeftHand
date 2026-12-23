@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -34,6 +35,8 @@ import kotlinx.coroutines.launch
  * @param saveEnabled 当前草稿是否允许保存，不影响重置与返回
  * @param actionRunning 辅助任务独占草稿时禁用保存和重置，保留返回入口
  * @param actions 业务扩展操作
+ * @param focusIndex 校验失败后需要滚动定位的正文条目下标，由最新组合状态解析
+ * @param onFocusHandled 完成定位滚动后的回调，用于消费待定位目标
  * @param content 表单正文，业务字段按 saving 控制编辑状态
  */
 @Composable
@@ -50,12 +53,21 @@ fun AppFormScaffold(
     onDismissConfirmation: () -> Unit,
     actionRunning: Boolean = false,
     saveEnabled: Boolean = true,
+    focusIndex: Int? = null,
+    onFocusHandled: () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    LaunchedEffect(focusIndex) {
+        if (focusIndex != null && focusIndex >= 0) {
+            // MiuixPageLazyColumn 在正文前插入一个边缘占位。
+            state.scrollToItem(focusIndex + 1)
+            onFocusHandled()
+        }
+    }
     val requestBack: () -> Unit = {
         focus.clearFocus()
         onBackRequest()

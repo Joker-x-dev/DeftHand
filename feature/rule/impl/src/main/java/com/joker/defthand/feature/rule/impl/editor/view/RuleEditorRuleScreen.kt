@@ -1,24 +1,9 @@
 package com.joker.defthand.feature.rule.impl.editor.view
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
-import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
-import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
-import androidx.compose.runtime.LaunchedEffect
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.state.AppBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,76 +13,87 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.rule.api.R
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import com.joker.defthand.core.base.form.FormActionKey
+import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
-import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
+import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppDialogState
+import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.ui.component.empty.EmptyData
-import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
+import com.joker.defthand.core.ui.component.form.AppFormFieldError
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormItems
+import com.joker.defthand.core.ui.component.form.AppFormScaffold
+import com.joker.defthand.core.ui.component.form.AppFormSection
+import com.joker.defthand.core.ui.component.form.formFieldTitle
 import com.joker.defthand.core.ui.component.icon.AppIcon
 import com.joker.defthand.core.ui.component.icon.rememberAppIconByPackage
-import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.core.ui.component.button.CardActionButton
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorCollapsibleCard
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorTextFieldGroup
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorTriStateGroup
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorBlockingBar
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldListCard
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldRow
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorActionCard
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAppPickerSheet
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherSheet
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherTarget
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorPositionCard
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSelectorSheet
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSwipeCard
-import com.joker.defthand.feature.rule.impl.editor.component.resolveText
-import com.joker.defthand.feature.rule.impl.preview.RuleEditorRulePreviewStateProvider
-import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.loading.PageLoading
+import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppArrowPreference
+import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
+import com.joker.defthand.core.ui.component.scaffold.AppScaffold
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
+import com.joker.defthand.feature.rule.api.model.GroupDraft
 import com.joker.defthand.feature.rule.api.model.PositionDraft
+import com.joker.defthand.feature.rule.api.model.RuleDraft
+import com.joker.defthand.feature.rule.api.model.RuleEditorIssue
 import com.joker.defthand.feature.rule.api.model.RuleEditorOptions
+import com.joker.defthand.feature.rule.api.model.RuleEditorValidation
+import com.joker.defthand.feature.rule.api.model.RuleField
 import com.joker.defthand.feature.rule.api.model.RuleInheritNumberField
 import com.joker.defthand.feature.rule.api.model.RuleInheritSwitchField
-import com.joker.defthand.feature.rule.api.model.RuleDraft
 import com.joker.defthand.feature.rule.api.model.RuleListField
 import com.joker.defthand.feature.rule.api.model.RuleMatcherField
 import com.joker.defthand.feature.rule.api.model.RuleSelectorField
 import com.joker.defthand.feature.rule.api.model.RuleTextField
 import com.joker.defthand.feature.rule.api.model.StringMatcherDraft
 import com.joker.defthand.feature.rule.api.model.SwipeDraft
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorActionCard
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAppPickerSheet
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldListCard
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldRow
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherSheet
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherTarget
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorPositionCard
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSelectorSheet
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSwipeCard
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorMatchUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleMeta
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleUiState
+import com.joker.defthand.feature.rule.impl.editor.viewmodel.RuleEditorActionKey
 import com.joker.defthand.feature.rule.impl.editor.viewmodel.RuleEditorRuleViewModel
+import com.joker.defthand.feature.rule.impl.preview.RuleEditorRulePreviewState
+import com.joker.defthand.feature.rule.impl.preview.RuleEditorRulePreviewStateProvider
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
-/** 吸底操作栏最多展示的阻断问题条数，避免提示撑满屏幕。 */
-private const val MAX_BLOCKING_MESSAGES = 2
-
 /**
- * 规则编辑页面路由入口
+ * 规则编辑页面路由入口。
  *
  * @param navKey 导航参数
  * @param viewModel 页面 ViewModel
  * @author Joker.X
  */
 @Composable
-fun RuleEditorRuleRoute(
+internal fun RuleEditorRuleRoute(
     navKey: RuleRoutes.RuleEditorRule,
     viewModel: RuleEditorRuleViewModel = hiltViewModel<
         RuleEditorRuleViewModel,
@@ -108,11 +104,54 @@ fun RuleEditorRuleRoute(
         },
     ),
 ) {
-    // 规则草稿、所属规则组草稿与校验结果。
+    // 页面加载阶段：仅表示读取中、缺失或可编辑
     val uiState by viewModel.uiState.collectAsState()
+    // 当前规则草稿，表单唯一数据源
+    val draft by viewModel.draft.collectAsState()
+    // 当前草稿按字段展示的阻断级校验错误
+    val errors by viewModel.errors.collectAsState()
+    // 当前草稿按字段展示的提醒级校验信息
+    val warnings by viewModel.fieldWarnings.collectAsState()
+    // 完整校验结果，用于选择器条目级的合法标记
+    val validation by viewModel.validation.collectAsState()
+    // 保存任务是否进行中
+    val saving by viewModel.saving.collectAsState()
+    // 草稿相对最近保存基准是否存在未保存修改
+    val dirty by viewModel.isDirty.collectAsState()
+    // 当前等待用户确认的放弃或重置操作
+    val confirmation by viewModel.confirmation.collectAsState()
+    // 当前运行的辅助任务标识
+    val activeAction by viewModel.activeAction.collectAsState()
+    // 是否存在正在运行的辅助任务
+    val actionRunning by viewModel.actionRunning.collectAsState()
+    // 不随草稿变化的规则元信息
+    val meta by viewModel.meta.collectAsState()
+    // AI 生成选择器的会话状态
+    val authoring by viewModel.authoringState.collectAsState()
+    // 选择器试匹配与快照状态
+    val matchState by viewModel.matchState.collectAsState()
 
     RuleEditorRuleScreen(
         uiState = uiState,
+        meta = meta,
+        draft = draft,
+        errors = errors,
+        warnings = warnings,
+        validation = validation,
+        saving = saving,
+        dirty = dirty,
+        confirmation = confirmation,
+        activeAction = activeAction,
+        actionRunning = actionRunning,
+        authoring = authoring,
+        matchState = matchState,
+        onSave = viewModel::save,
+        onResetRequest = viewModel::requestReset,
+        onBackRequest = viewModel::requestBack,
+        onConfirmDiscard = viewModel::confirmDiscard,
+        onConfirmReset = viewModel::confirmReset,
+        onDismissConfirmation = viewModel::dismissConfirmation,
+        onCancelAction = viewModel::onCancelAction,
         onTextChange = viewModel::onTextChange,
         onInheritNumberChange = viewModel::onInheritNumberChange,
         onInheritSwitchChange = viewModel::onInheritSwitchChange,
@@ -129,7 +168,6 @@ fun RuleEditorRuleRoute(
         onAppsOverrideChange = viewModel::onAppsOverrideChange,
         onAppExceptionAdd = viewModel::onAppExceptionAdd,
         onAppExceptionRemove = viewModel::onAppExceptionRemove,
-        matchState = viewModel.matchState,
         onTestSelector = viewModel::onTestSelector,
         onSelectSnapshot = viewModel::onSelectSnapshot,
         onCaptureSnapshot = viewModel::onCaptureSnapshot,
@@ -138,21 +176,38 @@ fun RuleEditorRuleRoute(
         onDismissAuthoring = viewModel::onDismissAuthoring,
         onDismissMatch = viewModel::onDismissMatch,
     )
-
-    // 离开页面时冲刷尚未落盘的改动：编辑模式所有改动都是实时的，返回不应丢内容
-    DisposableEffect(Unit) {
-        onDispose { viewModel.flushPendingChanges() }
-    }
 }
 
 /**
- * 规则编辑页面骨架
+ * 规则编辑页面骨架。
  *
- * @param uiState 页面状态
- * @param onTextChange 规则自身文本字段变更回调
+ * 页面阶段只决定加载、缺失或表单三种骨架；草稿、校验与保存状态由表单 ViewModel 独立提供。
+ * 保存成功后由 ViewModel 返回上一页，失败时保留草稿并提示。
+ *
+ * @param uiState 页面阶段状态
+ * @param meta 规则元信息
+ * @param draft 当前规则草稿
+ * @param errors 按字段展示的阻断级校验错误
+ * @param warnings 按字段展示的提醒级校验信息
+ * @param validation 完整校验结果
+ * @param saving 是否正在保存
+ * @param dirty 是否存在未保存修改
+ * @param confirmation 待确认的放弃或重置操作
+ * @param activeAction 当前运行的辅助任务标识
+ * @param actionRunning 是否存在正在运行的辅助任务
+ * @param authoring AI 生成选择器状态
+ * @param matchState 选择器试匹配状态
+ * @param onSave 保存回调，返回首个错误字段
+ * @param onResetRequest 请求重置回调
+ * @param onBackRequest 请求返回回调
+ * @param onConfirmDiscard 确认放弃修改回调
+ * @param onConfirmReset 确认重置回调
+ * @param onDismissConfirmation 关闭确认弹窗回调
+ * @param onCancelAction 取消当前辅助任务回调
+ * @param onTextChange 规则文本字段变更回调
  * @param onInheritNumberChange 可继承数值字段变更回调
  * @param onInheritSwitchChange 可继承三态开关变更回调
- * @param onActionChange 动作变更回调
+ * @param onActionChange 执行动作变更回调
  * @param onPositionEnabledChange 坐标启用切换回调
  * @param onPositionChange 坐标变更回调
  * @param onSwipeEnabledChange 滑动启用切换回调
@@ -165,26 +220,45 @@ fun RuleEditorRuleRoute(
  * @param onAppsOverrideChange 规则级应用例外覆盖开关回调
  * @param onAppExceptionAdd 新增规则级应用例外回调
  * @param onAppExceptionRemove 删除规则级应用例外回调
- * @param matchState 试匹配状态流
  * @param onTestSelector 试匹配回调
  * @param onSelectSnapshot 切换试匹配快照回调
- * @param onCaptureSnapshot 采集当前页面快照回调
- * @param onAuthorSelectorForNode 用 AI 为目标节点写选择器回调
- * @param onDismissAuthoring 清理 AI 写选择器状态回调
- * @param onDismissMatch 关闭试匹配回调
+ * @param onCaptureSnapshot 采集快照回调
+ * @param onAuthorSelectorForNode 用 AI 为目标节点生成选择器回调
+ * @param onAuthorSelectorByKeyword 用 AI 按关键词生成选择器回调
+ * @param onDismissAuthoring 清理 AI 生成状态回调
+ * @param onDismissMatch 关闭试匹配状态回调
  * @author Joker.X
  */
 @Composable
 fun RuleEditorRuleScreen(
-    uiState: RuleEditorRuleUiState = RuleEditorRuleUiState(),
+    uiState: RuleEditorRuleUiState = RuleEditorRuleUiState.Loading,
+    meta: RuleEditorRuleMeta = RuleEditorRuleMeta(),
+    draft: RuleDraft = RuleDraft(scope = meta.scope),
+    errors: Map<RuleField, String> = emptyMap(),
+    warnings: Map<RuleField, String> = emptyMap(),
+    validation: RuleEditorValidation = RuleEditorValidation(),
+    saving: Boolean = false,
+    dirty: Boolean = false,
+    confirmation: FormConfirmation = FormConfirmation.None,
+    activeAction: FormActionKey? = null,
+    actionRunning: Boolean = false,
+    authoring: RuleEditorAuthoringUiState = RuleEditorAuthoringUiState(),
+    matchState: RuleEditorMatchUiState = RuleEditorMatchUiState(),
+    onSave: () -> RuleField? = { null },
+    onResetRequest: () -> Unit = {},
+    onBackRequest: () -> Unit = {},
+    onConfirmDiscard: () -> Unit = {},
+    onConfirmReset: () -> Unit = {},
+    onDismissConfirmation: () -> Unit = {},
+    onCancelAction: () -> Unit = {},
     onTextChange: (RuleTextField, String) -> Unit = { _, _ -> },
     onInheritNumberChange: (RuleInheritNumberField, String) -> Unit = { _, _ -> },
     onInheritSwitchChange: (RuleInheritSwitchField, Boolean?) -> Unit = { _, _ -> },
     onActionChange: (String) -> Unit = {},
     onPositionEnabledChange: (Boolean) -> Unit = {},
-    onPositionChange: (PositionDraft?) -> Unit = {},
+    onPositionChange: (PositionDraft) -> Unit = {},
     onSwipeEnabledChange: (Boolean) -> Unit = {},
-    onSwipeChange: (SwipeDraft?) -> Unit = {},
+    onSwipeChange: (SwipeDraft) -> Unit = {},
     onSelectorChange: (RuleSelectorField, List<String>) -> Unit = { _, _ -> },
     onPreKeysChange: (List<String>) -> Unit = {},
     onListChange: (RuleListField, List<String>?) -> Unit = { _, _ -> },
@@ -193,7 +267,6 @@ fun RuleEditorRuleScreen(
     onAppsOverrideChange: (Boolean) -> Unit = {},
     onAppExceptionAdd: (String) -> Unit = {},
     onAppExceptionRemove: (String) -> Unit = {},
-    matchState: StateFlow<RuleEditorMatchUiState> = MutableStateFlow(RuleEditorMatchUiState()),
     onTestSelector: (String) -> Unit = {},
     onSelectSnapshot: (Long) -> Unit = {},
     onCaptureSnapshot: () -> Unit = {},
@@ -202,98 +275,124 @@ fun RuleEditorRuleScreen(
     onDismissAuthoring: () -> Unit = {},
     onDismissMatch: () -> Unit = {},
 ) {
-    val title = uiState.draft.name?.takeIf { it.isNotBlank() }
-        ?: stringResource(RuleRes.string.rule_editor_rule_untitled)
-    AppScaffold(
-        titleText = if (uiState.isNew) stringResource(RuleRes.string.rule_editor_rule_create) else title,
-        // 顶栏入口：说不出节点属性时，直接给一句话让 AI 在最近快照里按关键词找目标再写选择器
-        topBarActions = {
-// 暂时屏蔽 AI 写规则入口（生成链路待完善，定稿后取消注释即可恢复）
-//             // AI 入口暂由开关隐藏：生成链路还在打磨，定稿后改 RuleEditorAiEntry.ENABLED 即可恢复
-//             if (RuleEditorAiEntry.ENABLED) {
-//                 IconButton(
-//                     onClick = {
-//                         AppDialogState.input(
-//                             title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-//                             label = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_intent_hint),
-//                             onConfirm = { keyword ->
-//                                 if (keyword.isNotBlank()) onAuthorSelectorByKeyword(keyword)
-//                             },
-//                         )
-//                     },
-//                 ) {
-//                     CommonIcon(
-//                         painter = painterResource(RuleRes.drawable.ic_apple_writing_tools),
-//                         contentDescription = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-//                     )
-//                 }
-//             }  
-        },
-        subtitle = uiState.groupName,
-        onBackClick = { navigateBack() },
-        // 编辑模式实时落盘，不需要保存按钮；仅在存在阻断问题时提示原因
-        bottomBar = {
-            if (!uiState.missing) {
-                RuleEditorBlockingBar(
-                    blockingMessages = uiState.validation.issues
-                        .filter { it.isBlocking }
-                        .take(MAX_BLOCKING_MESSAGES)
-                        .map { it.resolveText() },
-                )
-            }
-        },
-        contentShouldConsumePadding = true,
-    ) { paddingValues ->
-        if (uiState.missing) {
+    val title = if (meta.isNew) {
+        stringResource(RuleRes.string.rule_editor_rule_create)
+    } else {
+        draft.name?.takeIf { it.isNotBlank() }
+            ?: stringResource(RuleRes.string.rule_editor_rule_untitled)
+    }
+    when (uiState) {
+        RuleEditorRuleUiState.Loading -> AppScaffold(
+            titleText = title,
+            subtitle = meta.groupName,
+            onBackClick = onBackRequest,
+            contentShouldConsumePadding = true,
+        ) { PageLoading() }
+
+        RuleEditorRuleUiState.Missing -> AppScaffold(
+            titleText = title,
+            subtitle = meta.groupName,
+            onBackClick = onBackRequest,
+            contentShouldConsumePadding = true,
+        ) {
             EmptyData(
                 message = RuleRes.string.rule_editor_rule_missing,
                 subtitle = null,
             )
-        } else {
-            RuleEditorRuleContent(
-                contentPadding = paddingValues,
-                uiState = uiState,
-                onTextChange = onTextChange,
-                onInheritNumberChange = onInheritNumberChange,
-                onInheritSwitchChange = onInheritSwitchChange,
-                onActionChange = onActionChange,
-                onPositionEnabledChange = onPositionEnabledChange,
-                onPositionChange = onPositionChange,
-                onSwipeEnabledChange = onSwipeEnabledChange,
-                onSwipeChange = onSwipeChange,
-                onSelectorChange = onSelectorChange,
-                onPreKeysChange = onPreKeysChange,
-                onListChange = onListChange,
-                onVersionCodeChange = onVersionCodeChange,
-                onVersionNameChange = onVersionNameChange,
-                onAppsOverrideChange = onAppsOverrideChange,
-                onAppExceptionAdd = onAppExceptionAdd,
-                onAppExceptionRemove = onAppExceptionRemove,
-                matchState = matchState,
-                onTestSelector = onTestSelector,
-                onSelectSnapshot = onSelectSnapshot,
-                onCaptureSnapshot = onCaptureSnapshot,
-                onAuthorSelectorForNode = onAuthorSelectorForNode,
-                onAuthorSelectorByKeyword = onAuthorSelectorByKeyword,
-                onDismissAuthoring = onDismissAuthoring,
-                onDismissMatch = onDismissMatch,
-            )
+        }
+
+        RuleEditorRuleUiState.Ready -> {
+            // 独立输入与设置行共用编辑锁：保存或辅助任务运行期间全部只读
+            val editable = !saving && !actionRunning
+            // 校验失败后待滚动定位的首错字段，由最新组合状态下的表单条目解析下标
+            var focusTarget by remember { mutableStateOf<RuleField?>(null) }
+            val rows = AppFormItems<RuleField>().apply {
+                ruleEditorRuleContent(
+                    meta = meta,
+                    draft = draft,
+                    errors = errors,
+                    warnings = warnings,
+                    validation = validation,
+                    editable = editable,
+                    activeAction = activeAction,
+                    actionRunning = actionRunning,
+                    onCancelAction = onCancelAction,
+                    authoring = authoring,
+                    matchState = matchState,
+                    onTextChange = onTextChange,
+                    onInheritNumberChange = onInheritNumberChange,
+                    onInheritSwitchChange = onInheritSwitchChange,
+                    onActionChange = onActionChange,
+                    onPositionEnabledChange = onPositionEnabledChange,
+                    onPositionChange = onPositionChange,
+                    onSwipeEnabledChange = onSwipeEnabledChange,
+                    onSwipeChange = onSwipeChange,
+                    onSelectorChange = onSelectorChange,
+                    onPreKeysChange = onPreKeysChange,
+                    onListChange = onListChange,
+                    onVersionCodeChange = onVersionCodeChange,
+                    onVersionNameChange = onVersionNameChange,
+                    onAppsOverrideChange = onAppsOverrideChange,
+                    onAppExceptionAdd = onAppExceptionAdd,
+                    onAppExceptionRemove = onAppExceptionRemove,
+                    onTestSelector = onTestSelector,
+                    onSelectSnapshot = onSelectSnapshot,
+                    onCaptureSnapshot = onCaptureSnapshot,
+                    onAuthorSelectorForNode = onAuthorSelectorForNode,
+                    onDismissAuthoring = onDismissAuthoring,
+                    onDismissMatch = onDismissMatch,
+                )
+            }
+            val focusIndex = resolveFocusIndex(rows, focusTarget)
+            AppFormScaffold(
+                title = title,
+                saving = saving,
+                dirty = dirty,
+                confirmation = confirmation,
+                onBackRequest = onBackRequest,
+                onSave = {
+                    val field = onSave()
+                    if (field != null) {
+                        focusTarget = field
+                    }
+                    null
+                },
+                onResetRequest = onResetRequest,
+                onConfirmDiscard = onConfirmDiscard,
+                onConfirmReset = onConfirmReset,
+                onDismissConfirmation = onDismissConfirmation,
+                actionRunning = actionRunning,
+                focusIndex = focusIndex,
+                onFocusHandled = { focusTarget = null },
+                actions = {
+                    // AI 写规则入口：生成链路尚未完善，保持屏蔽
+                },
+            ) {
+                rows.render(this)
+            }
         }
     }
 }
 
 /**
- * 规则编辑页面内容
+ * 规则编辑表单正文。
  *
- * 选择器字段按 gkd 的四种语义分组展示；规则级可继承字段留空即跟随规则组，
- * 页面同时展示规则组当前取值，让用户知道「跟随」的实际结果。
+ * 所有条目按页面展示顺序注册，保存时通过字段定位首错条目；隐藏字段只保留草稿不参与校验与定位。
  *
- * @param contentPadding 页面安全区边距
- * @param uiState 页面状态
- * @param onTextChange 规则自身文本字段变更回调
+ * @param meta 规则元信息
+ * @param draft 当前规则草稿
+ * @param errors 按字段展示的阻断级校验错误
+ * @param warnings 按字段展示的提醒级校验信息
+ * @param validation 完整校验结果
+ * @param editable 是否允许编辑
+ * @param activeAction 当前运行的辅助任务标识
+ * @param actionRunning 是否存在正在运行的辅助任务
+ * @param authoring AI 生成选择器状态
+ * @param matchState 选择器试匹配状态
+ * @param onTextChange 规则文本字段变更回调
  * @param onInheritNumberChange 可继承数值字段变更回调
  * @param onInheritSwitchChange 可继承三态开关变更回调
- * @param onActionChange 动作变更回调
+ * @param onActionChange 执行动作变更回调
  * @param onPositionEnabledChange 坐标启用切换回调
  * @param onPositionChange 坐标变更回调
  * @param onSwipeEnabledChange 滑动启用切换回调
@@ -306,27 +405,34 @@ fun RuleEditorRuleScreen(
  * @param onAppsOverrideChange 规则级应用例外覆盖开关回调
  * @param onAppExceptionAdd 新增规则级应用例外回调
  * @param onAppExceptionRemove 删除规则级应用例外回调
- * @param matchState 试匹配状态流
  * @param onTestSelector 试匹配回调
  * @param onSelectSnapshot 切换试匹配快照回调
- * @param onCaptureSnapshot 采集当前页面快照回调
- * @param onAuthorSelectorForNode 用 AI 为目标节点写选择器回调
- * @param onDismissAuthoring 清理 AI 写选择器状态回调
- * @param onDismissMatch 关闭试匹配回调
- * @author Joker.X
+ * @param onCaptureSnapshot 采集快照回调
+ * @param onAuthorSelectorForNode 用 AI 为目标节点生成选择器回调
+ * @param onDismissAuthoring 清理 AI 生成状态回调
+ * @param onDismissMatch 关闭试匹配状态回调
  */
 @Composable
-private fun RuleEditorRuleContent(
-    contentPadding: PaddingValues,
-    uiState: RuleEditorRuleUiState,
+private fun AppFormItems<RuleField>.ruleEditorRuleContent(
+    meta: RuleEditorRuleMeta,
+    draft: RuleDraft,
+    errors: Map<RuleField, String>,
+    warnings: Map<RuleField, String>,
+    validation: RuleEditorValidation,
+    editable: Boolean,
+    activeAction: FormActionKey?,
+    actionRunning: Boolean,
+    onCancelAction: () -> Unit,
+    authoring: RuleEditorAuthoringUiState,
+    matchState: RuleEditorMatchUiState,
     onTextChange: (RuleTextField, String) -> Unit,
     onInheritNumberChange: (RuleInheritNumberField, String) -> Unit,
     onInheritSwitchChange: (RuleInheritSwitchField, Boolean?) -> Unit,
     onActionChange: (String) -> Unit,
     onPositionEnabledChange: (Boolean) -> Unit,
-    onPositionChange: (PositionDraft?) -> Unit,
+    onPositionChange: (PositionDraft) -> Unit,
     onSwipeEnabledChange: (Boolean) -> Unit,
-    onSwipeChange: (SwipeDraft?) -> Unit,
+    onSwipeChange: (SwipeDraft) -> Unit,
     onSelectorChange: (RuleSelectorField, List<String>) -> Unit,
     onPreKeysChange: (List<String>) -> Unit,
     onListChange: (RuleListField, List<String>?) -> Unit,
@@ -335,26 +441,40 @@ private fun RuleEditorRuleContent(
     onAppsOverrideChange: (Boolean) -> Unit,
     onAppExceptionAdd: (String) -> Unit,
     onAppExceptionRemove: (String) -> Unit,
-    matchState: StateFlow<RuleEditorMatchUiState>,
     onTestSelector: (String) -> Unit,
     onSelectSnapshot: (Long) -> Unit,
     onCaptureSnapshot: () -> Unit,
     onAuthorSelectorForNode: (Int, String) -> Unit,
-    onAuthorSelectorByKeyword: (String) -> Unit,
     onDismissAuthoring: () -> Unit,
     onDismissMatch: () -> Unit,
 ) {
-    // AI 结果写回哪个选择器字段：从该字段的弹层里点 AI 时记住它，顶栏入口默认写「必须全部命中」
+    // AI 结果写回哪个选择器字段，从字段弹层内发起生成时记录
     var authoringField by remember { mutableStateOf(RuleSelectorField.MATCHES) }
-    // 两个入口（顶栏关键词、试匹配节点行）共用同一个确认弹窗：候选已通过本地校验，这里只让用户拍板
-    LaunchedEffect(uiState.authoring.suggestions, uiState.authoring.message) {
-        val suggestion = uiState.authoring.suggestions.firstOrNull()
+    // 高级设置默认折叠，存在高级字段错误时保持展开以便定位首错
+    var advancedUserExpanded by remember { mutableStateOf(false) }
+    val advancedExpanded = resolveAdvancedExpanded(
+        userExpanded = advancedUserExpanded,
+        errors = errors,
+        advancedFields = ADVANCED_RULE_FIELDS,
+    )
+    // 包名到应用名的映射按已安装应用列表缓存
+    val appNames = remember(meta.installedApps) {
+        meta.installedApps.associate { it.appId to it.name }
+    }
+    val group = meta.group
+    val selectorActionRunning = activeAction is RuleEditorActionKey
+    val testing = activeAction == RuleEditorActionKey.TestSelector
+    val capturing = activeAction == RuleEditorActionKey.CaptureSnapshot
+
+    // AI 生成结果与失败提示统一用确认弹窗呈现，候选应用后写回当前选择器字段
+    LaunchedEffect(authoring.suggestions, authoring.message) {
+        val suggestion = authoring.suggestions.firstOrNull()
         when {
             suggestion != null -> AppDialogState.confirm(
                 title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_suggestion_title),
                 summary = AppDialogState.resolveString(
                     RuleRes.string.rule_editor_ai_suggestion_summary,
-                    uiState.authoring.targetText.orEmpty(),
+                    authoring.targetText.orEmpty(),
                     suggestion.selector,
                     suggestion.matchCount,
                 ),
@@ -363,141 +483,205 @@ private fun RuleEditorRuleContent(
                 onConfirm = {
                     onSelectorChange(
                         authoringField,
-                        authoringField.valueOf(uiState.draft) + suggestion.selector,
+                        authoringField.valueOf(draft) + suggestion.selector,
                     )
                     AppBottomSheetState.hide()
                     onDismissAuthoring()
                 },
             )
 
-            uiState.authoring.message != null -> AppDialogState.confirm(
+            authoring.message != null -> AppDialogState.confirm(
                 title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-                summary = uiState.authoring.message,
+                summary = authoring.message,
                 confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_confirm),
                 onConfirm = onDismissAuthoring,
             )
         }
     }
-    // 高级参数默认折叠，展开状态在页面内保持。
-    var advancedExpanded by remember { mutableStateOf(false) }
-    // 匹配器编辑对象与它对应的字段，为空表示弹层关闭。
-    val draft = uiState.draft
-    val group = uiState.group
-    // 包名到应用名的映射在组合里构建成本高，按已安装应用列表缓存
-    val appNames = remember(uiState.installedApps) {
-        uiState.installedApps.associate { it.appId to it.name }
+
+    // 选择器弹层入口：replaceIndex 为空表示追加，非空表示替换对应条目
+    val openSelectorSheet: (RuleSelectorField, String, String, Int?) -> Unit = { field, title, initialText, replaceIndex ->
+        RuleEditorSelectorSheet.show(
+            title = title,
+            initialText = initialText,
+            match = matchState,
+            enabled = editable,
+            actionRunning = selectorActionRunning,
+            testing = testing,
+            capturing = capturing,
+            onTest = onTestSelector,
+            onSelectSnapshot = onSelectSnapshot,
+            onCaptureSnapshot = onCaptureSnapshot,
+            onCancelAction = onCancelAction,
+            authoring = authoring,
+            onAuthorForNode = { nodeIndex, intent ->
+                authoringField = field
+                onAuthorSelectorForNode(nodeIndex, intent)
+            },
+            onConfirm = { text ->
+                if (replaceIndex == null) {
+                    if (text.isNotBlank()) {
+                        onSelectorChange(field, field.valueOf(draft) + text)
+                    }
+                } else {
+                    onSelectorChange(
+                        field,
+                        field.valueOf(draft).toMutableList().also { list ->
+                            if (replaceIndex in list.indices) list[replaceIndex] = text
+                        },
+                    )
+                }
+            },
+            onDismiss = onDismissMatch,
+        )
     }
 
-    MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "rule-basic-heading") {
-            SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_basic, topSpacing = 0.dp)
+    // 基础信息：规则编号与名称
+    row("key", RuleField.KEY) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_basic),
+            action = "",
+            onAction = null,
+        ) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppInputView(
+                    value = RuleTextField.KEY.valueOf(draft),
+                    onValueChange = { onTextChange(RuleTextField.KEY, it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    title = stringResource(RuleTextField.KEY.labelResId),
+                    label = RuleTextField.KEY.hintResId?.let { stringResource(it) }.orEmpty(),
+                    errorMessage = errors[RuleField.KEY].orEmpty(),
+                    enabled = editable,
+                    showClearButton = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    required = RuleField.KEY.isRequired(draft),
+                )
+                RuleEditorWarning(warnings[RuleField.KEY])
+            }
         }
-        item(key = "rule-basic-fields") {
-            RuleEditorTextFieldGroup(
-                fields = listOf(RuleTextField.KEY, RuleTextField.NAME),
-                valueOf = { field -> (field as RuleTextField).valueOf(draft) },
-                onValueChange = { field, value -> onTextChange(field as RuleTextField, value) },
+    }
+    row("name", RuleField.NAME) {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+            AppInputView(
+                value = RuleTextField.NAME.valueOf(draft),
+                onValueChange = { onTextChange(RuleTextField.NAME, it) },
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(RuleTextField.NAME.labelResId),
+                label = RuleTextField.NAME.hintResId?.let { stringResource(it) }.orEmpty(),
+                errorMessage = errors[RuleField.NAME].orEmpty(),
+                enabled = editable,
+                showClearButton = true,
+                required = RuleField.NAME.isRequired(draft),
             )
+            RuleEditorWarning(warnings[RuleField.NAME])
         }
-        item(key = "rule-action-heading") {
-            SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_action)
+    }
+
+    // 执行动作
+    row("action", RuleField.ACTION) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_action),
+            action = "",
+            onAction = null,
+        ) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                RuleEditorActionCard(
+                    action = draft.action,
+                    enabled = editable,
+                    onActionChange = onActionChange,
+                )
+                RuleEditorWarning(warnings[RuleField.ACTION])
+            }
         }
-        item(key = "rule-action") {
-            RuleEditorActionCard(action = draft.action, onActionChange = onActionChange)
-        }
-        if (RuleEditorOptions.supportsPosition(draft.action)) {
-            item(key = "rule-position") {
+    }
+
+    // 点击位置：仅对读取坐标的动作展示
+    val supportsPosition = RuleEditorOptions.supportsPosition(draft.action)
+    row("position", RuleField.POSITION, visible = supportsPosition) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_position),
+            action = "",
+            onAction = null,
+        ) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 RuleEditorPositionCard(
                     position = draft.position,
+                    enabled = editable,
                     onEnabledChange = onPositionEnabledChange,
                     onPositionChange = onPositionChange,
                 )
+                AppFormFieldError(errors[RuleField.POSITION])
+                RuleEditorWarning(warnings[RuleField.POSITION])
             }
         }
-        if (RuleEditorOptions.needsSwipeArgument(draft.action)) {
-            item(key = "rule-swipe") {
+    }
+
+    // 滑动参数：仅对滑动动作展示，启用时该组必填
+    val needsSwipe = RuleEditorOptions.needsSwipeArgument(draft.action)
+    row("swipe", RuleField.SWIPE_ARG, visible = needsSwipe) {
+        AppFormSection(
+            title = formFieldTitle(
+                stringResource(RuleRes.string.rule_editor_rule_section_swipe),
+                RuleField.SWIPE_ARG.isRequired(draft),
+            ),
+            action = "",
+            onAction = null,
+        ) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 RuleEditorSwipeCard(
                     swipeArg = draft.swipeArg,
+                    enabled = editable,
                     onEnabledChange = onSwipeEnabledChange,
                     onSwipeChange = onSwipeChange,
                 )
+                AppFormFieldError(errors[RuleField.SWIPE_ARG])
+                RuleEditorWarning(warnings[RuleField.SWIPE_ARG])
             }
         }
-        item(key = "rule-selector-heading") {
-            SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_selectors)
-        }
-        RuleSelectorField.entries.forEach { field ->
-            item(key = "rule-selector-${field.key}") {
-                val values = field.valueOf(draft)
+    }
+
+    // 选择器字段按 gkd 四种语义分组，每组一张字段卡
+    RuleSelectorField.entries.forEach { field ->
+        val ruleField = RuleField.of(field)
+        row("selector-${field.key}", ruleField) {
+            val values = field.valueOf(draft)
+            val fieldTitle = stringResource(field.labelResId)
+            val sectionTitle = if (field == RuleSelectorField.entries.first()) {
+                stringResource(RuleRes.string.rule_editor_rule_section_selectors)
+            } else {
+                ""
+            }
+            val content: @Composable () -> Unit = {
                 RuleEditorFieldListCard(
                     fieldTitleResId = field.labelResId,
                     fieldSummaryResId = field.hintResId,
                     addTextResId = RuleRes.string.rule_editor_rule_selector_add,
                     itemCount = values.size,
-                    onAdd = {
-                        RuleEditorSelectorSheet.show(
-                            title = AppDialogState.resolveString(field.labelResId),
-                            initialText = "",
-                            matchState = matchState,
-                            onTest = onTestSelector,
-                            onSelectSnapshot = onSelectSnapshot,
-                            onCaptureSnapshot = onCaptureSnapshot,
-                            authoring = uiState.authoring,
-                            onAuthorForNode = { nodeIndex, intent ->
-                                authoringField = field
-                                onAuthorSelectorForNode(nodeIndex, intent)
-                            },
-                            onConfirm = { text ->
-                                if (text.isNotBlank()) {
-                                    onSelectorChange(field, field.valueOf(draft) + text)
-                                }
-                            },
-                            onDismiss = onDismissMatch,
-                        )
-                    },
+                    onAdd = { openSelectorSheet(field, fieldTitle, "", null) },
+                    enabled = editable,
                 ) { index ->
                     RuleEditorFieldRow(
                         title = values.getOrNull(index).orEmpty()
                             .ifBlank { stringResource(RuleRes.string.rule_editor_rule_selector_empty) },
                         index = index,
-                        // 选择器是否合法直接来自校验结果，页面不重复解析表达式
-                        valid = uiState.validation.firstFor(field.key, index) == null,
+                        valid = validation.firstFor(ruleField, index) == null,
                         actions = {
                             CardActionButton(
                                 icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
                                 contentDescription = stringResource(RuleRes.string.rule_editor_rule_selector_edit),
+                                enabled = editable,
                                 onClick = {
-                                    RuleEditorSelectorSheet.show(
-                                        title = AppDialogState.resolveString(field.labelResId),
-                                        initialText = values.getOrNull(index).orEmpty(),
-                                        matchState = matchState,
-                                        onTest = onTestSelector,
-                                        onSelectSnapshot = onSelectSnapshot,
-                            onCaptureSnapshot = onCaptureSnapshot,
-                            authoring = uiState.authoring,
-                            onAuthorForNode = { nodeIndex, intent ->
-                                authoringField = field
-                                onAuthorSelectorForNode(nodeIndex, intent)
-                            },
-                                        onConfirm = { text ->
-                                            onSelectorChange(
-                                                field,
-                                                field.valueOf(draft).toMutableList().also { list ->
-                                                    if (index in list.indices) list[index] = text
-                                                },
-                                            )
-                                        },
-                                        onDismiss = onDismissMatch,
-                                    )
+                                    openSelectorSheet(field, fieldTitle, values.getOrNull(index).orEmpty(), index)
                                 },
                             )
                             CardActionButton(
                                 icon = painterResource(CoreRes.drawable.ic_tabler_trash),
                                 contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
+                                enabled = editable,
                                 onClick = {
                                     onSelectorChange(
                                         field,
-                                        field.valueOf(draft).filterIndexed { i, _ -> i != index },
+                                        values.filterIndexed { i, _ -> i != index },
                                     )
                                 },
                             )
@@ -505,106 +689,177 @@ private fun RuleEditorRuleContent(
                     )
                 }
             }
-        }
-        item(key = "rule-prekeys-heading") {
-            SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_prekeys)
-        }
-        item(key = "rule-prekeys") {
-            RuleEditorPreKeysCard(
-                values = draft.preKeys,
-                candidates = uiState.availablePreKeys,
-                onAdd = { text -> onPreKeysChange(draft.preKeys + text) },
-                onDelete = { index -> onPreKeysChange(draft.preKeys.filterIndexed { i, _ -> i != index }) },
-            )
-        }
-        if (!uiState.isGlobal) {
-            item(key = "rule-scope-hint") {
-                AppText(
-                    text = stringResource(RuleRes.string.rule_editor_rule_scope_hint),
-                    level = AppTextLevel.LABEL,
-                    color = AppColors.onSurfaceContainerVariant,
-                )
+            if (field == RuleSelectorField.entries.first()) {
+                AppFormSection(
+                    title = sectionTitle,
+                    action = "",
+                    onAction = null,
+                ) {
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                        content()
+                        AppFormFieldError(errors[ruleField])
+                        RuleEditorWarning(warnings[ruleField])
+                    }
+                }
+            } else {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    content()
+                    AppFormFieldError(errors[ruleField])
+                    RuleEditorWarning(warnings[ruleField])
+                }
             }
-            RuleListField.of(uiState.scope).filter { it.inheritable }.forEach { field ->
-                item(key = "rule-scope-${field.name}") {
-                    RuleEditorInheritListSection(
-                        field = field,
-                        values = field.valueOf(draft),
-                        groupValues = field.groupValueOf(group),
-                        declared = field.isDeclared(draft),
-                        onListChange = onListChange,
+        }
+    }
+
+    // 前置规则
+    row("prekeys", RuleField.PRE_KEYS) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_prekeys),
+            action = "",
+            onAction = null,
+        ) {
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                RuleEditorPreKeysCard(
+                    values = draft.preKeys,
+                    candidates = meta.availablePreKeys,
+                    enabled = editable,
+                    onAdd = { text -> onPreKeysChange(draft.preKeys + text) },
+                    onDelete = { index -> onPreKeysChange(draft.preKeys.filterIndexed { i, _ -> i != index }) },
+                )
+                AppFormFieldError(errors[RuleField.PRE_KEYS])
+                RuleEditorWarning(warnings[RuleField.PRE_KEYS])
+            }
+        }
+    }
+
+    // 页面与版本：仅应用规则可覆盖规则组声明
+    row("scope-hint", visible = !meta.isGlobal) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_scope),
+            action = "",
+            onAction = null,
+        ) {
+            AppFormGroup {
+                item(key = "scope-hint") {
+                    AppBasicComponent(
+                        title = stringResource(RuleRes.string.rule_editor_rule_scope_hint),
+                        titleColor = AppColors.onSurfaceContainerVariant,
                     )
                 }
             }
-            item(key = "rule-version-heading") {
-                // 用一句「只对指定版本生效」把这两个字段的用途说清楚，避免只剩「版本号/版本名」两个抽象名词
-                SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_version)
-            }
-            item(key = "rule-scope-matchers") {
-                RuleEditorMatcherSection(
-                    draft = draft,
-                    group = group,
-                    scope = uiState.scope,
-                    onEdit = { matcherField ->
-                        when (matcherField) {
-                            RuleMatcherField.VERSION_CODE -> RuleEditorMatcherSheet.show(
-                                target = RuleEditorMatcherTarget.of(draft.versionCode),
-                                onConfirm = { edited -> onVersionCodeChange(edited.toIntMatcher()) },
-                                onClear = { onVersionCodeChange(null) },
-                            )
+        }
+    }
+    RuleListField.of(meta.scope).filter { it.inheritable }.forEach { field ->
+        val ruleField = RuleField.of(field)
+        row("list-${field.name}", ruleField, visible = !meta.isGlobal) {
+            val values = field.valueOf(draft)
+            val declared = field.isDeclared(draft)
+            val groupValues = group?.let { field.groupValueOf(it) }.orEmpty()
+            RuleEditorInheritListSection(
+                field = field,
+                values = values,
+                groupValues = groupValues,
+                declared = declared,
+                enabled = editable,
+                error = errors[ruleField],
+                warning = warnings[ruleField],
+                onListChange = onListChange,
+            )
+        }
+    }
+    RuleMatcherField.of(meta.scope).forEachIndexed { index, field ->
+        val ruleField = RuleField.of(field)
+        row("matcher-${field.name}", ruleField, visible = !meta.isGlobal) {
+            val content: @Composable () -> Unit = {
+                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                    RuleEditorMatcherSection(
+                        field = field,
+                        draft = draft,
+                        group = group,
+                        enabled = editable,
+                        onEdit = { matcherField ->
+                            when (matcherField) {
+                                RuleMatcherField.VERSION_CODE -> RuleEditorMatcherSheet.show(
+                                    target = RuleEditorMatcherTarget.of(draft.versionCode),
+                                    onConfirm = { edited -> onVersionCodeChange(edited.toIntMatcher()) },
+                                    onClear = { onVersionCodeChange(null) },
+                                )
 
-                            RuleMatcherField.VERSION_NAME -> RuleEditorMatcherSheet.show(
-                                target = RuleEditorMatcherTarget.of(draft.versionName),
-                                onConfirm = { edited -> onVersionNameChange(edited.toStringMatcher()) },
-                                onClear = { onVersionNameChange(null) },
-                            )
-                        }
-                    },
-                    onClear = { matcherField ->
-                        when (matcherField) {
-                            RuleMatcherField.VERSION_CODE -> onVersionCodeChange(null)
-                            RuleMatcherField.VERSION_NAME -> onVersionNameChange(null)
-                        }
-                    },
-                )
+                                RuleMatcherField.VERSION_NAME -> RuleEditorMatcherSheet.show(
+                                    target = RuleEditorMatcherTarget.of(draft.versionName),
+                                    onConfirm = { edited -> onVersionNameChange(edited.toStringMatcher()) },
+                                    onClear = { onVersionNameChange(null) },
+                                )
+                            }
+                        },
+                        onClear = { matcherField ->
+                            when (matcherField) {
+                                RuleMatcherField.VERSION_CODE -> onVersionCodeChange(null)
+                                RuleMatcherField.VERSION_NAME -> onVersionNameChange(null)
+                            }
+                        },
+                    )
+                    AppFormFieldError(errors[ruleField])
+                    RuleEditorWarning(warnings[ruleField])
+                }
+            }
+            if (index == 0) {
+                AppFormSection(
+                    title = stringResource(RuleRes.string.rule_editor_rule_section_version),
+                    action = "",
+                    onAction = null,
+                ) { content() }
+            } else {
+                content()
             }
         }
-        if (uiState.isGlobal) {
-            item(key = "rule-apps-heading") {
-                SectionHeading(titleResId = RuleRes.string.rule_editor_rule_section_apps)
-            }
-            item(key = "rule-apps-override") {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    AppSwitchPreference(
+    }
+
+    // 应用例外：仅全局规则可覆盖规则组声明
+    row("apps", RuleField.APPS, visible = meta.isGlobal) {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_apps),
+            action = "",
+            onAction = null,
+        ) {
+            AppFormGroup {
+                item(key = "apps-override") {
+                    AppSwitchWithDividerPreference(
                         title = stringResource(RuleRes.string.rule_editor_rule_apps_override),
                         checked = draft.apps != null,
                         onCheckedChange = onAppsOverrideChange,
+                        enabled = editable,
                     )
                 }
             }
-            draft.apps?.let { apps ->
+        }
+    }
+    val appExceptions = draft.apps
+    row("app-exceptions", RuleField.APP_EXCEPTIONS, visible = meta.isGlobal && appExceptions != null) {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+            AppFormGroup {
+                val apps = appExceptions.orEmpty()
                 if (apps.isEmpty()) {
-                    item(key = "rule-apps-empty") {
-                        AppCard(modifier = Modifier.fillMaxWidth()) {
-                            AppBasicComponent(title = stringResource(RuleRes.string.rule_editor_rule_apps_empty))
-                        }
+                    item(key = "apps-empty") {
+                        AppBasicComponent(title = stringResource(RuleRes.string.rule_editor_rule_apps_empty))
                     }
                 } else {
-                    // 应用例外逐条作为独立列表条目：可能有上百条，放在同一张卡片里会一次性组合全部行
-                    items(
-                        count = apps.size,
-                        key = { index -> "rule-app-exception-${apps[index].id}" },
-                    ) { index ->
-                        val app = apps[index]
-                        AppCard(modifier = Modifier.fillMaxWidth().animateItem()) {
+                    apps.forEach { app ->
+                        item(key = "app-exception-${app.id}") {
                             RuleEditorFieldRow(
                                 title = appNames[app.id] ?: app.id,
                                 summary = app.id,
-                                leading = { AppIcon(name = appNames[app.id] ?: app.id, icon = rememberAppIconByPackage(app.id)) },
+                                leading = {
+                                    AppIcon(
+                                        name = appNames[app.id] ?: app.id,
+                                        icon = rememberAppIconByPackage(app.id),
+                                    )
+                                },
                                 actions = {
                                     CardActionButton(
                                         icon = painterResource(CoreRes.drawable.ic_tabler_trash),
                                         contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
+                                        enabled = editable,
                                         onClick = { onAppExceptionRemove(app.id) },
                                     )
                                 },
@@ -612,75 +867,131 @@ private fun RuleEditorRuleContent(
                         }
                     }
                 }
-                item(key = "rule-apps-add") {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        AppArrowPreference(
-                            title = stringResource(RuleRes.string.rule_editor_rule_apps_add),
-                            onClick = {
-                                RuleEditorAppPickerSheet.show(
-                                    installed = uiState.installedApps,
-                                    usedAppIds = apps.map { it.id }.toSet(),
-                                    onPick = onAppExceptionAdd,
-                                    onManualInput = {
-                                        AppDialogState.input(
-                                            title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
-                                            label = AppDialogState.resolveString(
-                                                RuleRes.string.rule_editor_app_id_hint,
-                                            ),
-                                            onConfirm = { text ->
-                                                val appId = text.trim()
-                                                if (appId.isNotEmpty()) {
-                                                    onAppExceptionAdd(appId)
-                                                }
-                                            },
-                                        )
-                                    },
-                                )
-                            },
-                        )
-                    }
+                item(key = "apps-add") {
+                    AppArrowPreference(
+                        title = stringResource(RuleRes.string.rule_editor_rule_apps_add),
+                        enabled = editable,
+                        onClick = {
+                            RuleEditorAppPickerSheet.show(
+                                installed = meta.installedApps,
+                                usedAppIds = apps.map { it.id }.toSet(),
+                                onPick = onAppExceptionAdd,
+                                onManualInput = {
+                                    AppDialogState.input(
+                                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
+                                        label = AppDialogState.resolveString(
+                                            RuleRes.string.rule_editor_app_id_hint,
+                                        ),
+                                        onConfirm = { text ->
+                                            val appId = text.trim()
+                                            if (appId.isNotEmpty()) {
+                                                onAppExceptionAdd(appId)
+                                            }
+                                        },
+                                    )
+                                },
+                            )
+                        },
+                    )
                 }
             }
+            AppFormFieldError(errors[RuleField.APP_EXCEPTIONS])
+            RuleEditorWarning(warnings[RuleField.APP_EXCEPTIONS])
         }
-        item(key = "rule-advanced") {
-            // 标题行单独成卡；展开后输入卡与设置卡落在页面背景上，不再卡片套卡片
-            RuleEditorCollapsibleCard(
-                collapsedTitleResId = RuleRes.string.rule_editor_group_advanced_expand,
-                expandedTitleResId = RuleRes.string.rule_editor_group_advanced_collapse,
-                expanded = advancedExpanded,
-                onToggle = { advancedExpanded = !advancedExpanded },
-            ) {
-                RuleEditorTextFieldGroup(
-                    fields = RuleInheritNumberField.entries,
-                    valueOf = { field -> (field as RuleInheritNumberField).valueOf(draft) },
-                    onValueChange = { field, value ->
-                        onInheritNumberChange(field as RuleInheritNumberField, value)
-                    },
-                    supportingTextOf = { field ->
-                        val groupValue = (field as RuleInheritNumberField).groupValueOf(group)
-                        val current = field.valueOf(draft)
-                        if (current.isEmpty()) {
-                            if (groupValue.isEmpty()) {
-                                stringResource(RuleRes.string.rule_editor_rule_inherit_none)
-                            } else {
-                                stringResource(RuleRes.string.rule_editor_rule_inherit_follow, groupValue)
-                            }
-                        } else {
-                            null
-                        }
-                    },
+    }
+
+    // 高级设置：数值输入逐字段注册，三态开关无校验错误合并为一张卡片
+    row("advanced-toggle") {
+        AppFormSection(
+            title = stringResource(RuleRes.string.rule_editor_rule_section_advanced),
+            action = stringResource(
+                if (advancedExpanded) {
+                    RuleRes.string.rule_editor_group_advanced_collapse
+                } else {
+                    RuleRes.string.rule_editor_group_advanced_expand
+                },
+            ),
+            onAction = if (editable) { { advancedUserExpanded = !advancedExpanded } } else null,
+        ) {}
+    }
+    RuleInheritNumberField.entries.forEach { field ->
+        val ruleField = RuleField.of(field)
+        row("advanced-${field.name}", ruleField, visible = advancedExpanded) {
+            val unit = field.unitResId?.let { stringResource(it) }
+            val label = unit?.let { "${stringResource(field.labelResId)} · $it" }
+                ?: stringResource(field.labelResId)
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppInputView(
+                    value = field.valueOf(draft),
+                    onValueChange = { value -> onInheritNumberChange(field, value) },
+                    modifier = Modifier.fillMaxWidth(),
+                    title = label,
+                    showClearButton = true,
+                    errorMessage = errors[ruleField].orEmpty(),
+                    enabled = editable,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    required = ruleField.isRequired(draft),
                 )
-                // 三态设置行收敛进卡片：与输入框之间靠卡片边界断组，不再叠一条手写分隔线
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    RuleEditorTriStateGroup(
-                        fields = RuleInheritSwitchField.of(uiState.scope),
-                        valueOf = { field -> field.valueOf(draft) },
-                        onValueChange = onInheritSwitchChange,
-                        effectiveTextOf = { field ->
-                            val groupValue = field.groupValueOf(group)
+                val groupValue = group?.let { field.groupValueOf(it) }.orEmpty()
+                val supporting = if (field.valueOf(draft).isEmpty()) {
+                    if (groupValue.isEmpty()) {
+                        stringResource(RuleRes.string.rule_editor_rule_inherit_none)
+                    } else {
+                        stringResource(RuleRes.string.rule_editor_rule_inherit_follow, groupValue)
+                    }
+                } else {
+                    field.hintResId?.let { stringResource(it) }
+                }
+                if (supporting != null) {
+                    AppText(
+                        text = supporting,
+                        level = AppTextLevel.LABEL,
+                        color = AppColors.onSurfaceContainerVariant,
+                    )
+                }
+                RuleEditorWarning(warnings[ruleField])
+            }
+        }
+    }
+    row("advanced-switches", visible = advancedExpanded) {
+        AppFormGroup {
+            RuleInheritSwitchField.of(meta.scope).forEach { field ->
+                item(key = field) {
+                    val groupValue = group?.let { field.groupValueOf(it) }
+                    AppDropdownPreference(
+                        items = listOf(
+                            stringResource(RuleRes.string.rule_editor_rule_inherit_follow_short),
+                            stringResource(RuleRes.string.rule_editor_rule_value_on),
+                            stringResource(RuleRes.string.rule_editor_rule_value_off),
+                        ),
+                        selectedIndex = when (field.valueOf(draft)) {
+                            null -> 0
+                            true -> 1
+                            false -> 2
+                        },
+                        title = stringResource(field.labelResId),
+                        summary = stringResource(
+                            RuleRes.string.rule_editor_rule_group_current,
                             stringResource(
                                 RuleRes.string.rule_editor_rule_effective,
-                                groupValue?.toString() ?: stringResource(RuleRes.string.rule_editor_rule_effective_unset),
+                                groupValue?.toString()
+                                    ?: stringResource(RuleRes.string.rule_editor_rule_effective_unset),
+                            ),
+                        ),
+                        itemIcons = listOf(
+                            CoreRes.drawable.ic_tabler_link,
+                            CoreRes.drawable.ic_tabler_check,
+                            CoreRes.drawable.ic_tabler_x,
+                        ),
+                        enabled = editable,
+                        onSelectedIndexChange = { index ->
+                            onInheritSwitchChange(
+                                field,
+                                when (index) {
+                                    1 -> true
+                                    2 -> false
+                                    else -> null
+                                },
                             )
                         },
                     )
@@ -697,6 +1008,7 @@ private fun RuleEditorRuleContent(
  *
  * @param values 前置键文本列表
  * @param candidates 同组可选键
+ * @param enabled 是否允许编辑
  * @param onAdd 新增回调
  * @param onDelete 删除回调，参数为下标
  * @author Joker.X
@@ -705,49 +1017,48 @@ private fun RuleEditorRuleContent(
 private fun RuleEditorPreKeysCard(
     values: List<String>,
     candidates: List<Int>,
+    enabled: Boolean,
     onAdd: (String) -> Unit,
     onDelete: (Int) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        // 行间分隔线与首末行位置由 COUI 列表分组绘制；右侧删除是独立操作，单独用竖分隔线隔开。
-        AppListGroup {
-            if (values.isEmpty()) {
-                item(key = "prekeys-empty") {
-                    AppBasicComponent(title = stringResource(RuleRes.string.rule_editor_rule_prekeys_empty))
-                }
-            } else {
-                values.forEachIndexed { index, value ->
-                    item(key = "prekeys-$index") {
-                        AppActionWithDividerPreference(
-                            title = value,
-                            trailing = {
-                                // 白色卡片内的动作统一用圆形按钮，与其它列表保持一致
-                                CardActionButton(
-                                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                                    contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
-                                    onClick = { onDelete(index) },
-                                )
-                            },
-                        )
-                    }
+    AppFormGroup {
+        if (values.isEmpty()) {
+            item(key = "prekeys-empty") {
+                AppBasicComponent(title = stringResource(RuleRes.string.rule_editor_rule_prekeys_empty))
+            }
+        } else {
+            values.forEachIndexed { index, value ->
+                item(key = "prekeys-$index") {
+                    AppActionWithDividerPreference(
+                        title = value,
+                        trailing = {
+                            CardActionButton(
+                                icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                                contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
+                                enabled = enabled,
+                                onClick = { onDelete(index) },
+                            )
+                        },
+                    )
                 }
             }
-            item(key = "prekeys-add") {
-                AppArrowPreference(
-                    title = stringResource(RuleRes.string.rule_editor_rule_prekeys_add),
-                    summary = stringResource(RuleRes.string.rule_editor_rule_prekeys_hint) +
-                        candidates.joinToString(prefix = " · ", separator = ", "),
-                    onClick = {
-                        AppDialogState.input(
-                            title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_prekeys_add),
-                            keyboardType = KeyboardType.Number,
-                            onConfirm = { text ->
-                                if (text.isNotBlank()) onAdd(text.trim())
-                            },
-                        )
-                    },
-                )
-            }
+        }
+        item(key = "prekeys-add") {
+            AppArrowPreference(
+                title = stringResource(RuleRes.string.rule_editor_rule_prekeys_add),
+                summary = stringResource(RuleRes.string.rule_editor_rule_prekeys_hint) +
+                    candidates.joinToString(prefix = " · ", separator = ", "),
+                enabled = enabled,
+                onClick = {
+                    AppDialogState.input(
+                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_prekeys_add),
+                        keyboardType = KeyboardType.Number,
+                        onConfirm = { text ->
+                            if (text.isNotBlank()) onAdd(text.trim())
+                        },
+                    )
+                },
+            )
         }
     }
 }
@@ -755,14 +1066,15 @@ private fun RuleEditorPreKeysCard(
 /**
  * 可继承的列表字段。
  *
- * 交互与 gkd 一致：**加一条取值即为覆盖规则组，清空后回到继承**。因此不再提供单独的「覆盖开关」——
- * 开关与字段卡会重复表达同一件事，也会让卡片堆叠在一起。未覆盖时用空态文案说明当前继承到的值，
- * 覆盖后额外提供「恢复继承规则组」入口，避免用户加了值就回不去。
+ * 加一条取值即覆盖规则组，清空后回到继承；未覆盖时用空态文案说明当前继承到的值，
+ * 覆盖后额外提供恢复继承入口。
  *
  * @param field 字段
  * @param values 当前取值
  * @param groupValues 规则组中声明的取值
  * @param declared 是否已覆盖
+ * @param enabled 是否允许编辑
+ * @param error 字段级校验错误
  * @param onListChange 列表变更回调，传 null 表示恢复继承
  * @author Joker.X
  */
@@ -772,14 +1084,18 @@ private fun RuleEditorInheritListSection(
     values: List<String>,
     groupValues: List<String>,
     declared: Boolean,
+    enabled: Boolean,
+    error: String?,
+    warning: String?,
     onListChange: (RuleListField, List<String>?) -> Unit,
 ) {
-    RuleEditorFieldListCard(
+    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+        RuleEditorFieldListCard(
             fieldTitleResId = field.labelResId,
             fieldSummaryResId = field.hintResId,
             itemCount = values.size,
             emptyText = if (groupValues.isEmpty()) {
-                stringResource(RuleRes.string.rule_editor_rule_inherit_placeholder, stringResource(RuleRes.string.rule_editor_rule_inherit_none))
+                stringResource(RuleRes.string.rule_editor_rule_inherit_none)
             } else {
                 stringResource(
                     RuleRes.string.rule_editor_rule_inherit_placeholder,
@@ -789,20 +1105,24 @@ private fun RuleEditorInheritListSection(
             onAdd = {
                 AppDialogState.input(
                     title = AppDialogState.resolveString(field.labelResId),
-                    onConfirm = { text -> if (text.isNotBlank()) onListChange(field, values + text.trim()) },
+                    onConfirm = { text ->
+                        if (text.isNotBlank()) onListChange(field, values + text.trim())
+                    },
                 )
             },
-            // 覆盖之后必须留一个还原入口，否则用户只能删完再退回继承；放在同一张卡里，不另起一张
+            // 覆盖后保留恢复继承入口，用户无需逐条删除
             footer = if (declared) {
                 {
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_editor_rule_inherit_restore),
+                        enabled = enabled,
                         onClick = { onListChange(field, null) },
                     )
                 }
             } else {
                 null
             },
+            enabled = enabled,
         ) { index ->
             RuleEditorFieldRow(
                 title = values.getOrNull(index).orEmpty(),
@@ -810,87 +1130,108 @@ private fun RuleEditorInheritListSection(
                     CardActionButton(
                         icon = painterResource(CoreRes.drawable.ic_tabler_trash),
                         contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
-                        onClick = { onListChange(field, values.filterIndexed { i, _ -> i != index }) },
+                        enabled = enabled,
+                        onClick = {
+                            onListChange(field, values.filterIndexed { i, _ -> i != index })
+                        },
                     )
                 },
             )
         }
+        AppFormFieldError(error)
+        RuleEditorWarning(warning)
+    }
 }
 
 /**
- * 规则级版本匹配器。
+ * 规则级版本匹配器行。
  *
- * 每个匹配器一行：标题是字段名，说明是当前取值或继承状态；已声明取值时行尾提供清除动作，
- * 与列表字段「行尾动作」的规则保持一致，用户不必进弹层才能清空。
+ * 标题是字段名，说明是当前取值或继承状态；已声明取值时行尾提供清除动作。
  *
+ * @param field 当前匹配器字段
  * @param draft 规则草稿
  * @param group 所属规则组草稿，用于展示继承状态
- * @param scope 规则作用域
+ * @param enabled 是否允许编辑
  * @param onEdit 点击编辑回调
  * @param onClear 清除回调
  * @author Joker.X
  */
 @Composable
 private fun RuleEditorMatcherSection(
+    field: RuleMatcherField,
     draft: RuleDraft,
     group: GroupDraft?,
-    scope: RuleGroupScope,
+    enabled: Boolean,
     onEdit: (RuleMatcherField) -> Unit,
     onClear: (RuleMatcherField) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-        AppListGroup {
-            RuleMatcherField.of(scope).forEach { field ->
-                val target = when (field) {
-                    RuleMatcherField.VERSION_CODE -> RuleEditorMatcherTarget.of(draft.versionCode)
-                    RuleMatcherField.VERSION_NAME -> RuleEditorMatcherTarget.of(draft.versionName)
-                }
-                val declared = when (field) {
-                    RuleMatcherField.VERSION_CODE -> draft.versionCode != null
-                    RuleMatcherField.VERSION_NAME -> draft.versionName != null
-                }
-                // 未声明时说明继承到的规则组取值，声明后直接展示取值本身
-                val groupTarget = when (field) {
-                    RuleMatcherField.VERSION_CODE -> RuleEditorMatcherTarget.of(group?.versionCode)
-                    RuleMatcherField.VERSION_NAME -> RuleEditorMatcherTarget.of(group?.versionName)
-                }
-                item(key = field) {
-                    // 继承文案需要在组合中解析，放在行内容里计算。
-                    val summary = if (declared) {
-                        target.compactText()
-                    } else {
-                        stringResource(
-                            RuleRes.string.rule_editor_rule_inherit_placeholder,
-                            groupTarget.compactText().ifEmpty {
-                                stringResource(RuleRes.string.rule_editor_rule_inherit_none)
-                            },
+    val target = when (field) {
+        RuleMatcherField.VERSION_CODE -> RuleEditorMatcherTarget.of(draft.versionCode)
+        RuleMatcherField.VERSION_NAME -> RuleEditorMatcherTarget.of(draft.versionName)
+    }
+    val declared = when (field) {
+        RuleMatcherField.VERSION_CODE -> draft.versionCode != null
+        RuleMatcherField.VERSION_NAME -> draft.versionName != null
+    }
+    val groupTarget = when (field) {
+        RuleMatcherField.VERSION_CODE -> RuleEditorMatcherTarget.of(group?.versionCode)
+        RuleMatcherField.VERSION_NAME -> RuleEditorMatcherTarget.of(group?.versionName)
+    }
+    val summary = if (declared) {
+        target.compactText()
+    } else {
+        stringResource(
+            RuleRes.string.rule_editor_rule_inherit_placeholder,
+            groupTarget.compactText().ifEmpty {
+                stringResource(RuleRes.string.rule_editor_rule_inherit_none)
+            },
+        )
+    }
+    AppFormGroup {
+        item(key = field) {
+            if (declared) {
+                AppActionWithDividerPreference(
+                    title = stringResource(field.labelResId),
+                    summary = summary,
+                    enabled = enabled,
+                    onClick = { onEdit(field) },
+                    trailing = {
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_matcher_clear),
+                            enabled = enabled,
+                            onClick = { onClear(field) },
                         )
-                    }
-                    // 已声明取值时行尾清除是独立操作，用竖分隔线与左侧点击区分；未声明时没有操作可用，不画分隔线。
-                    if (declared) {
-                        AppActionWithDividerPreference(
-                            title = stringResource(field.labelResId),
-                            summary = summary,
-                            onClick = { onEdit(field) },
-                            trailing = {
-                                CardActionButton(
-                                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                                    contentDescription = stringResource(RuleRes.string.rule_editor_matcher_clear),
-                                    onClick = { onClear(field) },
-                                )
-                            },
-                        )
-                    } else {
-                        AppArrowPreference(
-                            title = stringResource(field.labelResId),
-                            summary = summary,
-                            onClick = { onEdit(field) },
-                        )
-                    }
-                }
+                    },
+                )
+            } else {
+                AppArrowPreference(
+                    title = stringResource(field.labelResId),
+                    summary = summary,
+                    enabled = enabled,
+                    onClick = { onEdit(field) },
+                )
             }
         }
+    }
+}
+
+/**
+ * 字段级提醒文案。
+ *
+ * 提醒不阻断保存，仅在对应字段下方就近说明。
+ *
+ * @param message 提醒文案，为空时不展示
+ * @author Joker.X
+ */
+@Composable
+private fun RuleEditorWarning(message: String?) {
+    if (!message.isNullOrBlank()) {
+        AppText(
+            text = message,
+            level = AppTextLevel.CAPTION,
+            color = AppColors.onSurfaceContainerVariant,
+        )
     }
 }
 
@@ -903,10 +1244,17 @@ private fun RuleEditorMatcherSection(
 @Composable
 private fun RuleEditorRulePreview(
     // 预览数据覆盖应用规则与全局规则两种形态。
-    @PreviewParameter(RuleEditorRulePreviewStateProvider::class) state: RuleEditorRuleUiState,
+    @PreviewParameter(RuleEditorRulePreviewStateProvider::class) state: RuleEditorRulePreviewState,
 ) {
     AppTheme {
-        RuleEditorRuleScreen(uiState = state)
+        RuleEditorRuleScreen(
+            uiState = RuleEditorRuleUiState.Ready,
+            meta = state.meta,
+            draft = state.draft,
+            errors = state.errors,
+            warnings = state.warnings,
+            validation = state.validation,
+        )
     }
 }
 
@@ -919,9 +1267,16 @@ private fun RuleEditorRulePreview(
 @Composable
 private fun RuleEditorRulePreviewDark(
     // 预览数据覆盖应用规则与全局规则两种形态。
-    @PreviewParameter(RuleEditorRulePreviewStateProvider::class) state: RuleEditorRuleUiState,
+    @PreviewParameter(RuleEditorRulePreviewStateProvider::class) state: RuleEditorRulePreviewState,
 ) {
     AppTheme(darkTheme = true) {
-        RuleEditorRuleScreen(uiState = state)
+        RuleEditorRuleScreen(
+            uiState = RuleEditorRuleUiState.Ready,
+            meta = state.meta,
+            draft = state.draft,
+            errors = state.errors,
+            warnings = state.warnings,
+            validation = state.validation,
+        )
     }
 }

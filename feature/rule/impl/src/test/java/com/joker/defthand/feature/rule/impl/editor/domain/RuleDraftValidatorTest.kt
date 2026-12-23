@@ -7,7 +7,13 @@ import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftMutations
 import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftValidator
 import com.joker.defthand.feature.rule.api.model.CategoryDraft
 import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.GroupTextField
+import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
+import com.joker.defthand.feature.rule.api.model.StringMatcherDraft
+import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
+import com.joker.defthand.feature.rule.api.model.RuleField
+import com.joker.defthand.feature.rule.api.model.SubscriptionInfoField
 import com.joker.defthand.feature.rule.api.model.PositionDraft
 import com.joker.defthand.feature.rule.api.model.RuleDraft
 import com.joker.defthand.feature.rule.api.model.SubscriptionDraft
@@ -76,7 +82,7 @@ class RuleDraftValidatorTest {
 
         assertTrue(validation.hasBlockingIssue, "数值字段写入非数字会丢值，必须阻断保存")
         assertNotNull(
-            validation.firstBlockingFor(GroupTextField.MATCH_TIME.name),
+            validation.firstBlockingFor(GroupField.MATCH_TIME),
             "问题应定位到匹配时限字段",
         )
     }
@@ -151,7 +157,7 @@ class RuleDraftValidatorTest {
         val validation = RuleDraftValidator.validateRule(draft, group)
 
         assertFalse(validation.hasBlockingIssue, "选择器非法不改变落盘内容，不应阻断保存")
-        val issue = assertNotNull(validation.firstFor("matches", 0), "非法选择器应带下标定位")
+        val issue = assertNotNull(validation.firstFor(RuleField.MATCHES, 0), "非法选择器应带下标定位")
         assertEquals(RuleRes.string.rule_editor_issue_selector_invalid, issue.messageResId)
         assertNotNull(issue.range, "非法选择器应带字符区间用于高亮")
     }
@@ -239,7 +245,7 @@ class RuleDraftValidatorTest {
         )
 
         assertFalse(validation.hasBlockingIssue)
-        assertNotNull(validation.firstFor("swipeArg"), "滑动动作缺少参数应被提示")
+        assertNotNull(validation.firstFor(RuleField.SWIPE_ARG), "滑动动作缺少参数应被提示")
     }
 
     @Test
@@ -258,7 +264,7 @@ class RuleDraftValidatorTest {
         )
 
         assertFalse(validation.hasBlockingIssue, "坐标表达式非法不改变落盘内容")
-        assertNotNull(validation.firstFor("position"), "非法坐标表达式应被提示")
+        assertNotNull(validation.firstFor(RuleField.POSITION), "非法坐标表达式应被提示")
     }
 
     @Test
@@ -276,7 +282,7 @@ class RuleDraftValidatorTest {
             group = group,
         )
 
-        assertNull(validation.firstFor("position"), "合法坐标表达式不应产生问题")
+        assertNull(validation.firstFor(RuleField.POSITION), "合法坐标表达式不应产生问题")
     }
 
     @Test
@@ -302,7 +308,213 @@ class RuleDraftValidatorTest {
         )
 
         assertFalse(validation.hasBlockingIssue, "名称留空可回退原值，不应阻断保存")
-        assertNotNull(validation.firstFor("name"))
+        assertNotNull(validation.firstFor(SubscriptionInfoField.NAME))
+    }
+
+    @Test
+    fun fieldErrorsFollowDisplayOrder() {
+        val group = GroupDraft(
+            scope = RuleGroupScope.App,
+            key = "0",
+            name = "组",
+            rules = listOf(
+                RuleDraft(scope = RuleGroupScope.App, key = "1", matches = listOf("[text=\"a\"]")),
+            ),
+        )
+        val draft = RuleDraft(
+            scope = RuleGroupScope.App,
+            key = "1",
+            action = "swipe",
+            matches = listOf("[text=\"a\"]"),
+            preKeys = listOf("abc"),
+            matchTime = "十秒",
+            swipeArg = com.joker.defthand.feature.rule.api.model.SwipeDraft(duration = "abc"),
+        )
+
+        val errors = RuleDraftValidator.validateRuleFieldErrors(draft, group)
+
+        assertEquals(
+            listOf(RuleField.KEY, RuleField.SWIPE_ARG, RuleField.PRE_KEYS, RuleField.MATCH_TIME),
+            errors.keys.toList(),
+            "字段错误应按 RuleField 展示顺序返回",
+        )
+    }
+
+    @Test
+    fun hiddenFieldsAreNotValidated() {
+        val group = GroupDraft(scope = RuleGroupScope.App, key = "0", name = "组")
+        val draft = RuleDraft(
+            scope = RuleGroupScope.App,
+            key = "1",
+            action = "swipe",
+            matches = listOf("[text=\"a\"]"),
+            position = PositionDraft(left = "宽度 * 0.5", top = "height * 0.1"),
+            swipeArg = com.joker.defthand.feature.rule.api.model.SwipeDraft(
+                start = PositionDraft(x = "宽度 * 0.5", y = "height * 0.8"),
+                end = PositionDraft(x = "width * 0.5", y = "height * 0.2"),
+                duration = "300",
+            ),
+        )
+
+        val validation = RuleDraftValidator.validateRule(draft, group)
+
+        assertNull(
+            validation.firstFor(RuleField.POSITION),
+            "滑动动作不展示坐标字段，坐标表达式不应参与校验",
+        )
+        val clickDraft = draft.copy(action = "clickCenter", position = null)
+        val clickValidation = RuleDraftValidator.validateRule(clickDraft, group)
+        assertNull(
+            clickValidation.firstFor(RuleField.SWIPE_ARG),
+            "非滑动动作不展示滑动字段，滑动参数不应参与校验",
+        )
+    }
+
+    @Test
+    fun swipeArgumentIsConditionallyRequired() {
+        assertTrue(
+            RuleField.SWIPE_ARG.isRequired(RuleDraft(scope = RuleGroupScope.App, action = "swipe")),
+            "滑动动作下滑动参数为必填",
+        )
+        assertFalse(
+            RuleField.SWIPE_ARG.isRequired(RuleDraft(scope = RuleGroupScope.App, action = "clickNode")),
+            "非滑动动作下滑动参数不是必填",
+        )
+        assertFalse(
+            RuleField.MATCHES.isRequired(RuleDraft(scope = RuleGroupScope.App, action = "swipe")),
+            "选择器字段始终不标记为条件必填",
+        )
+    }
+
+    @Test
+    fun firstErrorMappingKeepsOnlyFirstIssuePerField() {
+        val group = GroupDraft(scope = RuleGroupScope.App, key = "0", name = "组")
+        val draft = RuleDraft(
+            scope = RuleGroupScope.App,
+            key = "1",
+            matches = listOf("[text=\"a\"]"),
+            preKeys = listOf("abc", "def"),
+        )
+
+        val errors = RuleDraftValidator.validateRuleFieldErrors(draft, group)
+
+        assertEquals(RuleRes.string.rule_editor_issue_integer, errors[RuleField.PRE_KEYS]?.messageResId)
+        assertEquals(0, errors[RuleField.PRE_KEYS]?.target?.selectorIndex, "同一字段只保留首个错误")
+    }
+
+    @Test
+    fun globalAppExceptionsAreValidatedOnlyWhenOverridden() {
+        val group = GroupDraft(scope = RuleGroupScope.Global, key = "0", name = "全局组")
+        val draft = RuleDraft(
+            scope = RuleGroupScope.Global,
+            key = "1",
+            matches = listOf("[text=\"a\"]"),
+            apps = listOf(
+                com.joker.defthand.feature.rule.api.model.GlobalAppDraft(id = ""),
+                com.joker.defthand.feature.rule.api.model.GlobalAppDraft(id = "com.example.a"),
+                com.joker.defthand.feature.rule.api.model.GlobalAppDraft(id = "com.example.a"),
+            ),
+        )
+
+        val errors = RuleDraftValidator.validateRuleFieldErrors(draft, group)
+        assertEquals(
+            RuleRes.string.rule_editor_issue_app_exception_empty,
+            errors[RuleField.APP_EXCEPTIONS]?.messageResId,
+        )
+        val duplicateErrors = RuleDraftValidator.validateRule(
+            draft = draft.copy(apps = draft.apps?.drop(1)),
+            group = group,
+        ).issues.filter { it.messageResId == RuleRes.string.rule_editor_issue_app_exception_duplicate }
+        assertTrue(duplicateErrors.isNotEmpty(), "重复应用例外应被拦截")
+        val noOverride = RuleDraftValidator.validateRuleFieldErrors(draft.copy(apps = null), group)
+        assertNull(noOverride[RuleField.APP_EXCEPTIONS], "未开启应用覆盖时不校验应用例外")
+    }
+
+    @Test
+    fun groupFieldErrorsFollowDisplayOrder() {
+        val draft = GroupDraft(
+            scope = RuleGroupScope.App,
+            appId = "com.example.app",
+            key = "abc",
+            name = "组",
+            matchTime = "十秒",
+            versionCode = IntMatcherDraft(include = listOf("x")),
+            rules = listOf(
+                RuleDraft(
+                    scope = RuleGroupScope.App,
+                    key = "1",
+                    matches = listOf("[text=\"a\"]"),
+                    preKeys = listOf("abc"),
+                ),
+            ),
+        )
+
+        val errors = RuleDraftValidator.validateGroupFieldErrors(draft)
+
+        assertEquals(
+            listOf(GroupField.VERSION_CODE, GroupField.KEY, GroupField.MATCH_TIME, GroupField.RULES),
+            errors.keys.toList(),
+            "字段错误应按 GroupField 展示顺序返回",
+        )
+        assertEquals(RuleRes.string.rule_editor_issue_integer, errors[GroupField.KEY]?.messageResId)
+        assertEquals(RuleRes.string.rule_editor_issue_integer, errors[GroupField.MATCH_TIME]?.messageResId)
+        assertEquals(RuleRes.string.rule_editor_issue_matcher_integer, errors[GroupField.VERSION_CODE]?.messageResId)
+    }
+
+    @Test
+    fun groupHiddenScopeFieldsAreNotValidated() {
+        val appDraft = GroupDraft(
+            scope = RuleGroupScope.App,
+            appId = "com.example.app",
+            key = "0",
+            name = "应用组",
+            apps = listOf(GlobalAppDraft(id = "")),
+        )
+        val appErrors = RuleDraftValidator.validateGroupFieldErrors(appDraft)
+        assertNull(appErrors[GroupField.APPS], "应用规则组不展示应用例外，空包名不应参与校验")
+
+        val globalDraft = GroupDraft(
+            scope = RuleGroupScope.Global,
+            key = "0",
+            name = "全局组",
+            activityIds = listOf("非法界面"),
+            versionCode = IntMatcherDraft(include = listOf("x")),
+            versionName = StringMatcherDraft(pattern = "["),
+        )
+        val globalValidation = RuleDraftValidator.validateGroup(globalDraft)
+        assertFalse(globalValidation.hasBlockingIssue, "全局规则组不展示版本匹配器，非法版本号不应阻断")
+        assertNull(globalValidation.firstFor(GroupField.VERSION_CODE), "全局规则组不校验版本号匹配器")
+        assertNull(globalValidation.firstFor(GroupField.ACTIVITY_IDS), "全局规则组不校验生效界面")
+    }
+
+    @Test
+    fun groupFieldFirstErrorMappingKeepsFirstIssuePerField() {
+        val draft = GroupDraft(
+            scope = RuleGroupScope.Global,
+            key = "0",
+            name = "全局组",
+            apps = listOf(
+                GlobalAppDraft(id = ""),
+                GlobalAppDraft(id = "com.example.a"),
+                GlobalAppDraft(id = "com.example.a"),
+            ),
+        )
+
+        val errors = RuleDraftValidator.validateGroupFieldErrors(draft)
+
+        assertEquals(RuleRes.string.rule_editor_issue_app_exception_empty, errors[GroupField.APPS]?.messageResId)
+        assertEquals(0, errors[GroupField.APPS]?.target?.selectorIndex, "同一字段只保留首个错误")
+    }
+
+    @Test
+    fun groupFieldsHaveNoConditionalRequired() {
+        val appDraft = GroupDraft(scope = RuleGroupScope.App, appId = "com.example.app")
+        val globalDraft = GroupDraft(scope = RuleGroupScope.Global)
+
+        GroupField.entries.forEach { field ->
+            assertFalse(field.isRequired(appDraft), "${field.name} 在应用规则组不应标记必填")
+            assertFalse(field.isRequired(globalDraft), "${field.name} 在全局规则组不应标记必填")
+        }
     }
 
     /**

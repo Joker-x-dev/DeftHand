@@ -40,6 +40,7 @@ fun CardActionButton(
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = AppColors.secondaryContainer,
     contentColor: Color = AppColors.onSurface,
 ) {
@@ -48,6 +49,7 @@ fun CardActionButton(
         contentDescription = contentDescription,
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         containerColor = containerColor,
         tint = contentColor,
     )
