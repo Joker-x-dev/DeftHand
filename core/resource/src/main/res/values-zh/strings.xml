@@ -54,4 +54,5 @@
 <string name="email_hint">邮箱</string>
 <string name="verification_code">验证码</string>
 <string name="ai_settings">设置</string>
+<string name="app_info_tooltip_content_description">查看说明</string>
 </resources>
