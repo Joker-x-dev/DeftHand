@@ -88,22 +88,14 @@ sealed interface RuleEditorUiState {
      * @param isNew 是否为尚未落库的新订阅
      * @param isRemote 是否来自远程订阅源
      * @param remoteNoticeShown 是否已展示远程订阅提示
-     * @param globalGroups 全局规则组列表
-     * @param apps 应用列表
-     * @param categories 类别列表
      * @param groupCount 规则组总数
      * @param ruleCount 规则总数
-     * @param installedApps 已安装应用列表
      */
     data class Ready(
         val isNew: Boolean,
         val isRemote: Boolean,
         val remoteNoticeShown: Boolean,
-        val globalGroups: List<RuleEditorGroupRow>,
-        val apps: List<RuleEditorAppRow>,
-        val categories: List<RuleEditorCategoryRow>,
         val groupCount: Int,
         val ruleCount: Int,
-        val installedApps: List<InstalledAppRow>,
     ) : RuleEditorUiState
 }

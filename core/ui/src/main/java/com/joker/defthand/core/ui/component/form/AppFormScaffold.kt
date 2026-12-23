@@ -1,7 +1,10 @@
 package com.joker.defthand.core.ui.component.form
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,6 +43,7 @@ import kotlinx.coroutines.launch
  * @param focusIndex 校验失败后需要滚动定位的正文条目下标，由最新组合状态解析
  * @param onFocusHandled 完成定位滚动后的回调，用于消费待定位目标
  * @param content 表单正文，业务字段按 saving 控制编辑状态
+ * @param body 自定义正文容器，提供时替代默认的单列表正文并接管内边距与滚动
  */
 @Composable
 fun AppFormScaffold(
@@ -60,7 +64,8 @@ fun AppFormScaffold(
     onFocusHandled: () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     topBarBottomContent: @Composable () -> Unit = {},
-    content: LazyListScope.() -> Unit,
+    body: (@Composable (PaddingValues) -> Unit)? = null,
+    content: LazyListScope.() -> Unit = {},
 ) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -114,12 +119,18 @@ fun AppFormScaffold(
             )
         },
     ) { padding ->
-        MiuixPageLazyColumn(
-            modifier = Modifier.imePadding(),
-            state = state,
-            contentPadding = padding,
-            content = content,
-        )
+        if (body != null) {
+            Box(modifier = Modifier.fillMaxSize().imePadding()) {
+                body(padding)
+            }
+        } else {
+            MiuixPageLazyColumn(
+                modifier = Modifier.imePadding(),
+                state = state,
+                contentPadding = padding,
+                content = content,
+            )
+        }
     }
     AppConfirmDialog(
         show = confirmation == FormConfirmation.Reset,

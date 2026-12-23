@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -217,6 +218,27 @@ class RuleEditorViewModelTest {
         assertEquals("跨标签", saved.name)
         assertTrue(saved.categories.any { it.key == 7 && it.name == "开屏" })
         assertTrue(saved.apps.any { it.id == "com.example.other" })
+    }
+
+    @Test
+    fun nameEditingDoesNotRebuildHeavyLists() {
+        val env = environment()
+        val vm = env.createViewModel()
+        waitUntil {
+            vm.uiState.value is RuleEditorUiState.Ready &&
+                vm.apps.value.isNotEmpty() &&
+                vm.globalGroups.value.isNotEmpty()
+        }
+        val apps = vm.apps.value
+        val installedApps = vm.installedApps.value
+        val globalGroups = vm.globalGroups.value
+
+        vm.onNameChange("仅改名称")
+        runBlocking { delay(100) }
+
+        assertSame(apps, vm.apps.value, "修改订阅名称不重建应用列表")
+        assertSame(installedApps, vm.installedApps.value, "修改订阅名称不重建已安装应用列表")
+        assertSame(globalGroups, vm.globalGroups.value, "修改订阅名称不重建全局规则组列表")
     }
 
     private fun environment(subscriptionId: Long? = 1L, failWrite: Boolean = false): TestEnvironment {
