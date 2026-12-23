@@ -2,7 +2,6 @@ package com.joker.defthand.feature.rule.impl.editor.component
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,8 +12,6 @@ import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -25,11 +22,7 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall as SpaceHorizontalSmallValue
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.core.designsystem.theme.RadiusSmall
 import com.joker.defthand.core.ui.component.tag.AppTag
-import io.github.suqi8.coui.kmp.basic.Card
-import io.github.suqi8.coui.kmp.basic.CardDefaults
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
@@ -50,6 +43,7 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * @param emptyText 自定义空态文案，非空时优先于 [emptyTextResId]
  * @param addTextResId 添加行文案资源 ID
  * @param footer 添加行之后的补充动作，为空时不展示
+ * @param enabled 是否允许新增与编辑
  * @param rowContent 条目内容，参数为下标
  * @author Joker.X
  */
@@ -63,6 +57,7 @@ fun RuleEditorFieldListCard(
     emptyText: String? = null,
     addTextResId: Int = RuleRes.string.rule_editor_list_add,
     footer: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     rowContent: @Composable (index: Int) -> Unit,
 ) {
     // 卡片内条目增减由 animateContentSize 过渡，不叠加展开分组动画
@@ -88,7 +83,7 @@ fun RuleEditorFieldListCard(
                 }
             }
             item(key = "field-add") {
-                RuleEditorFieldAddRow(textResId = addTextResId, onAdd = onAdd)
+                RuleEditorFieldAddRow(textResId = addTextResId, onAdd = onAdd, enabled = enabled)
             }
             if (footer != null) {
                 item(key = "field-footer") { footer() }
@@ -124,16 +119,19 @@ fun RuleEditorFieldHeader(
  *
  * @param textResId 文案资源 ID
  * @param onAdd 点击回调
+ * @param enabled 是否允许点击
  * @author Joker.X
  */
 @Composable
 fun RuleEditorFieldAddRow(
     textResId: Int,
     onAdd: () -> Unit,
+    enabled: Boolean = true,
 ) {
     AppArrowPreference(
         title = stringResource(textResId),
         titleColor = AppColors.primary,
+        enabled = enabled,
         startAction = {
             CommonIcon(
                 painter = painterResource(CoreRes.drawable.ic_tabler_plus),
@@ -215,21 +213,11 @@ fun RuleEditorFieldRow(
  */
 @Composable
 fun RuleEditorFieldIndex(index: Int) {
-    // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-    Card(
-        cornerRadius = RadiusSmall,
-        insideMargin = PaddingValues(
-            horizontal = SpaceVerticalXSmall,
-            vertical = SpaceVerticalXSmall,
-        ),
-        colors = CardDefaults.defaultColors(color = AppColors.secondaryContainer),
-    ) {
-        AppText(
-            text = "#${index + 1}",
-            level = AppTextLevel.LABEL,
-            color = AppColors.onSurfaceContainerVariant,
-        )
-    }
+    AppTag(
+        text = "#${index + 1}",
+        containerColor = AppColors.secondaryContainer,
+        contentColor = AppColors.onSurfaceContainerVariant,
+    )
 }
 
 /**

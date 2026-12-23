@@ -22,4 +22,5 @@ dependencies {
     implementation(projects.feature.market.api)
     implementation(projects.feature.user.api)
     remapApi(projects.hiddenApi)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

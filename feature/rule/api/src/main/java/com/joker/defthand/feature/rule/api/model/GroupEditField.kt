@@ -60,7 +60,7 @@ enum class GroupTextField(
     override val numeric: Boolean = false,
     val advanced: Boolean = false,
     val scope: EditFieldScope = EditFieldScope.Both,
-) : EditorTextField {
+) : EditorTextField, RuleEditorFieldKey {
     /** 规则组名称。 */
     NAME(RuleRes.string.rule_editor_field_name, RuleRes.string.rule_editor_field_name_hint),
 
@@ -104,6 +104,9 @@ enum class GroupTextField(
     /** 优先级内最大执行次数。 */
     PRIORITY_ACTION_MAXIMUM(RuleRes.string.rule_editor_field_priority_action_maximum, numeric = true, advanced = true),
     ;
+
+    /** 字段标识，与草稿属性名保持一致。 */
+    override val key: String get() = name
 
     /**
      * 读取字段在规则组草稿中的当前文本。
@@ -196,7 +199,7 @@ enum class GroupSwitchField(
     val advanced: Boolean = false,
     val scope: EditFieldScope = EditFieldScope.Both,
     val defaultValue: Boolean = false,
-) {
+) : RuleEditorFieldKey {
     /** 规则组启用标记。 */
 
     /** 快速查询。 */
@@ -235,6 +238,9 @@ enum class GroupSwitchField(
         scope = EditFieldScope.GlobalOnly,
     ),
     ;
+
+    /** 字段标识，与草稿属性名保持一致。 */
+    override val key: String get() = name
 
     /**
      * 读取字段当前取值，未声明时返回 [defaultValue]。
@@ -305,16 +311,16 @@ enum class GroupListField(
     @StringRes val labelResId: Int,
     @StringRes val hintResId: Int? = null,
     val scope: EditFieldScope = EditFieldScope.Both,
-) {
+) : RuleEditorFieldKey {
     /** 生效界面。 */
     ACTIVITY_IDS(RuleRes.string.rule_editor_list_activity_ids, RuleRes.string.rule_editor_list_activity_ids_hint, EditFieldScope.AppOnly),
 
     /** 排除界面。 */
     EXCLUDE_ACTIVITY_IDS(RuleRes.string.rule_editor_list_exclude_activity_ids, scope = EditFieldScope.AppOnly),
-
-
-
     ;
+
+    /** 字段标识，与草稿属性名保持一致。 */
+    override val key: String get() = name
 
     /**
      * 读取字段当前列表。

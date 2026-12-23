@@ -32,12 +32,12 @@ enum class RuleEditorIssueLevel {
  * 页面需要把问题落到具体表单项上，因此除文案外还保留字段名与选择器下标，
  * 便于在对应输入框下方展示红字并滚动定位。
  *
- * @param field 字段名，对应草稿属性名，为空表示作用于整行或整组
+ * @param field 字段标识，按页面字段枚举定位，为空表示作用于整行或整组
  * @param selectorIndex 选择器下标，仅在选择器字段上有意义，为空表示该字段整体
  * @author Joker.X
  */
 data class RuleEditorIssueTarget(
-    val field: String? = null,
+    val field: RuleEditorFieldKey? = null,
     val selectorIndex: Int? = null,
 )
 
@@ -109,12 +109,12 @@ data class RuleEditorValidation(
     /**
      * 查询指定字段的首个问题。
      *
-     * @param field 字段名
+     * @param field 字段标识
      * @param selectorIndex 选择器下标，为空表示不区分下标
      * @return 首个匹配的问题，没有时返回 null
      * @author Joker.X
      */
-    fun firstFor(field: String, selectorIndex: Int? = null): RuleEditorIssue? =
+    fun firstFor(field: RuleEditorFieldKey, selectorIndex: Int? = null): RuleEditorIssue? =
         issues.firstOrNull { issue ->
             issue.target.field == field &&
                 (selectorIndex == null || issue.target.selectorIndex == selectorIndex)
@@ -123,10 +123,10 @@ data class RuleEditorValidation(
     /**
      * 查询指定字段的首个阻断问题。
      *
-     * @param field 字段名
+     * @param field 字段标识
      * @return 首个阻断问题，没有时返回 null
      * @author Joker.X
      */
-    fun firstBlockingFor(field: String): RuleEditorIssue? =
+    fun firstBlockingFor(field: RuleEditorFieldKey): RuleEditorIssue? =
         issues.firstOrNull { it.isBlocking && it.target.field == field }
 }

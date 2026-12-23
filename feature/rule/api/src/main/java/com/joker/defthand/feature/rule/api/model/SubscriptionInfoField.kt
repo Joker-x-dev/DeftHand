@@ -19,7 +19,7 @@ enum class SubscriptionInfoField(
     @StringRes val titleResId: Int,
     @StringRes val hintResId: Int? = null,
     val numeric: Boolean = false,
-) {
+) : RuleEditorFieldKey {
     /** 订阅名称。 */
     NAME(RuleRes.string.rule_editor_info_name),
 
@@ -27,6 +27,9 @@ enum class SubscriptionInfoField(
     VERSION(RuleRes.string.rule_editor_info_version, RuleRes.string.rule_editor_info_version_hint, numeric = true),
 
     ;
+
+    /** 字段标识，与草稿属性名保持一致。 */
+    override val key: String get() = name
 
     /**
      * 读取该字段在订阅草稿中的当前取值。

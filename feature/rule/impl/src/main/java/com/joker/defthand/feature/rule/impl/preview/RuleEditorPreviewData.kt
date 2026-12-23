@@ -16,6 +16,9 @@ import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleMeta
+import com.joker.defthand.feature.rule.api.model.RuleEditorValidation
+import com.joker.defthand.feature.rule.api.model.RuleField
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorUiState
 
@@ -242,8 +245,21 @@ private fun globalGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
  *
  * @author Joker.X
  */
-class RuleEditorRulePreviewStateProvider : PreviewParameterProvider<RuleEditorRuleUiState> {
-    override val values: Sequence<RuleEditorRuleUiState> = sequenceOf(
+data class RuleEditorRulePreviewState(
+    val meta: RuleEditorRuleMeta,
+    val draft: RuleDraft,
+    val validation: RuleEditorValidation = RuleEditorValidation(),
+    val errors: Map<RuleField, String> = emptyMap(),
+    val warnings: Map<RuleField, String> = emptyMap(),
+)
+
+/**
+ * 规则编辑页预览数据提供者。
+ *
+ * @author Joker.X
+ */
+class RuleEditorRulePreviewStateProvider : PreviewParameterProvider<RuleEditorRulePreviewState> {
+    override val values: Sequence<RuleEditorRulePreviewState> = sequenceOf(
         appRuleState(),
         globalRuleState(),
     )
@@ -255,15 +271,17 @@ class RuleEditorRulePreviewStateProvider : PreviewParameterProvider<RuleEditorRu
  * @return 页面状态
  * @author Joker.X
  */
-private fun appRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
-    loaded = true,
-    isNew = false,
-    scope = RuleGroupScope.App,
-    appId = "tv.danmaku.bili",
-    groupKey = 10,
-    groupName = "分段广告-首页推荐视频卡片广告",
-    originalIndex = 1,
-    originalKey = 50,
+private fun appRuleState(): RuleEditorRulePreviewState = RuleEditorRulePreviewState(
+    meta = RuleEditorRuleMeta(
+        isNew = false,
+        scope = RuleGroupScope.App,
+        appId = "tv.danmaku.bili",
+        groupKey = 10,
+        groupName = "分段广告-首页推荐视频卡片广告",
+        originalKey = 50,
+        group = GroupDraft(scope = RuleGroupScope.App, key = "10", name = "分段广告-首页推荐视频卡片广告", matchTime = "10000"),
+        availablePreKeys = listOf(0),
+    ),
     draft = RuleDraft(
         scope = RuleGroupScope.App,
         key = "50",
@@ -276,8 +294,6 @@ private fun appRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
         position = PositionDraft(left = "width * 0.9000", top = "height * 0.1000"),
         snapshotUrls = listOf("https://i.gkd.li/i/13625309"),
     ),
-    group = GroupDraft(scope = RuleGroupScope.App, key = "10", name = "分段广告-首页推荐视频卡片广告", matchTime = "10000"),
-    availablePreKeys = listOf(0),
 )
 
 /**
@@ -286,18 +302,19 @@ private fun appRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
  * @return 页面状态
  * @author Joker.X
  */
-private fun globalRuleState(): RuleEditorRuleUiState = RuleEditorRuleUiState(
-    loaded = true,
-    isNew = true,
-    scope = RuleGroupScope.Global,
-    groupKey = 1,
-    groupName = "更新提示-全局关闭应用的更新弹窗",
+private fun globalRuleState(): RuleEditorRulePreviewState = RuleEditorRulePreviewState(
+    meta = RuleEditorRuleMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+        groupKey = 1,
+        groupName = "更新提示-全局关闭应用的更新弹窗",
+        group = GroupDraft(scope = RuleGroupScope.Global, key = "1", name = "更新提示-全局关闭应用的更新弹窗"),
+    ),
     draft = RuleDraft(
         scope = RuleGroupScope.Global,
         key = "0",
         matches = listOf("[text*=\"更新\"][visibleToUser=true]"),
     ),
-    group = GroupDraft(scope = RuleGroupScope.Global, key = "1", name = "更新提示-全局关闭应用的更新弹窗"),
 )
 
 /**
