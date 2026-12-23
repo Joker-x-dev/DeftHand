@@ -350,3 +350,114 @@ enum class GroupListField(
         EXCLUDE_ACTIVITY_IDS -> draft.copy(excludeActivityIds = values)
     }
 }
+
+/**
+ * 规则组编辑页字段，按页面展示顺序排列。
+ *
+ * 枚举顺序与表单注册顺序一致，校验结果与字段错误映射按此顺序产出，保存定位首个错误字段
+ * 也依赖同一顺序。作用域不匹配的字段由 [scope] 标记，不参与校验与展示。
+ *
+ * @param labelResId 字段标签资源 ID
+ * @param scope 适用作用域
+ * @param advanced 是否归入高级参数折叠区
+ * @author Joker.X
+ */
+enum class GroupField(
+    @StringRes val labelResId: Int,
+    val scope: EditFieldScope = EditFieldScope.Both,
+    val advanced: Boolean = false,
+) : RuleEditorFieldKey {
+    /** 规则组名称。 */
+    NAME(RuleRes.string.rule_editor_field_name),
+
+    /** 规则组说明。 */
+    DESC(RuleRes.string.rule_editor_field_desc),
+
+    /** 匹配任意应用，仅全局规则组的基础开关。 */
+    MATCH_ANY_APP(RuleRes.string.rule_editor_field_match_any_app, EditFieldScope.GlobalOnly),
+
+    /** 再次触发条件。 */
+    RESET_MATCH(RuleRes.string.rule_editor_group_reset_match),
+
+    /** 生效界面，仅应用规则组。 */
+    ACTIVITY_IDS(RuleRes.string.rule_editor_list_activity_ids, EditFieldScope.AppOnly),
+
+    /** 排除界面，仅应用规则组。 */
+    EXCLUDE_ACTIVITY_IDS(RuleRes.string.rule_editor_list_exclude_activity_ids, EditFieldScope.AppOnly),
+
+    /** 版本号匹配器，仅应用规则组。 */
+    VERSION_CODE(RuleRes.string.rule_editor_matcher_version_code, EditFieldScope.AppOnly),
+
+    /** 版本名匹配器，仅应用规则组。 */
+    VERSION_NAME(RuleRes.string.rule_editor_matcher_version_name, EditFieldScope.AppOnly),
+
+    /** 应用例外列表，仅全局规则组。 */
+    APPS(RuleRes.string.rule_editor_group_field_app_exceptions, EditFieldScope.GlobalOnly),
+
+    /** 规则组键。 */
+    KEY(RuleRes.string.rule_editor_field_key, advanced = true),
+
+    /** 执行顺序。 */
+    ORDER(RuleRes.string.rule_editor_field_order, advanced = true),
+
+    /** 匹配有效时长。 */
+    MATCH_TIME(RuleRes.string.rule_editor_field_match_time, advanced = true),
+
+    /** 匹配延迟。 */
+    MATCH_DELAY(RuleRes.string.rule_editor_field_match_delay, advanced = true),
+
+    /** 执行冷却。 */
+    ACTION_CD(RuleRes.string.rule_editor_field_action_cd, advanced = true),
+
+    /** 共享执行冷却的规则键。 */
+    ACTION_CD_KEY(RuleRes.string.rule_editor_field_action_cd_key, advanced = true),
+
+    /** 执行延迟。 */
+    ACTION_DELAY(RuleRes.string.rule_editor_field_action_delay, advanced = true),
+
+    /** 最大执行次数。 */
+    ACTION_MAXIMUM(RuleRes.string.rule_editor_field_action_maximum, advanced = true),
+
+    /** 共享执行次数的规则键。 */
+    ACTION_MAXIMUM_KEY(RuleRes.string.rule_editor_field_action_maximum_key, advanced = true),
+
+    /** 强制触发时长。 */
+    FORCED_TIME(RuleRes.string.rule_editor_field_forced_time, advanced = true),
+
+    /** 优先级时长。 */
+    PRIORITY_TIME(RuleRes.string.rule_editor_field_priority_time, advanced = true),
+
+    /** 优先级内最大执行次数。 */
+    PRIORITY_ACTION_MAXIMUM(RuleRes.string.rule_editor_field_priority_action_maximum, advanced = true),
+
+    /** 快速查询。 */
+    FAST_QUERY(RuleRes.string.rule_editor_field_fast_query, advanced = true),
+
+    /** 从根节点匹配。 */
+    MATCH_ROOT(RuleRes.string.rule_editor_field_match_root, advanced = true),
+
+    /** 匹配系统应用，仅全局规则组。 */
+    MATCH_SYSTEM_APP(RuleRes.string.rule_editor_field_match_system_app, EditFieldScope.GlobalOnly, advanced = true),
+
+    /** 匹配桌面，仅全局规则组。 */
+    MATCH_LAUNCHER(RuleRes.string.rule_editor_field_match_launcher, EditFieldScope.GlobalOnly, advanced = true),
+
+    /** 组内规则列表。 */
+    RULES(RuleRes.string.rule_editor_group_section_rules),
+    ;
+
+    /** 字段标识，与页面字段名称保持一致。 */
+    override val key: String get() = name
+
+    /**
+     * 判断字段在当前草稿下是否必填。
+     *
+     * 规则组名称在首次保存时补默认名称，其余字段均可留空，当前不存在必填字段。
+     *
+     * @param draft 规则组草稿
+     * @return 必填时返回 true
+     * @author Joker.X
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun isRequired(draft: GroupDraft): Boolean = false
+}

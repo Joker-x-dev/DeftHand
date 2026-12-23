@@ -3,7 +3,9 @@ package com.joker.defthand.feature.rule.impl.editor.domain
 import androidx.annotation.StringRes
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
+import com.joker.defthand.feature.rule.api.model.EditFieldScope
 import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.GroupListField
 import com.joker.defthand.feature.rule.api.model.GroupTextField
 import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
@@ -38,7 +40,7 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * 选择器语法、缺失的选择器、失效的前置键等问题不改变落盘内容，因此只做提示。
  *
  * 规则页校验只覆盖当前作用域与动作下实际展示的字段，并按页面展示顺序收集问题；
- * 规则组校验沿用完整字段口径，保证既有规则组页面提示不变。
+ * 规则组校验同样只覆盖当前作用域下实际展示的字段，并按 [GroupField] 展示顺序收集问题。
  *
  * 选择器校验直接复用 [SelectorDiagnostics]，与订阅加载阶段的判定完全同源。
  * 文案以资源 ID 与格式化参数表达，校验器本身不接触 Android 资源上下文，便于单元测试断言。
@@ -109,79 +111,101 @@ object RuleDraftValidator {
         siblingGroupKeys: Set<Int> = emptySet(),
         siblingGroupNames: Set<String> = emptySet(),
         originalKey: Int? = null,
-    ): RuleEditorValidation = build {
-        if (draft.name.isBlank()) {
-            warning(RuleRes.string.rule_editor_issue_group_name, field = GroupTextField.NAME)
-        } else if (draft.name in siblingGroupNames) {
-            warning(RuleRes.string.rule_editor_issue_group_name_duplicate, field = GroupTextField.NAME)
-        }
+    ): RuleEditorValidation {
+        val validation = build {
+            if (draft.name.isBlank()) {
+                warning(RuleRes.string.rule_editor_issue_group_name, field = GroupField.NAME)
+            } else if (draft.name in siblingGroupNames) {
+                warning(RuleRes.string.rule_editor_issue_group_name_duplicate, field = GroupField.NAME)
+            }
 
-        val key = requireInteger(
-            text = draft.key,
-            field = GroupTextField.KEY,
-            labelResId = RuleRes.string.rule_editor_field_key,
-        )
-        if (key != null && key != originalKey && key in siblingGroupKeys) {
-            error(
-                RuleRes.string.rule_editor_issue_group_key_duplicate,
-                listOf(key),
-                field = GroupTextField.KEY,
+            val key = requireInteger(
+                text = draft.key,
+                field = GroupField.KEY,
+                labelResId = RuleRes.string.rule_editor_field_key,
             )
-        }
-
-        groupNumericFields.forEach { field ->
-            requireInteger(
-                text = field.valueOf(draft),
-                field = field,
-                labelResId = field.labelResId,
-            )
-        }
-
-        if (draft.resetMatch != null && draft.resetMatch !in RuleEditorOptions.RESET_MATCHES) {
-            warning(
-                RuleRes.string.rule_editor_issue_reset_match,
-                listOf(RuleEditorOptions.RESET_MATCHES.joinToString(" / ")),
-                field = RuleEditorSharedField.RESET_MATCH,
-            )
-        }
-
-        validateActivityIds(
-            values = draft.activityIds,
-            field = GroupListField.ACTIVITY_IDS,
-            labelResId = GroupListField.ACTIVITY_IDS.labelResId,
-        )
-        validateActivityIds(
-            values = draft.excludeActivityIds,
-            field = GroupListField.EXCLUDE_ACTIVITY_IDS,
-            labelResId = GroupListField.EXCLUDE_ACTIVITY_IDS.labelResId,
-        )
-        validateMatcher(draft.versionCode, RuleField.VERSION_CODE, RuleRes.string.rule_editor_matcher_version_code)
-
-        // 单条规则的校验会排除自身，跨规则的重复键必须在这里统一检查
-        draft.rules
-            .mapNotNull { it.key?.trim()?.takeIf(String::isNotEmpty)?.toIntOrNull() }
-            .groupingBy { it }
-            .eachCount()
-            .filterValues { count -> count > 1 }
-            .forEach { (key, count) ->
+            if (key != null && key != originalKey && key in siblingGroupKeys) {
                 error(
-                    RuleRes.string.rule_editor_issue_rule_key_repeated,
-                    listOf(key, count),
-                    field = RuleField.KEY,
+                    RuleRes.string.rule_editor_issue_group_key_duplicate,
+                    listOf(key),
+                    field = GroupField.KEY,
                 )
             }
 
-        draft.rules.forEachIndexed { index, rule ->
-            val ruleValidation = validateRuleInternal(
-                draft = rule,
-                group = draft,
-                originalKey = rule.key?.trim()?.toIntOrNull(),
-                editorMode = false,
-            )
-            ruleValidation.issues.forEach { issue ->
-                add(issue.copy(ruleIndex = index, scope = draft.scope))
+            groupNumericFields.forEach { field ->
+                requireInteger(
+                    text = field.valueOf(draft),
+                    field = GroupField.valueOf(field.name),
+                    labelResId = field.labelResId,
+                )
+            }
+
+            if (draft.resetMatch != null && draft.resetMatch !in RuleEditorOptions.RESET_MATCHES) {
+                warning(
+                    RuleRes.string.rule_editor_issue_reset_match,
+                    listOf(RuleEditorOptions.RESET_MATCHES.joinToString(" / ")),
+                    field = GroupField.RESET_MATCH,
+                )
+            }
+
+            // 作用域字段只在当前作用域下展示，隐藏字段不参与校验
+            val appScope = EditFieldScope.AppOnly.matches(draft.scope)
+            if (appScope) {
+                validateActivityIds(
+                    values = draft.activityIds,
+                    field = GroupField.ACTIVITY_IDS,
+                    labelResId = GroupListField.ACTIVITY_IDS.labelResId,
+                )
+                validateActivityIds(
+                    values = draft.excludeActivityIds,
+                    field = GroupField.EXCLUDE_ACTIVITY_IDS,
+                    labelResId = GroupListField.EXCLUDE_ACTIVITY_IDS.labelResId,
+                )
+                validateMatcher(draft.versionCode, GroupField.VERSION_CODE, RuleRes.string.rule_editor_matcher_version_code)
+                validateStringMatcher(
+                    matcher = draft.versionName,
+                    field = GroupField.VERSION_NAME,
+                    labelResId = RuleRes.string.rule_editor_matcher_version_name,
+                )
+            }
+            if (EditFieldScope.GlobalOnly.matches(draft.scope)) {
+                draft.apps?.let { apps -> validateAppExceptions(apps, GroupField.APPS) }
+            }
+
+            // 单条规则的校验会排除自身，跨规则的重复键必须在这里统一检查
+            draft.rules
+                .mapNotNull { it.key?.trim()?.takeIf(String::isNotEmpty)?.toIntOrNull() }
+                .groupingBy { it }
+                .eachCount()
+                .filterValues { count -> count > 1 }
+                .forEach { (key, count) ->
+                    error(
+                        RuleRes.string.rule_editor_issue_rule_key_repeated,
+                        listOf(key, count),
+                        field = GroupField.RULES,
+                    )
+                }
+
+            draft.rules.forEachIndexed { index, rule ->
+                val ruleValidation = validateRuleInternal(
+                    draft = rule,
+                    group = draft,
+                    originalKey = rule.key?.trim()?.toIntOrNull(),
+                    editorMode = true,
+                )
+                ruleValidation.issues.forEach { issue ->
+                    add(issue.copy(ruleIndex = index, scope = draft.scope))
+                }
             }
         }
+        val sorted = validation.issues.sortedWith(
+            compareBy(
+                { issue -> (issue.target.field as? GroupField)?.ordinal ?: Int.MAX_VALUE },
+                { issue -> issue.ruleIndex ?: Int.MAX_VALUE },
+                { issue -> (issue.target.field as? RuleField)?.ordinal ?: Int.MAX_VALUE },
+            ),
+        )
+        return validation.copy(issues = sorted)
     }
 
     /**
@@ -256,6 +280,76 @@ object RuleDraftValidator {
             validation.issues
                 .firstOrNull { issue -> issue.level == level && issue.target.field == field }
                 ?.let { issue -> result[field] = issue }
+        }
+        return result
+    }
+
+    /**
+     * 按展示顺序产出规则组页阻断级字段错误。
+     *
+     * @param draft 规则组草稿
+     * @param siblingGroupKeys 同作用域下其它规则组的键
+     * @param siblingGroupNames 同作用域下其它规则组的名称
+     * @param originalKey 编辑前的规则组键，新建时为 null
+     * @return 字段到首个阻断问题的映射，顺序与 [GroupField] 一致
+     * @author Joker.X
+     */
+    fun validateGroupFieldErrors(
+        draft: GroupDraft,
+        siblingGroupKeys: Set<Int> = emptySet(),
+        siblingGroupNames: Set<String> = emptySet(),
+        originalKey: Int? = null,
+    ): Map<GroupField, RuleEditorIssue> = groupFieldIssues(
+        validation = validateGroup(draft, siblingGroupKeys, siblingGroupNames, originalKey),
+        level = RuleEditorIssueLevel.Error,
+    )
+
+    /**
+     * 按展示顺序产出规则组页提示级字段问题。
+     *
+     * @param draft 规则组草稿
+     * @param siblingGroupKeys 同作用域下其它规则组的键
+     * @param siblingGroupNames 同作用域下其它规则组的名称
+     * @param originalKey 编辑前的规则组键，新建时为 null
+     * @return 字段到首个提示问题的映射，顺序与 [GroupField] 一致
+     * @author Joker.X
+     */
+    fun validateGroupFieldWarnings(
+        draft: GroupDraft,
+        siblingGroupKeys: Set<Int> = emptySet(),
+        siblingGroupNames: Set<String> = emptySet(),
+        originalKey: Int? = null,
+    ): Map<GroupField, RuleEditorIssue> = groupFieldIssues(
+        validation = validateGroup(draft, siblingGroupKeys, siblingGroupNames, originalKey),
+        level = RuleEditorIssueLevel.Warning,
+    )
+
+    /**
+     * 从校验结果中提取规则组字段问题。
+     *
+     * 每个字段只保留首个同等级问题，结果按 [GroupField] 展示顺序排列；
+     * 规则列表字段聚合组内任意规则的同类问题。
+     *
+     * @param validation 校验结果
+     * @param level 问题等级
+     * @return 字段到问题的映射
+     * @author Joker.X
+     */
+    fun groupFieldIssues(
+        validation: RuleEditorValidation,
+        level: RuleEditorIssueLevel,
+    ): Map<GroupField, RuleEditorIssue> {
+        val result = linkedMapOf<GroupField, RuleEditorIssue>()
+        GroupField.entries.forEach { field ->
+            val issue = validation.issues.firstOrNull { issue ->
+                if (issue.level != level) return@firstOrNull false
+                if (field == GroupField.RULES) {
+                    issue.target.field == GroupField.RULES || issue.ruleIndex != null
+                } else {
+                    issue.target.field == field
+                }
+            }
+            issue?.let { result[field] = it }
         }
         return result
     }
@@ -656,7 +750,10 @@ object RuleDraftValidator {
      * @param apps 应用例外列表
      * @author Joker.X
      */
-    private fun RuleEditorValidationBuilder.validateAppExceptions(apps: List<GlobalAppDraft>) {
+    private fun RuleEditorValidationBuilder.validateAppExceptions(
+        apps: List<GlobalAppDraft>,
+        field: RuleEditorFieldKey = RuleField.APP_EXCEPTIONS,
+    ) {
         val idCounts = apps.groupingBy { it.id }.eachCount()
         apps.forEachIndexed { index, app ->
             val appId = app.id.trim()
@@ -664,28 +761,28 @@ object RuleDraftValidator {
                 error(
                     RuleRes.string.rule_editor_issue_app_exception_empty,
                     listOf(index + 1),
-                    field = RuleField.APP_EXCEPTIONS,
+                    field = field,
                     selectorIndex = index,
                 )
             } else if ((idCounts[app.id] ?: 0) > 1) {
                 error(
                     RuleRes.string.rule_editor_issue_app_exception_duplicate,
                     listOf(appId),
-                    field = RuleField.APP_EXCEPTIONS,
+                    field = field,
                     selectorIndex = index,
                 )
             }
-            validateAppExceptionActivityIds(app.activityIds, appId, index, RuleListField.ACTIVITY_IDS.labelResId)
-            validateAppExceptionActivityIds(app.excludeActivityIds, appId, index, RuleListField.EXCLUDE_ACTIVITY_IDS.labelResId)
+            validateAppExceptionActivityIds(app.activityIds, appId, index, RuleListField.ACTIVITY_IDS.labelResId, field)
+            validateAppExceptionActivityIds(app.excludeActivityIds, appId, index, RuleListField.EXCLUDE_ACTIVITY_IDS.labelResId, field)
             validateMatcher(
                 matcher = app.versionCode,
-                field = RuleField.APP_EXCEPTIONS,
+                field = field,
                 labelResId = RuleRes.string.rule_editor_matcher_version_code,
                 selectorIndex = index,
             )
             validateStringMatcher(
                 matcher = app.versionName,
-                field = RuleField.APP_EXCEPTIONS,
+                field = field,
                 labelResId = RuleRes.string.rule_editor_matcher_version_name,
                 selectorIndex = index,
             )
@@ -706,12 +803,13 @@ object RuleDraftValidator {
         appId: String,
         index: Int,
         @StringRes labelResId: Int,
+        field: RuleEditorFieldKey = RuleField.APP_EXCEPTIONS,
     ) {
         values.orEmpty().filter { it.isNotBlank() && !it.isValidActivityId() }.forEach { value ->
             warning(
                 RuleRes.string.rule_editor_issue_app_exception_activity_invalid,
                 listOf(appId.ifBlank { "#${index + 1}" }, RuleEditorLabelRef(labelResId), value),
-                field = RuleField.APP_EXCEPTIONS,
+                field = field,
                 selectorIndex = index,
             )
         }

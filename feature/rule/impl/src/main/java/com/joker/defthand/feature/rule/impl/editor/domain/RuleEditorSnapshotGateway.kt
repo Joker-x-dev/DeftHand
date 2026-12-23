@@ -2,6 +2,7 @@ package com.joker.defthand.feature.rule.impl.editor.domain
 
 import com.joker.defthand.feature.rule.api.model.RuleSnapshotRow
 import com.joker.defthand.feature.rule.api.repository.RuleSnapshotRepository
+import com.joker.defthand.feature.rule.api.snapshot.NodeSnapshot
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,7 +18,23 @@ import kotlinx.coroutines.flow.Flow
  *
  * @author Joker.X
  */
-internal interface RuleEditorSnapshotGateway {
+internal interface RuleEditorSnapshotSource {
+    /**
+     * 采集当前页面快照。
+     *
+     * @return 是否采集成功
+     */
+    suspend fun capture(): Boolean
+
+    /**
+     * 取最近一次采集的节点树根。
+     *
+     * @return 最近一次采集的节点树根，取不到时为空
+     */
+    suspend fun latestSnapshot(): NodeSnapshot? = null
+}
+
+internal interface RuleEditorSnapshotGateway : RuleEditorSnapshotSource {
     /**
      * 观察全部快照。
      *
@@ -25,12 +42,6 @@ internal interface RuleEditorSnapshotGateway {
      */
     fun observeSnapshots(): Flow<List<RuleSnapshotRow>>
 
-    /**
-     * 采集当前页面快照。
-     *
-     * @return 是否采集成功
-     */
-    suspend fun capture(): Boolean
 }
 
 /**
@@ -48,6 +59,9 @@ internal class RuleEditorSnapshotGatewayImpl @Inject constructor(
 
     /** 委托快照仓库采集当前页面快照。 */
     override suspend fun capture(): Boolean = repository.capture()
+
+    /** 委托快照仓库读取最近一次节点树。 */
+    override suspend fun latestSnapshot(): NodeSnapshot? = repository.latestSnapshot()
 }
 
 /**

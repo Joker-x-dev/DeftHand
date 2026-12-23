@@ -393,6 +393,7 @@
 <string name="rule_editor_group_app_exceptions_hint">控制各应用是否启用本全局规则组</string>
 <string name="rule_editor_list_item_delete">删除该项</string>
 <string name="rule_editor_group_app_exceptions_add">添加应用例外</string>
+<string name="rule_editor_group_field_app_exceptions">应用例外</string>
 <string name="rule_editor_group_advanced_expand">展开高级参数</string>
 <string name="rule_editor_group_advanced_collapse">收起高级参数</string>
 <string name="rule_editor_group_section_rules">规则（%1$d）</string>
@@ -406,6 +407,7 @@
 <string name="rule_editor_rule_create">创建规则</string>
 <string name="rule_editor_rule_missing">规则不存在或已被删除</string>
     <string name="rule_editor_rule_saved">规则已保存</string>
+    <string name="rule_editor_group_saved">规则组已保存</string>
     <string name="rule_editor_rule_save_failed">规则保存失败</string>
 <string name="rule_editor_rule_section_basic">规则信息</string>
 <string name="rule_editor_rule_section_action">执行动作</string>

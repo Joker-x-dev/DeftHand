@@ -1,170 +1,251 @@
 package com.joker.defthand.feature.rule.impl.editor.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.core.base.viewmodel.BaseViewModel
+import com.joker.defthand.core.base.form.FormActionKey
+import com.joker.defthand.core.base.form.FormConfirmation
+import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.core.data.repository.AppInfoRepository
-import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
-import com.joker.defthand.feature.ai.api.runtime.AiEngineProvider
-import com.joker.defthand.feature.rule.api.repository.RuleSnapshotRepository
-import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
-import com.joker.defthand.core.model.entity.AppInfo
-import com.joker.defthand.feature.rule.api.model.RawSubscription
-import com.joker.defthand.feature.rule.api.navigation.RuleNavigator
-import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
-import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
-import com.joker.defthand.feature.rule.api.model.RuleSubsViewEntry
-import com.joker.defthand.feature.rule.api.selector.SelectorDiagnostics
-import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleAiAuthoringSession
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftMutations
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorAutoSaver
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftNaming
-import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftValidator
+import com.joker.defthand.core.ui.component.form.showFormFeedback
+import com.joker.defthand.feature.ai.api.runtime.AiEngineProvider
+import com.joker.defthand.feature.rule.api.R
+import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
 import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.GroupListField
 import com.joker.defthand.feature.rule.api.model.GroupSwitchField
 import com.joker.defthand.feature.rule.api.model.GroupTextField
 import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
-import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
+import com.joker.defthand.feature.rule.api.model.RawSubscription
 import com.joker.defthand.feature.rule.api.model.RuleDraft
+import com.joker.defthand.feature.rule.api.model.RuleEditorIssue
+import com.joker.defthand.feature.rule.api.model.RuleEditorIssueLevel
+import com.joker.defthand.feature.rule.api.model.RuleEditorLabelRef
+import com.joker.defthand.feature.rule.api.model.RuleEditorValidation
+import com.joker.defthand.feature.rule.api.model.RuleSubsViewEntry
 import com.joker.defthand.feature.rule.api.model.StringMatcherDraft
-import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
+import com.joker.defthand.feature.rule.api.navigation.RuleNavigator
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
+import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
+import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
+import com.joker.defthand.feature.rule.api.selector.SelectorDiagnostics
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleAiAuthoringSession
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleEditorSnapshotGateway
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftMutations
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftNaming
+import com.joker.defthand.feature.rule.impl.editor.domain.RuleDraftValidator
+import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupMeta
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleRow
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
- * 规则组编辑页 ViewModel
+ * 规则组编辑页辅助任务标识。
  *
- * 草稿在进入页面时读取一次，避免用户输入时被订阅索引变化覆盖；
- * 校验所需的同作用域规则组键与名称来自订阅索引，其它层级保存后会自动刷新。
+ * 辅助任务与保存互斥，任务运行期间锁定表单输入与跳转。
  *
- * 保存与删除都走「读取最新正文 → 变换 → 写回」的原子入口，避免覆盖编辑期间发生的其它改动。
+ * @author Joker.X
+ */
+enum class GroupEditorActionKey : FormActionKey {
+    /** AI 按关键词生成规则选择器。 */
+    AuthorRule,
+}
+
+/**
+ * 规则组表单校验上下文。
+ *
+ * 规则组校验依赖当前作用域下其它规则组的键与名称，这些值来自订阅索引；
+ * 该上下文以未限定作用域方式注入，每个页面实例独享一份。
+ *
+ * @author Joker.X
+ */
+internal class RuleEditorGroupFormState @Inject constructor() {
+    /** 页面元信息，提供编辑前的规则组键。 */
+    var meta: RuleEditorGroupMeta = RuleEditorGroupMeta()
+
+    /** 当前订阅正文，提供同作用域兄弟规则组的键与名称。 */
+    var subscription: RawSubscription? = null
+
+    /**
+     * 校验规则组草稿并按字段产出可读错误。
+     *
+     * @param draft 规则组草稿
+     * @return 按页面展示顺序排列的字段错误
+     * @author Joker.X
+     */
+    fun validate(draft: GroupDraft): Map<GroupField, String> {
+        val currentSubscription = subscription
+        return RuleDraftValidator.validateGroupFieldErrors(
+            draft = draft,
+            siblingGroupKeys = currentSubscription
+                ?.let { entry ->
+                    RuleDraftMutations.siblingGroupKeys(entry, draft.scope, draft.appId, meta.originalKey)
+                }
+                .orEmpty(),
+            siblingGroupNames = currentSubscription
+                ?.let { entry ->
+                    RuleDraftMutations.siblingGroupNames(entry, draft.scope, draft.appId, meta.originalKey)
+                }
+                .orEmpty(),
+            originalKey = meta.originalKey,
+        ).mapValues { (_, issue) -> issue.resolveMessage() }
+    }
+}
+
+/**
+ * 规则组编辑页 ViewModel。
+ *
+ * 草稿、校验、保存锁、未保存与确认状态统一由 [BaseFormViewModel] 持有；显式保存时把草稿写回订阅，
+ * 保存成功后返回上一页或跳转下级规则页，失败保留草稿。规则增删直接修改草稿并随规则组一起保存。
+ * 进入规则编辑页前先校验并保存当前规则组，返回后从订阅正文重新加载规则列表。
  *
  * @param navKey 导航参数
  * @param subscriptionRepository 订阅仓库
+ * @param snapshotGateway 规则快照能力
+ * @param aiEngineProvider AI 引擎提供者
+ * @param formState 表单校验上下文
  * @author Joker.X
  */
 @HiltViewModel(assistedFactory = RuleEditorGroupViewModel.Factory::class)
-class RuleEditorGroupViewModel @AssistedInject constructor(
+internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     @Assisted private val navKey: RuleRoutes.RuleEditorGroup,
     private val subscriptionRepository: SubscriptionRepository,
-    private val ruleSnapshotRepository: RuleSnapshotRepository,
+    private val snapshotGateway: RuleEditorSnapshotGateway,
     private val aiEngineProvider: AiEngineProvider,
-    @ApplicationScope applicationScope: CoroutineScope,
-) : BaseViewModel() {
+    private val formState: RuleEditorGroupFormState,
+) : BaseFormViewModel<GroupDraft, GroupField, String>(
+    initial = GroupDraft(scope = navKey.scope, appId = navKey.appId),
+    validator = formState::validate,
+) {
 
-    /**
-     * 自动保存调度器。
-     *
-     * 编辑模式不提供保存按钮，字段改动与列表操作都直接落盘；输入按去抖窗口合并。
-     */
-    private val autoSaver = RuleEditorAutoSaver(
-        scope = applicationScope,
-        commit = ::commitDraft,
+    /** 页面阶段可变状态源。 */
+    private val _uiState = MutableStateFlow<RuleEditorGroupUiState>(RuleEditorGroupUiState.Loading)
+
+    /** 对外暴露的页面阶段。 */
+    val uiState: StateFlow<RuleEditorGroupUiState> = _uiState.asStateFlow()
+
+    /** 页面元信息可变状态源。 */
+    private val _meta = MutableStateFlow(
+        RuleEditorGroupMeta(
+            isNew = navKey.groupKey == null,
+            scope = navKey.scope,
+            appId = navKey.appId,
+            originalKey = navKey.groupKey,
+        ),
     )
 
-    /**
-     * 规则组编辑会话。
-     *
-     * @param draft 规则组草稿，为空表示尚未加载
-     * @param missing 目标规则组是否已不存在
-     * @author Joker.X
-     */
-    private data class GroupSession(
-        val draft: GroupDraft? = null,
-        val missing: Boolean = false,
-        /** 已落盘的规则组键；新建时首次提交后填入，之后的提交都按它更新同一组。 */
-        val committedKey: Int? = null,
-    )
+    /** 对外暴露的页面元信息。 */
+    val meta: StateFlow<RuleEditorGroupMeta> = _meta.asStateFlow()
 
-    /** 编辑会话可变状态源。 */
-    /** 规则组页的 AI 会话：与本组内容绑定，生成结果直接作为本组的新规则 */
-    private val aiSession = RuleAiAuthoringSession(aiEngineProvider, ruleSnapshotRepository)
+    /** 订阅索引快照，用于计算同作用域兄弟规则组的键与名称。 */
+    private val entries = MutableStateFlow<List<RuleSubsViewEntry>>(emptyList())
 
-    /** 对外暴露的 AI 写规则状态 */
+    /** 规则组页的 AI 会话：与本组内容绑定，生成结果直接作为本组的新规则。 */
+    private val aiSession = RuleAiAuthoringSession(aiEngineProvider, snapshotGateway)
+
+    /** 对外暴露的 AI 写规则状态。 */
     val aiAuthoring: StateFlow<RuleEditorAuthoringUiState> = aiSession.state
 
-    private val session = MutableStateFlow(GroupSession())
-
     /**
-     * 会话中的规则列表是否存在未落盘的本地增删：为真时禁止用正文回填，否则会覆盖刚做的改动。
+     * 规则列表是否存在尚未随规则组保存的本地增删。
      *
-     * 会在提交协程（`mutateSubscription` 的 IO 线程）里写、在主线程组合页面状态时读，
-     * 因此必须 volatile，否则可能读到过期值而用正文覆盖掉刚复制/删除的规则。
+     * 本地增删尚未落盘时禁止用订阅正文回填规则列表，否则刚复制或删除的规则会被回滚。
      */
     @Volatile
     private var rulesDirty = false
 
+    /** 待保存完成后执行的下级页面跳转。 */
+    private var pendingNavigation: PendingNavigation? = null
 
-    /** 页面状态：编辑会话 + 订阅索引 + 应用名称。 */
-    val uiState: StateFlow<RuleEditorGroupUiState> = combine(
-        session,
-        subscriptionRepository.observeSubsEntries(),
-        AppInfoRepository.appInfoMapFlow,
-    ) { current, entries, appInfoMap ->
-        buildState(current, entries, appInfoMap)
+    /** 完整校验结果，供字段提示与规则列表问题汇总使用。 */
+    private val validation: StateFlow<RuleEditorValidation> = combine(
+        draft,
+        meta,
+        entries,
+    ) { currentDraft, currentMeta, currentEntries ->
+        val subscription = currentEntries
+            .firstOrNull { entry -> entry.subsItem.id == navKey.subscriptionId }
+            ?.subscription
+        RuleDraftValidator.validateGroup(
+            draft = currentDraft,
+            siblingGroupKeys = subscription
+                ?.let { entry ->
+                    RuleDraftMutations.siblingGroupKeys(
+                        entry,
+                        currentDraft.scope,
+                        currentDraft.appId,
+                        currentMeta.originalKey,
+                    )
+                }
+                .orEmpty(),
+            siblingGroupNames = subscription
+                ?.let { entry ->
+                    RuleDraftMutations.siblingGroupNames(
+                        entry,
+                        currentDraft.scope,
+                        currentDraft.appId,
+                        currentMeta.originalKey,
+                    )
+                }
+                .orEmpty(),
+            originalKey = currentMeta.originalKey,
+        )
     }
-        // 组合过程包含选择器解析、同作用域兄弟键遍历与已安装应用映射，放到默认调度器执行，避免卡住主线程
         .flowOn(Dispatchers.Default)
         .stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = RuleEditorGroupUiState(isNew = navKey.groupKey == null, scope = navKey.scope),
-    )
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = RuleEditorValidation(),
+        )
+
+    /** 字段提示文案，按展示顺序聚合首条提醒。 */
+    val fieldWarnings: StateFlow<Map<GroupField, String>> = validation
+        .map { current ->
+            RuleDraftValidator.groupFieldIssues(current, RuleEditorIssueLevel.Warning)
+                .mapValues { (_, issue) -> issue.resolveMessage() }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyMap(),
+        )
+
+    /** 组内规则列表条目。 */
+    val rules: StateFlow<List<RuleEditorRuleRow>> = draft
+        .map { current -> current.rules.mapIndexed { index, rule -> rule.toRow(index) } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList(),
+        )
 
     init {
         loadDraft()
-        // 规则的新增、复制、删除都会直接写正文（也包括从规则编辑页返回后的写入），
-        // 这里按最新正文回填会话中的规则列表：列表即时刷新，且后续字段自动保存不会把改动覆盖回去
-        viewModelScope.launch {
-            subscriptionRepository.observeSubsEntries().collect {
-                // 连续写盘时合并读取，避免每次写入都重新解析订阅正文
-                delay(RULE_SYNC_DEBOUNCE_MILLIS)
-                syncRulesFromContent()
-            }
-        }
-    }
-
-    /**
-     * 按订阅正文同步会话中的规则列表。
-     *
-     * 只替换规则列表，不动规则组自身字段：那些字段可能正在被用户编辑，被正文覆盖会丢输入。
-     * 规则列表在本页不参与编辑（规则字段在规则编辑页维护），因此可以安全地以正文为准。
-     *
-     * @author Joker.X
-     */
-    private suspend fun syncRulesFromContent() {
-        // 本地规则增删尚未落盘时不能用正文回填，否则刚复制或删除的规则会被回滚
-        if (rulesDirty) return
-        val currentDraft = session.value.draft ?: return
-        val key = session.value.committedKey ?: navKey.groupKey ?: return
-        val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId) ?: return
-        val latest = RuleDraftMutations.groupDraft(subscription, navKey.scope, navKey.appId, key) ?: return
-        if (latest.rules == currentDraft.rules) return
-        session.update { current ->
-            val draft = current.draft ?: return@update current
-            current.copy(draft = draft.copy(rules = latest.rules))
-        }
+        observeEntries()
+        observeInstalledApps()
     }
 
     /**
@@ -174,9 +255,9 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      */
     private fun loadDraft() {
         viewModelScope.launch {
-                val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId)
+            val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId)
             if (subscription == null) {
-                session.update { it.copy(missing = true) }
+                _uiState.value = RuleEditorGroupUiState.Missing
                 AppSnackbar.show(RuleRes.string.rule_editor_load_failed)
                 return@launch
             }
@@ -187,10 +268,13 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
                 RuleDraftMutations.groupDraft(subscription, navKey.scope, navKey.appId, groupKey)
             }
             if (draft == null) {
-                session.update { it.copy(missing = true) }
+                _uiState.value = RuleEditorGroupUiState.Missing
                 return@launch
             }
-            session.update { it.copy(draft = draft, missing = false) }
+            formState.subscription = subscription
+            formState.meta = _meta.value
+            form.load(draft)
+            _uiState.value = RuleEditorGroupUiState.Ready
         }
     }
 
@@ -214,87 +298,73 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
     }
 
     /**
-     * 组装页面状态。
+     * 观察订阅索引并同步规则列表。
      *
-     * @param current 编辑会话
-     * @param entries 订阅索引与正文
-     * @param appInfoMap 应用包名到应用信息的映射
-     * @return 页面状态
+     * 规则的新增、复制、删除都会直接写正文（也包括从规则编辑页返回后的写入），
+     * 这里按最新正文刷新当前草稿；本地规则增删尚未保存时不回填。
+     *
      * @author Joker.X
      */
-    private fun buildState(
-        current: GroupSession,
-        entries: List<RuleSubsViewEntry>,
-        appInfoMap: Map<String, AppInfo>,
-    ): RuleEditorGroupUiState {
-        val draft = current.draft
-        if (draft == null) {
-            return RuleEditorGroupUiState(
-                isNew = navKey.groupKey == null,
-                scope = navKey.scope,
-                appId = navKey.appId,
-                originalKey = navKey.groupKey,
-                missing = current.missing,
-            )
+    private fun observeEntries() {
+        viewModelScope.launch {
+            subscriptionRepository.observeSubsEntries().collect { currentEntries ->
+                entries.value = currentEntries
+                formState.subscription = currentEntries
+                    .firstOrNull { entry -> entry.subsItem.id == navKey.subscriptionId }
+                    ?.subscription
+                // 连续写盘时合并读取，避免每次写入都重新解析订阅正文
+                delay(RULE_SYNC_DEBOUNCE_MILLIS)
+                syncRulesFromContent()
+            }
         }
-        val subscription = entries.firstOrNull { it.subsItem.id == navKey.subscriptionId }?.subscription
-        // 组内规则由规则编辑页维护，这里始终取最新正文的规则列表，
-        // 否则从规则页返回后列表与校验仍停留在进入页面时的旧快照。
-        val latestRules = navKey.groupKey?.let { groupKey ->
-            subscription?.let { RuleDraftMutations.groupDraft(it, navKey.scope, navKey.appId, groupKey) }
-        }?.rules
-        // 本地增删（复制/删除规则）尚未落盘时，正文里的规则列表还是旧的：用它覆盖会话草稿会把
-        // 刚复制出来的规则立刻抹掉，界面上表现为"点了复制没反应"（见 BUGS.md #13）。
-        val effectiveDraft = if (latestRules != null && !rulesDirty) {
-            draft.copy(rules = latestRules)
-        } else {
-            draft
-        }
-        // 新建规则组在首次自动保存后才拿到键：校验必须用「已落盘的键」而不是 navKey.groupKey，
-        // 否则它会把自己的键当成别的组占用，页面出现「规则组编号 0 已被占用」的假阻断，保存被拦。
-        val currentKey = current.committedKey ?: navKey.groupKey
-        return RuleEditorGroupUiState(
-            loaded = true,
-            missing = current.missing,
-            isNew = currentKey == null,
-            scope = draft.scope,
-            appId = draft.appId,
-            appName = draft.appId?.let { appInfoMap[it]?.name },
-            // 规则组页也要给出已安装应用：应用例外与规则级应用例外都要用它。
-            // 缺这一项时从规则组页打开应用选择弹层会永远是「没有匹配的应用」。
-            installedApps = appInfoMap.values
-                .sortedBy { info -> info.name }
-                .map { info -> InstalledAppRow(appId = info.id, name = info.name) },
-            originalKey = currentKey,
-            draft = effectiveDraft,
-            validation = RuleDraftValidator.validateGroup(
-                draft = effectiveDraft,
-                siblingGroupKeys = subscription
-                    ?.let { entry ->
-                        RuleDraftMutations.siblingGroupKeys(
-                            entry,
-                            effectiveDraft.scope,
-                            effectiveDraft.appId,
-                            currentKey,
-                        )
-                    }
-                    .orEmpty(),
-                siblingGroupNames = subscription
-                    ?.let { entry ->
-                        RuleDraftMutations.siblingGroupNames(
-                            entry,
-                            effectiveDraft.scope,
-                            effectiveDraft.appId,
-                            currentKey,
-                        )
-                    }
-                    .orEmpty(),
-                originalKey = currentKey,
-            ),
-            appExceptionCount = draft.apps?.size ?: 0,
-            rules = effectiveDraft.rules.mapIndexed { index, rule -> rule.toRow(index) },
-        )
     }
+
+    /** 观察已安装应用，供规则组应用例外选择使用。 */
+    private fun observeInstalledApps() {
+        viewModelScope.launch {
+            AppInfoRepository.appInfoMapFlow.collect { appInfoMap ->
+                _meta.update { current ->
+                    current.copy(
+                        appName = current.appId?.let { appId -> appInfoMap[appId]?.name },
+                        installedApps = appInfoMap.values
+                            .sortedBy { info -> info.name }
+                            .map { info -> InstalledAppRow(appId = info.id, name = info.name) },
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 按订阅正文同步当前规则组草稿。
+     *
+     * 规则列表在本页不直接编辑（规则字段在规则编辑页维护），从规则页返回后以正文为准重新加载，
+     * 避免旧草稿回填覆盖规则编辑页写入的规则变化。
+     *
+     * @author Joker.X
+     */
+    private suspend fun syncRulesFromContent() {
+        if (rulesDirty) return
+        if (saving.value || _uiState.value != RuleEditorGroupUiState.Ready) return
+        val currentKey = _meta.value.originalKey ?: return
+        val currentDraft = draft.value
+        val subscription = subscriptionRepository.getSubscription(navKey.subscriptionId) ?: return
+        val latest = RuleDraftMutations.groupDraft(
+            subscription = subscription,
+            scope = navKey.scope,
+            appId = navKey.appId,
+            groupKey = currentKey,
+        ) ?: return
+        if (latest == currentDraft) return
+        if (!isDirty.value) {
+            // 从规则编辑页返回且当前没有未保存字段时，以最新正文作为新的编辑基准
+            form.load(latest)
+        } else if (latest.rules != currentDraft.rules) {
+            // 保留用户正在编辑的字段，只同步规则列表
+            form.update(currentDraft.copy(rules = latest.rules))
+        }
+    }
+
     /**
      * 把规则草稿映射为列表条目。
      *
@@ -314,8 +384,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
             selectorPreview = preview?.let {
                 if (it.length > SELECTOR_PREVIEW_LIMIT) it.take(SELECTOR_PREVIEW_LIMIT) + "…" else it
             },
-            // 必中/任一选择器一个都没有时规则永远不会触发；这里给出原因，
-            // 列表据此标红，避免"看起来正常的规则其实不工作"（原先空列表会被 all{} 判成合法）。
+            // 必中/任一选择器一个都没有时规则永远不会触发，列表据此给出原因提示
             problemResId = when {
                 (matches + anyMatches).none { it.isNotBlank() } -> RuleRes.string.rule_editor_rule_no_selector
                 (matches + anyMatches + excludeMatches + excludeAllMatches)
@@ -337,11 +406,11 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onAppExceptionAdd(appId: String) {
-        updateDraft { draft ->
-            if (draft.apps?.any { it.id == appId } == true) {
-                draft
+        updateDraft { current ->
+            if (current.apps?.any { it.id == appId } == true) {
+                current
             } else {
-                draft.copy(apps = draft.apps.orEmpty() + GlobalAppDraft(id = appId, enable = true))
+                current.copy(apps = current.apps.orEmpty() + GlobalAppDraft(id = appId, enable = true))
             }
         }
     }
@@ -353,28 +422,20 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onAppExceptionRemove(appId: String) {
-        updateDraft { draft ->
-            draft.copy(apps = draft.apps?.filterNot { it.id == appId })
+        updateDraft { current ->
+            current.copy(apps = current.apps?.filterNot { it.id == appId })
         }
     }
 
     /**
      * 新建规则。
      *
+     * 进入规则编辑页前先校验并保存当前规则组，保存失败停留本页。
+     *
      * @author Joker.X
      */
     fun onAddRule() {
-        viewModelScope.launch {
-            // 新建规则组在第一次写入前没有键：先把规则组落库拿到键，否则跳转会在取键处直接返回
-            val groupKey = ensureGroupKey() ?: return@launch
-            RuleNavigator.toRuleEditorRule(
-                subscriptionId = navKey.subscriptionId,
-                scope = navKey.scope,
-                appId = navKey.appId,
-                groupKey = groupKey,
-                ruleIndex = null,
-            )
-        }
+        saveThenNavigate(PendingNavigation.AddRule)
     }
 
     /**
@@ -384,16 +445,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onOpenRule(row: RuleEditorRuleRow) {
-        viewModelScope.launch {
-            val groupKey = ensureGroupKey() ?: return@launch
-            RuleNavigator.toRuleEditorRule(
-                subscriptionId = navKey.subscriptionId,
-                scope = navKey.scope,
-                appId = navKey.appId,
-                groupKey = groupKey,
-                ruleIndex = row.index,
-            )
-        }
+        saveThenNavigate(PendingNavigation.OpenRule(row.index))
     }
 
     /**
@@ -414,81 +466,100 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onDuplicateRule(row: RuleEditorRuleRow, copiedName: String?) {
-        viewModelScope.launch {
-            // 新建规则组在首次落盘前 navKey 里没有键：先确保拿到键，否则复制会静默失败
-            // （与「添加规则」点不动同源，见 BUGS.md #13/#7）。
-            val localGroupKey = ensureGroupKey() ?: return@launch
-            val source = session.value.draft?.rules?.getOrNull(row.index) ?: return@launch
-            // 复制体需要新的规则键：按正文里现有键推算，保证组内唯一
-            val newKey = subscriptionRepository.getSubscription(navKey.subscriptionId)
-                ?.let { subscription ->
-                    RuleDraftMutations.nextRuleKey(
-                        subscription = subscription,
-                        scope = navKey.scope,
-                        appId = navKey.appId,
-                        groupKey = localGroupKey,
+        val source = draft.value.rules.getOrNull(row.index) ?: return
+        val newKey = (draft.value.rules.mapNotNull { rule -> rule.key?.trim()?.toIntOrNull() }.maxOrNull() ?: -1) + 1
+        updateRules { rules ->
+            rules.toMutableList().also { list ->
+                if (row.index in list.indices) {
+                    list.add(
+                        row.index + 1,
+                        source.copy(
+                            key = newKey.toString(),
+                            name = copiedName ?: source.name,
+                            // 前置键引用同组其它规则，复制体不继承，避免复制后行为与预期不符
+                            preKeys = emptyList(),
+                        ),
                     )
-                }
-            updateRules { rules ->
-                rules.toMutableList().also { list ->
-                    if (row.index in list.indices) {
-                        list.add(
-                            row.index + 1,
-                            source.copy(
-                                key = newKey?.toString(),
-                                name = copiedName ?: source.name,
-                                // 前置键引用同组其它规则，复制体不继承，避免复制后行为与预期不符
-                                preKeys = emptyList(),
-                            ),
-                        )
-                    }
                 }
             }
         }
     }
 
     /**
-     * 确保规则组已落库并返回它的键。
+     * 保存当前规则组后跳转下级规则页。
      *
-     * 与订阅同理：新建规则组在第一次写入前没有键，任何依赖键的操作（添加规则、打开规则）都必须先把它落盘。
-     * 这类操作属于明确的写入意图，因此不走「空草稿不落盘」的拦截——用户点了添加规则就是要建这个组。
+     * 新建规则组或存在未保存修改时先显式保存；校验或保存失败停留本页。
      *
-     * @return 规则组键，落盘失败时返回空
+     * @param navigation 保存成功后要执行的跳转
      * @author Joker.X
      */
-    private suspend fun ensureGroupKey(): Int? {
-        session.value.committedKey?.let { return it }
-        navKey.groupKey?.let { return it }
-        val draft = session.value.draft ?: return null
-        var createdKey: Int? = null
-        val result = subscriptionRepository.mutateSubscription(navKey.subscriptionId) { subscription ->
-            val key = RuleDraftMutations.nextGroupKey(subscription, navKey.scope, navKey.appId)
-            createdKey = key
-            // 这一步是"用户点了添加规则/进入应用"这类明确意图触发的建组：名称为空同样补默认名（同样不回写草稿）
-            val resolvedDraft = draft.withDefaultName(subscription, null)
-            RuleDraftMutations.upsertGroup(
-                subscription = subscription,
-                draft = resolvedDraft.copy(key = key.toString()),
-                originalKey = null,
-            )
+    private fun saveThenNavigate(navigation: PendingNavigation) {
+        if (saving.value || actionRunning.value || confirmation.value != FormConfirmation.None) return
+        val existingKey = _meta.value.originalKey
+        if (existingKey != null && !isDirty.value) {
+            navigateTo(navigation, existingKey)
+            return
         }
-        if (result is SubscriptionImportResult.Failure) {
-            AppSnackbar.show(RuleRes.string.rule_editor_save_failed)
-            return null
+        pendingNavigation = navigation
+        if (save() != null) {
+            pendingNavigation = null
         }
-        // 记录已落盘的键：后续提交按同一个规则组更新，不会重复追加
-        return createdKey?.also { key -> session.update { it.copy(committedKey = key) } }
     }
 
     /**
-     * 修改会话中的规则列表并安排落盘。
+     * 执行保存成功后的下级页面跳转。
      *
-     * 规则增删复制直接改会话草稿而不是直接写正文：列表以会话为准，改草稿才能立刻刷新；
-     * 同时标记本地改动，落盘之前不允许被正文回填覆盖（否则刚复制或删除的规则会被回滚）。
-     *
-     * @param transform 规则列表变换
+     * @param navigation 待执行跳转
+     * @param groupKey 实际落盘的规则组键
      * @author Joker.X
      */
+    private fun navigateTo(navigation: PendingNavigation, groupKey: Int) {
+        when (navigation) {
+            PendingNavigation.AddRule -> navigateToRuleEditorRule(
+                subscriptionId = navKey.subscriptionId,
+                scope = navKey.scope,
+                appId = navKey.appId,
+                groupKey = groupKey,
+                ruleIndex = null,
+            )
+            is PendingNavigation.OpenRule -> navigateToRuleEditorRule(
+                subscriptionId = navKey.subscriptionId,
+                scope = navKey.scope,
+                appId = navKey.appId,
+                groupKey = groupKey,
+                ruleIndex = navigation.index,
+            )
+        }
+    }
+
+    /**
+     * 跳转到规则编辑页。
+     *
+     * 独立为可覆写方法，便于测试验证保存完成后的目标路由与实际规则组键。
+     *
+     * @param subscriptionId 订阅 ID
+     * @param scope 规则组作用域
+     * @param appId 所属应用包名
+     * @param groupKey 实际落盘的规则组键
+     * @param ruleIndex 规则下标，为空表示新建
+     * @author Joker.X
+     */
+    protected open fun navigateToRuleEditorRule(
+        subscriptionId: Long,
+        scope: RuleGroupScope,
+        appId: String?,
+        groupKey: Int,
+        ruleIndex: Int?,
+    ) {
+        RuleNavigator.toRuleEditorRule(
+            subscriptionId = subscriptionId,
+            scope = scope,
+            appId = appId,
+            groupKey = groupKey,
+            ruleIndex = ruleIndex,
+        )
+    }
+
     /**
      * 给尚未命名的规则组草稿补一个默认名称（只在首次创建前调用）。
      *
@@ -521,16 +592,21 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
         )
     }
 
+    /**
+     * 修改会话中的规则列表。
+     *
+     * 规则增删复制直接改草稿而不是写正文：列表以草稿为准，改草稿才能立刻刷新；
+     * 同时标记本地改动，保存之前不允许被正文回填覆盖。
+     *
+     * @param transform 规则列表变换
+     * @author Joker.X
+     */
     private fun updateRules(transform: (List<RuleDraft>) -> List<RuleDraft>) {
-        // 必须先置脏标记再改会话：页面状态由「会话 + 正文」组合而成，若先改会话，
-        // 中间那次重组会带着"还没置脏"的标记，用正文里的旧规则列表把刚做的增删覆盖掉
-        // （表现为复制/删除点了没反应，见 BUGS.md #13）。
+        if (saving.value || actionRunning.value) return
+        // 先置脏标记再改草稿：同步任务看到脏标记时不会用正文覆盖刚做的增删
         rulesDirty = true
-        session.update { current ->
-            val draft = current.draft ?: return@update current
-            current.copy(draft = draft.copy(rules = transform(draft.rules)))
-        }
-        autoSaver.schedule()
+        val current = draft.value
+        form.update(current.copy(rules = transform(current.rules)))
     }
 
     /**
@@ -541,7 +617,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onTextChange(field: GroupTextField, value: String) {
-        updateDraft { draft -> field.applyTo(draft, value) }
+        updateDraft { current -> field.applyTo(current, value) }
     }
 
     /**
@@ -552,7 +628,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onSwitchChange(field: GroupSwitchField, value: Boolean) {
-        updateDraft { draft -> field.applyTo(draft, value) }
+        updateDraft { current -> field.applyTo(current, value) }
     }
 
     /**
@@ -563,7 +639,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onListChange(field: GroupListField, values: List<String>) {
-        updateDraft { draft -> field.applyTo(draft, values) }
+        updateDraft { current -> field.applyTo(current, values) }
     }
 
     /**
@@ -573,7 +649,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onResetMatchChange(value: String?) {
-        updateDraft { draft -> draft.copy(resetMatch = value) }
+        updateDraft { current -> current.copy(resetMatch = value) }
     }
 
     /**
@@ -583,7 +659,7 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onVersionCodeChange(matcher: IntMatcherDraft?) {
-        updateDraft { draft -> draft.copy(versionCode = matcher) }
+        updateDraft { current -> current.copy(versionCode = matcher) }
     }
 
     /**
@@ -593,34 +669,103 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
      * @author Joker.X
      */
     fun onVersionNameChange(matcher: StringMatcherDraft?) {
-        updateDraft { draft -> draft.copy(versionName = matcher) }
+        updateDraft { current -> current.copy(versionName = matcher) }
     }
 
     /**
-     * 保存规则组。
+     * 让 AI 按关键词为本规则组写一条规则。
+     *
+     * @param keyword 关键词或目标描述
+     * @author Joker.X
+     */
+    fun onAskAiForRule(keyword: String) {
+        launchFormAction(GroupEditorActionKey.AuthorRule) {
+            val currentDraft = draft.value
+            aiSession.authorByKeyword(
+                keyword = keyword,
+                existingSelectors = currentDraft.rules.flatMap { rule -> rule.matches + rule.anyMatches },
+            )
+        }
+    }
+
+    /**
+     * 应用 AI 给出的选择器：在本规则组里新建一条规则。
+     *
+     * @param selector 已验证的选择器
+     * @author Joker.X
+     */
+    fun onApplyAiSelector(selector: String) {
+        if (saving.value) return
+        val currentDraft = draft.value
+        val nextKey = (currentDraft.rules.mapNotNull { rule -> rule.key?.trim()?.toIntOrNull() }.maxOrNull() ?: -1) + 1
+        val name = RuleDraftNaming.nextName(
+            format = { index -> AppDialogState.resolveString(RuleRes.string.rule_editor_ai_rule_name, index) },
+            existing = currentDraft.rules.map { rule -> rule.name },
+        )
+        updateRules { rules ->
+            rules + RuleDraft(
+                scope = currentDraft.scope,
+                key = nextKey.toString(),
+                name = name,
+                matches = listOf(selector),
+            )
+        }
+        AppSnackbar.show(AppDialogState.resolveString(RuleRes.string.rule_editor_ai_created, name))
+        aiSession.reset()
+    }
+
+    /**
+     * 清理 AI 状态（用户取消或已处理）。
      *
      * @author Joker.X
      */
+    fun onDismissAi() {
+        if (activeAction.value == GroupEditorActionKey.AuthorRule) cancelFormAction()
+        aiSession.reset()
+    }
+
+    /** 返回前先取消辅助任务，再进入未保存确认流程。 */
+    override fun requestBack() {
+        cancelFormAction()
+        if (aiSession.state.value.running) aiSession.reset()
+        super.requestBack()
+    }
+
+    /** 离开页面前取消辅助任务。 */
+    override fun onExit() {
+        cancelFormAction()
+        if (aiSession.state.value.running) aiSession.reset()
+        super.onExit()
+    }
+
+    /**
+     * 更新草稿。
+     *
+     * @param transform 草稿变换
+     * @author Joker.X
+     */
+    private fun updateDraft(transform: (GroupDraft) -> GroupDraft) {
+        if (saving.value || actionRunning.value) return
+        val current = draft.value
+        form.update(transform(current))
+    }
+
     /**
      * 把当前草稿写回订阅正文。
      *
-     * 存在阻断问题时跳过：这类问题会让字段在落盘后被规则引擎丢弃，宁可不写也不能写坏订阅。
-     * 新建规则组时在写锁内分配键并记录，避免后续提交把同一份内容重复追加成多个规则组。
+     * 新建规则组在写锁内分配键并补默认名；存在阻断问题时抛出异常，保留草稿并提示失败。
+     * 写回成功后记录实际键与草稿，作为新的编辑基准。
      *
+     * @param snapshot 校验通过的草稿快照
+     * @return 实际保存的草稿
      * @author Joker.X
      */
-    private suspend fun commitDraft() {
-        val draft = session.value.draft ?: return
-        // 新建规则组如果什么都没填就不落盘：否则点进新建页再退出会留下一个空规则组
-        if (navKey.groupKey == null && !draft.hasUserContent()) {
-            return
-        }
-        subscriptionRepository.mutateSubscription(navKey.subscriptionId) { subscription ->
-            val existingKey = session.value.committedKey ?: navKey.groupKey
-            // 首次创建且名称为空时补默认名。补名只作用于"写进文件"，不回写会话草稿：
-            // 回写会让输入框在用户打字期间被塞进默认值，接着输入得到「全MAESTRO-xx局规则组 1」这种混串（实测踩到）。
-            val resolvedDraft = if (existingKey == null) draft.withDefaultName(subscription, null) else draft
-            // 阻断问题会让字段在落盘后被丢弃，此时原样返回正文，写入口会跳过本次写盘
+    override suspend fun persist(snapshot: GroupDraft): GroupDraft {
+        val existingKey = _meta.value.originalKey
+        var savedDraft: GroupDraft? = null
+        val result = subscriptionRepository.mutateSubscription(navKey.subscriptionId) { subscription ->
+            val resolvedDraft = if (existingKey == null) snapshot.withDefaultName(subscription, null) else snapshot
+            // 写锁内按最新正文复验，避免编辑期间其它页面写入导致重复键
             if (RuleDraftValidator.validateGroup(
                     draft = resolvedDraft,
                     siblingGroupKeys = RuleDraftMutations.siblingGroupKeys(
@@ -638,99 +783,57 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
                     originalKey = existingKey,
                 ).hasBlockingIssue
             ) {
-                return@mutateSubscription subscription
+                throw IllegalStateException("Blocking validation issue")
             }
             val key = existingKey
                 ?: RuleDraftMutations.nextGroupKey(subscription, navKey.scope, navKey.appId)
-            val result = RuleDraftMutations.upsertGroup(
+            val actual = resolvedDraft.copy(key = key.toString())
+            val upsertResult = RuleDraftMutations.upsertGroup(
                 subscription = subscription,
-                draft = resolvedDraft.copy(key = key.toString()),
+                draft = actual,
                 originalKey = existingKey,
-                // 本地有规则增删（复制/删除）时，必须连带把会话里的规则列表写进正文
-                includeRules = rulesDirty,
+                includeRules = true,
             )
-            // 在写锁内记录已落盘的键：并发提交时后一次会按同一规则组更新而不是再追加一个
-            if (session.value.committedKey != key) {
-                session.update { it.copy(committedKey = key) }
-            }
-            // 规则列表已随本次提交落盘，之后允许按正文回填
-            rulesDirty = false
-            result
+            savedDraft = actual
+            upsertResult
         }
+        if (result is SubscriptionImportResult.Failure) {
+            throw IllegalStateException("Failed to save group: ${result.detail}")
+        }
+        val saved = savedDraft ?: throw IllegalStateException("Failed to save group")
+        rulesDirty = false
+        _meta.update { current ->
+            current.copy(
+                isNew = false,
+                originalKey = saved.key?.trim()?.toIntOrNull(),
+            )
+        }
+        formState.meta = _meta.value
+        return saved
     }
 
     /**
-     * 冲刷未落盘的改动，页面离开时调用。
+     * 处理保存结果：成功时返回上一页或继续待执行的下级跳转，失败时保留草稿并提示。
      *
+     * @param result 保存结果
      * @author Joker.X
      */
-    /**
-     * 让 AI 按关键词为本规则组写一条规则。
-     *
-     * @param keyword 关键词或目标描述
-     * @author Joker.X
-     */
-    fun onAskAiForRule(keyword: String) {
-        viewModelScope.launch {
-            val draft = session.value.draft
-            aiSession.authorByKeyword(
-                keyword = keyword,
-                existingSelectors = draft?.rules?.flatMap { rule -> rule.matches + rule.anyMatches }.orEmpty(),
-            )
-        }
-    }
-
-    /**
-     * 应用 AI 给出的选择器：在本规则组里新建一条规则。
-     *
-     * @param selector 已验证的选择器
-     * @author Joker.X
-     */
-    fun onApplyAiSelector(selector: String) {
-        val draft = session.value.draft ?: return
-        val nextKey = (draft.rules.mapNotNull { rule -> rule.key?.trim()?.toIntOrNull() }.maxOrNull() ?: -1) + 1
-        val name = RuleDraftNaming.nextName(
-            format = { index -> AppDialogState.resolveString(RuleRes.string.rule_editor_ai_rule_name, index) },
-            existing = draft.rules.map { rule -> rule.name },
+    override fun onResult(result: Result<GroupDraft>) {
+        showFormFeedback(
+            result = result,
+            success = RuleRes.string.rule_editor_group_saved,
+            failure = RuleRes.string.rule_editor_save_failed,
         )
-        updateRules { rules ->
-            rules + RuleDraft(
-                scope = draft.scope,
-                key = nextKey.toString(),
-                name = name,
-                matches = listOf(selector),
-            )
+        val navigation = pendingNavigation
+        pendingNavigation = null
+        result.onSuccess { saved ->
+            val groupKey = saved.key?.trim()?.toIntOrNull() ?: _meta.value.originalKey
+            if (navigation != null && groupKey != null) {
+                navigateTo(navigation, groupKey)
+            } else if (navigation == null) {
+                onExit()
+            }
         }
-        AppSnackbar.show(AppDialogState.resolveString(RuleRes.string.rule_editor_ai_created, name))
-        aiSession.reset()
-    }
-
-    /**
-     * 清理 AI 状态（用户取消或已处理）。
-     *
-     * @author Joker.X
-     */
-    fun onDismissAi() {
-        aiSession.reset()
-    }
-
-    fun flushPendingChanges() {
-        autoSaver.flush()
-    }
-
-    /**
-     * 更新草稿。
-     *
-     * @param transform 草稿变换
-     * @author Joker.X
-     */
-    private fun updateDraft(transform: (GroupDraft) -> GroupDraft) {
-        session.update { current ->
-            val draft = current.draft ?: return@update current
-            current.copy(draft = transform(draft))
-        }
-        // 字段改动即时落盘：文本按去抖合并，其它操作同样走这一条路径
-        autoSaver.schedule()
     }
 
     companion object {
@@ -742,6 +845,19 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
 
         /** 选择器摘要最大字符数。 */
         private const val SELECTOR_PREVIEW_LIMIT = 60
+    }
+
+    /**
+     * 保存完成后要执行的下级页面跳转。
+     *
+     * @author Joker.X
+     */
+    private sealed interface PendingNavigation {
+        /** 新建规则。 */
+        data object AddRule : PendingNavigation
+
+        /** 打开指定下标的规则。 */
+        data class OpenRule(val index: Int) : PendingNavigation
     }
 
     /**
@@ -763,37 +879,18 @@ class RuleEditorGroupViewModel @AssistedInject constructor(
 }
 
 /**
- * 判断规则组草稿是否包含用户填写的内容。
+ * 解析校验问题文案，先把标签引用解析成当前语言文本。
  *
- * 用于拦住「点进新建页什么都没写就退出」的情况：这类草稿落盘只会产生一个空规则组，
- * 既没有名称也没有规则，在列表里无法辨认。
- *
- * @return 有任何用户填写内容时返回 true
+ * @return 当前语言下的完整文案
  * @author Joker.X
  */
-private fun GroupDraft.hasUserContent(): Boolean =
-    name.isNotBlank() ||
-        !desc.isNullOrBlank() ||
-        rules.isNotEmpty() ||
-        !apps.isNullOrEmpty() ||
-        !activityIds.isNullOrEmpty() ||
-        !excludeActivityIds.isNullOrEmpty() ||
-        versionCode != null ||
-        versionName != null ||
-        listOf(
-            order,
-            resetMatch,
-            matchTime,
-            matchDelay,
-            actionCd,
-            actionCdKey,
-            actionDelay,
-            actionMaximum,
-            actionMaximumKey,
-            forcedTime,
-            priorityTime,
-            priorityActionMaximum,
-            disableIfAppGroupMatch,
-        ).any { !it.isNullOrBlank() } ||
-        listOf(fastQuery, matchRoot, ignoreGlobalGroupMatch, matchAnyApp, matchSystemApp, matchLauncher)
-            .any { it != null }
+private fun RuleEditorIssue.resolveMessage(): String {
+    val resolvedArgs = formatArgs.map { arg ->
+        if (arg is RuleEditorLabelRef) {
+            AppDialogState.resolveString(arg.labelResId, *arg.args.toTypedArray())
+        } else {
+            arg
+        }
+    }.toTypedArray()
+    return AppDialogState.resolveString(messageResId, *resolvedArgs)
+}

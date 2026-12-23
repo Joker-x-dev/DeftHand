@@ -9,11 +9,13 @@ import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorCategoryRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupRow
 import com.joker.defthand.feature.rule.api.model.GlobalAppDraft
 import com.joker.defthand.feature.rule.api.model.GroupDraft
+import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.PositionDraft
 import com.joker.defthand.feature.rule.api.model.RuleDraft
 import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
 import com.joker.defthand.feature.rule.impl.editor.state.InstalledAppRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAppUiState
+import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupMeta
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorGroupUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleMeta
@@ -21,6 +23,7 @@ import com.joker.defthand.feature.rule.api.model.RuleEditorValidation
 import com.joker.defthand.feature.rule.api.model.RuleField
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorRuleRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorUiState
+import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
  * 规则编辑模式主页预览数据。
@@ -149,14 +152,36 @@ private fun emptyState(): RuleEditorUiState = RuleEditorUiState(
 )
 
 /**
- * 规则组编辑页预览数据。
+ * 规则组编辑页预览状态。
+ *
+ * 预览只提供静态表单数据，不依赖 ViewModel 与仓库。
+ *
+ * @param uiState 页面阶段
+ * @param meta 规则组元信息
+ * @param draft 规则组草稿
+ * @param errors 按字段展示的阻断级校验错误
+ * @param warnings 按字段展示的提醒级校验信息
+ * @param rules 组内规则列表条目
+ * @author Joker.X
+ */
+data class RuleEditorGroupPreviewState(
+    val uiState: RuleEditorGroupUiState = RuleEditorGroupUiState.Ready,
+    val meta: RuleEditorGroupMeta,
+    val draft: GroupDraft,
+    val errors: Map<GroupField, String> = emptyMap(),
+    val warnings: Map<GroupField, String> = emptyMap(),
+    val rules: List<RuleEditorRuleRow> = emptyList(),
+)
+
+/**
+ * 规则组编辑页预览数据提供者。
  *
  * 覆盖全局规则组与应用规则组两种字段形态，用于检查作用域字段过滤与高级参数折叠前的布局。
  *
  * @author Joker.X
  */
-class RuleEditorGroupPreviewStateProvider : PreviewParameterProvider<RuleEditorGroupUiState> {
-    override val values: Sequence<RuleEditorGroupUiState> = sequenceOf(
+class RuleEditorGroupPreviewStateProvider : PreviewParameterProvider<RuleEditorGroupPreviewState> {
+    override val values: Sequence<RuleEditorGroupPreviewState> = sequenceOf(
         appGroupState(),
         globalGroupState(),
     )
@@ -165,16 +190,21 @@ class RuleEditorGroupPreviewStateProvider : PreviewParameterProvider<RuleEditorG
 /**
  * 构造应用规则组预览状态。
  *
- * @return 页面状态
+ * @return 预览状态
  * @author Joker.X
  */
-private fun appGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
-    loaded = true,
-    isNew = false,
-    scope = RuleGroupScope.App,
-    appId = "tv.danmaku.bili",
-    appName = "哔哩哔哩",
-    originalKey = 10,
+private fun appGroupState(): RuleEditorGroupPreviewState = RuleEditorGroupPreviewState(
+    meta = RuleEditorGroupMeta(
+        isNew = false,
+        scope = RuleGroupScope.App,
+        appId = "tv.danmaku.bili",
+        appName = "哔哩哔哩",
+        originalKey = 10,
+        installedApps = listOf(
+            InstalledAppRow(appId = "tv.danmaku.bili", name = "哔哩哔哩"),
+            InstalledAppRow(appId = "com.baidu.input", name = "百度输入法"),
+        ),
+    ),
     draft = GroupDraft(
         scope = RuleGroupScope.App,
         appId = "tv.danmaku.bili",
@@ -204,6 +234,7 @@ private fun appGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
             action = "clickNode",
             selectorPreview = "@[clickable=true] > [text=\"相似内容过多\"]",
             valid = false,
+            problemResId = RuleRes.string.rule_editor_rule_selector_invalid,
         ),
     ),
 )
@@ -211,13 +242,19 @@ private fun appGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
 /**
  * 构造全局规则组预览状态。
  *
- * @return 页面状态
+ * @return 预览状态
  * @author Joker.X
  */
-private fun globalGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
-    loaded = true,
-    isNew = true,
-    scope = RuleGroupScope.Global,
+private fun globalGroupState(): RuleEditorGroupPreviewState = RuleEditorGroupPreviewState(
+    meta = RuleEditorGroupMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+        installedApps = listOf(
+            InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
+            InstalledAppRow(appId = "com.tencent.wetype", name = "微信输入法"),
+            InstalledAppRow(appId = "com.tmri.app.main", name = "交管12123"),
+        ),
+    ),
     draft = GroupDraft(
         scope = RuleGroupScope.Global,
         key = "2",
@@ -229,12 +266,6 @@ private fun globalGroupState(): RuleEditorGroupUiState = RuleEditorGroupUiState(
             GlobalAppDraft(id = "com.tencent.wetype"),
             GlobalAppDraft(id = "com.tmri.app.main"),
         ),
-    ),
-    appExceptionCount = 3,
-    installedApps = listOf(
-        InstalledAppRow(appId = "li.songe.gkd", name = "GKD"),
-        InstalledAppRow(appId = "com.tencent.wetype", name = "微信输入法"),
-        InstalledAppRow(appId = "com.tmri.app.main", name = "交管12123"),
     ),
 )
 
