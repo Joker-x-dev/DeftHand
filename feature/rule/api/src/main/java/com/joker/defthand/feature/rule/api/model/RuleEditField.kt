@@ -101,32 +101,32 @@ enum class RuleInheritNumberField(
     /** 执行顺序。 */
     ORDER(RuleRes.string.rule_editor_field_order),
 
-    /** 匹配有效时长。 */
-    MATCH_TIME(RuleRes.string.rule_editor_field_match_time, RuleRes.string.rule_editor_unit_millis),
-
-    /** 匹配延迟。 */
-    MATCH_DELAY(RuleRes.string.rule_editor_field_match_delay, RuleRes.string.rule_editor_unit_millis),
-
-    /** 执行冷却。 */
-    ACTION_CD(RuleRes.string.rule_editor_field_action_cd, RuleRes.string.rule_editor_unit_millis),
-
-    /** 共享执行冷却的规则键。 */
-    ACTION_CD_KEY(RuleRes.string.rule_editor_field_action_cd_key),
-
-    /** 执行延迟。 */
-    ACTION_DELAY(RuleRes.string.rule_editor_field_action_delay, RuleRes.string.rule_editor_unit_millis),
+    /** 优先级时长。 */
+    PRIORITY_TIME(RuleRes.string.rule_editor_field_priority_time, RuleRes.string.rule_editor_unit_millis),
 
     /** 最大执行次数。 */
     ACTION_MAXIMUM(RuleRes.string.rule_editor_field_action_maximum),
 
-    /** 共享执行次数的规则键。 */
-    ACTION_MAXIMUM_KEY(RuleRes.string.rule_editor_field_action_maximum_key),
+    /** 匹配有效时长。 */
+    MATCH_TIME(RuleRes.string.rule_editor_field_match_time, RuleRes.string.rule_editor_unit_millis),
+
+    /** 执行延迟。 */
+    ACTION_DELAY(RuleRes.string.rule_editor_field_action_delay, RuleRes.string.rule_editor_unit_millis),
 
     /** 强制触发时长。 */
     FORCED_TIME(RuleRes.string.rule_editor_field_forced_time, RuleRes.string.rule_editor_unit_millis),
 
-    /** 优先级时长。 */
-    PRIORITY_TIME(RuleRes.string.rule_editor_field_priority_time, RuleRes.string.rule_editor_unit_millis),
+    /** 执行冷却。 */
+    ACTION_CD(RuleRes.string.rule_editor_field_action_cd, RuleRes.string.rule_editor_unit_millis),
+
+    /** 匹配延迟。 */
+    MATCH_DELAY(RuleRes.string.rule_editor_field_match_delay, RuleRes.string.rule_editor_unit_millis),
+
+    /** 共享执行次数的规则键。 */
+    ACTION_MAXIMUM_KEY(RuleRes.string.rule_editor_field_action_maximum_key),
+
+    /** 共享执行冷却的规则键。 */
+    ACTION_CD_KEY(RuleRes.string.rule_editor_field_action_cd_key),
 
     /** 优先级内最大执行次数。 */
     PRIORITY_ACTION_MAXIMUM(RuleRes.string.rule_editor_field_priority_action_maximum),
@@ -466,15 +466,15 @@ enum class RuleSelectorField(
     /** 必须全部命中。 */
     MATCHES("matches", RuleRes.string.rule_editor_rule_section_selectors, RuleRes.string.rule_editor_rule_matches_hint),
 
-    /** 任一命中即可。 */
-    ANY_MATCHES("anyMatches", RuleRes.string.rule_editor_rule_section_selectors, RuleRes.string.rule_editor_rule_any_matches_hint),
-
     /** 必须不命中。 */
     EXCLUDE_MATCHES(
         "excludeMatches",
         RuleRes.string.rule_editor_rule_section_selectors,
         RuleRes.string.rule_editor_rule_exclude_matches_hint,
     ),
+
+    /** 任一命中即可。 */
+    ANY_MATCHES("anyMatches", RuleRes.string.rule_editor_rule_section_selectors, RuleRes.string.rule_editor_rule_any_matches_hint),
 
     /** 全部不可命中。 */
     EXCLUDE_ALL_MATCHES(

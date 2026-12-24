@@ -13,11 +13,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
+import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.itemAfterInput
 import com.joker.defthand.core.ui.component.form.showAppFormBottomSheet
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppInputPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -290,6 +293,13 @@ object RuleEditorMatcherSheet {
             include = target.include.joinToString("\n"),
             exclude = target.exclude.joinToString("\n"),
         )
+        val canClear = listOf(
+            initial.minimum,
+            initial.maximum,
+            initial.pattern,
+            initial.include,
+            initial.exclude,
+        ).any { it.isNotBlank() }
         showAppFormBottomSheet(
             title = AppBottomSheetState.resolveString(
                 if (target.kind == RuleEditorMatcherKind.VersionName) {
@@ -318,6 +328,7 @@ object RuleEditorMatcherSheet {
                 draft = draft,
                 errors = errors,
                 kind = target.kind,
+                canClear = canClear,
                 onClear = onClear,
                 edit = edit,
             )
@@ -376,12 +387,12 @@ internal fun validateMatcher(
 internal fun matcherErrorItemIndex(error: RuleEditorMatcherError): Int = when (error) {
     RuleEditorMatcherError.PATTERN_INVALID,
     RuleEditorMatcherError.MINIMUM_INVALID,
+    RuleEditorMatcherError.MAXIMUM_INVALID,
     RuleEditorMatcherError.RANGE_INVALID,
     -> 0
 
-    RuleEditorMatcherError.MAXIMUM_INVALID -> 1
-    RuleEditorMatcherError.INCLUDE_INVALID -> 2
-    RuleEditorMatcherError.EXCLUDE_INVALID -> 3
+    RuleEditorMatcherError.INCLUDE_INVALID -> 1
+    RuleEditorMatcherError.EXCLUDE_INVALID -> 2
 }
 
 /**
@@ -390,6 +401,7 @@ internal fun matcherErrorItemIndex(error: RuleEditorMatcherError): Int = when (e
  * @param draft 表单草稿
  * @param errors 字段错误
  * @param kind 匹配器种类
+ * @param canClear 已有版本限制，允许清除
  * @param onClear 清除匹配器回调
  * @param edit 修改草稿
  * @author Joker.X
@@ -398,73 +410,79 @@ private fun LazyListScope.matcherInputs(
     draft: RuleEditorMatcherDraft,
     errors: Map<RuleEditorMatcherError, Unit>,
     kind: RuleEditorMatcherKind,
+    canClear: Boolean,
     onClear: () -> Unit,
     edit: (RuleEditorMatcherDraft) -> Unit,
 ) {
     if (kind == RuleEditorMatcherKind.VersionName) {
-        item(key = "matcher-pattern") {
-            AppInputView(
-                value = draft.pattern,
-                onValueChange = { value -> edit(draft.copy(pattern = value)) },
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(RuleRes.string.rule_editor_matcher_pattern),
-                showClearButton = true,
-                errorMessage = if (errors.containsKey(RuleEditorMatcherError.PATTERN_INVALID)) {
-                    stringResource(RuleRes.string.rule_editor_matcher_pattern_invalid)
-                } else {
-                    ""
-                },
-            )
-        }
-        item(key = "matcher-pattern-hint") {
-            // 正则对普通用户不直观，直接说明「整串匹配」和通配写法
-            AppText(
-                text = stringResource(RuleRes.string.rule_editor_matcher_pattern_hint),
-                level = AppTextLevel.LABEL,
-                color = AppColors.onSurfaceContainerVariant,
-            )
+        item(key = "matcher-pattern-group") {
+            AppFormGroup {
+                item(key = "matcher-pattern") {
+                    AppInputPreference(
+                        title = stringResource(RuleRes.string.rule_editor_matcher_pattern),
+                        hint = stringResource(RuleRes.string.rule_editor_matcher_pattern_hint),
+                        value = draft.pattern,
+                        onValueChange = { value -> edit(draft.copy(pattern = value)) },
+                        errorMessage = if (errors.containsKey(RuleEditorMatcherError.PATTERN_INVALID)) {
+                            stringResource(RuleRes.string.rule_editor_matcher_pattern_invalid)
+                        } else {
+                            ""
+                        },
+                    )
+                }
+            }
         }
     } else {
-        item(key = "matcher-minimum") {
-            AppInputView(
-                value = draft.minimum,
-                onValueChange = { value -> edit(draft.copy(minimum = value)) },
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(RuleRes.string.rule_editor_matcher_minimum),
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                errorMessage = when {
-                    errors.containsKey(RuleEditorMatcherError.RANGE_INVALID) ->
-                        stringResource(RuleRes.string.rule_editor_matcher_range_invalid)
-                    errors.containsKey(RuleEditorMatcherError.MINIMUM_INVALID) ->
-                        stringResource(RuleRes.string.rule_editor_matcher_minimum_invalid)
-                    else -> ""
-                },
-            )
-        }
-        item(key = "matcher-maximum") {
-            AppInputView(
-                value = draft.maximum,
-                onValueChange = { value -> edit(draft.copy(maximum = value)) },
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(RuleRes.string.rule_editor_matcher_maximum),
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                errorMessage = if (errors.containsKey(RuleEditorMatcherError.MAXIMUM_INVALID)) {
-                    stringResource(RuleRes.string.rule_editor_matcher_maximum_invalid)
-                } else {
-                    ""
-                },
-            )
+        item(key = "matcher-range-group") {
+            val minimumHasError = errors.containsKey(RuleEditorMatcherError.RANGE_INVALID) ||
+                errors.containsKey(RuleEditorMatcherError.MINIMUM_INVALID)
+            AppFormGroup {
+                item(key = "matcher-minimum") {
+                    AppInputPreference(
+                        title = stringResource(RuleRes.string.rule_editor_matcher_minimum),
+                        hint = stringResource(RuleRes.string.rule_editor_matcher_minimum_hint),
+                        value = draft.minimum,
+                        onValueChange = { value -> edit(draft.copy(minimum = value)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        errorMessage = when {
+                            errors.containsKey(RuleEditorMatcherError.RANGE_INVALID) ->
+                                stringResource(RuleRes.string.rule_editor_matcher_range_invalid)
+                            errors.containsKey(RuleEditorMatcherError.MINIMUM_INVALID) ->
+                                stringResource(RuleRes.string.rule_editor_matcher_minimum_invalid)
+                            else -> ""
+                        },
+                    )
+                }
+                itemAfterInput(key = "matcher-maximum", previousHasError = minimumHasError) {
+                    AppInputPreference(
+                        title = stringResource(RuleRes.string.rule_editor_matcher_maximum),
+                        hint = stringResource(RuleRes.string.rule_editor_matcher_maximum_hint),
+                        value = draft.maximum,
+                        onValueChange = { value -> edit(draft.copy(maximum = value)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        errorMessage = if (errors.containsKey(RuleEditorMatcherError.MAXIMUM_INVALID)) {
+                            stringResource(RuleRes.string.rule_editor_matcher_maximum_invalid)
+                        } else {
+                            ""
+                        },
+                    )
+                }
+            }
         }
     }
+    val linesHintRes = if (kind == RuleEditorMatcherKind.VersionName) {
+        RuleRes.string.rule_editor_matcher_lines_hint_name
+    } else {
+        RuleRes.string.rule_editor_matcher_lines_hint_code
+    }
     item(key = "matcher-include") {
-        // 包含与排除按「一行一个取值」维护，便于直接粘贴一批值
+        // 包含与排除按「一行一个取值」维护，放置在输入框占位里，便于直接粘贴一批值
         AppInputView(
             value = draft.include,
             onValueChange = { value -> edit(draft.copy(include = value)) },
             modifier = Modifier.fillMaxWidth(),
             title = stringResource(RuleRes.string.rule_editor_matcher_include),
+            label = stringResource(linesHintRes),
             singleLine = false,
             errorMessage = if (errors.containsKey(RuleEditorMatcherError.INCLUDE_INVALID)) {
                 stringResource(RuleRes.string.rule_editor_matcher_values_invalid)
@@ -479,6 +497,7 @@ private fun LazyListScope.matcherInputs(
             onValueChange = { value -> edit(draft.copy(exclude = value)) },
             modifier = Modifier.fillMaxWidth(),
             title = stringResource(RuleRes.string.rule_editor_matcher_exclude),
+            label = stringResource(linesHintRes),
             singleLine = false,
             errorMessage = if (errors.containsKey(RuleEditorMatcherError.EXCLUDE_INVALID)) {
                 stringResource(RuleRes.string.rule_editor_matcher_values_invalid)
@@ -487,23 +506,19 @@ private fun LazyListScope.matcherInputs(
             },
         )
     }
-    item(key = "matcher-lines-hint") {
-        AppText(
-            text = stringResource(RuleRes.string.rule_editor_matcher_lines_hint),
-            level = AppTextLevel.LABEL,
-            color = AppColors.onSurfaceContainerVariant,
-        )
-    }
-    item(key = "matcher-clear") {
-        // 清除是破坏性动作，放在内容里而不是标题栏，避免与关闭按钮混淆
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            AppArrowPreference(
-                title = stringResource(RuleRes.string.rule_editor_matcher_clear),
-                onClick = {
-                    onClear()
-                    AppBottomSheetState.hide()
-                },
-            )
+    if (canClear) {
+        item(key = "matcher-clear") {
+            // 清除是破坏性动作，放在内容里而不是标题栏，避免与关闭按钮混淆
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppBasicComponent(
+                    title = stringResource(RuleRes.string.rule_editor_matcher_clear),
+                    titleColor = AppColors.error,
+                    onClick = {
+                        onClear()
+                        AppBottomSheetState.hide()
+                    },
+                )
+            }
         }
     }
 }
@@ -538,6 +553,35 @@ private fun RuleEditorMatcherSheetPreview() {
                 ),
                 errors = mapOf(RuleEditorMatcherError.RANGE_INVALID to Unit),
                 kind = RuleEditorMatcherKind.VersionCode,
+                canClear = true,
+                onClear = {},
+                edit = {},
+            )
+        }
+    }
+}
+
+/**
+ * 版本名匹配器弹层浅色 + 深色预览，覆盖正则提示与多行取值占位
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun RuleEditorMatcherVersionNamePreview() {
+    AppTheme {
+        AppFormBottomSheet {
+            matcherInputs(
+                draft = RuleEditorMatcherDraft(
+                    minimum = "",
+                    maximum = "",
+                    pattern = "^1\\..*",
+                    include = "1.0.0",
+                    exclude = "",
+                ),
+                errors = emptyMap(),
+                kind = RuleEditorMatcherKind.VersionName,
+                canClear = true,
                 onClear = {},
                 edit = {},
             )

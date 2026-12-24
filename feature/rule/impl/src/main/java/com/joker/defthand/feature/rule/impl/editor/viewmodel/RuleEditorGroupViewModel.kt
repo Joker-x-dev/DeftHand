@@ -591,38 +591,6 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     }
 
     /**
-     * 给尚未命名的规则组草稿补一个默认名称（只在首次创建前调用）。
-     *
-     * 名称按作用域生成：全局规则组为「全局规则组 N」，应用下的规则组为「应用规则组 N」，
-     * 序号在该作用域内取最小未占用值。
-     *
-     * @param subscription 当前订阅正文，用于读取同作用域已有的规则组名称
-     * @param originalKey 编辑前的规则组键，新建时为 null
-     * @return 补好名称的草稿；已有名称时原样返回
-     * @author Joker.X
-     */
-    private fun GroupDraft.withDefaultName(
-        subscription: RawSubscription,
-        originalKey: Int?,
-    ): GroupDraft {
-        if (name.isNotBlank()) return this
-        return copy(
-            name = RuleDraftNaming.nextName(
-                format = { index ->
-                    AppDialogState.resolveString(
-                        when (scope) {
-                            RuleGroupScope.Global -> RuleRes.string.rule_editor_default_global_group_name
-                            RuleGroupScope.App -> RuleRes.string.rule_editor_default_app_group_name
-                        },
-                        index,
-                    )
-                },
-                existing = RuleDraftMutations.siblingGroupNames(subscription, scope, appId, originalKey),
-            ),
-        )
-    }
-
-    /**
      * 修改会话中的规则列表。
      *
      * 规则增删复制直接改草稿而不是写正文：列表以草稿为准，改草稿才能立刻刷新；
@@ -783,7 +751,7 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     /**
      * 把当前草稿写回订阅正文。
      *
-     * 新建规则组在写锁内分配键并补默认名；存在阻断问题时抛出异常，保留草稿并提示失败。
+     * 新建规则组在写锁内分配键；存在阻断问题时抛出异常，保留草稿并提示失败。
      * 写回成功后记录实际键与草稿，作为新的编辑基准。
      *
      * @param snapshot 校验通过的草稿快照
@@ -794,10 +762,9 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
         val existingKey = _meta.value.originalKey
         var savedDraft: GroupDraft? = null
         val result = subscriptionRepository.mutateSubscription(navKey.subscriptionId) { subscription ->
-            val resolvedDraft = if (existingKey == null) snapshot.withDefaultName(subscription, null) else snapshot
             // 写锁内按最新正文复验，避免编辑期间其它页面写入导致重复键
             if (RuleDraftValidator.validateGroup(
-                    draft = resolvedDraft,
+                    draft = snapshot,
                     siblingGroupKeys = RuleDraftMutations.siblingGroupKeys(
                         subscription,
                         navKey.scope,
@@ -817,7 +784,7 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
             }
             val key = existingKey
                 ?: RuleDraftMutations.nextGroupKey(subscription, navKey.scope, navKey.appId)
-            val actual = resolvedDraft.copy(key = key.toString())
+            val actual = snapshot.copy(key = key.toString())
             val upsertResult = RuleDraftMutations.upsertGroup(
                 subscription = subscription,
                 draft = actual,

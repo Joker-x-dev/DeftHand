@@ -507,7 +507,7 @@ class RuleDraftValidatorTest {
         val errors = RuleDraftValidator.validateGroupFieldErrors(draft)
 
         assertEquals(
-            listOf(GroupField.VERSION_CODE, GroupField.KEY, GroupField.MATCH_TIME, GroupField.RULES),
+            listOf(GroupField.RULES, GroupField.KEY, GroupField.MATCH_TIME, GroupField.VERSION_CODE),
             errors.keys.toList(),
             "字段错误应按 GroupField 展示顺序返回",
         )
@@ -562,14 +562,36 @@ class RuleDraftValidatorTest {
     }
 
     @Test
-    fun groupFieldsHaveNoConditionalRequired() {
+    fun onlyGroupNameIsRequired() {
         val appDraft = GroupDraft(scope = RuleGroupScope.App, appId = "com.example.app")
         val globalDraft = GroupDraft(scope = RuleGroupScope.Global)
 
         GroupField.entries.forEach { field ->
-            assertFalse(field.isRequired(appDraft), "${field.name} 在应用规则组不应标记必填")
-            assertFalse(field.isRequired(globalDraft), "${field.name} 在全局规则组不应标记必填")
+            val expected = field == GroupField.NAME
+            assertEquals(expected, field.isRequired(appDraft), "${field.name} 在应用规则组的必填标记不正确")
+            assertEquals(expected, field.isRequired(globalDraft), "${field.name} 在全局规则组的必填标记不正确")
         }
+    }
+
+    @Test
+    fun blankGroupNameBlocksSavingAsFirstError() {
+        val draft = GroupDraft(
+            scope = RuleGroupScope.App,
+            appId = "com.example.app",
+            key = "abc",
+            name = "  ",
+            matchTime = "十秒",
+        )
+
+        val validation = RuleDraftValidator.validateGroup(draft)
+        assertTrue(validation.hasBlockingIssue, "规则组名称留空应阻断保存")
+
+        val errors = RuleDraftValidator.validateGroupFieldErrors(draft)
+        assertEquals(GroupField.NAME, errors.keys.first(), "名称错误应排在最前")
+        assertEquals(
+            RuleRes.string.rule_editor_issue_group_name,
+            errors[GroupField.NAME]?.messageResId,
+        )
     }
 
     /**

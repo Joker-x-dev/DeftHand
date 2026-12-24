@@ -29,6 +29,9 @@ enum class RuleField(override val key: String) : RuleEditorFieldKey {
     /** 规则名称。 */
     NAME("name"),
 
+    /** 必须全部命中的选择器。 */
+    MATCHES("matches"),
+
     /** 执行动作。 */
     ACTION("action"),
 
@@ -38,68 +41,53 @@ enum class RuleField(override val key: String) : RuleEditorFieldKey {
     /** 滑动参数。 */
     SWIPE_ARG("swipeArg"),
 
-    /** 必须全部命中的选择器。 */
-    MATCHES("matches"),
-
-    /** 任一命中即可的选择器。 */
-    ANY_MATCHES("anyMatches"),
-
-    /** 必须不命中的选择器。 */
-    EXCLUDE_MATCHES("excludeMatches"),
-
-    /** 全部不可命中的选择器。 */
-    EXCLUDE_ALL_MATCHES("excludeAllMatches"),
-
-    /** 前置键。 */
-    PRE_KEYS("preKeys"),
-
     /** 生效界面。 */
     ACTIVITY_IDS("activityIds"),
 
     /** 排除界面。 */
     EXCLUDE_ACTIVITY_IDS("excludeActivityIds"),
 
-    /** 版本号匹配器。 */
-    VERSION_CODE("versionCode"),
+    /** 前置键。 */
+    PRE_KEYS("preKeys"),
 
-    /** 版本名匹配器。 */
-    VERSION_NAME("versionName"),
+    /** 必须不命中的选择器。 */
+    EXCLUDE_MATCHES("excludeMatches"),
 
-    /** 应用例外覆盖开关。 */
-    APPS("apps"),
+    /** 任一命中即可的选择器。 */
+    ANY_MATCHES("anyMatches"),
 
-    /** 应用例外列表。 */
-    APP_EXCEPTIONS("appExceptions"),
+    /** 全部不可命中的选择器。 */
+    EXCLUDE_ALL_MATCHES("excludeAllMatches"),
 
     /** 执行顺序。 */
     ORDER("order"),
 
-    /** 匹配有效时长。 */
-    MATCH_TIME("matchTime"),
-
-    /** 匹配延迟。 */
-    MATCH_DELAY("matchDelay"),
-
-    /** 执行冷却。 */
-    ACTION_CD("actionCd"),
-
-    /** 共享执行冷却的规则键。 */
-    ACTION_CD_KEY("actionCdKey"),
-
-    /** 执行延迟。 */
-    ACTION_DELAY("actionDelay"),
+    /** 优先级时长。 */
+    PRIORITY_TIME("priorityTime"),
 
     /** 最大执行次数。 */
     ACTION_MAXIMUM("actionMaximum"),
 
-    /** 共享执行次数的规则键。 */
-    ACTION_MAXIMUM_KEY("actionMaximumKey"),
+    /** 匹配有效时长。 */
+    MATCH_TIME("matchTime"),
+
+    /** 执行延迟。 */
+    ACTION_DELAY("actionDelay"),
 
     /** 强制触发时长。 */
     FORCED_TIME("forcedTime"),
 
-    /** 优先级时长。 */
-    PRIORITY_TIME("priorityTime"),
+    /** 执行冷却。 */
+    ACTION_CD("actionCd"),
+
+    /** 匹配延迟。 */
+    MATCH_DELAY("matchDelay"),
+
+    /** 共享执行次数的规则键。 */
+    ACTION_MAXIMUM_KEY("actionMaximumKey"),
+
+    /** 共享执行冷却的规则键。 */
+    ACTION_CD_KEY("actionCdKey"),
 
     /** 优先级内最大执行次数。 */
     PRIORITY_ACTION_MAXIMUM("priorityActionMaximum"),
@@ -118,6 +106,18 @@ enum class RuleField(override val key: String) : RuleEditorFieldKey {
 
     /** 匹配桌面。 */
     MATCH_LAUNCHER("matchLauncher"),
+
+    /** 版本号匹配器。 */
+    VERSION_CODE("versionCode"),
+
+    /** 版本名匹配器。 */
+    VERSION_NAME("versionName"),
+
+    /** 应用例外覆盖开关。 */
+    APPS("apps"),
+
+    /** 应用例外列表。 */
+    APP_EXCEPTIONS("appExceptions"),
     ;
 
     /**

@@ -19,6 +19,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupHeader
 import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormRow
 import com.joker.defthand.core.ui.component.form.animatedFormItem
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
@@ -168,49 +169,90 @@ fun RuleEditorPositionCard(
                 )
             }
         }
-        // 表达式字段是独立输入框，展开后逐块落在页面背景上，高度与透明度动画沿用展开分组默认值。
+        // 表达式字段是独立输入框，展开后按两列网格落在页面背景上，高度与透明度动画沿用展开分组默认值。
         AppExpandableGroupContent(expanded = current != null && expressionsExpanded) {
             val draft = current ?: lastPosition.value
             if (draft != null) {
-                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_left,
-                        value = draft.left,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(left = value.ifEmpty { null })) },
-                    )
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_top,
-                        value = draft.top,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(top = value.ifEmpty { null })) },
-                    )
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_right,
-                        value = draft.right,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(right = value.ifEmpty { null })) },
-                    )
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_bottom,
-                        value = draft.bottom,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(bottom = value.ifEmpty { null })) },
-                    )
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_x,
-                        value = draft.x,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(x = value.ifEmpty { null })) },
-                    )
-                    PositionExpressionField(
-                        labelResId = RuleRes.string.rule_editor_rule_position_y,
-                        value = draft.y,
-                        enabled = enabled,
-                        onValueChange = { value -> onPositionChange(draft.copy(y = value.ifEmpty { null })) },
-                    )
-                }
+                PositionExpressionGrid(
+                    position = draft,
+                    enabled = enabled,
+                    onPositionChange = onPositionChange,
+                )
             }
+        }
+    }
+}
+
+/**
+ * 坐标表达式两列网格。
+ *
+ * 每行两个表达式输入框，横向字段使用宽度表达式提示，纵向字段使用高度表达式提示。
+ *
+ * @param position 当前坐标草稿
+ * @param enabled 是否允许修改
+ * @param onPositionChange 坐标变更回调
+ * @author Joker.X
+ */
+@Composable
+private fun PositionExpressionGrid(
+    position: PositionDraft,
+    enabled: Boolean,
+    onPositionChange: (PositionDraft) -> Unit,
+) {
+    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+        AppFormRow {
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_left,
+                hintResId = RuleRes.string.rule_editor_rule_position_width_hint,
+                value = position.left,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(left = value.ifEmpty { null })) },
+            )
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_top,
+                hintResId = RuleRes.string.rule_editor_rule_position_height_hint,
+                value = position.top,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(top = value.ifEmpty { null })) },
+            )
+        }
+        AppFormRow {
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_right,
+                hintResId = RuleRes.string.rule_editor_rule_position_width_hint,
+                value = position.right,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(right = value.ifEmpty { null })) },
+            )
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_bottom,
+                hintResId = RuleRes.string.rule_editor_rule_position_height_hint,
+                value = position.bottom,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(bottom = value.ifEmpty { null })) },
+            )
+        }
+        AppFormRow {
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_x,
+                hintResId = RuleRes.string.rule_editor_rule_position_width_hint,
+                value = position.x,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(x = value.ifEmpty { null })) },
+            )
+            PositionExpressionField(
+                labelResId = RuleRes.string.rule_editor_rule_position_y,
+                hintResId = RuleRes.string.rule_editor_rule_position_height_hint,
+                value = position.y,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onValueChange = { value -> onPositionChange(position.copy(y = value.ifEmpty { null })) },
+            )
         }
     }
 }
@@ -219,23 +261,28 @@ fun RuleEditorPositionCard(
  * 单个坐标表达式输入行。
  *
  * @param labelResId 字段标签资源 ID
+ * @param hintResId 输入占位提示资源 ID
  * @param value 表达式文本
  * @param enabled 是否允许修改
+ * @param modifier 修饰符
  * @param onValueChange 表达式变更回调
  * @author Joker.X
  */
 @Composable
 private fun PositionExpressionField(
     labelResId: Int,
+    hintResId: Int,
     value: String?,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onValueChange: (String) -> Unit,
 ) {
     AppInputView(
         value = value.orEmpty(),
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         title = stringResource(labelResId),
+        label = stringResource(hintResId),
         enabled = enabled,
         // 表达式字段通常已有滑杆生成的初值，只想改其中一项：清除入口由输入框自带按钮提供。
         showClearButton = true,
@@ -435,6 +482,27 @@ private fun RuleEditorRuleCardsPreview() {
                     actions = {},
                 )
             }
+        }
+    }
+}
+/**
+ * 坐标表达式两列网格浅色 + 深色预览
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun RuleEditorPositionExpressionGridPreview() {
+    AppTheme {
+        AppColumn(
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            padding = SpaceHorizontalMedium,
+        ) {
+            PositionExpressionGrid(
+                position = PositionDraft(left = "width * 0.9", top = "height * 0.1"),
+                enabled = true,
+                onPositionChange = {},
+            )
         }
     }
 }

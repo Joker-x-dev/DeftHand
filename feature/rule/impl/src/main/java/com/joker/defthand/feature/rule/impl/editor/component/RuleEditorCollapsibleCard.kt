@@ -27,6 +27,7 @@ import com.joker.defthand.core.ui.component.text.AppText
  * @param expandedTitleResId 展开状态的标题资源 ID
  * @param expanded 当前是否展开
  * @param onToggle 点击切换回调
+ * @param enabled 是否允许切换展开状态
  * @param content 展开后的内容
  * @author Joker.X
  */
@@ -36,6 +37,7 @@ fun RuleEditorCollapsibleCard(
     expandedTitleResId: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
@@ -43,7 +45,8 @@ fun RuleEditorCollapsibleCard(
             AppExpandableGroupHeader(
                 title = stringResource(if (expanded) expandedTitleResId else collapsedTitleResId),
                 expanded = expanded,
-                onExpandedChange = { onToggle() },
+                onExpandedChange = { if (enabled) onToggle() },
+                enabled = enabled,
                 // 与列表行尾部图标保持同一语义色
                 arrowColor = AppColors.onSurfaceContainerVariant,
             )

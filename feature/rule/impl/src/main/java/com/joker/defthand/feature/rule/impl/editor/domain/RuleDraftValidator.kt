@@ -143,7 +143,7 @@ object RuleDraftValidator {
     ): RuleEditorValidation {
         val validation = build {
             if (draft.name.isBlank()) {
-                warning(RuleRes.string.rule_editor_issue_group_name, field = GroupField.NAME)
+                error(RuleRes.string.rule_editor_issue_group_name, field = GroupField.NAME)
             } else if (draft.name in siblingGroupNames) {
                 warning(RuleRes.string.rule_editor_issue_group_name_duplicate, field = GroupField.NAME)
             }

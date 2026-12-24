@@ -55,6 +55,7 @@ import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.feature.rule.api.selector.SourceRange
 import com.joker.defthand.core.ui.component.tag.AppTag
+import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorMatchRow
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorMatchUiState
@@ -313,15 +314,20 @@ private fun RuleEditorSelectorSheetContent(
                 if (diagnostic == null) {
                     AppTag(
                         text = stringResource(RuleRes.string.rule_editor_selector_valid),
-                        containerColor = AppColors.successContainer,
-                        contentColor = AppColors.onSuccessContainer,
+                        tone = AppTagTone.SUCCESS,
                     )
                 } else {
-                    AppText(
-                        text = diagnostic.message,
-                        style = AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-                        color = AppColors.error,
-                    )
+                    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                        AppTag(
+                            text = stringResource(RuleRes.string.rule_editor_rule_selector_invalid),
+                            tone = AppTagTone.DANGER,
+                        )
+                        AppText(
+                            text = diagnostic.message,
+                            style = AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
+                            color = AppColors.error,
+                        )
+                    }
                 }
             }
         }

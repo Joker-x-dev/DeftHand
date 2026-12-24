@@ -3,17 +3,17 @@ package com.joker.defthand.feature.rule.impl.editor.component
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
+import com.joker.defthand.core.ui.component.form.AppFormRow
 import com.joker.defthand.core.ui.component.form.showAppFormBottomSheet
 import com.joker.defthand.core.ui.component.input.AppInputView
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
@@ -87,7 +87,8 @@ object RuleEditorCategorySheet {
             ),
             initial = initial,
             validator = { draft -> validateCategory(draft, editing) },
-            errorIndex = { index: Int -> index },
+            // 名称与类别键共用同一输入行，首错统一定位到该行
+            errorIndex = { 0 },
             onConfirm = { draft -> onConfirm(draft.name.trim(), draft.keyText.trim()) },
         ) { draft, errors, edit ->
             categoryInputs(
@@ -143,7 +144,7 @@ internal fun validateCategory(
 }
 
 /**
- * 类别弹层输入项，错误直接显示在对应输入框下方。
+ * 类别弹层输入行，名称与类别键并排一行，错误直接显示在对应输入框下方。
  *
  * @param draft 表单草稿
  * @param errors 字段错误
@@ -157,39 +158,39 @@ private fun LazyListScope.categoryInputs(
     editing: Boolean,
     edit: (RuleEditorCategoryDraft) -> Unit,
 ) {
-    item(key = "category-name") {
-        AppInputView(
-            value = draft.name,
-            onValueChange = { value -> edit(draft.copy(name = value)) },
-            title = stringResource(RuleRes.string.rule_editor_category_name),
-            required = editing,
-            showClearButton = true,
-            errorMessage = when (errors[0]) {
-                RuleEditorCategoryError.NAME_REQUIRED -> stringResource(RuleRes.string.rule_editor_category_name_required)
-                else -> ""
-            },
-        )
-    }
-    item(key = "category-key") {
-        AppInputView(
-            value = draft.keyText,
-            onValueChange = { value -> edit(draft.copy(keyText = value)) },
-            title = stringResource(RuleRes.string.rule_editor_category_key),
-            showClearButton = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            errorMessage = when (errors[1]) {
-                RuleEditorCategoryError.KEY_INVALID -> stringResource(RuleRes.string.rule_editor_category_key_invalid)
-                else -> ""
-            },
-        )
-    }
-    item(key = "category-hint") {
-        // 类别键与名称前缀的关系说明，放在字段下方而不是塞进标签
-        AppText(
-            text = stringResource(RuleRes.string.rule_editor_category_prefix_hint),
-            level = AppTextLevel.LABEL,
-            color = AppColors.onSurfaceContainerVariant,
-        )
+    item(key = "category-inputs") {
+        AppFormRow {
+            AppInputView(
+                value = draft.name,
+                onValueChange = { value -> edit(draft.copy(name = value)) },
+                modifier = Modifier.weight(1f),
+                title = stringResource(RuleRes.string.rule_editor_category_name),
+                required = editing,
+                showClearButton = true,
+                errorMessage = when (errors[0]) {
+                    RuleEditorCategoryError.NAME_REQUIRED -> stringResource(RuleRes.string.rule_editor_category_name_required)
+                    else -> ""
+                },
+                trailingIcon = {
+                    AppInfoTooltip(
+                        text = stringResource(RuleRes.string.rule_editor_category_prefix_hint),
+                        showArrow = false,
+                    )
+                },
+            )
+            AppInputView(
+                value = draft.keyText,
+                onValueChange = { value -> edit(draft.copy(keyText = value)) },
+                modifier = Modifier.weight(1f),
+                title = stringResource(RuleRes.string.rule_editor_category_key),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                errorMessage = when (errors[1]) {
+                    RuleEditorCategoryError.KEY_INVALID -> stringResource(RuleRes.string.rule_editor_category_key_invalid)
+                    else -> ""
+                },
+            )
+        }
     }
 }
 

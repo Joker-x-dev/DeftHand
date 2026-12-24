@@ -183,6 +183,12 @@ val SizeIconAction = 18.dp
 val SizeIconEntry = 20.dp
 
 /**
+ * 图标按钮最小触控尺寸：40dp
+ * 适用场景：与 AppIconButton 同高的表单尾部槽位占位，使有无图标时输入卡片保持等高
+ */
+val SizeIconButton = 40.dp
+
+/**
  * 图标尺寸：24dp
  * 适用场景：页面级图标、全屏预览控件与顶栏强调图标
  */

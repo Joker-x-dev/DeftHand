@@ -101,10 +101,10 @@ class RuleEditorSheetValidationTest {
     fun matcherErrorsMapToInputIndex() {
         assertEquals(0, matcherErrorItemIndex(RuleEditorMatcherError.PATTERN_INVALID))
         assertEquals(0, matcherErrorItemIndex(RuleEditorMatcherError.MINIMUM_INVALID))
+        assertEquals(0, matcherErrorItemIndex(RuleEditorMatcherError.MAXIMUM_INVALID))
         assertEquals(0, matcherErrorItemIndex(RuleEditorMatcherError.RANGE_INVALID))
-        assertEquals(1, matcherErrorItemIndex(RuleEditorMatcherError.MAXIMUM_INVALID))
-        assertEquals(2, matcherErrorItemIndex(RuleEditorMatcherError.INCLUDE_INVALID))
-        assertEquals(3, matcherErrorItemIndex(RuleEditorMatcherError.EXCLUDE_INVALID))
+        assertEquals(1, matcherErrorItemIndex(RuleEditorMatcherError.INCLUDE_INVALID))
+        assertEquals(2, matcherErrorItemIndex(RuleEditorMatcherError.EXCLUDE_INVALID))
     }
 
     @Test

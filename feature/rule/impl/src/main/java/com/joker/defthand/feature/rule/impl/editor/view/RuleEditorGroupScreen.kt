@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.rule.impl.editor.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -23,15 +25,19 @@ import com.joker.defthand.core.base.form.FormActionKey
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
+import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
+import com.joker.defthand.core.designsystem.theme.SizeIconButton
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.ui.component.card.AppCard
@@ -40,6 +46,7 @@ import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.form.AppFormFieldError
 import com.joker.defthand.core.ui.component.form.AppFormCardSection
 import com.joker.defthand.core.ui.component.form.AppFormGroup
+import com.joker.defthand.core.ui.component.form.AppFormRow
 import com.joker.defthand.core.ui.component.form.AppFormItems
 import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.form.AppFormSection
@@ -51,13 +58,13 @@ import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
-import com.joker.defthand.feature.rule.api.model.EditFieldScope
 import com.joker.defthand.feature.rule.api.model.GroupDraft
 import com.joker.defthand.feature.rule.api.model.GroupField
 import com.joker.defthand.feature.rule.api.model.GroupListField
@@ -67,9 +74,10 @@ import com.joker.defthand.feature.rule.api.model.IntMatcherDraft
 import com.joker.defthand.feature.rule.api.model.RuleEditorOptions
 import com.joker.defthand.feature.rule.api.model.StringMatcherDraft
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
+import com.joker.defthand.feature.rule.api.navigation.RuleRoutes.RuleGroupScope
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAppPickerSheet
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorCollapsibleCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldAddRow
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAddButton
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldListCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorFieldRow
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherSheet
@@ -480,26 +488,101 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         )
     }
 
-    // 全局基础开关：匹配任意应用
-    row("match-any-app", GroupField.MATCH_ANY_APP, visible = isGlobal) {
-        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-            AppFormGroup {
-                item(key = GroupSwitchField.MATCH_ANY_APP.key) {
-                    AppSwitchPreference(
-                        title = stringResource(GroupSwitchField.MATCH_ANY_APP.labelResId),
-                        summary = GroupSwitchField.MATCH_ANY_APP.hintResId?.let { stringResource(it) },
-                        checked = GroupSwitchField.MATCH_ANY_APP.valueOf(draft),
-                        onCheckedChange = { onSwitchChange(GroupSwitchField.MATCH_ANY_APP, it) },
-                        enabled = editable,
-                        endActions = {
-                            warnings[GroupField.MATCH_ANY_APP]?.takeIf { it.isNotBlank() }?.let { message ->
-                                AppInfoTooltip(text = message, showArrow = false)
-                            }
-                        },
+    // 组内规则列表：锚点参与首错定位，标题与首条或空态共用条目，标题右侧提供新增入口
+    anchor("rules", GroupField.RULES)
+    lazyItems {
+        val problemCount = rules.count { row -> row.problemResId != null }
+        val rulesError = errors[GroupField.RULES]
+        val rulesHeading: @Composable () -> Unit = {
+            AppPreferenceCategory(
+                title = stringResource(RuleRes.string.rule_editor_group_section_rules, rules.size),
+                endWidget = {
+                    warnings[GroupField.RULES]?.takeIf { it.isNotBlank() }?.let { message ->
+                        AppInfoTooltip(text = message, compact = true)
+                    }
+                    AppCategoryTextButton(
+                        text = stringResource(RuleRes.string.rule_editor_rule_add),
+                        color = if (editable) AppColors.primary else AppColors.disabledOnSurface,
+                        onClick = { if (editable) onAddRule() },
                     )
+                },
+            )
+        }
+        if (rules.isEmpty()) {
+            item(key = "rules-empty") {
+                AppColumn(
+                    modifier = Modifier.animateItem(),
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
+                ) {
+                    rulesHeading()
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        EmptyData(
+                            modifier = Modifier.fillMaxWidth().height(EmptyCardHeight),
+                            message = RuleRes.string.rule_editor_rules_empty,
+                            subtitle = null,
+                            onRetryClick = null,
+                        )
+                    }
+                    if (!rulesError.isNullOrEmpty()) {
+                        AppFormFieldError(rulesError)
+                    }
                 }
             }
-            AppFormFieldError(errors[GroupField.MATCH_ANY_APP])
+        } else {
+            rules.forEachIndexed { index, row ->
+                item(key = "group-rule-${row.ruleKey}-${row.index}") {
+                    AppColumn(
+                        modifier = Modifier.animateItem(),
+                        verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
+                    ) {
+                        if (index == 0) {
+                            rulesHeading()
+                            if (problemCount > 0) {
+                                AppCard(modifier = Modifier.fillMaxWidth()) {
+                                    AppBasicComponent(
+                                        title = stringResource(
+                                            RuleRes.string.rule_editor_group_rules_problem_count,
+                                            problemCount,
+                                        ),
+                                        titleColor = AppColors.error,
+                                    )
+                                }
+                            }
+                        }
+                        RuleEditorRuleCard(
+                            row = row,
+                            enabled = editable,
+                            onOpen = { onOpenRule(row) },
+                            onDuplicate = {
+                                onDuplicateRule(
+                                    row,
+                                    row.name?.let { name ->
+                                        AppDialogState.resolveString(RuleRes.string.rule_editor_rule_copy_name, name)
+                                    },
+                                )
+                            },
+                            onDelete = {
+                                if (editable) {
+                                    AppDialogState.confirm(
+                                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete),
+                                        summary = AppDialogState.resolveString(
+                                            RuleRes.string.rule_editor_rule_delete_text,
+                                        ),
+                                        confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
+                                        cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
+                                        onConfirm = { onDeleteRule(row) },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            if (!rulesError.isNullOrEmpty()) {
+                item(key = "rules-error") {
+                    AppFormFieldError(rulesError)
+                }
+            }
         }
     }
 
@@ -516,6 +599,7 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                         .indexOf(draft.resetMatch)
                         .let { if (it < 0) DEFAULT_RESET_MATCH_INDEX else it },
                     title = stringResource(RuleRes.string.rule_editor_group_reset_match),
+                    summary = stringResource(RuleRes.string.rule_editor_group_reset_match_hint),
                     // 菜单项按重置范围给出页面、重置与应用图标
                     itemIcons = RuleEditorOptions.RESET_MATCHES.map { value -> resetMatchIconRes(value) },
                     enabled = editable,
@@ -550,6 +634,55 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         warning = warnings[GroupField.EXCLUDE_ACTIVITY_IDS],
         onListChange = onListChange,
     )
+
+    // 全局基础开关：匹配任意应用
+    row("match-any-app", GroupField.MATCH_ANY_APP, visible = isGlobal) {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+            AppFormGroup {
+                item(key = GroupSwitchField.MATCH_ANY_APP.key) {
+                    AppSwitchPreference(
+                        title = stringResource(GroupSwitchField.MATCH_ANY_APP.labelResId),
+                        summary = GroupSwitchField.MATCH_ANY_APP.hintResId?.let { stringResource(it) },
+                        checked = GroupSwitchField.MATCH_ANY_APP.valueOf(draft),
+                        onCheckedChange = { onSwitchChange(GroupSwitchField.MATCH_ANY_APP, it) },
+                        enabled = editable,
+                        endActions = {
+                            warnings[GroupField.MATCH_ANY_APP]?.takeIf { it.isNotBlank() }?.let { message ->
+                                AppInfoTooltip(text = message, showArrow = false)
+                            }
+                        },
+                    )
+                }
+            }
+            AppFormFieldError(errors[GroupField.MATCH_ANY_APP])
+        }
+    }
+
+    // 高级参数收敛为单个列表项：标题卡与展开内容共同参与条目位移
+    GroupField.entries
+        .filter { field -> field.advanced && field.scope.matches(scope) }
+        .forEach { field ->
+            anchor("advanced-${field.name}", field, visible = advancedExpanded)
+        }
+    row("advanced") {
+        RuleEditorCollapsibleCard(
+            collapsedTitleResId = RuleRes.string.rule_editor_group_advanced_expand,
+            expandedTitleResId = RuleRes.string.rule_editor_group_advanced_collapse,
+            expanded = advancedExpanded,
+            onToggle = onAdvancedToggle,
+            enabled = editable,
+        ) {
+            GroupAdvancedFields(
+                scope = scope,
+                draft = draft,
+                errors = errors,
+                warnings = warnings,
+                editable = editable,
+                onTextChange = onTextChange,
+                onSwitchChange = onSwitchChange,
+            )
+        }
+    }
 
     // 版本匹配器：仅应用规则组展示
     // 版本名错误定位到同一张版本卡片的首行，锚点放在卡片行之前
@@ -712,180 +845,94 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         }
     }
 
-    // 高级参数：标题行与字段行分开注册，隐藏字段不参与校验与定位
-    row("advanced-toggle") {
-        AppFormSection(
-            title = stringResource(RuleRes.string.rule_editor_rule_section_advanced),
-            action = stringResource(
-                if (advancedExpanded) {
-                    RuleRes.string.rule_editor_group_advanced_collapse
-                } else {
-                    RuleRes.string.rule_editor_group_advanced_expand
-                },
-            ),
-            onAction = if (editable) onAdvancedToggle else null,
-        ) {}
-    }
-    GroupField.entries
+}
+
+/**
+ * 规则组高级参数两列栅格与开关分组。
+ *
+ * @param scope 规则组作用域，决定可见高级字段
+ * @param draft 规则组草稿
+ * @param errors 按字段展示的阻断级校验错误
+ * @param warnings 按字段展示的提醒级校验信息
+ * @param editable 是否允许编辑
+ * @param onTextChange 文本与数值字段变更回调
+ * @param onSwitchChange 开关字段变更回调
+ * @author Joker.X
+ */
+@Composable
+private fun GroupAdvancedFields(
+    scope: RuleGroupScope,
+    draft: GroupDraft,
+    errors: Map<GroupField, String>,
+    warnings: Map<GroupField, String>,
+    editable: Boolean,
+    onTextChange: (GroupTextField, String) -> Unit,
+    onSwitchChange: (GroupSwitchField, Boolean) -> Unit,
+) {
+    val advancedFields = GroupField.entries
         .filter { field -> field.advanced && field.scope.matches(scope) }
-        .forEach { field ->
-            row("advanced-${field.name}", field, visible = advancedExpanded) {
-                val textField = GroupTextField.entries.firstOrNull { it.name == field.name }
-                val switchField = GroupSwitchField.entries.firstOrNull { it.name == field.name }
-                AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
-                    when {
-                        textField != null -> {
-                            val unit = textField.unitResId?.let { stringResource(it) }
-                            val label = unit?.let { "${stringResource(textField.labelResId)} · $it" }
-                                ?: stringResource(textField.labelResId)
-                            AppInputView(
-                                value = textField.valueOf(draft),
-                                onValueChange = { value -> onTextChange(textField, value) },
-                                modifier = Modifier.fillMaxWidth(),
-                                title = label,
-                                label = textField.hintResId?.let { stringResource(it) }.orEmpty(),
-                                showClearButton = true,
-                                errorMessage = errors[field].orEmpty(),
+    val textFields = advancedFields.mapNotNull { field ->
+        GroupTextField.entries.firstOrNull { it.name == field.name }?.let { field to it }
+    }
+    val switchFields = advancedFields.mapNotNull { field ->
+        GroupSwitchField.entries.firstOrNull { it.name == field.name }?.let { field to it }
+    }
+    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+        // 短小高级参数按两列栅格排列，减少展开后的垂直占用
+        textFields.chunked(2).forEach { rowFields ->
+            AppFormRow {
+                rowFields.forEach { (field, textField) ->
+                    val unit = textField.unitResId?.let { stringResource(it) }
+                    val label = unit?.let { "${stringResource(textField.labelResId)} · $it" }
+                        ?: stringResource(textField.labelResId)
+                    val tip = groupFieldTipResId(textField)?.let { stringResource(it) }
+                    AppInputView(
+                        value = textField.valueOf(draft),
+                        onValueChange = { value -> onTextChange(textField, value) },
+                        modifier = Modifier.weight(1f),
+                        title = label,
+                        label = textField.hintResId?.let { stringResource(it) }.orEmpty(),
+                        showClearButton = true,
+                        errorMessage = errors[field].orEmpty(),
+                        enabled = editable,
+                        keyboardOptions = if (textField.numeric) {
+                            KeyboardOptions(keyboardType = KeyboardType.Number)
+                        } else {
+                            KeyboardOptions.Default
+                        },
+                        required = field.isRequired(draft),
+                        trailingIcon = {
+                            val message = warnings[field]?.takeIf { it.isNotBlank() } ?: tip
+                            if (message != null) {
+                                AppInfoTooltip(text = message, showArrow = false)
+                            } else {
+                                // 无说明时保留与图标按钮等高的空占位，保证两列输入卡片等高
+                                Spacer(modifier = Modifier.height(SizeIconButton))
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        if (switchFields.isNotEmpty()) {
+            AppFormGroup {
+                switchFields.forEach { (field, switchField) ->
+                    item(key = field.key) {
+                        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                            AppSwitchPreference(
+                                title = stringResource(switchField.labelResId),
+                                summary = switchField.hintResId?.let { stringResource(it) },
+                                checked = switchField.valueOf(draft),
+                                onCheckedChange = { value -> onSwitchChange(switchField, value) },
                                 enabled = editable,
-                                keyboardOptions = if (textField.numeric) {
-                                    KeyboardOptions(keyboardType = KeyboardType.Number)
-                                } else {
-                                    KeyboardOptions.Default
-                                },
-                                required = field.isRequired(draft),
-                                trailingIcon = warnings[field]?.takeIf { it.isNotBlank() }?.let { message ->
-                                    {
+                                endActions = {
+                                    warnings[field]?.takeIf { it.isNotBlank() }?.let { message ->
                                         AppInfoTooltip(text = message, showArrow = false)
                                     }
                                 },
                             )
+                            AppFormFieldError(errors[field])
                         }
-
-                        switchField != null -> {
-                            AppFormGroup {
-                                item(key = field.key) {
-                                    AppSwitchPreference(
-                                        title = stringResource(switchField.labelResId),
-                                        summary = switchField.hintResId?.let { stringResource(it) },
-                                        checked = switchField.valueOf(draft),
-                                        onCheckedChange = { value -> onSwitchChange(switchField, value) },
-                                        enabled = editable,
-                                        endActions = {
-                                            warnings[field]?.takeIf { it.isNotBlank() }?.let { message ->
-                                                AppInfoTooltip(text = message, showArrow = false)
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (textField == null) {
-                        AppFormFieldError(errors[field])
-                    }
-                }
-            }
-        }
-
-    // 组内规则列表：锚点参与首错定位，标题与首张卡片共用条目，逐条规则保持独立懒加载
-    anchor("rules", GroupField.RULES)
-    lazyItems {
-        val problemCount = rules.count { row -> row.problemResId != null }
-        val rulesError = errors[GroupField.RULES]
-        val rulesHeading: @Composable () -> Unit = {
-            AppPreferenceCategory(
-                title = stringResource(RuleRes.string.rule_editor_group_section_rules, rules.size),
-                endWidget = warnings[GroupField.RULES]?.takeIf { it.isNotBlank() }?.let { message ->
-                    {
-                        AppInfoTooltip(text = message, compact = true)
-                    }
-                },
-            )
-        }
-        if (rules.isEmpty()) {
-            item(key = "rules-empty") {
-                AppColumn(
-                    modifier = Modifier.animateItem(),
-                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
-                ) {
-                    rulesHeading()
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        EmptyData(
-                            modifier = Modifier.fillMaxWidth().height(EmptyCardHeight),
-                            message = RuleRes.string.rule_editor_rules_empty,
-                            subtitle = null,
-                            retryButtonText = RuleRes.string.rule_editor_rule_add,
-                            onRetryClick = if (editable) onAddRule else null,
-                        )
-                    }
-                    if (!rulesError.isNullOrEmpty()) {
-                        AppFormFieldError(rulesError)
-                    }
-                }
-            }
-        } else {
-            rules.forEachIndexed { index, row ->
-                item(key = "group-rule-${row.ruleKey}-${row.index}") {
-                    AppColumn(
-                        modifier = Modifier.animateItem(),
-                        verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
-                    ) {
-                        if (index == 0) {
-                            rulesHeading()
-                            if (problemCount > 0) {
-                                AppCard(modifier = Modifier.fillMaxWidth()) {
-                                    AppBasicComponent(
-                                        title = stringResource(
-                                            RuleRes.string.rule_editor_group_rules_problem_count,
-                                            problemCount,
-                                        ),
-                                        titleColor = AppColors.error,
-                                    )
-                                }
-                            }
-                        }
-                        RuleEditorRuleCard(
-                            row = row,
-                            enabled = editable,
-                            onOpen = { onOpenRule(row) },
-                            onDuplicate = {
-                                onDuplicateRule(
-                                    row,
-                                    row.name?.let { name ->
-                                        AppDialogState.resolveString(RuleRes.string.rule_editor_rule_copy_name, name)
-                                    },
-                                )
-                            },
-                            onDelete = {
-                                if (editable) {
-                                    AppDialogState.confirm(
-                                        title = AppDialogState.resolveString(RuleRes.string.rule_editor_rule_delete),
-                                        summary = AppDialogState.resolveString(
-                                            RuleRes.string.rule_editor_rule_delete_text,
-                                        ),
-                                        confirmText = AppDialogState.resolveString(RuleRes.string.rule_editor_delete),
-                                        cancelText = AppDialogState.resolveString(CoreRes.string.rule_editor_cancel),
-                                        onConfirm = { onDeleteRule(row) },
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-            item(key = "rules-add") {
-                // 底部整宽主题色新增按钮与字段错误就近显示
-                AppColumn(
-                    modifier = Modifier.animateItem(),
-                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
-                ) {
-                    RuleEditorAddButton(
-                        textResId = RuleRes.string.rule_editor_rule_add,
-                        onClick = onAddRule,
-                        enabled = editable,
-                    )
-                    if (!rulesError.isNullOrEmpty()) {
-                        AppFormFieldError(rulesError)
                     }
                 }
             }
@@ -915,6 +962,7 @@ private fun GroupTextInput(
     val unit = field.unitResId?.let { stringResource(it) }
     val title = unit?.let { "${stringResource(field.labelResId)} · $it" }
         ?: stringResource(field.labelResId)
+    val tip = groupFieldTipResId(field)?.let { stringResource(it) }
     AppInputView(
         value = field.valueOf(draft),
         onValueChange = { value -> onTextChange(field, value) },
@@ -929,13 +977,34 @@ private fun GroupTextInput(
         } else {
             KeyboardOptions.Default
         },
-        required = false,
-        trailingIcon = warning?.takeIf { it.isNotBlank() }?.let { message ->
+        required = GroupField.valueOf(field.name).isRequired(draft),
+        trailingIcon = (warning?.takeIf { it.isNotBlank() } ?: tip)?.let { message ->
             {
                 AppInfoTooltip(text = message, showArrow = false)
             }
         },
     )
+}
+
+/**
+ * 获取规则组文本字段的提示文案资源；含义不够直观的高级参数提供说明，其余字段返回 null。
+ *
+ * @param field 规则组文本字段
+ * @return 提示文案资源 ID，不需要说明时返回 null
+ * @author Joker.X
+ */
+private fun groupFieldTipResId(field: GroupTextField): Int? = when (field) {
+    GroupTextField.MATCH_TIME -> RuleRes.string.rule_editor_field_match_time_hint
+    GroupTextField.MATCH_DELAY -> RuleRes.string.rule_editor_field_match_delay_hint
+    GroupTextField.ACTION_CD -> RuleRes.string.rule_editor_field_action_cd_hint
+    GroupTextField.ACTION_CD_KEY -> RuleRes.string.rule_editor_field_action_cd_key_hint
+    GroupTextField.ACTION_DELAY -> RuleRes.string.rule_editor_field_action_delay_hint
+    GroupTextField.ACTION_MAXIMUM -> RuleRes.string.rule_editor_field_action_maximum_hint
+    GroupTextField.ACTION_MAXIMUM_KEY -> RuleRes.string.rule_editor_field_action_maximum_key_hint
+    GroupTextField.FORCED_TIME -> RuleRes.string.rule_editor_field_forced_time_hint
+    GroupTextField.PRIORITY_TIME -> RuleRes.string.rule_editor_field_priority_time_hint
+    GroupTextField.PRIORITY_ACTION_MAXIMUM -> RuleRes.string.rule_editor_field_priority_action_maximum_hint
+    else -> null
 }
 
 /**
@@ -1116,30 +1185,26 @@ private fun RuleEditorRuleCard(
                 }
             },
         )
-        // 复制与删除属于低频动作，统一放在卡片底部分隔线下方。
+        // 卡片底部操作行：低频动作统一收敛到右下角
         AppHorizontalDivider(modifier = Modifier.padding(horizontal = SpacePaddingLarge))
         AppRow(
+            modifier = Modifier.fillMaxWidth(),
             padding = SpacePaddingLarge,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall, Alignment.End),
         ) {
-            AppRow(
-                fillMaxWidth = false,
-                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-            ) {
-                // 复制用复制图标：加号会被理解成「新增」，与真实含义不符
-                CardActionButton(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_copy),
-                    contentDescription = stringResource(RuleRes.string.rule_editor_rule_copy),
-                    enabled = enabled,
-                    onClick = onDuplicate,
-                )
-                CardActionButton(
-                    icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                    contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
-                    enabled = enabled,
-                    onClick = onDelete,
-                )
-            }
+            // 复制用复制图标：加号会被理解成「新增」，与真实含义不符
+            CardActionButton(
+                icon = painterResource(CoreRes.drawable.ic_tabler_copy),
+                contentDescription = stringResource(RuleRes.string.rule_editor_rule_copy),
+                enabled = enabled,
+                onClick = onDuplicate,
+            )
+            CardActionButton(
+                icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
+                enabled = enabled,
+                onClick = onDelete,
+            )
         }
     }
 }
@@ -1196,5 +1261,40 @@ private fun RuleEditorGroupPreviewDark(
             warnings = state.warnings,
             rules = state.rules,
         )
+    }
+}
+
+/**
+ * 规则组高级参数栅格浅色 + 深色预览。
+ *
+ * 覆盖有说明图标与无说明占位混排的两列输入卡片。
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun RuleEditorGroupAdvancedPreview() {
+    AppTheme {
+        AppColumn(
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+            padding = SpacePaddingMedium,
+        ) {
+            RuleEditorCollapsibleCard(
+                collapsedTitleResId = RuleRes.string.rule_editor_group_advanced_expand,
+                expandedTitleResId = RuleRes.string.rule_editor_group_advanced_collapse,
+                expanded = true,
+                onToggle = {},
+            ) {
+                GroupAdvancedFields(
+                    scope = RuleGroupScope.App,
+                    draft = GroupDraft(scope = RuleGroupScope.App),
+                    errors = emptyMap(),
+                    warnings = emptyMap(),
+                    editable = true,
+                    onTextChange = { _, _ -> },
+                    onSwitchChange = { _, _ -> },
+                )
+            }
+        }
     }
 }

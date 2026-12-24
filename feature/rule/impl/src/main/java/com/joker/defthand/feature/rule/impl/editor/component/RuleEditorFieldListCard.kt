@@ -5,23 +5,34 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
+import com.joker.defthand.core.designsystem.theme.AppTextStyles
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall as SpaceHorizontalSmallValue
@@ -104,6 +115,67 @@ fun RuleEditorFieldListCard(
 }
 
 /**
+ * 选择器条目卡片。
+ *
+ * 每个选择器独立成卡：标题行右侧放编辑与删除动作，正文独占整行宽度展示等宽选择器，
+ * 长选择器不会被行尾动作挤压，也避免列表分组内出现多条分隔线。
+ *
+ * @param index 序号，从 0 开始
+ * @param selector 选择器文本
+ * @param actions 标题行右侧动作区
+ * @param valid 合法性标记，为空时不展示非法标签
+ * @param onClick 标题行点击回调，为空时标题行不可点击
+ * @author Joker.X
+ */
+@Composable
+fun RuleEditorSelectorCard(
+    index: Int,
+    selector: String,
+    actions: @Composable () -> Unit,
+    valid: Boolean? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    AppCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+        AppActionWithDividerPreference(
+            title = stringResource(RuleRes.string.rule_editor_rule_selector_item, index + 1),
+            titleColor = AppColors.onSurfaceContainer,
+            onClick = onClick,
+            trailing = {
+                AppRow(
+                    fillMaxWidth = false,
+                    horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
+                ) {
+                    actions()
+                }
+            },
+        )
+        AppColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = SpacePaddingLarge,
+                    end = SpacePaddingLarge,
+                    bottom = SpaceVerticalMedium,
+                ),
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
+        ) {
+            if (valid == false) {
+                AppTag(
+                    text = stringResource(RuleRes.string.rule_editor_rule_selector_invalid),
+                    containerColor = AppColors.warningContainer,
+                    contentColor = AppColors.onWarningContainer,
+                )
+            }
+            AppText(
+                text = selector,
+                style = AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
+                color = AppColors.onSurfaceContainerVariant,
+            )
+        }
+    }
+}
+
+/**
  * 字段头行。
  *
  * 字段名 + 说明放在卡片首行，与页面级区块标题区分层级；列表需要懒加载时单独作为一条列表项使用。
@@ -162,8 +234,9 @@ fun RuleEditorFieldAddRow(
 /**
  * 字段条目行。
  *
- * 字段型列表的条目结构统一为：可选序号 / 前置图标 → 主文本（等宽，超长省略）→ 状态标签 → 右侧动作。
- * 仅当整行可点击进入编辑时才绘制动作前的竖分隔线，否则右侧动作直接对齐行尾。
+ * 字段型列表的条目结构统一为：可选序号 / 前置图标 → 主文本 → 状态标签 → 动作区。
+ * 整行可点击进入编辑时，动作区放在标题下方并右对齐，让长文本独占整行宽度；
+ * 仅展示型条目把动作直接放在行尾。
  *
  * @param title 主文本
  * @param actions 右侧动作区
@@ -215,14 +288,25 @@ fun RuleEditorFieldRow(
         }
     }
     if (onClick != null) {
-        // 整行可点击时使用带竖分隔线的动作行，区分行主操作与右侧独立动作
-        AppActionWithDividerPreference(
+        // 整行可点击时动作区下移到标题下方，避免长选择器文本被右侧动作挤压
+        AppBasicComponent(
             title = title,
             titleColor = AppColors.onSurfaceContainer,
             summary = summary,
             startAction = startAction,
-            trailing = trailingActions,
-            bottomAction = bottomAction,
+            bottomAction = {
+                AppColumn(
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                ) {
+                    bottomAction?.invoke()
+                    AppRow(
+                        fillMaxWidth = true,
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        actions()
+                    }
+                }
+            },
             onClick = onClick,
         )
     } else {
@@ -269,27 +353,48 @@ fun RuleEditorFieldIndex(index: Int) {
  */
 @ComponentPreviewLightAndDark
 @Composable
-private fun RuleEditorFieldListCardPreview() {
+private fun RuleEditorSelectorCardPreview() {
     AppTheme {
         AppColumn(
             verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
             padding = SpacePaddingMedium,
         ) {
-            RuleEditorFieldListCard(
-                fieldTitleResId = RuleRes.string.rule_editor_rule_section_selectors,
-                fieldSummaryResId = RuleRes.string.rule_editor_selector_hint,
-                itemCount = 2,
-                onAdd = {},
-            ) { index ->
-                RuleEditorFieldRow(
-                    title = if (index == 0) {
+            AppPreferenceCategory(
+                title = stringResource(RuleRes.string.rule_editor_rule_section_selectors),
+                endWidget = {
+                    AppInfoTooltip(
+                        text = stringResource(RuleRes.string.rule_editor_selector_hint),
+                        compact = true,
+                    )
+                    AppCategoryTextButton(
+                        text = stringResource(RuleRes.string.rule_editor_rule_selector_add),
+                        color = AppColors.primary,
+                        onClick = {},
+                    )
+                },
+            )
+            repeat(2) { index ->
+                RuleEditorSelectorCard(
+                    selector = if (index == 0) {
                         "@[vid=\"iv_close\"] - [vid=\"rl_ad\"][visibleToUser=true]"
                     } else {
                         "[text=\"未闭合\""
                     },
                     index = index,
                     valid = index == 0,
-                    actions = {},
+                    onClick = {},
+                    actions = {
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_rule_selector_edit),
+                            onClick = {},
+                        )
+                        CardActionButton(
+                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+                            contentDescription = stringResource(RuleRes.string.rule_editor_list_item_delete),
+                            onClick = {},
+                        )
+                    },
                 )
             }
         }
