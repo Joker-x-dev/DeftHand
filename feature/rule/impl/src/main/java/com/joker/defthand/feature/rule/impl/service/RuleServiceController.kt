@@ -105,7 +105,11 @@ object RuleServiceController {
             AutomationService.tryConnect()
             return
         }
-        if (RuleAccessibilityService.isRunning.value) return
+        if (RuleAccessibilityService.isRunning.value) {
+            // 服务已常驻但可能尚未绑定为当前通道（如从自动化模式切回无障碍模式）
+            RuleAccessibilityService.instance?.activateSystemChannel()
+            return
+        }
         if (!A11yServiceController.isWriteSecureSettingsGranted()) {
             AppLogger.d("规则服务已开启，但缺少写入安全设置权限，无法自动拉起无障碍")
             return

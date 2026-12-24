@@ -140,12 +140,16 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
             return field
         }
 
-    private var tempShutdownFlag = false
-
+    /**
+     * 关闭无障碍服务。
+     *
+     * 局部关闭仅表示让出执行通道，不注销系统无障碍服务；只有用户主动停用才调用系统停用。
+     *
+     * @param temp 是否为局部关闭
+     * @author Joker.X
+     */
     override fun shutdown(temp: Boolean) {
-        if (temp) {
-            tempShutdownFlag = true
-        }
+        if (temp) return
         disableSelf()
     }
 
@@ -194,12 +198,21 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         updateRunning(true)
         AppLogger.d("无障碍服务已连接")
         // 后台被系统重新绑定时不提示，避免每次拉起都弹 toast。
-        if (currentAppUseA11y) {
-            A11yRuntime.bindSystemChannel(this)
-            A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
-            A11yRuntime.onChannelConnected(this)
-        }
+        if (currentAppUseA11y) activateSystemChannel()
         observeAssistChannel()
+    }
+
+    /**
+     * 将当前服务注册为生效的系统无障碍通道。
+     *
+     * 服务已连接时切换执行通道、或在自动化模式下切回无障碍模式，都需要重新绑定运行时通道。
+     *
+     * @author Joker.X
+     */
+    fun activateSystemChannel() {
+        A11yRuntime.bindSystemChannel(this)
+        A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
+        A11yRuntime.onChannelConnected(this)
     }
 
     /**

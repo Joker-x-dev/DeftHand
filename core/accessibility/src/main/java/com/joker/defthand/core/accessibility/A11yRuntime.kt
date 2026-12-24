@@ -226,9 +226,19 @@ object A11yRuntime {
      * @author Joker.X
      */
     fun updateAutomationChannel(host: A11yChannelHost?) {
+        val hadAutomation = automationChannel.value != null
         automationChannel.value = host
         channelGeneration.incrementAndGet()
-        if (host != null) windowContentGenerations.clear()
+        if (host != null) {
+            windowContentGenerations.clear()
+        } else if (hadAutomation && latestServiceChannel.value == A11yChannel.AutomationMode.value) {
+            // 自动化通道断开后回到仍保持连接的系统无障碍服务，继续承担规则与公共无障碍能力
+            systemChannel.value?.let { system ->
+                latestServiceChannel.value = A11yChannel.A11yMode.value
+                latestServiceTime.value = System.currentTimeMillis()
+                system.onConnected()
+            }
+        }
     }
 
     /**
@@ -271,7 +281,9 @@ object A11yRuntime {
             if (latestServiceTime.value == connectedAt) {
                 when (host.channel) {
                     A11yChannel.A11yMode -> automationChannel.value?.shutdownChannel(true)
-                    A11yChannel.AutomationMode -> systemChannel.value?.shutdownChannel(true)
+                    // 系统无障碍服务保持常驻，切换自动化通道只通过通道代际停用旧引擎，
+                    // 不注销系统服务，避免服务被反复销毁重建并滞留旧实例。
+                    A11yChannel.AutomationMode -> Unit
                 }
             }
         }

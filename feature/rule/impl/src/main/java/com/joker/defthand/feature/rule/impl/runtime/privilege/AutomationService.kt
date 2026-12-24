@@ -123,7 +123,6 @@ class AutomationService private constructor(
         uiAutomation.setOnAccessibilityEventListener(listener)
         connected = true
         RuleToast.show("自动化已启动")
-        A11yRuntime.onChannelConnected(this)
     }
 
     /**
@@ -163,7 +162,9 @@ class AutomationService private constructor(
         try {
             disconnect()
         } finally {
-            AutomationChannelState.flow.compareAndSet(this, null)
+            if (AutomationChannelState.flow.compareAndSet(this, null)) {
+                A11yRuntime.updateAutomationChannel(null)
+            }
             UiAutomationPresence.update(false)
         }
     }
@@ -217,10 +218,12 @@ class AutomationService private constructor(
                 val instance = AutomationService(context)
                 try {
                     instance.connect()
-                    if (!AutomationChannelState.flow.compareAndSet(expect = null, update = instance)) {
+                    if (AutomationChannelState.flow.value != null) {
                         instance.shutdown(true)
                         return
                     }
+                    AutomationChannelState.update(instance)
+                    A11yRuntime.onChannelConnected(instance)
                     if (
                         !isRuleAutomationEnabled() || privilegeContextFlow.value !== context ||
                         !context.serverLifecycleBinder.pingBinder()
