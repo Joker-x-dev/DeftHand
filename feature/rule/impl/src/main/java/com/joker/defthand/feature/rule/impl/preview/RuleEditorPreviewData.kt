@@ -261,6 +261,8 @@ class RuleEditorGroupPreviewStateProvider : PreviewParameterProvider<RuleEditorG
     override val values: Sequence<RuleEditorGroupPreviewState> = sequenceOf(
         appGroupState(),
         globalGroupState(),
+        emptyGroupState(),
+        errorGroupState(),
     )
 }
 
@@ -347,6 +349,50 @@ private fun globalGroupState(): RuleEditorGroupPreviewState = RuleEditorGroupPre
 )
 
 /**
+ * 构造空规则组预览状态，覆盖全局规则组空规则与空应用例外布局。
+ *
+ * @return 预览状态
+ * @author Joker.X
+ */
+private fun emptyGroupState(): RuleEditorGroupPreviewState = RuleEditorGroupPreviewState(
+    meta = RuleEditorGroupMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+    ),
+    draft = GroupDraft(
+        scope = RuleGroupScope.Global,
+        key = "3",
+        name = "",
+        apps = emptyList(),
+    ),
+)
+
+/**
+ * 构造规则组错误态预览状态，覆盖名称、规则列表与应用例外字段错误展示。
+ *
+ * @return 预览状态
+ * @author Joker.X
+ */
+private fun errorGroupState(): RuleEditorGroupPreviewState = RuleEditorGroupPreviewState(
+    meta = RuleEditorGroupMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+        installedApps = listOf(InstalledAppRow(appId = "li.songe.gkd", name = "GKD")),
+    ),
+    draft = GroupDraft(
+        scope = RuleGroupScope.Global,
+        key = "4",
+        name = "",
+        apps = listOf(GlobalAppDraft(id = "com.example.app")),
+    ),
+    errors = mapOf(
+        GroupField.NAME to "规则组名称不能为空",
+        GroupField.APPS to "应用包名不存在",
+        GroupField.RULES to "规则列表包含无效规则",
+    ),
+)
+
+/**
  * 规则编辑页预览数据。
  *
  * 覆盖应用规则与全局规则两种字段形态，用于检查作用域字段过滤、继承说明与折叠前的布局。
@@ -370,6 +416,8 @@ class RuleEditorRulePreviewStateProvider : PreviewParameterProvider<RuleEditorRu
     override val values: Sequence<RuleEditorRulePreviewState> = sequenceOf(
         appRuleState(),
         globalRuleState(),
+        emptyRuleState(),
+        errorRuleState(),
     )
 }
 
@@ -426,6 +474,53 @@ private fun globalRuleState(): RuleEditorRulePreviewState = RuleEditorRulePrevie
 )
 
 /**
+ * 构造空规则预览状态，覆盖选择器分组空态与应用例外空态。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun emptyRuleState(): RuleEditorRulePreviewState = RuleEditorRulePreviewState(
+    meta = RuleEditorRuleMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+        groupKey = 1,
+        groupName = "更新提示-全局关闭应用的更新弹窗",
+        group = GroupDraft(scope = RuleGroupScope.Global, key = "1", name = "更新提示-全局关闭应用的更新弹窗"),
+    ),
+    draft = RuleDraft(
+        scope = RuleGroupScope.Global,
+        key = "0",
+        apps = emptyList(),
+    ),
+)
+
+/**
+ * 构造规则错误态预览状态，覆盖选择器与应用例外字段错误展示。
+ *
+ * @return 页面状态
+ * @author Joker.X
+ */
+private fun errorRuleState(): RuleEditorRulePreviewState = RuleEditorRulePreviewState(
+    meta = RuleEditorRuleMeta(
+        isNew = true,
+        scope = RuleGroupScope.Global,
+        groupKey = 1,
+        groupName = "更新提示-全局关闭应用的更新弹窗",
+        group = GroupDraft(scope = RuleGroupScope.Global, key = "1", name = "更新提示-全局关闭应用的更新弹窗"),
+    ),
+    draft = RuleDraft(
+        scope = RuleGroupScope.Global,
+        key = "0",
+        matches = listOf("["),
+        apps = listOf(GlobalAppDraft(id = "com.example.app")),
+    ),
+    errors = mapOf(
+        RuleField.MATCHES to "选择器格式错误：缺少属性值",
+        RuleField.APPS to "应用包名不存在",
+    ),
+)
+
+/**
  * 应用编辑页预览状态。
  *
  * @author Joker.X
@@ -456,6 +551,12 @@ class RuleEditorAppPreviewStateProvider : PreviewParameterProvider<RuleEditorApp
                     valid = false,
                 ),
             ),
+        ),
+        RuleEditorAppUiState(
+            loaded = true,
+            appId = "com.example.empty",
+            appName = "空规则组应用",
+            groups = emptyList(),
         ),
     )
 }

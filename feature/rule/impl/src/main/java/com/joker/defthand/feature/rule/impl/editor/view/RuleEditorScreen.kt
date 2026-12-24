@@ -28,15 +28,12 @@ import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.button.CardActionButton
-import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.form.AppFormFieldError
 import com.joker.defthand.core.ui.component.form.AppFormGroup
@@ -49,7 +46,6 @@ import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
@@ -59,6 +55,7 @@ import com.joker.defthand.feature.rule.api.model.SubscriptionDraft
 import com.joker.defthand.feature.rule.api.model.SubscriptionInfoField
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.feature.rule.api.util.isValidAppId
+import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAddButton
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorAppPickerSheet
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorCategorySheet
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorCategoryTarget
@@ -544,12 +541,10 @@ private fun SubscriptionCategoryPage(
             animatedPageItem(key = SubscriptionEditorLayout.CATEGORY_EMPTY_KEY) {
                 AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        AppBasicComponent(
-                            title = stringResource(RuleRes.string.rule_editor_category_empty),
-                            titleColor = AppColors.onSurfaceContainerVariant,
-                        )
-                    }
+                    EmptyData(
+                        message = RuleRes.string.rule_editor_category_empty,
+                        subtitle = null,
+                    )
                 }
             }
         } else {
@@ -606,18 +601,17 @@ private fun SubscriptionCategoryPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.CATEGORY_ADD_KEY) {
-            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
-                SubscriptionAddCard(
-                    title = stringResource(RuleRes.string.rule_editor_category_add),
-                    enabled = editable,
-                    onClick = {
-                        RuleEditorCategorySheet.show(
-                            target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
-                            onConfirm = { name, keyText -> onAddCategory(name, keyText) },
-                        )
-                    },
-                )
-            }
+            // 新增是列表主要动作：底部整宽主题色按钮
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_category_add,
+                enabled = editable,
+                onClick = {
+                    RuleEditorCategorySheet.show(
+                        target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
+                        onConfirm = { name, keyText -> onAddCategory(name, keyText) },
+                    )
+                },
+            )
         }
     }
 }
@@ -647,12 +641,10 @@ private fun SubscriptionGlobalPage(
             animatedPageItem(key = SubscriptionEditorLayout.GLOBAL_EMPTY_KEY) {
                 AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        AppBasicComponent(
-                            title = stringResource(RuleRes.string.rule_editor_global_empty),
-                            titleColor = AppColors.onSurfaceContainerVariant,
-                        )
-                    }
+                    EmptyData(
+                        message = RuleRes.string.rule_editor_global_empty,
+                        subtitle = null,
+                    )
                 }
             }
         } else {
@@ -686,13 +678,12 @@ private fun SubscriptionGlobalPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.GLOBAL_ADD_KEY) {
-            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
-                SubscriptionAddCard(
-                    title = stringResource(RuleRes.string.rule_editor_group_add_global),
-                    enabled = editable,
-                    onClick = onAddGlobalGroup,
-                )
-            }
+            // 新增是列表主要动作：底部整宽主题色按钮
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_group_add_global,
+                enabled = editable,
+                onClick = onAddGlobalGroup,
+            )
         }
     }
 }
@@ -724,12 +715,10 @@ private fun SubscriptionAppPage(
             animatedPageItem(key = SubscriptionEditorLayout.APP_EMPTY_KEY) {
                 AppColumn {
                     SubscriptionListHeading(title = title, warning = warning)
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        AppBasicComponent(
-                            title = stringResource(RuleRes.string.rule_editor_app_empty),
-                            titleColor = AppColors.onSurfaceContainerVariant,
-                        )
-                    }
+                    EmptyData(
+                        message = RuleRes.string.rule_editor_app_empty,
+                        subtitle = null,
+                    )
                 }
             }
         } else {
@@ -795,11 +784,11 @@ private fun SubscriptionAppPage(
             }
         }
         animatedPageItem(key = SubscriptionEditorLayout.APP_ADD_KEY) {
-            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
-                SubscriptionAddCard(
-                    title = stringResource(RuleRes.string.rule_editor_app_add),
-                    enabled = editable,
-                    onClick = {
+            // 新增是列表主要动作：底部整宽主题色按钮
+            RuleEditorAddButton(
+                textResId = RuleRes.string.rule_editor_app_add,
+                enabled = editable,
+                onClick = {
                         RuleEditorAppPickerSheet.show(
                             installed = installedApps,
                             usedAppIds = usedAppIds,
@@ -826,8 +815,7 @@ private fun SubscriptionAppPage(
                             },
                         )
                     },
-                )
-            }
+            )
         }
     }
 }
@@ -859,19 +847,6 @@ private fun SubscriptionListHeading(title: String, warning: String?) {
             null
         },
     )
-}
-
-/**
- * 订阅列表底部新增入口。
- * @param title 操作文案
- * @param enabled 是否可用
- * @param onClick 点击回调
- */
-@Composable
-private fun SubscriptionAddCard(title: String, enabled: Boolean, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        AppArrowPreference(title = title, enabled = enabled, onClick = onClick)
-    }
 }
 
 /** 订阅编辑页浅色预览。 */

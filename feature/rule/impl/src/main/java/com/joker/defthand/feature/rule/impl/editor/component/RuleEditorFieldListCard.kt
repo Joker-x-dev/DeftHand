@@ -2,12 +2,16 @@ package com.joker.defthand.feature.rule.impl.editor.component
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
+import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
@@ -29,8 +33,8 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
 /**
  * 字段的「可添加内容列表」卡片。
  *
- * 一张卡片分三段：**字段头**（字段名 + 说明）→ **条目区** → **添加区**。字段名属于这张卡片而不是
- * 页面级小标题；添加行用主题色 + 加号，与普通设置行区分开，让人一眼看出「这里能加一条」。
+ * 一张卡片分两段：**字段头**（字段名 + 说明）→ **条目区或空态**。空态使用统一缺省页并只保留
+ * 一个新增操作；非空时条目区末尾保留一个主题色添加行。字段名属于这张卡片而不是页面级小标题。
  * 行间分隔线由 COUI 列表分组按行位置绘制，起点与标题对齐，不再手工插线。
  *
  * 条目数量多到需要懒加载时不要用本组件，改为「字段头 + 逐条独立条目」的形式（见应用例外列表）。
@@ -39,8 +43,9 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * @param itemCount 条目数量
  * @param onAdd 新增回调
  * @param fieldSummaryResId 字段说明资源 ID，为空时不展示
+ * @param fieldSummary 动态字段说明，非空时优先于 [fieldSummaryResId]
+ * @param headerEndWidget 字段头右侧内容槽，用于展示校验提醒
  * @param emptyTextResId 空态文案资源 ID
- * @param emptyText 自定义空态文案，非空时优先于 [emptyTextResId]
  * @param addTextResId 添加行文案资源 ID
  * @param footer 添加行之后的补充动作，为空时不展示
  * @param enabled 是否允许新增与编辑
@@ -53,8 +58,9 @@ fun RuleEditorFieldListCard(
     itemCount: Int,
     onAdd: () -> Unit,
     fieldSummaryResId: Int? = null,
+    fieldSummary: String? = null,
+    headerEndWidget: (@Composable RowScope.() -> Unit)? = null,
     emptyTextResId: Int = RuleRes.string.rule_editor_list_empty,
-    emptyText: String? = null,
     addTextResId: Int = RuleRes.string.rule_editor_list_add,
     footer: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
@@ -67,23 +73,28 @@ fun RuleEditorFieldListCard(
                 RuleEditorFieldHeader(
                     fieldTitleResId = fieldTitleResId,
                     fieldSummaryResId = fieldSummaryResId,
+                    fieldSummary = fieldSummary,
+                    endWidget = headerEndWidget,
                 )
             }
             if (itemCount == 0) {
                 item(key = "field-empty") {
-                    // 空态直接说明「当前是什么状态」，比只写「暂无内容」有用
-                    AppBasicComponent(
-                        title = emptyText ?: stringResource(emptyTextResId),
-                        titleColor = AppColors.onSurfaceContainerVariant,
+                    // 空态使用统一缺省页并只保留一个新增操作，避免空态卡与独立添加卡重复
+                    EmptyData(
+                        modifier = Modifier.fillMaxWidth().height(EmptyCardHeight),
+                        message = emptyTextResId,
+                        subtitle = null,
+                        retryButtonText = addTextResId,
+                        onRetryClick = if (enabled) onAdd else null,
                     )
                 }
             } else {
                 repeat(itemCount) { index ->
                     item(key = "field-row-$index") { rowContent(index) }
                 }
-            }
-            item(key = "field-add") {
-                RuleEditorFieldAddRow(textResId = addTextResId, onAdd = onAdd, enabled = enabled)
+                item(key = "field-add") {
+                    RuleEditorFieldAddRow(textResId = addTextResId, onAdd = onAdd, enabled = enabled)
+                }
             }
             if (footer != null) {
                 item(key = "field-footer") { footer() }
@@ -99,16 +110,21 @@ fun RuleEditorFieldListCard(
  *
  * @param fieldTitleResId 字段名资源 ID
  * @param fieldSummaryResId 字段说明资源 ID，为空时不展示
+ * @param fieldSummary 动态字段说明，非空时优先于 [fieldSummaryResId]
+ * @param endWidget 右侧内容槽，用于展示校验提醒
  * @author Joker.X
  */
 @Composable
 fun RuleEditorFieldHeader(
     fieldTitleResId: Int,
     fieldSummaryResId: Int? = null,
+    fieldSummary: String? = null,
+    endWidget: (@Composable RowScope.() -> Unit)? = null,
 ) {
     AppBasicComponent(
         title = stringResource(fieldTitleResId),
-        summary = fieldSummaryResId?.let { summaryResId -> stringResource(summaryResId) },
+        summary = fieldSummary ?: fieldSummaryResId?.let { summaryResId -> stringResource(summaryResId) },
+        endActions = endWidget,
     )
 }
 
@@ -147,6 +163,7 @@ fun RuleEditorFieldAddRow(
  * 字段条目行。
  *
  * 字段型列表的条目结构统一为：可选序号 / 前置图标 → 主文本（等宽，超长省略）→ 状态标签 → 右侧动作。
+ * 仅当整行可点击进入编辑时才绘制动作前的竖分隔线，否则右侧动作直接对齐行尾。
  *
  * @param title 主文本
  * @param actions 右侧动作区
@@ -155,6 +172,7 @@ fun RuleEditorFieldAddRow(
  * @param leading 前置图标槽，与序号互斥使用
  * @param valid 合法性标记，为空时不展示标签
  * @param invalidTextResId 非法状态文案资源 ID
+ * @param onClick 整行点击回调，为空时行左侧不可点击
  * @author Joker.X
  */
 @Composable
@@ -166,41 +184,65 @@ fun RuleEditorFieldRow(
     leading: (@Composable () -> Unit)? = null,
     valid: Boolean? = null,
     invalidTextResId: Int = RuleRes.string.rule_editor_rule_selector_invalid,
+    onClick: (() -> Unit)? = null,
 ) {
-    // 右侧动作是独立操作，与左侧行文之间由 COUI 同规格竖分隔线隔开；行左不可点时不传 onClick。
-    AppActionWithDividerPreference(
-        title = title,
-        titleColor = AppColors.onSurfaceContainer,
-        summary = summary,
-        startAction = when {
-            leading != null -> leading
+    val startAction: (@Composable () -> Unit)? = when {
+        leading != null -> leading
 
-            index != null -> {
-                { RuleEditorFieldIndex(index = index) }
-            }
+        index != null -> {
+            { RuleEditorFieldIndex(index = index) }
+        }
 
-            else -> null
-        },
-        trailing = {
-            AppRow(
-                fillMaxWidth = false,
-                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
-            ) {
-                actions()
-            }
-        },
-        bottomAction = if (valid == false) {
-            {
-                AppTag(
-                    text = stringResource(invalidTextResId),
-                    containerColor = AppColors.warningContainer,
-                    contentColor = AppColors.onWarningContainer,
-                )
-            }
-        } else {
-            null
-        },
-    )
+        else -> null
+    }
+    val bottomAction: (@Composable () -> Unit)? = if (valid == false) {
+        {
+            AppTag(
+                text = stringResource(invalidTextResId),
+                containerColor = AppColors.warningContainer,
+                contentColor = AppColors.onWarningContainer,
+            )
+        }
+    } else {
+        null
+    }
+    val trailingActions: @Composable () -> Unit = {
+        AppRow(
+            fillMaxWidth = false,
+            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
+        ) {
+            actions()
+        }
+    }
+    if (onClick != null) {
+        // 整行可点击时使用带竖分隔线的动作行，区分行主操作与右侧独立动作
+        AppActionWithDividerPreference(
+            title = title,
+            titleColor = AppColors.onSurfaceContainer,
+            summary = summary,
+            startAction = startAction,
+            trailing = trailingActions,
+            bottomAction = bottomAction,
+            onClick = onClick,
+        )
+    } else {
+        // 行左侧不可点击时不绘制竖分隔线，右侧动作直接作为行尾内容
+        AppBasicComponent(
+            title = title,
+            titleColor = AppColors.onSurfaceContainer,
+            summary = summary,
+            startAction = startAction,
+            endActions = {
+                AppRow(
+                    fillMaxWidth = false,
+                    horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmallValue),
+                ) {
+                    actions()
+                }
+            },
+            bottomAction = bottomAction,
+        )
+    }
 }
 
 /**

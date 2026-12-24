@@ -118,26 +118,6 @@ class RuleSnapshotSettingsViewModel @Inject constructor() : BaseViewModel() {
     }
 
     /**
-     * 更新配置草稿中的目标应用包名。
-     *
-     * @param value 最新输入
-     * @author Joker.X
-     */
-    fun onConfigAppChange(value: String) {
-        configAppFlow.value = value
-    }
-
-    /**
-     * 更新配置草稿中的特征事件选择器。
-     *
-     * @param value 最新输入
-     * @author Joker.X
-     */
-    fun onConfigSelectorChange(value: String) {
-        configSelectorFlow.value = value
-    }
-
-    /**
      * 关闭截屏快照配置弹层。
      *
      * @author Joker.X
@@ -151,16 +131,18 @@ class RuleSnapshotSettingsViewModel @Inject constructor() : BaseViewModel() {
      *
      * 目标应用与特征事件选择器缺一不可，缺失时提示且不关闭弹层。
      *
+     * @param appId 目标应用包名
+     * @param selector 特征事件选择器
      * @author Joker.X
      */
-    fun onConfirmConfig() {
-        val appId = configAppFlow.value.trim()
-        val selector = configSelectorFlow.value.trim()
-        if (appId.isEmpty() || selector.isEmpty()) {
+    fun onConfirmConfig(appId: String, selector: String) {
+        val trimmedAppId = appId.trim()
+        val trimmedSelector = selector.trim()
+        if (trimmedAppId.isEmpty() || trimmedSelector.isEmpty()) {
             AppSnackbar.show(RuleRes.string.rule_snapshot_config_required)
             return
         }
-        RuleSettingsState.updateScreenshotTrigger(appId = appId, selector = selector)
+        RuleSettingsState.updateScreenshotTrigger(appId = trimmedAppId, selector = trimmedSelector)
         configVisibleFlow.value = false
     }
 }

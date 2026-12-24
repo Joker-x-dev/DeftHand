@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.rule.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,22 +10,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.DpSize
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppBottomSheetState
-import com.joker.defthand.core.state.AppSheetOptions
-import com.joker.defthand.core.ui.component.button.AppIconButton
+import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
 import com.joker.defthand.core.ui.component.form.AppFormCardSection
+import com.joker.defthand.core.ui.component.form.showAppFormBottomSheet
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
@@ -33,11 +30,10 @@ import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSheetContent
+import com.joker.defthand.feature.rule.api.selector.SelectorDiagnostics
 import com.joker.defthand.feature.rule.impl.preview.RuleSnapshotSettingsUiStatePreviewParameterProvider
 import com.joker.defthand.feature.rule.impl.state.RuleSnapshotSettingsUiState
 import com.joker.defthand.feature.rule.impl.viewmodel.RuleSnapshotSettingsViewModel
-import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
@@ -68,8 +64,6 @@ fun RuleSnapshotSettingsRoute(
         onToggleSaveToast = viewModel::onToggleSaveToast,
         onToggleAutoExport = viewModel::onToggleAutoExport,
         onOpenConfig = viewModel::onOpenConfig,
-        onConfigAppChange = viewModel::onConfigAppChange,
-        onConfigSelectorChange = viewModel::onConfigSelectorChange,
         onConfirmConfig = viewModel::onConfirmConfig,
         onDismissConfig = viewModel::onDismissConfig,
     )
@@ -88,9 +82,7 @@ fun RuleSnapshotSettingsRoute(
  * @param onToggleSaveToast 保存提示开关回调
  * @param onToggleAutoExport 自动保存至下载开关回调
  * @param onOpenConfig 打开截屏快照配置回调
- * @param onConfigAppChange 目标应用输入回调
- * @param onConfigSelectorChange 特征事件选择器输入回调
- * @param onConfirmConfig 保存配置回调
+ * @param onConfirmConfig 保存配置回调，参数为目标应用包名与特征事件选择器
  * @param onDismissConfig 关闭配置弹层回调
  * @author Joker.X
  */
@@ -106,9 +98,7 @@ fun RuleSnapshotSettingsScreen(
     onToggleSaveToast: () -> Unit = {},
     onToggleAutoExport: () -> Unit = {},
     onOpenConfig: () -> Unit = {},
-    onConfigAppChange: (String) -> Unit = {},
-    onConfigSelectorChange: (String) -> Unit = {},
-    onConfirmConfig: () -> Unit = {},
+    onConfirmConfig: (appId: String, selector: String) -> Unit = { _, _ -> },
     onDismissConfig: () -> Unit = {},
 ) {
     AppScaffold(
@@ -132,8 +122,6 @@ fun RuleSnapshotSettingsScreen(
         visible = configVisible,
         appId = configApp,
         selector = configSelector,
-        onAppIdChange = onConfigAppChange,
-        onSelectorChange = onConfigSelectorChange,
         onConfirm = onConfirmConfig,
         onDismissRequest = onDismissConfig,
     )
@@ -245,33 +233,42 @@ private fun RuleSnapshotSettingsContent(
 }
 
 /**
- * 截屏快照触发配置弹层的表单草稿。
+ * 截屏快照触发配置弹层的不可变草稿。
  *
- * 弹层内容由全局宿主持有，标题栏动作与内容不在同一组合位置，因此草稿放在共享状态里：
- * 内容写入并同步页面状态，确认动作读取页面状态。
+ * @param appId 目标应用包名
+ * @param selector 特征事件选择器
+ * @author Joker.X
+ */
+internal data class SnapshotConfigDraft(
+    val appId: String,
+    val selector: String,
+)
+
+/**
+ * 截屏快照触发配置弹层字段错误。
  *
  * @author Joker.X
  */
-private class SnapshotConfigSheetForm {
-    /** 目标应用包名。 */
-    var appId by mutableStateOf("")
+internal enum class SnapshotConfigError {
+    /** 缺少目标应用包名。 */
+    APP_REQUIRED,
 
-    /** 特征事件选择器。 */
-    var selector by mutableStateOf("")
+    /** 缺少特征事件选择器。 */
+    SELECTOR_REQUIRED,
+
+    /** 特征事件选择器无法解析。 */
+    SELECTOR_INVALID,
 }
 
 /**
  * 截屏快照触发配置弹层。
  *
- * 目标应用与特征事件选择器由两张卡片式输入框承载，直接落在弹层背景上；标题栏左侧关闭、
- * 右侧确认，与规则编辑弹层一致。
+ * 每次打开以页面当前配置为草稿初值，确认通过子表单校验后才回填页面并保存。
  *
  * @param visible 弹层是否展示
  * @param appId 打开时的目标应用包名
  * @param selector 打开时的特征事件选择器
- * @param onAppIdChange 目标应用输入回调
- * @param onSelectorChange 特征事件选择器输入回调
- * @param onConfirm 保存回调
+ * @param onConfirm 保存回调，参数为目标应用包名与特征事件选择器
  * @param onDismissRequest 关闭回调
  * @author Joker.X
  */
@@ -280,12 +277,9 @@ private fun SnapshotConfigSheet(
     visible: Boolean,
     appId: String,
     selector: String,
-    onAppIdChange: (String) -> Unit,
-    onSelectorChange: (String) -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (appId: String, selector: String) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val form = remember { SnapshotConfigSheetForm() }
     // 只为本页打开的弹层收尾，避免进入页面时把其它弹层一起关掉。
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
@@ -296,90 +290,106 @@ private fun SnapshotConfigSheet(
             }
             return@LaunchedEffect
         }
-        // 每次打开都以页面当前配置为草稿初值，关闭后重新打开不保留上一次未保存的修改。
-        form.appId = appId
-        form.selector = selector
         shown = true
-        AppBottomSheetState.showContent(
+        showAppFormBottomSheet(
             title = AppBottomSheetState.resolveString(RuleRes.string.rule_snapshot_config_title),
+            initial = SnapshotConfigDraft(appId = appId, selector = selector),
+            validator = { draft -> validateSnapshotConfig(draft) },
+            errorIndex = { error ->
+                when (error) {
+                    SnapshotConfigError.APP_REQUIRED -> 0
+                    SnapshotConfigError.SELECTOR_REQUIRED,
+                    SnapshotConfigError.SELECTOR_INVALID,
+                    -> 1
+                }
+            },
             onDismissRequest = onDismissRequest,
-            options = AppSheetOptions(
-                // 内容自带左右边距，弹层不再叠加外框留白
-                outsideMargin = DpSize.Zero,
-                insideMargin = DpSize.Zero,
-                startAction = {
-                    AppIconButton(
-                        onClick = {
-                            AppBottomSheetState.hide()
-                            onDismissRequest()
-                        },
-                        modifier = Modifier.padding(start = SpaceHorizontalMedium),
-                    ) {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_x),
-                            contentDescription = AppBottomSheetState.resolveString(CoreRes.string.rule_editor_cancel),
-                        )
-                    }
-                },
-                endAction = {
-                    AppIconButton(
-                        // 校验结果由页面状态决定：缺字段时保持弹层打开并给出提示。
-                        onClick = onConfirm,
-                        modifier = Modifier.padding(end = SpaceHorizontalMedium),
-                    ) {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_check),
-                            contentDescription = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_confirm),
-                        )
-                    }
-                },
-            ),
-            content = {
-                SnapshotConfigSheetContent(
-                    form = form,
-                    onAppIdChange = onAppIdChange,
-                    onSelectorChange = onSelectorChange,
-                )
+            onConfirm = { draft -> onConfirm(draft.appId.trim(), draft.selector.trim()) },
+        ) { draft, errors, edit ->
+            snapshotConfigInputs(draft = draft, errors = errors, edit = edit)
+        }
+    }
+}
+
+/**
+ * 校验截屏快照触发配置草稿。
+ *
+ * @param draft 表单草稿
+ * @return 字段错误集合，顺序即首错顺序
+ * @author Joker.X
+ */
+internal fun validateSnapshotConfig(draft: SnapshotConfigDraft): Map<SnapshotConfigError, Unit> =
+    buildMap {
+        val appId = draft.appId.trim()
+        val selector = draft.selector.trim()
+        if (appId.isEmpty()) put(SnapshotConfigError.APP_REQUIRED, Unit)
+        if (selector.isEmpty()) {
+            put(SnapshotConfigError.SELECTOR_REQUIRED, Unit)
+        } else if (SelectorDiagnostics.diagnose(selector) != null) {
+            put(SnapshotConfigError.SELECTOR_INVALID, Unit)
+        }
+    }
+
+/**
+ * 截屏快照触发配置弹层输入项，错误直接显示在对应输入框下方。
+ *
+ * @param draft 表单草稿
+ * @param errors 字段错误
+ * @param edit 修改草稿
+ * @author Joker.X
+ */
+private fun LazyListScope.snapshotConfigInputs(
+    draft: SnapshotConfigDraft,
+    errors: Map<SnapshotConfigError, Unit>,
+    edit: (SnapshotConfigDraft) -> Unit,
+) {
+    item(key = "snapshot-app") {
+        AppInputView(
+            value = draft.appId,
+            onValueChange = { value -> edit(draft.copy(appId = value)) },
+            title = stringResource(RuleRes.string.rule_snapshot_config_app_hint),
+            showClearButton = true,
+            errorMessage = if (errors.containsKey(SnapshotConfigError.APP_REQUIRED)) {
+                stringResource(RuleRes.string.rule_snapshot_config_app_required)
+            } else {
+                ""
+            },
+        )
+    }
+    item(key = "snapshot-selector") {
+        AppInputView(
+            value = draft.selector,
+            onValueChange = { value -> edit(draft.copy(selector = value)) },
+            title = stringResource(RuleRes.string.rule_snapshot_config_selector_hint),
+            showClearButton = true,
+            errorMessage = when {
+                errors.containsKey(SnapshotConfigError.SELECTOR_REQUIRED) ->
+                    stringResource(RuleRes.string.rule_snapshot_config_selector_required)
+                errors.containsKey(SnapshotConfigError.SELECTOR_INVALID) ->
+                    stringResource(RuleRes.string.rule_snapshot_config_selector_invalid)
+                else -> ""
             },
         )
     }
 }
 
 /**
- * 截屏快照触发配置弹层内容。
+ * 截屏快照触发配置弹层浅色 + 深色预览，覆盖必填与选择器格式错误展示。
  *
- * @param form 表单草稿
- * @param onAppIdChange 目标应用输入回调
- * @param onSelectorChange 特征事件选择器输入回调
  * @author Joker.X
  */
+@ComponentPreviewLightAndDark
 @Composable
-private fun SnapshotConfigSheetContent(
-    form: SnapshotConfigSheetForm,
-    onAppIdChange: (String) -> Unit,
-    onSelectorChange: (String) -> Unit,
-) {
-    RuleEditorSheetContent {
-        item {
-            AppInputView(
-                value = form.appId,
-                onValueChange = { value ->
-                    form.appId = value
-                    onAppIdChange(value)
-                },
-                title = stringResource(RuleRes.string.rule_snapshot_config_app_hint),
-                showClearButton = true,
-            )
-        }
-        item {
-            AppInputView(
-                value = form.selector,
-                onValueChange = { value ->
-                    form.selector = value
-                    onSelectorChange(value)
-                },
-                title = stringResource(RuleRes.string.rule_snapshot_config_selector_hint),
-                showClearButton = true,
+private fun SnapshotConfigSheetPreview() {
+    AppTheme {
+        AppFormBottomSheet {
+            snapshotConfigInputs(
+                draft = SnapshotConfigDraft(appId = "", selector = "["),
+                errors = mapOf(
+                    SnapshotConfigError.APP_REQUIRED to Unit,
+                    SnapshotConfigError.SELECTOR_INVALID to Unit,
+                ),
+                edit = {},
             )
         }
     }

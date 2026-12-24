@@ -1,30 +1,26 @@
 package com.joker.defthand.feature.rule.impl.editor.view
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.card.AppCard
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.button.AppIconButton
+import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.list.animatedPageItem
-import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorGroupCard
 import com.joker.defthand.feature.rule.impl.preview.RuleEditorAppPreviewStateProvider
@@ -131,26 +127,14 @@ fun RuleEditorAppScreen(
 
     AppScaffold(
         titleText = uiState.title,
-        // 右上角 AI 入口：为当前应用写一条规则（四个编辑页位置一致）
+        // 顶栏操作：新建规则组入口固定在右上角
         topBarActions = {
-// 暂时屏蔽 AI 写规则入口（生成链路待完善，定稿后取消注释即可恢复）
-//             // AI 入口暂由开关隐藏：生成链路还在打磨，定稿后改 RuleEditorAiEntry.ENABLED 即可恢复
-//             if (RuleEditorAiEntry.ENABLED) {
-//                 IconButton(
-//                     onClick = {
-//                         AppDialogState.input(
-//                             title = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-//                             label = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_intent_hint),
-//                             onConfirm = { keyword -> if (keyword.isNotBlank()) onAskAiForRule(keyword) },
-//                         )
-//                     },
-//                 ) {
-//                     CommonIcon(
-//                         painter = painterResource(RuleRes.drawable.ic_apple_writing_tools),
-//                         contentDescription = AppDialogState.resolveString(RuleRes.string.rule_editor_ai_author),
-//                     )
-//                 }
-//             }  
+            // 单页无保存栏：新建规则组入口固定在顶栏右上角，避免与内容区列表混淆
+            AppIconButton(
+                painter = painterResource(CoreRes.drawable.ic_tabler_plus),
+                contentDescription = stringResource(RuleRes.string.rule_editor_group_add_app),
+                onClick = onAddGroup,
+            )
         },
         subtitle = uiState.appId,
         onBackClick = { navigateBack() },
@@ -191,15 +175,11 @@ private fun RuleEditorAppContent(
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (uiState.loaded && uiState.groups.isEmpty()) {
             animatedPageItem(key = "app-groups-empty") {
-                AppColumn {
-                    AppPreferenceCategory(title = sectionTitle)
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        AppBasicComponent(
-                            title = stringResource(RuleRes.string.rule_editor_rules_empty),
-                            titleColor = AppColors.onSurfaceContainerVariant,
-                        )
-                    }
-                }
+                // 空态仅说明用途，新建入口由顶栏右上角加号承载
+                EmptyData(
+                    message = RuleRes.string.rule_editor_rules_empty,
+                    subtitle = RuleRes.string.rule_editor_app_groups_empty_hint,
+                )
             }
         }
         uiState.groups.forEachIndexed { index, row ->
@@ -232,17 +212,6 @@ private fun RuleEditorAppContent(
                     }
                 } else {
                     card()
-                }
-            }
-        }
-        // 新增规则组放在列表末尾，配主题色
-        animatedPageItem(key = "app-group-add") {
-            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    AppArrowPreference(
-                        title = stringResource(RuleRes.string.rule_editor_group_add_app),
-                        onClick = onAddGroup,
-                    )
                 }
             }
         }
