@@ -7,11 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
@@ -21,8 +23,6 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.base.state.BaseDbListUiState
 import com.joker.defthand.feature.rule.api.preview.RuleSubsPreviewData
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.model.entity.AppSortOption
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
@@ -30,13 +30,17 @@ import com.joker.defthand.core.ui.component.database.BaseDbListView
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.search.AppSearchBar
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchBar
+import com.joker.defthand.core.ui.component.search.appToolbarSearchEntry
+import com.joker.defthand.core.ui.component.search.appToolbarSearchItem
+import com.joker.defthand.core.ui.component.search.rememberAppToolbarSearchState
 import com.joker.defthand.feature.rule.impl.component.AppFilterMenuButton
 import com.joker.defthand.feature.rule.impl.component.AppSortMenuButton
 import com.joker.defthand.feature.rule.api.model.RuleGroupRow
 import com.joker.defthand.feature.rule.api.model.RuleGroupSection
 import com.joker.defthand.feature.rule.impl.state.RuleGroupsUiState
 import com.joker.defthand.feature.rule.impl.viewmodel.RuleGroupsViewModel
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
@@ -124,30 +128,40 @@ fun RuleGroupsScreen(
     onToggleGroup: (RuleGroupRow, Boolean) -> Unit = { _, _ -> },
     onOpenGroupDetail: (RuleGroupRow) -> Unit = {},
 ) {
+    // 顶栏搜索状态：搜索框从顶栏搜索图标展开，标题与其余操作随展开淡出
+    val searchState = rememberAppToolbarSearchState()
     AppScaffold(
         titleText = uiState.title,
         subtitle = uiState.subtitle.orEmpty(),
         onBackClick = { navigateBack() },
         // 排序与筛选放在顶部栏右侧，与应用列表完全一致
         topBarActions = {
-            AppSortMenuButton(sort = sortOption, onSort = onSortChange)
+            AppIconButton(
+                painter = painterResource(CoreRes.drawable.ic_tabler_search),
+                contentDescription = stringResource(RuleRes.string.rule_search_group_hint),
+                onClick = { searchState.expand() },
+                modifier = Modifier.appToolbarSearchEntry(searchState),
+            )
+            AppSortMenuButton(
+                sort = sortOption,
+                onSort = onSortChange,
+                modifier = Modifier.appToolbarSearchItem(searchState),
+            )
             AppFilterMenuButton(
                 groupFlags = groupFlags,
                 showWhiteListOnly = showWhiteListOnly,
                 onGroupFlags = onGroupFlagsChange,
                 onToggleWhiteList = onToggleWhiteList,
+                modifier = Modifier.appToolbarSearchItem(searchState),
             )
         },
-        topBarBottomContent = {
-            // 搜索栏作为顶部栏底部内容：任何缺省状态都不会让它消失，滚动时随大标题折叠并吸顶
-            AppSearchBar(
+        toolbarSearchState = searchState,
+        toolbarSearchBar = {
+            AppToolbarSearchBar(
+                state = searchState,
                 query = query,
                 onQueryChange = onQueryChange,
                 searchHintResId = RuleRes.string.rule_search_group_hint,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SpaceHorizontalMedium)
-                    .padding(bottom = SpaceVerticalSmall),
             )
         },
         contentShouldConsumePadding = true,

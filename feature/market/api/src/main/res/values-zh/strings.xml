@@ -74,11 +74,7 @@
 <string name="market_detail_field_report">举报</string>
 <string name="market_detail_version_downloads">版本 v%1$d · %2$d 次下载</string>
 <string name="market_detail_meta">由 %1$s 创建 · %2$s更新</string>
-<string name="market_search_title">搜索方案</string>
 <string name="market_search_hint">按方案名称搜索</string>
-<string name="market_search_history">搜索历史</string>
-<string name="market_search_history_clear">清空</string>
-<string name="market_search_hot">热门搜索</string>
 <string name="market_search_empty">没有找到相关方案</string>
 <string name="market_search_empty_summary">换个关键词试试。</string>
 <string name="market_publish_title">分享到市场</string>

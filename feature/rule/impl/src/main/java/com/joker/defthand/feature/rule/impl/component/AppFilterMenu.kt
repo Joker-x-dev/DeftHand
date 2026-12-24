@@ -2,6 +2,7 @@ package com.joker.defthand.feature.rule.impl.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.joker.defthand.feature.rule.api.R
@@ -29,14 +30,17 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  *
  * @param sort 当前排序方式
  * @param onSort 排序方式变更回调
+ * @param modifier 修饰符
  * @author Joker.X
  */
 @Composable
 fun AppSortMenuButton(
     sort: AppSortOption,
     onSort: (AppSortOption) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     AppIconDropdownMenu(
+        modifier = modifier,
         group = AppDropdownGroup(
             items = AppSortOption.objects.map { option ->
                 AppDropdownItem(
@@ -69,6 +73,7 @@ fun AppSortMenuButton(
  * @param onGroupFlags 分组标记变更回调
  * @param onToggleWhiteList 白名单筛选切换回调
  * @param groupOptions 分组候选项，默认全部；应用列表页只列已安装应用时传 [AppGroupOption.normalObjects]
+ * @param modifier 修饰符
  * @author Joker.X
  */
 @Composable
@@ -78,6 +83,7 @@ fun AppFilterMenuButton(
     onGroupFlags: (Int) -> Unit,
     onToggleWhiteList: () -> Unit,
     groupOptions: List<AppGroupOption> = AppGroupOption.objects,
+    modifier: Modifier = Modifier,
 ) {
     val groupItems = groupOptions.map { option ->
         val next = option.invert(groupFlags)
@@ -99,6 +105,7 @@ fun AppFilterMenuButton(
         ),
     )
     AppIconDropdownMenu(
+        modifier = modifier,
         groups = listOf(
             AppDropdownGroup(items = groupItems),
             AppDropdownGroup(items = whitelistItems),

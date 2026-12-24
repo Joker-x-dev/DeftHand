@@ -48,6 +48,11 @@ class MarketHomeViewModel @Inject constructor(
     /** 当前分类筛选，为空表示不限分类。 */
     val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+
+    /** 搜索框输入内容，两个子标签共用同一关键词。 */
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     init {
         loadCategories()
     }
@@ -107,6 +112,17 @@ class MarketHomeViewModel @Inject constructor(
      */
     fun onSortSelected(sort: MarketSort) {
         _sort.value = sort
+    }
+
+    /**
+     * 更新搜索关键词。
+     *
+     * 关键词由各子标签自行防抖后用于列表筛选。
+     *
+     * @param query 搜索框输入内容
+     */
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
     }
 
     private companion object {

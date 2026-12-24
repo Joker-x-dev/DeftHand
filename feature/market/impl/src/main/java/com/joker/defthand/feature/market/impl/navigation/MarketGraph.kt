@@ -9,7 +9,6 @@ import com.joker.defthand.feature.market.impl.view.MarketMyPublishRoute
 import com.joker.defthand.feature.market.impl.view.MarketPublishRoute
 
 import com.joker.defthand.feature.market.impl.view.MarketRoute
-import com.joker.defthand.feature.market.impl.view.MarketSearchRoute
 
 /**
  * 方案市场功能域导航图。
@@ -28,9 +27,6 @@ fun EntryProviderScope<NavKey>.marketGraph() {
     }
     entry<MarketRoutes.MarketMyPublish> {
         MarketMyPublishRoute()
-    }
-    entry<MarketRoutes.MarketSearch> {
-        MarketSearchRoute()
     }
     entry<MarketRoutes.MarketFavorite> {
         MarketFavoriteRoute()

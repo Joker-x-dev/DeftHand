@@ -35,5 +35,6 @@ class MarketRecordTabViewModel @Inject constructor(
             size = pageSize,
             sort = currentSort,
             category = currentCategory,
+            keyword = currentKeyword,
         )
 }

@@ -1,7 +1,6 @@
 package com.joker.defthand.feature.rule.impl.view
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,8 +20,6 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.base.state.BaseDbListUiState
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.model.entity.AppGroupOption
 import com.joker.defthand.core.model.entity.AppSortOption
 import com.joker.defthand.core.navigation.navigateBack
@@ -32,7 +29,10 @@ import com.joker.defthand.core.ui.component.icon.AppIconSize
 import com.joker.defthand.core.ui.component.icon.rememberAppIconByPackage
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.search.AppSearchBar
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchBar
+import com.joker.defthand.core.ui.component.search.appToolbarSearchEntry
+import com.joker.defthand.core.ui.component.search.appToolbarSearchItem
+import com.joker.defthand.core.ui.component.search.rememberAppToolbarSearchState
 import com.joker.defthand.feature.rule.impl.base.AppListPermissionEffect
 import com.joker.defthand.feature.rule.impl.component.AppFilterMenuButton
 import com.joker.defthand.feature.rule.impl.component.AppSortMenuButton
@@ -136,6 +136,8 @@ fun RuleAppsScreen(
     onToggleWhiteList: (String) -> Unit = {},
     onOpenApp: (String) -> Unit = {},
 ) {
+    // 顶栏搜索状态：搜索框从顶栏搜索图标展开，标题与其余操作随展开淡出
+    val searchState = rememberAppToolbarSearchState()
     AppScaffold(
         // 编辑模式下标题切换为「应用白名单」，与 gkd 一致
         titleText = if (editWhiteListMode) {
@@ -148,7 +150,17 @@ fun RuleAppsScreen(
             if (editWhiteListMode) onCloseEditWhiteListMode() else navigateBack()
         },
         topBarActions = {
-            AppSortMenuButton(sort = sortOption, onSort = onSortChange)
+            AppIconButton(
+                painter = painterResource(CoreRes.drawable.ic_tabler_search),
+                contentDescription = stringResource(RuleRes.string.rule_search_app_hint),
+                onClick = { searchState.expand() },
+                modifier = Modifier.appToolbarSearchEntry(searchState),
+            )
+            AppSortMenuButton(
+                sort = sortOption,
+                onSort = onSortChange,
+                modifier = Modifier.appToolbarSearchItem(searchState),
+            )
             AppFilterMenuButton(
                 groupFlags = groupFlags,
                 showWhiteListOnly = showWhiteListOnly,
@@ -156,8 +168,12 @@ fun RuleAppsScreen(
                 onToggleWhiteList = onToggleWhiteListFilter,
                 // 应用页只列已安装应用，与 gkd 一样不提供「未安装应用」分组
                 groupOptions = AppGroupOption.normalObjects,
+                modifier = Modifier.appToolbarSearchItem(searchState),
             )
-            AppIconButton(onClick = onToggleEditWhiteListMode) {
+            AppIconButton(
+                onClick = onToggleEditWhiteListMode,
+                modifier = Modifier.appToolbarSearchItem(searchState),
+            ) {
                 CommonIcon(
                     painter = if (editWhiteListMode) painterResource(CoreRes.drawable.ic_tabler_x) else painterResource(RuleRes.drawable.ic_tabler_ban),
                     contentDescription = stringResource(RuleRes.string.rule_white_list_edit_mode_toggle),
@@ -175,16 +191,13 @@ fun RuleAppsScreen(
                 }
             }
         },
-        topBarBottomContent = {
-            // 搜索栏作为顶部栏底部内容：任何缺省状态都不会让它消失，滚动时随大标题折叠并吸顶
-            AppSearchBar(
+        toolbarSearchState = searchState,
+        toolbarSearchBar = {
+            AppToolbarSearchBar(
+                state = searchState,
                 query = query,
                 onQueryChange = onQueryChange,
                 searchHintResId = RuleRes.string.rule_search_app_hint,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SpaceHorizontalMedium)
-                    .padding(bottom = SpaceVerticalSmall),
             )
         },
         contentShouldConsumePadding = true,

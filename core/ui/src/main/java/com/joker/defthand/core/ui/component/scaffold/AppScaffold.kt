@@ -31,6 +31,9 @@ import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndD
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.state.LocalAppSettings
 import com.joker.defthand.core.ui.component.appbar.BackButton
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchLayout
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchState
+import com.joker.defthand.core.ui.component.search.appToolbarSearchItem
 import com.joker.defthand.core.ui.component.text.AppText
 import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
 import io.github.suqi8.coui.kmp.basic.Scaffold
@@ -104,6 +107,8 @@ fun bottomSafeArea(): Dp = LocalBottomSafeArea.current
  * @param bottomBar 页面底部栏内容。
  * @param floatingActionButton 页面浮动操作按钮内容。
  * @param topBar 自定义顶部栏；不为空时替代默认 COUI [TopAppBar]。
+ * @param toolbarSearchState 顶部栏工具栏搜索状态；非空时配合 [toolbarSearchBar] 启用工具栏搜索。
+ * @param toolbarSearchBar 顶部栏工具栏搜索输入框内容，通常为 `AppToolbarSearchBar`。
  * @param useLargeTopBar 是否启用大标题顶部栏和默认滚动行为。
  * @param blurEnabled 是否允许顶部栏使用凝光效果；最终状态仍受应用设置和运行时 Shader 能力影响。
  * @param blurProgress 顶部栏凝光进度，取值范围会限制在 [0f..1f]。
@@ -134,6 +139,8 @@ fun AppScaffold(
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     topBar: @Composable (() -> Unit)? = null,
+    toolbarSearchState: AppToolbarSearchState? = null,
+    toolbarSearchBar: (@Composable () -> Unit)? = null,
     useLargeTopBar: Boolean = true,
     blurEnabled: Boolean = true,
     blurProgress: Float = 1f,
@@ -207,53 +214,86 @@ fun AppScaffold(
             contentWindowInsets = contentWindowInsets,
             topBar = {
                 val customTopBar = topBar
-                if (customTopBar != null) {
-                    if (blurActive && backdrop != null) {
-                        // 凝光垫底、自定义内容在上：凝光先绘制，标题与按钮才能压在模糊层之上。
-                        CustomTopBarGlow(
-                            backdrop = backdrop,
-                            scrollOffsetPx = glowScrollOffsetPx,
-                            isDark = COUITheme.colorScheme.isDark,
-                            baseColor = resolvedBackgroundColor,
-                            topBar = customTopBar,
-                        )
-                    } else {
-                        // 无模糊能力或应用关闭模糊：回退为不透明顶栏，避免内容穿透到栏上。
-                        Box(modifier = Modifier.background(resolvedTopBarColor)) {
-                            customTopBar()
-                        }
-                    }
-                } else if (titleValue.isNotEmpty() || subtitle.isNotEmpty() || showBackIcon) {
-                    TopAppBar(
-                        title = titleValue,
-                        largeTitle = titleValue,
-                        subtitle = subtitle,
-                        color = if (blurActive) Color.Transparent else resolvedTopBarColor,
-                        navigationIcon = {
-                            when {
-                                // 显式传入的图标优先，未被传入时回退到默认回退按钮。
-                                navigationIcon != null -> navigationIcon()
-                                showBackIcon -> BackButton(onClick = onBackClick)
-                            }
-                        },
-                        actions = topBarActions,
-                        scrollBehavior = resolvedScrollBehavior,
-                        defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
-                        bottomContent = topBarBottomContent,
-                        glow = if (blurActive && backdrop != null) {
-                            {
-                                TopAppBarGlow(
-                                    backdrop = backdrop,
-                                    scrollOffsetPx = glowScrollOffsetPx,
-                                    isDark = COUITheme.colorScheme.isDark,
-                                    baseColor = resolvedBackgroundColor,
-                                    enabled = resolvedBlurProgress > 0f,
-                                )
-                            }
+                val searchState = toolbarSearchState
+                val searchBar = toolbarSearchBar
+                // 工具栏搜索启用时，搜索框从顶栏搜索图标展开并浮动在顶栏上方。
+                val topBarContent: @Composable () -> Unit = {
+                    if (customTopBar != null) {
+                        if (blurActive && backdrop != null) {
+                            // 凝光垫底、自定义内容在上：凝光先绘制，标题与按钮才能压在模糊层之上。
+                            CustomTopBarGlow(
+                                backdrop = backdrop,
+                                scrollOffsetPx = glowScrollOffsetPx,
+                                isDark = COUITheme.colorScheme.isDark,
+                                baseColor = resolvedBackgroundColor,
+                                topBar = customTopBar,
+                            )
                         } else {
-                            null
-                        },
+                            // 无模糊能力或应用关闭模糊：回退为不透明顶栏，避免内容穿透到栏上。
+                            Box(modifier = Modifier.background(resolvedTopBarColor)) {
+                                customTopBar()
+                            }
+                        }
+                    } else if (titleValue.isNotEmpty() || subtitle.isNotEmpty() || showBackIcon) {
+                        // 工具栏搜索展开时标题与大标题同步淡出，副标题保持显示。
+                        val resolvedTitleColor = if (searchState != null) {
+                            COUITheme.colorScheme.labelPrimary.copy(
+                                alpha = COUITheme.colorScheme.labelPrimary.alpha * searchState.toolbarTitleAlpha,
+                            )
+                        } else {
+                            COUITheme.colorScheme.labelPrimary
+                        }
+                        TopAppBar(
+                            title = titleValue,
+                            largeTitle = titleValue,
+                            subtitle = subtitle,
+                            color = if (blurActive) Color.Transparent else resolvedTopBarColor,
+                            titleColor = resolvedTitleColor,
+                            largeTitleColor = resolvedTitleColor,
+                            navigationIcon = {
+                                Box(
+                                    modifier = if (searchState != null) {
+                                        Modifier.appToolbarSearchItem(searchState)
+                                    } else {
+                                        Modifier
+                                    },
+                                ) {
+                                    when {
+                                        // 显式传入的图标优先，未被传入时回退到默认回退按钮。
+                                        navigationIcon != null -> navigationIcon()
+                                        showBackIcon -> BackButton(onClick = onBackClick)
+                                    }
+                                }
+                            },
+                            actions = topBarActions,
+                            scrollBehavior = resolvedScrollBehavior,
+                            defaultWindowInsetsPadding = topBarDefaultWindowInsetsPadding,
+                            bottomContent = topBarBottomContent,
+                            glow = if (blurActive && backdrop != null) {
+                                {
+                                    TopAppBarGlow(
+                                        backdrop = backdrop,
+                                        scrollOffsetPx = glowScrollOffsetPx,
+                                        isDark = COUITheme.colorScheme.isDark,
+                                        baseColor = resolvedBackgroundColor,
+                                        enabled = resolvedBlurProgress > 0f,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+                if (searchState != null && searchBar != null) {
+                    AppToolbarSearchLayout(
+                        state = searchState,
+                        applyStatusBarPadding = topBarDefaultWindowInsetsPadding,
+                        searchBar = searchBar,
+                        topBar = topBarContent,
                     )
+                } else {
+                    topBarContent()
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +45,13 @@ import com.joker.defthand.feature.auth.api.navigation.AuthNavigator
 import com.joker.defthand.feature.system.api.navigation.SystemNavigator
 import com.joker.defthand.feature.user.api.navigation.UserNavigator
 import com.joker.defthand.core.ui.component.button.CircleIconButton
+import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.image.SharedElementAvatar
 import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.search.AppSearchBar
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchBar
+import com.joker.defthand.core.ui.component.search.appToolbarSearchEntry
+import com.joker.defthand.core.ui.component.search.appToolbarSearchItem
+import com.joker.defthand.core.ui.component.search.rememberAppToolbarSearchState
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.BottomBarGlow
 import com.joker.defthand.core.state.LocalAppSettings
@@ -88,9 +93,8 @@ private val SidebarAvatarSize = 40.dp
  * @param aiCurrentConversationId 当前对话会话标识
  * @param userInfo 当前用户资料，未登录时为 null
  * @param onModeChange 切换模式回调
- * @param onSearchToggle 搜索入口点击回调
+ * @param onSearchToggle 搜索状态切换回调
  * @param onKeywordChange 关键词变化回调
- * @param onSearchToggle 搜索收起回调
  * @param onCreateConversation 新建会话回调
  * @param onSelectConversation 切换会话回调
  * @param onRenameConversation 重命名会话回调
@@ -117,6 +121,28 @@ fun WorkspaceSidebarScreen(
 ) {
     // 抽屉表面色在组合期取值，绘制 lambda 内只使用结果。
     val surfaceColor = AppColors.surface
+    // 工具栏搜索状态，展开与收起同步回首页容器的搜索态。
+    val searchState = rememberAppToolbarSearchState(initiallyExpanded = searching)
+    // 外部搜索态变化时驱动工具栏搜索展开或收起。
+    LaunchedEffect(searching) {
+        if (searching && !searchState.expanded) {
+            searchState.expand()
+        } else if (!searching && searchState.expanded) {
+            searchState.collapse()
+        }
+    }
+    // 工具栏搜索交互导致展开态变化时通知首页容器同步。
+    LaunchedEffect(searchState.expanded) {
+        if (searchState.expanded != searching) {
+            onSearchToggle()
+        }
+    }
+    // 非 AI 模式不提供搜索入口，切换模式时收起已展开的搜索。
+    LaunchedEffect(mode) {
+        if (mode != WorkspaceMode.AI && searchState.expanded) {
+            searchState.collapse()
+        }
+    }
 
     AppScaffold(
         showBackIcon = false,
@@ -143,18 +169,32 @@ fun WorkspaceSidebarScreen(
                 color = LocalTopBarBackgroundColor.current,
                 // 凝光自带栏底渐隐带，分隔线会与渐隐带叠成一道硬边。
                 showDivider = !LocalTopBarGlowActive.current,
-                navigationIcon = { SidebarUserArea(userInfo = userInfo) },
+                navigationIcon = {
+                    // 搜索展开时头像随顶栏其余内容淡出，避免与浮动搜索框重叠。
+                    Box(modifier = Modifier.appToolbarSearchItem(searchState)) {
+                        SidebarUserArea(userInfo = userInfo)
+                    }
+                },
                 actions = {
                     if (mode == WorkspaceMode.AI) {
-                        CircleIconButton(
-                            painter = painterResource(
-                                if (searching) CoreRes.drawable.ic_tabler_x else CoreRes.drawable.ic_tabler_search,
-                            ),
+                        // 与其余页面顶栏搜索入口保持同一图标尺寸与样式，保证展开收起动画衔接一致。
+                        AppIconButton(
+                            painter = painterResource(CoreRes.drawable.ic_tabler_search),
                             contentDescription = stringResource(MainRes.string.workspace_sidebar_search),
-                            onClick = onSearchToggle,
+                            onClick = { searchState.expand() },
+                            modifier = Modifier.appToolbarSearchEntry(searchState),
                         )
                     }
                 },
+            )
+        },
+        toolbarSearchState = searchState,
+        toolbarSearchBar = {
+            AppToolbarSearchBar(
+                state = searchState,
+                query = keyword,
+                onQueryChange = onKeywordChange,
+                searchHintResId = MainRes.string.workspace_sidebar_search,
             )
         },
     ) { paddingValues ->
@@ -169,7 +209,6 @@ fun WorkspaceSidebarScreen(
                 userInfo = userInfo,
                 onModeChange = onModeChange,
                 onKeywordChange = onKeywordChange,
-                onSearchToggle = onSearchToggle,
                 onCreateConversation = onCreateConversation,
                 onSelectConversation = onSelectConversation,
                 onRenameConversation = onRenameConversation,
@@ -183,7 +222,7 @@ fun WorkspaceSidebarScreen(
 /**
  * 侧边抽屉内容。
  *
- * 只负责成功状态下的最终布局：搜索框、执行模式单选卡片、当前模式条目区。
+ * 只负责成功状态下的最终布局：执行模式单选卡片与当前模式条目区；搜索期间模式卡片随搜索态收起。
  *
  * @param contentPadding 骨架提供的系统栏与顶部栏内边距
  * @param mode 当前工作模式
@@ -212,7 +251,6 @@ private fun WorkspaceSidebarContent(
     userInfo: User?,
     onModeChange: (WorkspaceMode) -> Unit,
     onKeywordChange: (String) -> Unit,
-    onSearchToggle: () -> Unit,
     onCreateConversation: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onRenameConversation: (String, String) -> Unit,
@@ -229,38 +267,26 @@ private fun WorkspaceSidebarContent(
         ),
         verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
     ) {
-        // 搜索栏、模式卡片与条目区合成一个条目：列表的条目间距对零高度的展开动画同样生效，
-        // 拆成多个条目会在收起态多出一份无法消除的空白，因此区块间距由条目内的固定间距承担。
+        // 模式卡片与条目区合成一个条目：列表的条目间距对零高度的动画同样生效，
+        // 拆成多个条目会多出一份无法消除的空白，因此区块间距由条目内的固定间距承担。
         item {
             AppColumn {
-                // 搜索框与模式卡片是同一块位置的两种内容：用一次尺寸变换统一驱动高度，
-                // 两侧各自做高度动画会在收尾处出现残余高度被一次性抹掉的顿挫。
-                // 淡入淡出使用逐帧混合，且宽高按两态测量结果插值：搜索框与模式卡片切换时
-                // 高度平滑变化，材质搜索框不会因为离屏层失去底色而发灰。
+                // 搜索展开时模式选择卡片与功能入口一同收起，避免占用搜索内容区域。
                 AppCrossfade(
                     targetState = searching,
                     durationMillis = 200,
                     animateSize = true,
                     contentAlignment = Alignment.TopStart,
                 ) { isSearching ->
-                    if (isSearching) {
-                        AppSearchBar(
-                            query = keyword,
-                            onQueryChange = onKeywordChange,
-                            searchHintResId = MainRes.string.workspace_sidebar_search,
-                            expanded = true,
-                            onDismiss = onSearchToggle,
-                            // 顶栏已有收起入口，搜索框不再叠加「取消」文本。
-                            showCancelAction = false,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        SidebarModeCard(mode = mode, onModeChange = onModeChange)
+                    if (!isSearching) {
+                        Column {
+                            SidebarModeCard(mode = mode, onModeChange = onModeChange)
+                            // 模式卡片与下方内容保持统一区块间距，卡片收起时同步收起间距。
+                            SpaceVerticalMediumSpacer()
+                        }
                     }
                 }
-                // 区块间距固定一份：跟随高度动画一起出现的间距会与内容不同步，产生顿挫。
-                SpaceVerticalMediumSpacer()
-                // 功能入口卡片只属于 AI 模式，搜索期间与模式卡片同步收起。
+                // 功能入口卡片只属于 AI 模式，搜索期间收起。
                 AppCrossfade(
                     targetState = mode == WorkspaceMode.AI && !searching,
                     durationMillis = 200,

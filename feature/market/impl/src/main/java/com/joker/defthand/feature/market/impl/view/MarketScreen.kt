@@ -34,6 +34,11 @@ import com.joker.defthand.feature.market.api.navigation.MarketNavigator
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.segment.AppSegmentButton
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchBar
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchState
+import com.joker.defthand.core.ui.component.search.appToolbarSearchEntry
+import com.joker.defthand.core.ui.component.search.appToolbarSearchItem
+import com.joker.defthand.core.ui.component.search.rememberAppToolbarSearchState
 import com.joker.defthand.feature.market.impl.state.MarketTab
 import com.joker.defthand.feature.market.impl.viewmodel.MarketHomeViewModel
 import com.joker.defthand.feature.market.impl.component.MarketCategoryChips
@@ -72,6 +77,8 @@ fun MarketRoute(
     // 分类筛选项与当前选中项，两个子标签共用。
     val categories by viewModel.categories.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
+    // 搜索框中的输入内容，两个子标签共用。
+    val searchQuery by viewModel.searchQuery.collectAsState()
 
     MarketScreen(
         initialTab = initialTab,
@@ -86,7 +93,8 @@ fun MarketRoute(
         onCategorySelected = viewModel::onCategorySelected,
         // 页面跳转由 View 直接调用模块 Navigator，不经过 ViewModel 转发
         onOpenPlan = { mode, id -> MarketNavigator.toDetail(mode = mode, id = id) },
-        onOpenSearch = { MarketNavigator.toSearch() },
+        searchQuery = searchQuery,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
     )
 }
 
@@ -94,7 +102,7 @@ fun MarketRoute(
  * 方案市场页面骨架。
  *
  * 顶部为大标题、副标题、右上角入口与「规则 / 录制」标签栏，成功内容为横向分页的两个方案列表；
- * 搜索在独立的二级页面执行，本页只保留入口。
+ * 搜索通过顶部栏工具栏搜索框展开，展开期间列表按当前子标签展示按名称筛选后的结果。
  *
  * @param initialTab 首帧展示的子标签序号
  * @param selectedTab 当前选中的子标签
@@ -107,7 +115,9 @@ fun MarketRoute(
  * @param onSortSelected 排序选择回调
  * @param onCategorySelected 分类选择回调
  * @param onOpenPlan 方案点击回调
- * @param onOpenSearch 搜索入口回调
+ * @param searchQuery 搜索框输入内容
+ * @param onSearchQueryChange 搜索框输入变更回调
+ * @param searchState 工具栏搜索状态
  * @author Joker.X
  */
 @Composable
@@ -123,7 +133,9 @@ fun MarketScreen(
     onSortSelected: (MarketSort) -> Unit = {},
     onCategorySelected: (String?) -> Unit = {},
     onOpenPlan: (MarketMode, Long) -> Unit = { _, _ -> },
-    onOpenSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    searchState: AppToolbarSearchState = rememberAppToolbarSearchState(),
 ) {
     // 标签顺序与 MarketTab 枚举一致：规则在前，录制在后。
     val tabs = MarketTab.entries.map { stringResource(it.titleResId) }
@@ -133,21 +145,15 @@ fun MarketScreen(
         initialPage = initialTab.coerceIn(0, tabs.lastIndex),
         pageCount = { tabs.size },
     )
-    AppScaffold(
-        titleText = stringResource(MarketRes.string.market_title),
-//        subtitle = stringResource(MarketRes.string.market_subtitle),
-        // 方案市场是二级页面，左上角提供返回入口。
-        showBackIcon = true,
-        onBackClick = { navigateBack() },
-        topBarActions = {
-            MarketTopActions(
-                sort = sort,
-                onOpenSearch = onOpenSearch,
-                onSortSelected = onSortSelected,
-            )
-        },
-        // 标签栏与分类筛选作为顶部栏底部内容，随大标题一起折叠并在滚动时吸顶。
-        topBarBottomContent = {
+    // 搜索框收起后清空关键词，恢复当前子标签的完整列表。
+    LaunchedEffect(searchState.expanded) {
+        if (!searchState.expanded) {
+            onSearchQueryChange("")
+        }
+    }
+    // 搜索展开时隐藏标签栏与分类筛选，收起后恢复。
+    val topBarBottomContent: @Composable () -> Unit = {
+        if (!searchState.expanded) {
             Column {
                 AppSegmentButton(
                     items = tabs,
@@ -167,6 +173,31 @@ fun MarketScreen(
                     modifier = Modifier.padding(bottom = SpaceVerticalSmall),
                 )
             }
+        }
+    }
+    AppScaffold(
+        titleText = stringResource(MarketRes.string.market_title),
+//        subtitle = stringResource(MarketRes.string.market_subtitle),
+        // 方案市场是二级页面，左上角提供返回入口。
+        showBackIcon = true,
+        onBackClick = { navigateBack() },
+        topBarActions = {
+            MarketTopActions(
+                sort = sort,
+                searchState = searchState,
+                onSortSelected = onSortSelected,
+            )
+        },
+        // 标签栏与分类筛选作为顶部栏底部内容，随大标题一起折叠并在滚动时吸顶。
+        topBarBottomContent = topBarBottomContent,
+        toolbarSearchState = searchState,
+        toolbarSearchBar = {
+            AppToolbarSearchBar(
+                state = searchState,
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                searchHintResId = MarketRes.string.market_search_hint,
+            )
         },
         contentShouldConsumePadding = true,
     ) { paddingValues ->
@@ -175,6 +206,7 @@ fun MarketScreen(
             selectedTab = selectedTab,
             sort = sort,
             selectedCategory = selectedCategory,
+            keyword = searchQuery,
             bottomInnerPadding = bottomInnerPadding,
             pagerState = pagerState,
             onPageSettled = onPageSettled,
@@ -189,22 +221,22 @@ fun MarketScreen(
  * 依次为搜索与排序；排序以图标菜单展示并标出当前选项。
  *
  * @param sort 当前排序方式
- * @param onOpenSearch 搜索入口回调
+ * @param searchState 工具栏搜索状态
  * @param onSortSelected 排序选择回调
  * @author Joker.X
  */
 @Composable
 private fun MarketTopActions(
     sort: MarketSort,
-    onOpenSearch: () -> Unit,
+    searchState: AppToolbarSearchState,
     onSortSelected: (MarketSort) -> Unit,
 ) {
-    AppIconButton(onClick = onOpenSearch) {
-        CommonIcon(
-            painter = painterResource(CoreRes.drawable.ic_tabler_search),
-            contentDescription = stringResource(MarketRes.string.market_action_search),
-        )
-    }
+    AppIconButton(
+        painter = painterResource(CoreRes.drawable.ic_tabler_search),
+        contentDescription = stringResource(MarketRes.string.market_action_search),
+        onClick = { searchState.expand() },
+        modifier = Modifier.appToolbarSearchEntry(searchState),
+    )
     val entry = AppDropdownGroup(
         items = listOf(
             AppDropdownItem(
@@ -233,7 +265,10 @@ private fun MarketTopActions(
             ),
         ),
     )
-    AppIconDropdownMenu(group = entry) {
+    AppIconDropdownMenu(
+        group = entry,
+        modifier = Modifier.appToolbarSearchItem(searchState),
+    ) {
         CommonIcon(
             painter = painterResource(CoreRes.drawable.ic_tabler_arrows_sort),
             contentDescription = stringResource(MarketRes.string.market_action_sort),
@@ -248,6 +283,7 @@ private fun MarketTopActions(
  * @param selectedTab 当前选中的子标签
  * @param sort 当前排序方式
  * @param selectedCategory 当前分类筛选
+ * @param keyword 搜索关键词，为空表示不按名称筛选
  * @param bottomInnerPadding 主页面底部导航栏占用高度
  * @param pagerState 标签页 Pager 状态
  * @param onPageSettled Pager 手势完成后的标签同步回调
@@ -260,6 +296,7 @@ private fun MarketContent(
     selectedTab: MarketTab,
     sort: MarketSort,
     selectedCategory: String?,
+    keyword: String,
     bottomInnerPadding: Dp,
     pagerState: PagerState,
     onPageSettled: (Int) -> Unit,
@@ -282,6 +319,7 @@ private fun MarketContent(
                 contentPadding = contentPadding,
                 sort = sort,
                 category = selectedCategory,
+                keyword = keyword,
                 bottomInnerPadding = bottomInnerPadding,
                 onOpenPlan = onOpenPlan,
             )
@@ -290,6 +328,7 @@ private fun MarketContent(
                 contentPadding = contentPadding,
                 sort = sort,
                 category = selectedCategory,
+                keyword = keyword,
                 bottomInnerPadding = bottomInnerPadding,
                 onOpenPlan = onOpenPlan,
             )
@@ -320,5 +359,37 @@ private fun MarketPreview() {
 private fun MarketPreviewDark() {
     AppTheme(darkTheme = true) {
         MarketScreen(selectedTab = MarketTab.RULE)
+    }
+}
+
+/**
+ * 搜索发现态浅色预览。
+ *
+ * @author Joker.X
+ */
+@ScreenPreviewMultiDevice
+@Composable
+private fun MarketSearchPreview() {
+    AppTheme {
+        MarketScreen(
+            searchState = rememberAppToolbarSearchState(initiallyExpanded = true),
+            searchQuery = "签到",
+        )
+    }
+}
+
+/**
+ * 搜索结果态深色预览。
+ *
+ * @author Joker.X
+ */
+@ScreenPreviewMultiDeviceDark
+@Composable
+private fun MarketSearchPreviewDark() {
+    AppTheme(darkTheme = true) {
+        MarketScreen(
+            searchState = rememberAppToolbarSearchState(initiallyExpanded = true),
+            searchQuery = "签到",
+        )
     }
 }

@@ -74,11 +74,7 @@
 <string name="market_detail_field_report">Reports</string>
 <string name="market_detail_version_downloads">v%1$d · %2$d downloads</string>
 <string name="market_detail_meta">By %1$s · updated %2$s</string>
-<string name="market_search_title">Search market</string>
 <string name="market_search_hint">Search plans by name</string>
-<string name="market_search_history">Recent searches</string>
-<string name="market_search_history_clear">Clear</string>
-<string name="market_search_hot">Trending searches</string>
 <string name="market_search_empty">No matching plans</string>
 <string name="market_search_empty_summary">Try another keyword.</string>
 <string name="market_publish_title">Publish to market</string>

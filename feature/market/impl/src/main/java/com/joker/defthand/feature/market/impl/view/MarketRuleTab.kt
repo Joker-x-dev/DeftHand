@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.feature.market.api.R
@@ -32,6 +33,7 @@ import com.joker.defthand.feature.market.api.R as MarketRes
  * @param contentPadding 市场页 Scaffold 提供的内容边距
  * @param sort 当前排序方式
  * @param category 当前分类筛选，为空表示不限分类
+ * @param keyword 搜索关键词，为空表示不按名称筛选
  * @param bottomInnerPadding 主页面底部导航栏占用高度
  * @param onOpenPlan 方案点击回调
  * @param viewModel 订阅方案标签 ViewModel
@@ -42,6 +44,7 @@ fun MarketRuleTabRoute(
     contentPadding: PaddingValues = PaddingValues(),
     sort: MarketSort = MarketSort.LATEST,
     category: String? = null,
+    keyword: String = "",
     bottomInnerPadding: Dp = 0.dp,
     onOpenPlan: (MarketMode, Long) -> Unit = { _, _ -> },
     viewModel: MarketRuleTabViewModel = hiltViewModel(),
@@ -50,6 +53,11 @@ fun MarketRuleTabRoute(
     LaunchedEffect(sort, category) {
         viewModel.onSortChanged(sort)
         viewModel.onCategoryChanged(category)
+    }
+    // 关键词防抖后触发列表筛选，清空关键词时立即恢复完整列表。
+    LaunchedEffect(keyword) {
+        if (keyword.isNotBlank()) delay(300)
+        viewModel.onKeywordChanged(keyword)
     }
     // 分页首屏状态、已加载方案与刷新/加载更多状态。
     val uiState by viewModel.uiState.collectAsState()
@@ -65,6 +73,7 @@ fun MarketRuleTabRoute(
         isLoadingMore = isLoadingMore,
         hasMoreData = hasMoreData,
         contentPadding = contentPadding,
+        keyword = keyword,
         bottomInnerPadding = bottomInnerPadding,
         onRefresh = viewModel::onRefresh,
         onLoadMore = viewModel::onLoadMore,
@@ -82,6 +91,7 @@ fun MarketRuleTabRoute(
  * @param isRefreshing 是否正在下拉刷新
  * @param isLoadingMore 是否正在加载更多
  * @param hasMoreData 是否还有更多数据
+ * @param keyword 搜索关键词，为空表示展示全部方案
  * @param contentPadding 市场页 Scaffold 提供的内容边距
  * @param bottomInnerPadding 主页面底部导航栏占用高度
  * @param onRefresh 下拉刷新回调
@@ -98,6 +108,7 @@ fun MarketRuleTabScreen(
     isRefreshing: Boolean = false,
     isLoadingMore: Boolean = false,
     hasMoreData: Boolean = false,
+    keyword: String = "",
     contentPadding: PaddingValues = PaddingValues(),
     bottomInnerPadding: Dp = 0.dp,
     onRefresh: () -> Unit = {},
@@ -124,10 +135,17 @@ fun MarketRuleTabScreen(
         onPlanClick = { plan -> onOpenPlan(MarketMode.RULE, plan.id) },
         onToggleFavorite = onToggleFavorite,
         emptyContent = {
-            EmptyData(
-                message = MarketRes.string.market_empty_plans,
-                subtitle = MarketRes.string.market_empty_plans_summary,
-            )
+            if (keyword.isNotBlank()) {
+                EmptyData(
+                    message = MarketRes.string.market_search_empty,
+                    subtitle = MarketRes.string.market_search_empty_summary,
+                )
+            } else {
+                EmptyData(
+                    message = MarketRes.string.market_empty_plans,
+                    subtitle = MarketRes.string.market_empty_plans_summary,
+                )
+            }
         },
     )
 }

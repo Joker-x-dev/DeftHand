@@ -33,6 +33,9 @@ abstract class BaseMarketTabViewModel(
     /** 当前分类筛选，为空表示不限分类。 */
     private var category: String? = null
 
+    /** 当前搜索关键词，为空表示不按名称筛选。 */
+    private var keyword: String? = null
+
     /** 市场列表每页条数。 */
     override val pageSize: Int get() = MARKET_PAGE_SIZE
 
@@ -70,6 +73,20 @@ abstract class BaseMarketTabViewModel(
     }
 
     /**
+     * 更新搜索关键词。
+     *
+     * 去除首尾空白后为空视为不筛选；关键词未变化时不重复请求。
+     *
+     * @param newKeyword 搜索框输入内容
+     */
+    fun onKeywordChanged(newKeyword: String) {
+        val normalized = newKeyword.trim().ifEmpty { null }
+        if (normalized == keyword) return
+        keyword = normalized
+        retryRequest()
+    }
+
+    /**
      * 切换方案收藏状态。
      *
      * 列表项先按点击结果就地更新，服务端返回后以服务端结果为准，失败时回滚到切换前的状态。
@@ -91,6 +108,9 @@ abstract class BaseMarketTabViewModel(
 
     /** 当前分类筛选，供子类读取构造请求参数。 */
     protected val currentCategory: String? get() = category
+
+    /** 当前搜索关键词，供子类读取构造请求参数。 */
+    protected val currentKeyword: String? get() = keyword
 
     private companion object {
 

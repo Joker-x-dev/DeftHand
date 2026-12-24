@@ -8,9 +8,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
@@ -21,21 +23,22 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.rule.api.navigation.RuleRoutes
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.search.AppSearchBar
+import com.joker.defthand.core.ui.component.search.AppToolbarSearchBar
+import com.joker.defthand.core.ui.component.search.appToolbarSearchEntry
+import com.joker.defthand.core.ui.component.search.rememberAppToolbarSearchState
 import com.joker.defthand.core.ui.component.state.TriStateSwitch
 import com.joker.defthand.feature.rule.api.model.RuleExcludeAppRow
 import com.joker.defthand.feature.rule.api.model.RuleExcludePageRow
 import com.joker.defthand.feature.rule.impl.state.RuleGroupExcludeUiState
 import com.joker.defthand.feature.rule.impl.preview.RuleGroupExcludeUiStatePreviewParameterProvider
 import com.joker.defthand.feature.rule.impl.viewmodel.RuleGroupExcludeViewModel
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
 /**
@@ -88,23 +91,35 @@ fun RuleGroupExcludeScreen(
     onToggleApp: (String) -> Unit = {},
     onTogglePage: (String) -> Unit = {},
 ) {
+    // 顶栏搜索状态：全局规则组支持搜索时搜索框从顶栏图标展开
+    val searchState = rememberAppToolbarSearchState()
     AppScaffold(
         titleText = stringResource(RuleRes.string.rule_group_exclude_title),
         subtitle = uiState.title,
         onBackClick = { navigateBack() },
-        // 全局规则组的候选应用可能很多，搜索栏放在顶部栏底部内容，滚动时吸顶且不会被缺省状态替换
-        topBarBottomContent = {
+        topBarActions = {
+            // 仅全局规则组的候选应用支持搜索，应用规则组不提供搜索入口
             if (uiState.isGlobal) {
-                AppSearchBar(
+                AppIconButton(
+                    painter = painterResource(CoreRes.drawable.ic_tabler_search),
+                    contentDescription = stringResource(RuleRes.string.rule_search_app_hint),
+                    onClick = { searchState.expand() },
+                    modifier = Modifier.appToolbarSearchEntry(searchState),
+                )
+            }
+        },
+        toolbarSearchState = if (uiState.isGlobal) searchState else null,
+        toolbarSearchBar = if (uiState.isGlobal) {
+            {
+                AppToolbarSearchBar(
+                    state = searchState,
                     query = query,
                     onQueryChange = onQueryChange,
                     searchHintResId = RuleRes.string.rule_search_app_hint,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SpaceHorizontalMedium)
-                        .padding(bottom = SpaceVerticalSmall),
                 )
             }
+        } else {
+            null
         },
         contentShouldConsumePadding = true,
     ) { paddingValues ->

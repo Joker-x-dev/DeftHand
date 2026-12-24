@@ -36,13 +36,6 @@ object MarketNavigator {
     fun toMyPublish() = navigate(MarketRoutes.MarketMyPublish)
 
     /**
-     * 打开方案市场搜索页面。
-     *
-     * @author Joker.X
-     */
-    fun toSearch() = navigate(MarketRoutes.MarketSearch)
-
-    /**
      * 打开我的收藏页面。
      *
      * @author Joker.X

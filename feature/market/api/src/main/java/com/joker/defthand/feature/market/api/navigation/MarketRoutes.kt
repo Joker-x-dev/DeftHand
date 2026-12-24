@@ -63,16 +63,6 @@ object MarketRoutes {
     ) : NavKey
 
     /**
-     * 方案市场搜索页面。
-     *
-     * 关键词与结果属于页面即时状态，不进入路由，避免回退栈保存上一次的查询内容。
-     *
-     * @author Joker.X
-     */
-    @Serializable
-    data object MarketSearch : NavKey
-
-    /**
      * 我的收藏页面。
      *
      * 页面内以标签区分订阅与录制两种方案，各自分页读取当前用户已收藏的方案。
