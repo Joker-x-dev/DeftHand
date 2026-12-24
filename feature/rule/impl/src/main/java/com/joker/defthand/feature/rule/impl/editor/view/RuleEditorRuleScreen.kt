@@ -55,10 +55,9 @@ import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
-import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
-import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
+import com.joker.defthand.core.ui.component.preference.AppStepperPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -92,7 +91,6 @@ import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherSh
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorMatcherTarget
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorPositionCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSelectorSheet
-import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSelectorCard
 import com.joker.defthand.feature.rule.impl.editor.component.RuleEditorSwipeCard
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorAuthoringUiState
 import com.joker.defthand.feature.rule.impl.editor.state.RuleEditorMatchUiState
@@ -578,23 +576,22 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
             action = "",
             onAction = null,
         ) {
-            AppInputView(
-                value = RuleTextField.KEY.valueOf(draft),
-                onValueChange = { onTextChange(RuleTextField.KEY, it) },
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(RuleTextField.KEY.labelResId),
-                label = RuleTextField.KEY.hintResId?.let { stringResource(it) }.orEmpty(),
-                errorMessage = errors[RuleField.KEY].orEmpty(),
-                enabled = editable,
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                required = RuleField.KEY.isRequired(draft),
-                trailingIcon = warnings[RuleField.KEY]?.takeIf { it.isNotBlank() }?.let { message ->
-                    {
-                        AppInfoTooltip(text = message, showArrow = false)
-                    }
-                },
-            )
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppStepperPreference(
+                        value = RuleTextField.KEY.valueOf(draft).toIntOrNull() ?: 0,
+                        onValueChange = { value -> onTextChange(RuleTextField.KEY, value.toString()) },
+                        title = formFieldTitle(
+                            stringResource(RuleTextField.KEY.labelResId),
+                            RuleField.KEY.isRequired(draft),
+                        ),
+                        summary = warnings[RuleField.KEY]?.takeIf { it.isNotBlank() },
+                        minValue = 0,
+                        enabled = editable,
+                    )
+                }
+                AppFormFieldError(errors[RuleField.KEY])
+            }
         }
     }
     row("name", RuleField.NAME) {
@@ -620,53 +617,41 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
     val selectorFieldContent: (RuleSelectorField) -> Unit = { field ->
         val ruleField = RuleField.of(field)
         anchor("selector-${field.key}", ruleField)
-        val values = field.valueOf(draft)
-        val warning = warnings[ruleField]?.takeIf { it.isNotBlank() }
         lazyItems {
-            item(key = "selector-${field.key}-heading") {
+            item(key = "selector-${field.key}-group") {
+                val values = field.valueOf(draft)
                 val fieldTitle = stringResource(selectorGroupTitleResId(field))
-                val hint = stringResource(field.hintResId).takeIf { it.isNotBlank() }
-                val description = listOfNotNull(hint, warning).joinToString("\n")
-                AppPreferenceCategory(
-                    title = fieldTitle,
+                AppColumn(
                     modifier = Modifier.animateItem(),
-                    endWidget = {
-                        if (description.isNotBlank()) {
-                            AppInfoTooltip(text = description, compact = true)
-                        }
-                        AppCategoryTextButton(
-                            text = stringResource(RuleRes.string.rule_editor_rule_selector_add),
-                            color = if (editable) AppColors.primary else AppColors.disabledOnSurface,
-                            onClick = { if (editable) openSelectorSheet(field, fieldTitle, "", null) },
-                        )
-                    },
-                )
-            }
-            if (values.isEmpty()) {
-                item(key = "selector-${field.key}-empty") {
-                    AppCard(modifier = Modifier.fillMaxWidth().animateItem()) {
-                        EmptyData(
-                            modifier = Modifier.fillMaxWidth().height(EmptyCardHeight),
-                            message = RuleRes.string.rule_editor_rule_selector_empty,
-                            subtitle = null,
-                            onRetryClick = null,
-                        )
-                    }
-                }
-            } else {
-                values.forEachIndexed { index, selector ->
-                    item(key = "selector-${field.key}-$index") {
-                        val fieldTitle = stringResource(selectorGroupTitleResId(field))
-                        val selectorText = selector.ifBlank {
-                            stringResource(RuleRes.string.rule_editor_rule_selector_empty)
-                        }
-                        RuleEditorSelectorCard(
-                            selector = selectorText,
+                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall),
+                ) {
+                    RuleEditorFieldListCard(
+                        fieldTitleResId = selectorGroupTitleResId(field),
+                        fieldSummaryResId = field.hintResId,
+                        headerEndWidget = warnings[ruleField]?.takeIf { it.isNotBlank() }?.let { message ->
+                            {
+                                AppInfoTooltip(text = message, showArrow = false)
+                            }
+                        },
+                        itemCount = values.size,
+                        emptyTextResId = RuleRes.string.rule_editor_rule_selector_empty,
+                        addTextResId = RuleRes.string.rule_editor_rule_selector_add,
+                        onAdd = { openSelectorSheet(field, fieldTitle, "", null) },
+                        enabled = editable,
+                    ) { index ->
+                        RuleEditorFieldRow(
+                            title = values.getOrNull(index).orEmpty()
+                                .ifBlank { stringResource(RuleRes.string.rule_editor_rule_selector_empty) },
                             index = index,
                             valid = validation.firstFor(ruleField, index) == null,
                             onClick = if (editable) {
                                 {
-                                    openSelectorSheet(field, fieldTitle, selector, index)
+                                    openSelectorSheet(
+                                        field,
+                                        fieldTitle,
+                                        values.getOrNull(index).orEmpty(),
+                                        index,
+                                    )
                                 }
                             } else {
                                 null
@@ -677,7 +662,12 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                                     contentDescription = stringResource(RuleRes.string.rule_editor_rule_selector_edit),
                                     enabled = editable,
                                     onClick = {
-                                        openSelectorSheet(field, fieldTitle, selector, index)
+                                        openSelectorSheet(
+                                            field,
+                                            fieldTitle,
+                                            values.getOrNull(index).orEmpty(),
+                                            index,
+                                        )
                                     },
                                 )
                                 CardActionButton(
@@ -694,10 +684,6 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
                             },
                         )
                     }
-                }
-            }
-            if (!errors[ruleField].isNullOrEmpty()) {
-                item(key = "selector-${field.key}-error") {
                     AppFormFieldError(errors[ruleField])
                 }
             }

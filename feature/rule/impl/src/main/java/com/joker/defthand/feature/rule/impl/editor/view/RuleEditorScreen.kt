@@ -612,7 +612,11 @@ private fun SubscriptionCategoryPage(
                 enabled = editable,
                 onClick = {
                     RuleEditorCategorySheet.show(
-                        target = RuleEditorCategoryTarget(originalKey = null, name = "", keyText = ""),
+                        target = RuleEditorCategoryTarget(
+                            originalKey = null,
+                            name = "",
+                            keyText = ((categories.maxOfOrNull { it.key } ?: -1) + 1).toString(),
+                        ),
                         onConfirm = { name, keyText -> onAddCategory(name, keyText) },
                     )
                 },

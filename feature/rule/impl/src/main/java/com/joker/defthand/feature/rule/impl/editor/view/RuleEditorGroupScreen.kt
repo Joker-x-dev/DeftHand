@@ -61,6 +61,7 @@ import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
+import com.joker.defthand.core.ui.component.preference.AppStepperPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -877,9 +878,30 @@ private fun GroupAdvancedFields(
     val switchFields = advancedFields.mapNotNull { field ->
         GroupSwitchField.entries.firstOrNull { it.name == field.name }?.let { field to it }
     }
+    val keyField = textFields.firstOrNull { (_, textField) -> textField == GroupTextField.KEY }
+    val gridTextFields = textFields.filterNot { (_, textField) -> textField == GroupTextField.KEY }
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+        keyField?.let { (field, textField) ->
+            val summary = listOfNotNull(
+                textField.hintResId?.let { stringResource(it) },
+                warnings[field]?.takeIf { it.isNotBlank() },
+            ).joinToString("\n").takeIf { it.isNotBlank() }
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppStepperPreference(
+                        value = textField.valueOf(draft).toIntOrNull() ?: 0,
+                        onValueChange = { value -> onTextChange(textField, value.toString()) },
+                        title = stringResource(textField.labelResId),
+                        summary = summary,
+                        minValue = 0,
+                        enabled = editable,
+                    )
+                }
+                AppFormFieldError(errors[field])
+            }
+        }
         // 短小高级参数按两列栅格排列，减少展开后的垂直占用
-        textFields.chunked(2).forEach { rowFields ->
+        gridTextFields.chunked(2).forEach { rowFields ->
             AppFormRow {
                 rowFields.forEach { (field, textField) ->
                     val unit = textField.unitResId?.let { stringResource(it) }
@@ -891,7 +913,6 @@ private fun GroupAdvancedFields(
                         onValueChange = { value -> onTextChange(textField, value) },
                         modifier = Modifier.weight(1f),
                         title = label,
-                        label = textField.hintResId?.let { stringResource(it) }.orEmpty(),
                         showClearButton = true,
                         errorMessage = errors[field].orEmpty(),
                         enabled = editable,
@@ -994,6 +1015,7 @@ private fun GroupTextInput(
  * @author Joker.X
  */
 private fun groupFieldTipResId(field: GroupTextField): Int? = when (field) {
+    GroupTextField.ORDER -> RuleRes.string.rule_editor_field_order_hint
     GroupTextField.MATCH_TIME -> RuleRes.string.rule_editor_field_match_time_hint
     GroupTextField.MATCH_DELAY -> RuleRes.string.rule_editor_field_match_delay_hint
     GroupTextField.ACTION_CD -> RuleRes.string.rule_editor_field_action_cd_hint

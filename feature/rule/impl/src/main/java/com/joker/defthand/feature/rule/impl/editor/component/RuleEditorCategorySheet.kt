@@ -1,18 +1,23 @@
 package com.joker.defthand.feature.rule.impl.editor.component
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppBottomSheetState
+import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
-import com.joker.defthand.core.ui.component.form.AppFormRow
+import com.joker.defthand.core.ui.component.form.AppFormFieldError
 import com.joker.defthand.core.ui.component.form.showAppFormBottomSheet
 import com.joker.defthand.core.ui.component.input.AppInputView
+import com.joker.defthand.core.ui.component.preference.AppStepperPreference
 import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
 import com.joker.defthand.feature.rule.api.R as RuleRes
 
@@ -87,7 +92,7 @@ object RuleEditorCategorySheet {
             ),
             initial = initial,
             validator = { draft -> validateCategory(draft, editing) },
-            // 名称与类别键共用同一输入行，首错统一定位到该行
+            // 名称与类别键同处一个表单条目，首错统一定位到该条目
             errorIndex = { 0 },
             onConfirm = { draft -> onConfirm(draft.name.trim(), draft.keyText.trim()) },
         ) { draft, errors, edit ->
@@ -144,7 +149,7 @@ internal fun validateCategory(
 }
 
 /**
- * 类别弹层输入行，名称与类别键并排一行，错误直接显示在对应输入框下方。
+ * 类别弹层输入项，名称与类别键纵向排列并各自占满整行，错误直接显示在对应输入框下方。
  *
  * @param draft 表单草稿
  * @param errors 字段错误
@@ -159,11 +164,11 @@ private fun LazyListScope.categoryInputs(
     edit: (RuleEditorCategoryDraft) -> Unit,
 ) {
     item(key = "category-inputs") {
-        AppFormRow {
+        AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
             AppInputView(
                 value = draft.name,
                 onValueChange = { value -> edit(draft.copy(name = value)) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(RuleRes.string.rule_editor_category_name),
                 required = editing,
                 showClearButton = true,
@@ -178,18 +183,22 @@ private fun LazyListScope.categoryInputs(
                     )
                 },
             )
-            AppInputView(
-                value = draft.keyText,
-                onValueChange = { value -> edit(draft.copy(keyText = value)) },
-                modifier = Modifier.weight(1f),
-                title = stringResource(RuleRes.string.rule_editor_category_key),
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                errorMessage = when (errors[1]) {
-                    RuleEditorCategoryError.KEY_INVALID -> stringResource(RuleRes.string.rule_editor_category_key_invalid)
-                    else -> ""
-                },
-            )
+            AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppStepperPreference(
+                        value = draft.keyText.toIntOrNull() ?: 0,
+                        onValueChange = { value -> edit(draft.copy(keyText = value.toString())) },
+                        title = stringResource(RuleRes.string.rule_editor_category_key),
+                        minValue = 0,
+                    )
+                }
+                AppFormFieldError(
+                    when (errors[1]) {
+                        RuleEditorCategoryError.KEY_INVALID -> stringResource(RuleRes.string.rule_editor_category_key_invalid)
+                        else -> null
+                    },
+                )
+            }
         }
     }
 }
