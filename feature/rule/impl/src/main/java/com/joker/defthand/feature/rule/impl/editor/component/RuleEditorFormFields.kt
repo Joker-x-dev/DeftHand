@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.rule.impl.editor.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -8,11 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.form.AppFormBottomSheet
+import com.joker.defthand.core.ui.component.form.showAppFormBottomSheet
 import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
@@ -24,12 +25,8 @@ import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.state.AppBottomSheetState
-import com.joker.defthand.core.state.AppSheetOptions
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import androidx.compose.foundation.layout.padding
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
@@ -219,35 +216,55 @@ fun RuleEditorSwitchGroup(
 }
 
 /**
- * 版本匹配器弹层的表单状态。
+ * 版本匹配器弹层的不可变草稿。
  *
- * 弹层由 `AppBottomSheetState` 在 Scaffold 域统一渲染，标题栏动作与内容不在同一组合位置，
- * 因此草稿放在共享状态里：内容写入、标题栏动作读取。
+ * 包含与排除列表以多行文本保存，确认时才拆分为取值列表。
+ *
+ * @param minimum 最小版本号
+ * @param maximum 最大版本号
+ * @param pattern 版本名正则
+ * @param include 包含取值，按行填写
+ * @param exclude 排除取值，按行填写
+ * @author Joker.X
+ */
+internal data class RuleEditorMatcherDraft(
+    val minimum: String,
+    val maximum: String,
+    val pattern: String,
+    val include: String,
+    val exclude: String,
+)
+
+/**
+ * 版本匹配器弹层字段错误。
  *
  * @author Joker.X
  */
-class RuleEditorMatcherSheetForm {
-    /** 最小版本号。 */
-    var minimum by mutableStateOf("")
+internal enum class RuleEditorMatcherError {
+    /** 版本名正则无法解析。 */
+    PATTERN_INVALID,
 
-    /** 最大版本号。 */
-    var maximum by mutableStateOf("")
+    /** 最小版本号不是整数。 */
+    MINIMUM_INVALID,
 
-    /** 版本名匹配模式。 */
-    var pattern by mutableStateOf("")
+    /** 最大版本号不是整数。 */
+    MAXIMUM_INVALID,
 
-    /** 包含取值，按行填写。 */
-    var include by mutableStateOf("")
+    /** 最小版本号大于最大版本号。 */
+    RANGE_INVALID,
 
-    /** 排除取值，按行填写。 */
-    var exclude by mutableStateOf("")
+    /** 包含列表存在非整数取值。 */
+    INCLUDE_INVALID,
+
+    /** 排除列表存在非整数取值。 */
+    EXCLUDE_INVALID,
 }
 
 /**
  * 版本匹配器编辑弹层。
  *
  * 匹配器字段较多且不常用，用底部弹层承载；包含与排除列表在弹层内按「一行一个取值」维护，
- * 便于直接粘贴一批取值。弹层交给项目统一的浮层宿主渲染。
+ * 便于直接粘贴一批取值。确认前校验版本号范围与正则格式，错误显示在对应输入框下方。
  *
  * @author Joker.X
  */
@@ -266,15 +283,14 @@ object RuleEditorMatcherSheet {
         onConfirm: (RuleEditorMatcherTarget) -> Unit,
         onClear: () -> Unit,
     ) {
-        val form = RuleEditorMatcherSheetForm().apply {
-            minimum = target.minimum
-            maximum = target.maximum
-            pattern = target.pattern
-            include = target.include.joinToString("\n")
-            exclude = target.exclude.joinToString("\n")
-        }
-        AppBottomSheetState.showContent(
-            // 标题只写字段名：清除动作是图标，不会再和标题挤在同一行
+        val initial = RuleEditorMatcherDraft(
+            minimum = target.minimum,
+            maximum = target.maximum,
+            pattern = target.pattern,
+            include = target.include.joinToString("\n"),
+            exclude = target.exclude.joinToString("\n"),
+        )
+        showAppFormBottomSheet(
             title = AppBottomSheetState.resolveString(
                 if (target.kind == RuleEditorMatcherKind.VersionName) {
                     RuleRes.string.rule_editor_matcher_version_name
@@ -282,144 +298,216 @@ object RuleEditorMatcherSheet {
                     RuleRes.string.rule_editor_matcher_version_code
                 },
             ),
-            options = AppSheetOptions(
-                outsideMargin = RuleEditorSheetMargins,
-                insideMargin = RuleEditorSheetMargins,
-                // 标题栏左右与「添加云端模型」弹层一致：左侧关闭、右侧确认，均带页面同等边距
-                startAction = {
-                    AppIconButton(
-                        onClick = { AppBottomSheetState.hide() },
-                        modifier = Modifier.padding(start = SpaceHorizontalMedium),
-                    ) {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_x),
-                            contentDescription = AppBottomSheetState.resolveString(CoreRes.string.rule_editor_cancel),
-                        )
-                    }
-                },
-                endAction = {
-                    AppIconButton(
-                        onClick = {
-                            onConfirm(
-                                RuleEditorMatcherTarget(
-                                    kind = target.kind,
-                                    minimum = form.minimum.trim(),
-                                    maximum = form.maximum.trim(),
-                                    pattern = form.pattern.trim(),
-                                    include = form.include.toValueLines(),
-                                    exclude = form.exclude.toValueLines(),
-                                ),
-                            )
-                            AppBottomSheetState.hide()
-                        },
-                        modifier = Modifier.padding(end = SpaceHorizontalMedium),
-                    ) {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_check),
-                            contentDescription = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_confirm),
-                        )
-                    }
-                },
-            ),
-            content = { RuleEditorMatcherSheetContent(form = form, kind = target.kind, onClear = onClear) },
-        )
+            initial = initial,
+            validator = { draft -> validateMatcher(draft, target.kind) },
+            errorIndex = { error -> matcherErrorItemIndex(error) },
+            onConfirm = { draft ->
+                onConfirm(
+                    RuleEditorMatcherTarget(
+                        kind = target.kind,
+                        minimum = draft.minimum.trim(),
+                        maximum = draft.maximum.trim(),
+                        pattern = draft.pattern.trim(),
+                        include = draft.include.toValueLines(),
+                        exclude = draft.exclude.toValueLines(),
+                    ),
+                )
+            },
+        ) { draft, errors, edit ->
+            matcherInputs(
+                draft = draft,
+                errors = errors,
+                kind = target.kind,
+                onClear = onClear,
+                edit = edit,
+            )
+        }
     }
 }
 
 /**
- * 版本匹配器弹层内容。
+ * 校验版本匹配器草稿。
  *
- * @param form 表单状态
- * @param kind 匹配器类型
+ * @param draft 表单草稿
+ * @param kind 匹配器种类
+ * @return 字段错误集合，顺序即首错顺序
  * @author Joker.X
  */
-@Composable
-private fun RuleEditorMatcherSheetContent(
-    form: RuleEditorMatcherSheetForm,
+internal fun validateMatcher(
+    draft: RuleEditorMatcherDraft,
+    kind: RuleEditorMatcherKind,
+): Map<RuleEditorMatcherError, Unit> = buildMap {
+    if (kind == RuleEditorMatcherKind.VersionName) {
+        val pattern = draft.pattern.trim()
+        if (pattern.isNotEmpty() && runCatching { Regex(pattern) }.isFailure) {
+            put(RuleEditorMatcherError.PATTERN_INVALID, Unit)
+        }
+    } else {
+        val minimum = draft.minimum.trim()
+        val maximum = draft.maximum.trim()
+        val minimumValue = minimum.toIntOrNull()
+        val maximumValue = maximum.toIntOrNull()
+        if (minimum.isNotEmpty() && minimumValue == null) {
+            put(RuleEditorMatcherError.MINIMUM_INVALID, Unit)
+        }
+        if (maximum.isNotEmpty() && maximumValue == null) {
+            put(RuleEditorMatcherError.MAXIMUM_INVALID, Unit)
+        }
+        if (minimumValue != null && maximumValue != null && minimumValue > maximumValue) {
+            put(RuleEditorMatcherError.RANGE_INVALID, Unit)
+        }
+        // 整数匹配器的包含与排除取值必须是整数，粘贴内容逐行校验
+        if (draft.include.toValueLines().any { it.toIntOrNull() == null }) {
+            put(RuleEditorMatcherError.INCLUDE_INVALID, Unit)
+        }
+        if (draft.exclude.toValueLines().any { it.toIntOrNull() == null }) {
+            put(RuleEditorMatcherError.EXCLUDE_INVALID, Unit)
+        }
+    }
+}
+
+/**
+ * 把字段错误映射到弹层条目下标，用于校验失败时滚动到首个错误字段。
+ *
+ * @param error 字段错误
+ * @return 条目下标
+ * @author Joker.X
+ */
+internal fun matcherErrorItemIndex(error: RuleEditorMatcherError): Int = when (error) {
+    RuleEditorMatcherError.PATTERN_INVALID,
+    RuleEditorMatcherError.MINIMUM_INVALID,
+    RuleEditorMatcherError.RANGE_INVALID,
+    -> 0
+
+    RuleEditorMatcherError.MAXIMUM_INVALID -> 1
+    RuleEditorMatcherError.INCLUDE_INVALID -> 2
+    RuleEditorMatcherError.EXCLUDE_INVALID -> 3
+}
+
+/**
+ * 版本匹配器弹层输入项，错误直接显示在对应输入框下方。
+ *
+ * @param draft 表单草稿
+ * @param errors 字段错误
+ * @param kind 匹配器种类
+ * @param onClear 清除匹配器回调
+ * @param edit 修改草稿
+ * @author Joker.X
+ */
+private fun LazyListScope.matcherInputs(
+    draft: RuleEditorMatcherDraft,
+    errors: Map<RuleEditorMatcherError, Unit>,
     kind: RuleEditorMatcherKind,
     onClear: () -> Unit,
+    edit: (RuleEditorMatcherDraft) -> Unit,
 ) {
-    RuleEditorSheetContent {
-        if (kind == RuleEditorMatcherKind.VersionName) {
-            item {
-                AppInputView(
-                    value = form.pattern,
-                    onValueChange = { value -> form.pattern = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_pattern),
-                    showClearButton = true,
-                )
-            }
-            item {
-                // 正则对普通用户不直观，直接说明「整串匹配」和通配写法
-                AppText(
-                    text = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_pattern_hint),
-                    level = AppTextLevel.LABEL,
-                    color = AppColors.onSurfaceContainerVariant,
-                )
-            }
-        } else {
-            item {
-                AppInputView(
-                    value = form.minimum,
-                    onValueChange = { value -> form.minimum = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_minimum),
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            }
-            item {
-                AppInputView(
-                    value = form.maximum,
-                    onValueChange = { value -> form.maximum = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_maximum),
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            }
-        }
-        item {
-            // 包含与排除按「一行一个取值」维护，便于直接粘贴一批值
+    if (kind == RuleEditorMatcherKind.VersionName) {
+        item(key = "matcher-pattern") {
             AppInputView(
-                value = form.include,
-                onValueChange = { value -> form.include = value },
+                value = draft.pattern,
+                onValueChange = { value -> edit(draft.copy(pattern = value)) },
                 modifier = Modifier.fillMaxWidth(),
-                title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_include),
-                singleLine = false,
+                title = stringResource(RuleRes.string.rule_editor_matcher_pattern),
+                showClearButton = true,
+                errorMessage = if (errors.containsKey(RuleEditorMatcherError.PATTERN_INVALID)) {
+                    stringResource(RuleRes.string.rule_editor_matcher_pattern_invalid)
+                } else {
+                    ""
+                },
             )
         }
-        item {
-            AppInputView(
-                value = form.exclude,
-                onValueChange = { value -> form.exclude = value },
-                modifier = Modifier.fillMaxWidth(),
-                title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_exclude),
-                singleLine = false,
-            )
-        }
-        item {
+        item(key = "matcher-pattern-hint") {
+            // 正则对普通用户不直观，直接说明「整串匹配」和通配写法
             AppText(
-                text = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_lines_hint),
+                text = stringResource(RuleRes.string.rule_editor_matcher_pattern_hint),
                 level = AppTextLevel.LABEL,
                 color = AppColors.onSurfaceContainerVariant,
             )
         }
-        item {
-            // 清除是破坏性动作，放在内容里而不是标题栏，避免与关闭按钮混淆
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppArrowPreference(
-                    title = AppBottomSheetState.resolveString(RuleRes.string.rule_editor_matcher_clear),
-                    onClick = {
-                        onClear()
-                        AppBottomSheetState.hide()
-                    },
-                )
-            }
+    } else {
+        item(key = "matcher-minimum") {
+            AppInputView(
+                value = draft.minimum,
+                onValueChange = { value -> edit(draft.copy(minimum = value)) },
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(RuleRes.string.rule_editor_matcher_minimum),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                errorMessage = when {
+                    errors.containsKey(RuleEditorMatcherError.RANGE_INVALID) ->
+                        stringResource(RuleRes.string.rule_editor_matcher_range_invalid)
+                    errors.containsKey(RuleEditorMatcherError.MINIMUM_INVALID) ->
+                        stringResource(RuleRes.string.rule_editor_matcher_minimum_invalid)
+                    else -> ""
+                },
+            )
+        }
+        item(key = "matcher-maximum") {
+            AppInputView(
+                value = draft.maximum,
+                onValueChange = { value -> edit(draft.copy(maximum = value)) },
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(RuleRes.string.rule_editor_matcher_maximum),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                errorMessage = if (errors.containsKey(RuleEditorMatcherError.MAXIMUM_INVALID)) {
+                    stringResource(RuleRes.string.rule_editor_matcher_maximum_invalid)
+                } else {
+                    ""
+                },
+            )
+        }
+    }
+    item(key = "matcher-include") {
+        // 包含与排除按「一行一个取值」维护，便于直接粘贴一批值
+        AppInputView(
+            value = draft.include,
+            onValueChange = { value -> edit(draft.copy(include = value)) },
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(RuleRes.string.rule_editor_matcher_include),
+            singleLine = false,
+            errorMessage = if (errors.containsKey(RuleEditorMatcherError.INCLUDE_INVALID)) {
+                stringResource(RuleRes.string.rule_editor_matcher_values_invalid)
+            } else {
+                ""
+            },
+        )
+    }
+    item(key = "matcher-exclude") {
+        AppInputView(
+            value = draft.exclude,
+            onValueChange = { value -> edit(draft.copy(exclude = value)) },
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(RuleRes.string.rule_editor_matcher_exclude),
+            singleLine = false,
+            errorMessage = if (errors.containsKey(RuleEditorMatcherError.EXCLUDE_INVALID)) {
+                stringResource(RuleRes.string.rule_editor_matcher_values_invalid)
+            } else {
+                ""
+            },
+        )
+    }
+    item(key = "matcher-lines-hint") {
+        AppText(
+            text = stringResource(RuleRes.string.rule_editor_matcher_lines_hint),
+            level = AppTextLevel.LABEL,
+            color = AppColors.onSurfaceContainerVariant,
+        )
+    }
+    item(key = "matcher-clear") {
+        // 清除是破坏性动作，放在内容里而不是标题栏，避免与关闭按钮混淆
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            AppArrowPreference(
+                title = stringResource(RuleRes.string.rule_editor_matcher_clear),
+                onClick = {
+                    onClear()
+                    AppBottomSheetState.hide()
+                },
+            )
         }
     }
 }
+
 
 /**
  * 把多行文本拆成取值列表。
@@ -429,6 +517,33 @@ private fun RuleEditorMatcherSheetContent(
  */
 private fun String.toValueLines(): List<String> =
     lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+/**
+ * 版本匹配器弹层浅色 + 深色预览，覆盖版本号范围错误态
+ *
+ * @author Joker.X
+ */
+@ComponentPreviewLightAndDark
+@Composable
+private fun RuleEditorMatcherSheetPreview() {
+    AppTheme {
+        AppFormBottomSheet {
+            matcherInputs(
+                draft = RuleEditorMatcherDraft(
+                    minimum = "3000",
+                    maximum = "2000",
+                    pattern = "",
+                    include = "3000\n3001",
+                    exclude = "",
+                ),
+                errors = mapOf(RuleEditorMatcherError.RANGE_INVALID to Unit),
+                kind = RuleEditorMatcherKind.VersionCode,
+                onClear = {},
+                edit = {},
+            )
+        }
+    }
+}
 
 /**
  * 表单字段组件浅色 + 深色预览

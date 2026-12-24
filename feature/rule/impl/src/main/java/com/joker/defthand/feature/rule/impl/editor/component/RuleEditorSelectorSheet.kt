@@ -118,6 +118,9 @@ private const val MATCH_ROW_LIMIT = 40
 class RuleEditorSelectorSheetForm(initialText: String) {
     /** 当前选择器文本。 */
     var text by mutableStateOf(initialText)
+
+    /** 是否尝试过确认，用于立即显示未通过校验的错误。 */
+    var submitted by mutableStateOf(false)
 }
 
 /**
@@ -199,6 +202,11 @@ object RuleEditorSelectorSheet {
                 endAction = {
                     AppIconButton(
                         onClick = {
+                            // 非法选择器不关闭弹层，立即展示解析错误并保留用户输入
+                            if (SelectorDiagnostics.diagnose(form.text) != null) {
+                                form.submitted = true
+                                return@AppIconButton
+                            }
                             onConfirm(form.text)
                             AppBottomSheetState.hide()
                             onDismiss()
@@ -269,7 +277,10 @@ private fun RuleEditorSelectorSheetContent(
         delay(DIAGNOSTIC_DEBOUNCE_MILLIS)
         debouncedText = form.text
     }
-    val diagnostic = remember(debouncedText) { SelectorDiagnostics.diagnose(debouncedText) }
+    // 提交失败后改为实时校验，避免用户修改后仍停留在旧错误上
+    val diagnostic = remember(debouncedText, form.text, form.submitted) {
+        SelectorDiagnostics.diagnose(if (form.submitted) form.text else debouncedText)
+    }
     // 主题色只能在组合上下文读取，先取出再交给 remember 的计算体
     val errorContainer = AppColors.errorContainer
     val errorColor = AppColors.error

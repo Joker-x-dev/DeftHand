@@ -38,6 +38,7 @@ import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
  * @param onConfirm 同步回填父草稿，最终持久化由父表单负责
  * @param errorIndex 首个错误字段对应的正文条目下标
  * @param scrollFeedback 是否启用越界回弹与跟随全局设置的滚动触感
+ * @param onDismissRequest 关闭弹层回调，用于外部维护弹层开关状态
  * @param content 正文接收草稿、字段错误和更新回调
  */
 fun <T, K : Any, E> showAppFormBottomSheet(
@@ -47,6 +48,7 @@ fun <T, K : Any, E> showAppFormBottomSheet(
     onConfirm: (T) -> Unit,
     errorIndex: (K) -> Int = { 0 },
     scrollFeedback: Boolean = false,
+    onDismissRequest: (() -> Unit)? = null,
     content: LazyListScope.(T, Map<K, E>, (T) -> Unit) -> Unit,
 ) {
     // 标题操作和正文由不同的组合位置渲染，共享同一次打开创建的控制器。
@@ -64,7 +66,10 @@ fun <T, K : Any, E> showAppFormBottomSheet(
                 contentDescription = stringResource(R.string.action_cancel),
                 modifier = Modifier.padding(start = SpaceHorizontalMedium),
                 onClick = {
-                    if (AppBottomSheetState.config.value?.options === options) AppBottomSheetState.hide()
+                    if (AppBottomSheetState.config.value?.options === options) {
+                        AppBottomSheetState.hide()
+                        onDismissRequest?.invoke()
+                    }
                 },
             )
         },
@@ -89,6 +94,7 @@ fun <T, K : Any, E> showAppFormBottomSheet(
     )
     AppBottomSheetState.showContent(
         title = title,
+        onDismissRequest = onDismissRequest,
         options = options,
         content = {
             val draft by form.value.collectAsState()

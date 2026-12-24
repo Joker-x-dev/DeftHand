@@ -90,6 +90,9 @@
 <string name="rule_snapshot_auto_export">自动保存至下载</string>
 <string name="rule_snapshot_config_app_hint">输入应用包名</string>
 <string name="rule_snapshot_config_selector_hint">请输入特征事件选择器</string>
+    <string name="rule_snapshot_config_app_required">请输入应用包名</string>
+    <string name="rule_snapshot_config_selector_required">请输入特征事件选择器</string>
+    <string name="rule_snapshot_config_selector_invalid">选择器无效</string>
 <string name="rule_subs_title">订阅列表</string>
 <string name="rule_subs_empty">还没有订阅</string>
 <string name="rule_subs_empty_summary">从本地导入订阅文件，即可开始管理规则。</string>
@@ -271,6 +274,11 @@
 <string name="rule_editor_matcher_exclude">这些版本不生效</string>
 <string name="rule_editor_matcher_lines_hint">一行一个取值</string>
 <string name="rule_editor_matcher_clear">取消版本限制</string>
+    <string name="rule_editor_matcher_pattern_invalid">正则表达式无效</string>
+    <string name="rule_editor_matcher_minimum_invalid">请输入整数</string>
+    <string name="rule_editor_matcher_maximum_invalid">请输入整数</string>
+    <string name="rule_editor_matcher_range_invalid">最低版本不能大于最高版本</string>
+    <string name="rule_editor_matcher_values_invalid">每行请输入一个整数</string>
 <string name="rule_editor_group_section_urls">快照与示例</string>
 <string name="rule_editor_list_empty">暂无内容</string>
 <string name="rule_editor_list_add">添加</string>
@@ -315,6 +323,8 @@
 <string name="rule_editor_category_name">类别名称</string>
 <string name="rule_editor_category_key">类别编号</string>
 <string name="rule_editor_category_prefix_hint">规则组名称以类别名开头时，即归入该类别。</string>
+    <string name="rule_editor_category_name_required">请输入类别名称</string>
+    <string name="rule_editor_category_key_invalid">请输入整数</string>
 <string name="rule_editor_selector_template_splash">开屏跳过</string>
 <string name="rule_editor_selector_template_tencent">腾讯广告-关闭</string>
 <string name="rule_editor_selector_template_pangle">穿山甲-卡片</string>
@@ -383,6 +393,7 @@
 %2$s
 在本次快照里命中 %3$d 个节点</string>
 <string name="rule_editor_rules_empty">该规则组还没有规则</string>
+<string name="rule_editor_app_groups_empty_hint">点击右上角 + 为该应用新建规则组</string>
 <string name="rule_editor_group_add_app">为该应用新建规则组</string>
 <string name="rule_editor_rule_add">添加规则</string>
 <string name="rule_editor_group_missing">规则组不存在或已被删除</string>
@@ -513,6 +524,10 @@
 <string name="rule_editor_rule_any_matches_hint">任一命中即可</string>
 <string name="rule_editor_rule_exclude_matches_hint">命中则整条规则不执行</string>
 <string name="rule_editor_rule_exclude_all_matches_hint">全部不可命中</string>
+<string name="rule_editor_rule_selector_matches">匹配</string>
+<string name="rule_editor_rule_selector_any_matches">任一匹配</string>
+<string name="rule_editor_rule_selector_exclude_matches">排除匹配</string>
+<string name="rule_editor_rule_selector_exclude_all_matches">全部排除</string>
 <string name="rule_subs_action_download">从市场下载</string>
 <string name="rule_subs_market_added">已下载订阅「%1$s」</string>
 <string name="rule_subs_market_updated">已覆盖订阅「%1$s」</string>

@@ -90,6 +90,9 @@
 <string name="rule_snapshot_auto_export">Auto save to Downloads</string>
 <string name="rule_snapshot_config_app_hint">Enter the app package name</string>
 <string name="rule_snapshot_config_selector_hint">Enter the key event selector</string>
+    <string name="rule_snapshot_config_app_required">Enter the app package name</string>
+    <string name="rule_snapshot_config_selector_required">Enter the key event selector</string>
+    <string name="rule_snapshot_config_selector_invalid">Invalid selector</string>
 <string name="rule_subs_title">Subscriptions</string>
 <string name="rule_subs_empty">No subscriptions yet</string>
 <string name="rule_subs_empty_summary">Import a subscription file locally to start managing rules.</string>
@@ -271,6 +274,11 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 <string name="rule_editor_matcher_exclude">Skip these versions</string>
 <string name="rule_editor_matcher_lines_hint">One value per line</string>
 <string name="rule_editor_matcher_clear">Remove version limit</string>
+    <string name="rule_editor_matcher_pattern_invalid">Invalid regular expression</string>
+    <string name="rule_editor_matcher_minimum_invalid">Enter a whole number</string>
+    <string name="rule_editor_matcher_maximum_invalid">Enter a whole number</string>
+    <string name="rule_editor_matcher_range_invalid">Lowest version can\'t be greater than highest version</string>
+    <string name="rule_editor_matcher_values_invalid">Enter one whole number per line</string>
 <string name="rule_editor_group_section_urls">Snapshots and examples</string>
 <string name="rule_editor_list_empty">Nothing here yet</string>
 <string name="rule_editor_list_add">Add</string>
@@ -315,6 +323,8 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 <string name="rule_editor_category_name">Category name</string>
 <string name="rule_editor_category_key">Category number</string>
 <string name="rule_editor_category_prefix_hint">A rule group belongs to a category when its name starts with the category name.</string>
+    <string name="rule_editor_category_name_required">Enter a category name</string>
+    <string name="rule_editor_category_key_invalid">Enter a whole number</string>
 <string name="rule_editor_selector_template_splash">Splash skip</string>
 <string name="rule_editor_selector_template_tencent">Tencent ad close</string>
 <string name="rule_editor_selector_template_pangle">Pangle card</string>
@@ -383,6 +393,7 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 %2$s
 Matched %3$d node(s) in this snapshot</string>
 <string name="rule_editor_rules_empty">This rule group has no rules yet</string>
+<string name="rule_editor_app_groups_empty_hint">Tap + in the top right to add a rule group for this app</string>
 <string name="rule_editor_group_add_app">Add rule group for this app</string>
 <string name="rule_editor_rule_add">Add rule</string>
 <string name="rule_editor_group_missing">This rule group no longer exists</string>
@@ -513,6 +524,10 @@ Matched %3$d node(s) in this snapshot</string>
 <string name="rule_editor_rule_any_matches_hint">Any one of them may match</string>
 <string name="rule_editor_rule_exclude_matches_hint">If matched, the whole rule is skipped</string>
 <string name="rule_editor_rule_exclude_all_matches_hint">None of them may match</string>
+<string name="rule_editor_rule_selector_matches">Matches</string>
+<string name="rule_editor_rule_selector_any_matches">Any matches</string>
+<string name="rule_editor_rule_selector_exclude_matches">Exclude matches</string>
+<string name="rule_editor_rule_selector_exclude_all_matches">Exclude all matches</string>
 <string name="rule_subs_action_download">Download from Market</string>
 <string name="rule_subs_market_added">Downloaded subscription “%1$s”</string>
 <string name="rule_subs_market_updated">Overwrote subscription “%1$s”</string>
