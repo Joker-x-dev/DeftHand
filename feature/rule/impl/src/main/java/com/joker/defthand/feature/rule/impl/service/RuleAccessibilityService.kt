@@ -104,8 +104,8 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         val hasRules = RuleSubscriptionState.ruleSummaryFlow.map { summary ->
             summary.globalRules.isNotEmpty() || summary.appIdToRules.values.any { it.isNotEmpty() }
         }.distinctUntilChanged()
-        // 配对引导期间订阅窗口事件，保证系统刷新窗口列表与节点根
-        val assistEvents = AccessibilityEvent.TYPES_ALL_MASK
+        // 配对引导期间仅订阅窗口事件，保证窗口列表与节点根刷新，同时避免输入法事件洪泛
+        val assistEvents = RuleServiceEventPolicy.WINDOW_EVENTS
         eventSubscription = combine(RuleSettingsState.storeFlow, hasRules, A11yRuntime.assistActive) { settings, rules, assist ->
             if (assist) assistEvents else RuleServiceEventPolicy.eventTypes(settings, rules)
         }.distinctUntilChanged().onEach { eventTypes ->

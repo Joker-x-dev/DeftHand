@@ -34,7 +34,6 @@ import com.joker.defthand.core.accessibility.CONTENT_CHANGED
 import com.joker.defthand.core.accessibility.AppVisibilityTracker
 import com.joker.defthand.feature.rule.api.state.RuleSubscriptionState
 import com.joker.defthand.core.accessibility.STATE_CHANGED
-import com.joker.defthand.core.accessibility.safeSource
 import com.joker.defthand.core.accessibility.isUseful
 import com.joker.defthand.feature.rule.api.model.lastTriggerTime
 import com.joker.defthand.feature.rule.api.model.appChangeTime
@@ -185,13 +184,14 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
             }
             lastContentEventTime = now
         }
-        // 无匹配任务时仅保留窗口切换元数据，不发起无障碍节点请求。
+        // 事件源节点只在查询线程读取，主线程不发起跨进程无障碍查询，
+        // 避免与输入法等待 InputConnection 形成互相阻塞。
         val a11yEvent = A11yEvent(
             type = event.eventType,
             time = now,
             appId = eventAppId,
             name = event.className.toString(),
-            source = if (eventBlocked) null else gate.ifMatching { event.safeSource },
+            source = null,
         )
         lastEventTime = event.eventTime
         if (event.eventType == STATE_CHANGED) {
@@ -449,6 +449,10 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
             if (byEvent != null) {
                 a11yContext.clearNodeCache(lastNode)
             }
+        }
+        // 事件不携带源节点时每轮只读取一次活跃窗口根节点，后续规则复用并刷新。
+        if (lastNode == null) {
+            lastNode = getTimeoutActiveWindow()
         }
         for (rule in activityRule.priorityRules) {
             if (!gate.matchingEnabled) return

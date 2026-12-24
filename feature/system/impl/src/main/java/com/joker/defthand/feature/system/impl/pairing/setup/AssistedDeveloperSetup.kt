@@ -54,47 +54,54 @@ internal object AssistedDeveloperSetup {
         profile: DeveloperOptionsProfile? = null,
         onConfirmation: (Boolean) -> Unit = {},
     ): AssistOutcome = withContext(Dispatchers.Main.immediate) {
-        val service = ensureService() ?: return@withContext AssistOutcome.Stopped
-        if (!canContinue(context, service)) return@withContext AssistOutcome.Stopped
-        val resolvedProfile = profile ?: DeveloperOptionsProfiles.forDevice()
-            ?: return@withContext finish(AssistOutcome.Failed)
+        try {
+            val service = ensureService() ?: return@withContext AssistOutcome.Stopped
+            if (!canContinue(context, service)) return@withContext AssistOutcome.Stopped
+            val resolvedProfile = profile ?: DeveloperOptionsProfiles.forDevice()
+                ?: return@withContext finish(AssistOutcome.Failed)
 
-        if (!DeveloperSettings.developerOptions(context.contentResolver)) {
-            val entry = when (resolvedProfile.start) {
-                DeveloperOptionsStart.AboutPhone -> DeveloperSettings.aboutPhone().take(1)
-                DeveloperOptionsStart.DeveloperOptions -> DeveloperSettings.developerOptionsPage().take(1)
-            }
-            if (!openPage(context, entry)) {
-                return@withContext finish(AssistOutcome.Failed)
-            }
-            val enabled = DeveloperOptionsNavigator.enable(context, resolvedProfile, onConfirmation)
-            if (!enabled) return@withContext finish(AssistOutcome.Failed)
-        }
-
-        if (needsPairing()) {
-            if (!DeveloperSettings.usbDebugging(context.contentResolver)) {
-                if (!openPage(context, DeveloperSettings.usbDebuggingPage())) {
+            if (!DeveloperSettings.developerOptions(context.contentResolver)) {
+                val entry = when (resolvedProfile.start) {
+                    DeveloperOptionsStart.AboutPhone -> DeveloperSettings.aboutPhone().take(1)
+                    DeveloperOptionsStart.DeveloperOptions -> DeveloperSettings.developerOptionsPage().take(1)
+                }
+                if (!openPage(context, entry)) {
                     return@withContext finish(AssistOutcome.Failed)
                 }
-                val enabled = DeveloperOptionsNavigator.enableUsbDebugging(context, onConfirmation)
+                val enabled = DeveloperOptionsNavigator.enable(context, resolvedProfile, onConfirmation)
                 if (!enabled) return@withContext finish(AssistOutcome.Failed)
             }
-            if (DeveloperSettings.wirelessDebuggingMissing(context.contentResolver)) {
-                return@withContext finish(AssistOutcome.NeedsComputer)
+
+            if (needsPairing()) {
+                if (!DeveloperSettings.usbDebugging(context.contentResolver)) {
+                    if (!openPage(context, DeveloperSettings.usbDebuggingPage())) {
+                        return@withContext finish(AssistOutcome.Failed)
+                    }
+                    val enabled = DeveloperOptionsNavigator.enableUsbDebugging(context, onConfirmation)
+                    if (!enabled) return@withContext finish(AssistOutcome.Failed)
+                }
+                if (DeveloperSettings.wirelessDebuggingMissing(context.contentResolver)) {
+                    return@withContext finish(AssistOutcome.NeedsComputer)
+                }
+                // 无线调试已开启时仍需打开无线调试页，后续导航只识别该页面上的配对入口
+                if (!openPage(context, DeveloperSettings.wirelessDebuggingPage())) {
+                    return@withContext finish(AssistOutcome.Failed)
+                }
+                WirelessPairingCoordinator.begin()
+                val opened = WirelessPairingNavigator.openPairing(
+                    context = context,
+                    layout = resolvedProfile.wirelessLayout,
+                    onConfirmation = onConfirmation,
+                )
+                if (!opened) return@withContext finish(AssistOutcome.Failed)
             }
-            // 无线调试已开启时仍需打开无线调试页，后续导航只识别该页面上的配对入口
-            if (!openPage(context, DeveloperSettings.wirelessDebuggingPage())) {
-                return@withContext finish(AssistOutcome.Failed)
+            AssistOutcome.Done
+        } finally {
+            // 配对会话未启动时释放辅助通道，避免辅助通道长期占用并持续订阅事件
+            if (!WirelessPairingCoordinator.active.value) {
+                A11yRuntime.setAssistActive(false)
             }
-            WirelessPairingCoordinator.begin()
-            val opened = WirelessPairingNavigator.openPairing(
-                context = context,
-                layout = resolvedProfile.wirelessLayout,
-                onConfirmation = onConfirmation,
-            )
-            if (!opened) return@withContext finish(AssistOutcome.Failed)
         }
-        AssistOutcome.Done
     }
 
     /**

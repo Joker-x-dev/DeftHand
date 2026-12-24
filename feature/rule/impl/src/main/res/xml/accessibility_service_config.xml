@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   无障碍服务配置
-  默认订阅全部事件，连接后按规则与日志需求更新；窗口访问、截图和手势能力供按需调用。
+  默认不订阅事件，连接后按规则与日志需求更新；窗口访问、截图和手势能力供按需调用。
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:description="@string/a11y_service_description"
-    android:notificationTimeout="50"
+    android:notificationTimeout="100"
     android:summary="@string/a11y_service_summary" />
