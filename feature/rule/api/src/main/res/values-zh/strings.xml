@@ -107,7 +107,7 @@
 <string name="rule_block_a11y_apps_title">无障碍白名单</string>
 <string name="rule_block_a11y_apps_subtitle">局部关闭生效的应用</string>
 <string name="rule_block_a11y_apps_follow_hint">当前跟随「不执行规则的应用」，独立白名单不生效</string>
-<string name="rule_block_a11y_apps_hint">已加入 %1$d 个应用，局部关闭时这些应用不运行无障碍服务</string>
+<string name="rule_block_a11y_apps_hint">已加入 %1$d 个应用，局部关闭时这些应用不执行规则</string>
 <string name="rule_subs_detail_empty_category">还没有分类</string>
 <string name="rule_subs_category_hint">打开类别会同时启用该类别下的全部规则组。</string>
 <string name="rule_subs_category_summary">%1$d 应用 · %2$d 规则</string>
@@ -141,7 +141,7 @@
 <string name="rule_settings_scope_apps_none">未配置</string>
 <string name="rule_settings_group_partial">局部关闭</string>
 <string name="rule_settings_block_a11y">局部关闭</string>
-<string name="rule_settings_block_a11y_summary">在白名单应用内自动关闭无障碍服务，缓解界面异常、掉帧或无障碍检测</string>
+<string name="rule_settings_block_a11y_summary">在白名单应用内暂停规则匹配，缓解界面异常或掉帧，无障碍服务保持连接</string>
 <string name="rule_settings_block_follow">跟随应用白名单</string>
 <string name="rule_settings_block_follow_summary">复用「不执行规则的应用」列表</string>
 <string name="rule_settings_block_a11y_list_summary">局部关闭生效的应用</string>

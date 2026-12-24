@@ -107,7 +107,7 @@
 <string name="rule_block_a11y_apps_title">Accessibility whitelist</string>
 <string name="rule_block_a11y_apps_subtitle">Apps where partial disable takes effect</string>
 <string name="rule_block_a11y_apps_follow_hint">Following "Apps without rules"; the independent whitelist has no effect</string>
-<string name="rule_block_a11y_apps_hint">%1$d apps added; accessibility will not run in them while partial disable is on</string>
+<string name="rule_block_a11y_apps_hint">%1$d apps added; rules will not run in them while partial disable is on</string>
 <string name="rule_subs_detail_empty_category">No categories yet</string>
 <string name="rule_subs_category_hint">Turning a category on enables every rule group inside it.</string>
 <string name="rule_subs_category_summary">%1$d apps · %2$d rules</string>
@@ -141,7 +141,7 @@
 <string name="rule_settings_scope_apps_none">Not configured</string>
 <string name="rule_settings_group_partial">Partial disable</string>
 <string name="rule_settings_block_a11y">Partial disable</string>
-<string name="rule_settings_block_a11y_summary">Turn off accessibility inside whitelisted apps to avoid UI glitches, frame drops or detection</string>
+<string name="rule_settings_block_a11y_summary">Pause rule matching inside whitelisted apps to reduce UI glitches or frame drops; accessibility stays connected</string>
 <string name="rule_settings_block_follow">Follow app list</string>
 <string name="rule_settings_block_follow_summary">Reuse the "Apps without rules" list</string>
 <string name="rule_settings_block_a11y_list_summary">Apps where partial disable takes effect</string>

@@ -70,6 +70,7 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
             val summary = RuleSubscriptionState.ruleSummaryFlow.value
             summary.globalRules.isNotEmpty() || summary.appIdToRules.isNotEmpty()
         },
+        blocked = { currentAppBlocked },
     )
     private val hasOthersService get() = A11yRuntime.hasOtherChannel(service)
 
@@ -150,7 +151,11 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
             return
         }
         recordA11yEventLog(event)
-        onA11yFeatEvent(event)
+        val eventAppId = event.packageName?.toString().orEmpty()
+        val eventBlocked = isAppBlocked(eventAppId)
+        if (!eventBlocked) {
+            onA11yFeatEvent(event)
+        }
         if (event.eventType == CONTENT_CHANGED) {
             if (!isScreenInteractive) return
             if (event.packageName == SYSTEM_UI_APP_ID && event.packageName != currentTopActivity.appId) {
@@ -184,9 +189,9 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
         val a11yEvent = A11yEvent(
             type = event.eventType,
             time = now,
-            appId = event.packageName.toString(),
+            appId = eventAppId,
             name = event.className.toString(),
-            source = gate.ifMatching { event.safeSource },
+            source = if (eventBlocked) null else gate.ifMatching { event.safeSource },
         )
         lastEventTime = event.eventTime
         if (event.eventType == STATE_CHANGED) {
@@ -213,6 +218,13 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
         }
         if (!gate.eventsEnabled) return
         val latestEvent = consumedEvents.last()
+        if (isAppBlocked(latestEvent.appId)) {
+            // 局部关闭只更新窗口元数据，不读取节点、不执行动作
+            if (latestEvent.type == STATE_CHANGED && isActivity(latestEvent.appId, latestEvent.name)) {
+                A11yState.updateTopActivity(latestEvent.appId, latestEvent.name)
+            }
+            return
+        }
         if (!gate.matchingEnabled) {
             // 匹配关闭时界面记录只依赖合法的窗口切换元数据，不查询输入法或活动窗口节点。
             if (latestEvent.type == STATE_CHANGED && isActivity(latestEvent.appId, latestEvent.name)) {

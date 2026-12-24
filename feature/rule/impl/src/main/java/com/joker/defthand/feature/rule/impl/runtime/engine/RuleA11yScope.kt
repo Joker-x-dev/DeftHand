@@ -14,10 +14,20 @@ val currentAppUseA11y: Boolean
         topAppIdFlow.value in RuleSettingsState.actualA11yScopeAppList
 
 /**
- * 当前应用是否被屏蔽匹配。
+ * 判断指定应用是否被「局部关闭」屏蔽。
+ *
+ * @param appId 应用包名
+ * @return 被屏蔽时返回 true
+ * @author Joker.X
+ */
+fun isAppBlocked(appId: String): Boolean =
+    RuleSettingsState.storeFlow.value.enableBlockA11yAppList &&
+        appId in RuleSettingsState.actualBlockA11yAppList
+
+/**
+ * 当前应用是否被「局部关闭」屏蔽。
  *
  * @author Joker.X
  */
 val currentAppBlocked: Boolean
-    get() = RuleSettingsState.storeFlow.value.enableBlockA11yAppList &&
-        topAppIdFlow.value in RuleSettingsState.actualBlockA11yAppList
+    get() = isAppBlocked(currentTopActivity.appId)

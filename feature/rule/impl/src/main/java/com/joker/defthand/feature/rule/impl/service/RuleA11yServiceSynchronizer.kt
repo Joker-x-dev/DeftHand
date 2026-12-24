@@ -13,13 +13,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * 按应用自动启停无障碍服务。
+ * 按应用维护无障碍服务运行状态。
  *
- * 对应 gkd「局部关闭」的真实机制：顶层应用进入屏蔽列表时关闭无障碍服务，离开后重新启用。
- * 彻底关闭服务比只在引擎内丢弃事件更彻底，也能规避部分应用的防无障碍检测。
+ * 「局部关闭」仅暂停屏蔽应用的规则匹配与节点读取，无障碍服务保持连接；
+ * 不主动关闭服务，避免系统延迟释放 Binder 引用导致旧服务实例滞留。
  *
- * 重新启用需要「写入安全设置」权限；缺少该权限时不做任何切换，
- * 此时「局部关闭」仅通过规则匹配抑制生效。
+ * 启用无障碍通道且具备「写入安全设置」权限时，离开屏蔽应用后确保服务运行。
  *
  * @author Joker.X
  */
@@ -61,19 +60,12 @@ object RuleA11yServiceSynchronizer {
         // 未启用规则时不接管录制、AI 共用的系统无障碍服务。
         if (!settings.enableAutomator || !A11yServiceController.isWriteSecureSettingsGranted()) return
         val running = RuleAccessibilityService.isRunning.value
-        if (settings.enableBlockA11yAppList) {
-            val blocked = appId in RuleSettingsState.actualBlockA11yAppList
-            if (blocked && running) {
-                AppLogger.d("局部关闭：$appId 在屏蔽列表中，关闭无障碍服务")
-                A11yServiceController.stopService()
-            } else if (!blocked && !running && settings.enableAutomator && settings.useA11y) {
-                AppLogger.d("局部关闭：离开屏蔽应用，重新启用无障碍服务")
-                A11yServiceController.startService()
-            }
+        if (settings.enableBlockA11yAppList && appId in RuleSettingsState.actualBlockA11yAppList) {
+            // 屏蔽应用仅由规则门控抑制，服务保持运行
             return
         }
-        // 关闭局部关闭后恢复服务，避免停留在「已关闭」状态
-        if (!running && settings.enableAutomator && settings.useA11y) {
+        if (!running && settings.useA11y) {
+            AppLogger.d("局部关闭：当前应用不在屏蔽列表，确保无障碍服务运行")
             A11yServiceController.startService()
         }
     }

@@ -49,4 +49,21 @@ class RuleExecutionGateTest {
         effective = true
         assertEquals(1, dispatch())
     }
+
+    /** 局部关闭屏蔽的应用只更新窗口元数据，不读取节点或执行动作。 */
+    @Test
+    fun blockedAppSkipsNodeReadsAndActions() {
+        var blocked = false
+        val gate = RuleExecutionGate(
+            { RuleSettings(enableAutomator = true, enableMatch = true) },
+            { true },
+            { true },
+            { blocked },
+        )
+        assertTrue(gate.matchingEnabled)
+        blocked = true
+        assertTrue(gate.eventsEnabled)
+        assertFalse(gate.matchingEnabled)
+        assertNull(gate.ifMatching { error("局部关闭时不得读取节点") })
+    }
 }

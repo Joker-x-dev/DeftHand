@@ -88,7 +88,7 @@ internal class RuleBootstrapper @Inject constructor(
         // 汇总无障碍、Shizuku 与 Root 三条通道状态，供规则、录制与后续模块共用
         PrivilegeState.initialize()
         RuleServiceController.initialize()
-        // 「局部关闭」生效时按顶层应用自动启停无障碍服务
+        // 「局部关闭」生效时按顶层应用维护无障碍服务运行状态
         RuleA11yServiceSynchronizer.start()
     }
 }

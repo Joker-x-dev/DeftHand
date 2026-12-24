@@ -8,11 +8,13 @@ import com.joker.defthand.feature.rule.api.model.RuleSettings
  * @param settings 当前规则设置
  * @param effective 当前通道是否有效
  * @param hasRules 全部应用及全局范围内是否存在可执行规则
+ * @param blocked 当前应用是否被「局部关闭」屏蔽
  */
 internal class RuleExecutionGate(
     private val settings: () -> RuleSettings,
     private val effective: () -> Boolean,
     private val hasRules: () -> Boolean,
+    private val blocked: () -> Boolean = { false },
 ) {
     /** 规则事件与诊断共用的总开关。 */
     val eventsEnabled: Boolean get() = settings().enableAutomator && effective()
@@ -20,7 +22,7 @@ internal class RuleExecutionGate(
     /** 节点与动作使用同一门控；延迟任务不得复用调度时的判定结果。 */
     val matchingEnabled: Boolean get() {
         val current = settings()
-        return current.enableAutomator && current.enableMatch && effective() && hasRules()
+        return current.enableAutomator && current.enableMatch && effective() && hasRules() && !blocked()
     }
 
     /**
