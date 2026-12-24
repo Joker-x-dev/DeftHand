@@ -66,6 +66,16 @@ class VoiceControlSessionService : BaseService() {
     /** 启动会话并展示前台通知。 */
     private fun startSession(intent: Intent) {
         val controller = controller() ?: run { stopSelf(); return }
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_OK)
+        val resultData = intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        // 未取得屏幕采集授权时仅按麦克风类型启动前台服务；
+        // Android 14 及以上以 mediaProjection 类型启动必须同时持有屏幕采集授权，小窗模式不申请该授权。
+        val foregroundType = if (resultData != null) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
         if (!foreground) {
             val notification = ServiceNotification.build(
                 service = this,
@@ -79,16 +89,13 @@ class VoiceControlSessionService : BaseService() {
                 startForeground(
                     NOTIFICATION_ID,
                     notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                    foregroundType,
                 )
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
             foreground = true
         }
-        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_OK)
-        val resultData = intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
         if (resultData != null) controller.onScreenCaptureResult(resultCode, resultData)
         controller.begin()
     }
