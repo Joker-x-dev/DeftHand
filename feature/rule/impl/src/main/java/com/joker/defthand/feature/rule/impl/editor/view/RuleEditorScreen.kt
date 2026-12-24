@@ -189,6 +189,7 @@ internal fun RuleEditorRoute(
  * @param draft 当前订阅草稿
  * @param errors 字段级阻断错误
  * @param warnings 字段级提醒信息
+ * @param initialTab 初始展示的标签页
  * @param globalGroups 全局规则组列表
  * @param apps 应用列表
  * @param categories 类别列表
@@ -227,6 +228,7 @@ fun RuleEditorScreen(
     draft: SubscriptionEditorDraft = SubscriptionEditorDraft(info = SubscriptionDraft(version = "1")),
     errors: Map<SubscriptionEditorField, String> = emptyMap(),
     warnings: Map<SubscriptionEditorField, String> = emptyMap(),
+    initialTab: RuleEditorTab = RuleEditorTab.Info,
     globalGroups: List<RuleEditorGroupRow> = emptyList(),
     apps: List<RuleEditorAppRow> = emptyList(),
     categories: List<RuleEditorCategoryRow> = emptyList(),
@@ -288,7 +290,10 @@ fun RuleEditorScreen(
         }
 
         is RuleEditorUiState.Ready -> {
-            val pagerState = rememberPagerState(pageCount = { EDITOR_TAB_COUNT })
+            val pagerState = rememberPagerState(
+                initialPage = initialTab.ordinal,
+                pageCount = { EDITOR_TAB_COUNT },
+            )
             // 每个标签页独立的列表滚动状态，切换标签不丢失各自位置
             val tabListStates = remember { List(EDITOR_TAB_COUNT) { LazyListState() } }
             val scope = rememberCoroutineScope()
@@ -789,32 +794,32 @@ private fun SubscriptionAppPage(
                 textResId = RuleRes.string.rule_editor_app_add,
                 enabled = editable,
                 onClick = {
-                        RuleEditorAppPickerSheet.show(
-                            installed = installedApps,
-                            usedAppIds = usedAppIds,
-                            onPick = { appId ->
-                                onUpsertApp(
-                                    null,
-                                    appId,
-                                    installedApps.firstOrNull { it.appId == appId }?.name,
-                                )
-                            },
-                            onManualInput = {
-                                AppDialogState.input(
-                                    title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
-                                    label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
-                                    onConfirm = { text ->
-                                        val appId = text.trim()
-                                        when {
-                                            appId.isEmpty() -> Unit
-                                            !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
-                                            else -> onUpsertApp(null, appId, null)
-                                        }
-                                    },
-                                )
-                            },
-                        )
-                    },
+                    RuleEditorAppPickerSheet.show(
+                        installed = installedApps,
+                        usedAppIds = usedAppIds,
+                        onPick = { appId ->
+                            onUpsertApp(
+                                null,
+                                appId,
+                                installedApps.firstOrNull { it.appId == appId }?.name,
+                            )
+                        },
+                        onManualInput = {
+                            AppDialogState.input(
+                                title = AppDialogState.resolveString(RuleRes.string.rule_editor_app_pick),
+                                label = AppDialogState.resolveString(RuleRes.string.rule_editor_app_id_hint),
+                                onConfirm = { text ->
+                                    val appId = text.trim()
+                                    when {
+                                        appId.isEmpty() -> Unit
+                                        !appId.isValidAppId() -> AppSnackbar.show(RuleRes.string.rule_editor_app_id_invalid)
+                                        else -> onUpsertApp(null, appId, null)
+                                    }
+                                },
+                            )
+                        },
+                    )
+                },
             )
         }
     }
@@ -883,4 +888,67 @@ private fun RuleEditorScreenPreviewDark(
             installedApps = state.installedApps,
         )
     }
+}
+
+/** 订阅编辑页标签页预览，覆盖已有订阅与空订阅两种数据形态。 */
+@Composable
+private fun RuleEditorScreenTabPreview(
+    tab: RuleEditorTab,
+    loaded: Boolean,
+) {
+    val states = RuleEditorPreviewStateProvider().values
+    val state = if (loaded) states.first() else states.last()
+    AppTheme {
+        RuleEditorScreen(
+            uiState = state.uiState,
+            draft = state.draft,
+            globalGroups = state.globalGroups,
+            apps = state.apps,
+            categories = state.categories,
+            installedApps = state.installedApps,
+            initialTab = tab,
+        )
+    }
+}
+
+/** 规则类别标签页已有类别预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenCategoryPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.Category, loaded = true)
+}
+
+/** 规则类别标签页空态预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenCategoryEmptyPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.Category, loaded = false)
+}
+
+/** 全局规则组标签页已有规则组预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenGlobalPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.Global, loaded = true)
+}
+
+/** 全局规则组标签页空态预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenGlobalEmptyPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.Global, loaded = false)
+}
+
+/** 应用规则组标签页已有应用预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenAppPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.App, loaded = true)
+}
+
+/** 应用规则组标签页空态预览。 */
+@ScreenPreview
+@Composable
+private fun RuleEditorScreenAppEmptyPreview() {
+    RuleEditorScreenTabPreview(RuleEditorTab.App, loaded = false)
 }

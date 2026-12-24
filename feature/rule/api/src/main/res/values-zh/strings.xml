@@ -333,6 +333,7 @@
 <string name="rule_editor_selector_edit_hint">编辑选择器</string>
 <string name="rule_editor_selector_valid">选择器合法</string>
 <string name="rule_editor_match_test">试匹配</string>
+<string name="rule_editor_match_not_tested">尚未测试</string>
 <string name="rule_editor_match_snapshot">快照</string>
 <string name="rule_editor_match_nodes">节点树</string>
 <string name="rule_editor_match_truncated">仅展示前 %1$d 个节点</string>

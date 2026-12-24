@@ -51,7 +51,7 @@ import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPrefe
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
-import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -973,7 +973,7 @@ private fun AppFormItems<RuleField>.ruleEditorRuleContent(
         ) {
             AppFormGroup {
                 item(key = "apps-override") {
-                    AppSwitchWithDividerPreference(
+                    AppSwitchPreference(
                         title = stringResource(RuleRes.string.rule_editor_rule_apps_override),
                         checked = draft.apps != null,
                         onCheckedChange = onAppsOverrideChange,

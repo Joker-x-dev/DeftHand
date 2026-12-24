@@ -52,7 +52,7 @@ import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
-import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
@@ -485,14 +485,14 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
         AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
             AppFormGroup {
                 item(key = GroupSwitchField.MATCH_ANY_APP.key) {
-                    AppSwitchWithDividerPreference(
+                    AppSwitchPreference(
                         title = stringResource(GroupSwitchField.MATCH_ANY_APP.labelResId),
                         summary = GroupSwitchField.MATCH_ANY_APP.hintResId?.let { stringResource(it) },
                         checked = GroupSwitchField.MATCH_ANY_APP.valueOf(draft),
                         onCheckedChange = { onSwitchChange(GroupSwitchField.MATCH_ANY_APP, it) },
                         enabled = editable,
-                        endActions = warnings[GroupField.MATCH_ANY_APP]?.takeIf { it.isNotBlank() }?.let { message ->
-                            {
+                        endActions = {
+                            warnings[GroupField.MATCH_ANY_APP]?.takeIf { it.isNotBlank() }?.let { message ->
                                 AppInfoTooltip(text = message, showArrow = false)
                             }
                         },
@@ -764,14 +764,14 @@ private fun AppFormItems<GroupField>.ruleEditorGroupContent(
                         switchField != null -> {
                             AppFormGroup {
                                 item(key = field.key) {
-                                    AppSwitchWithDividerPreference(
+                                    AppSwitchPreference(
                                         title = stringResource(switchField.labelResId),
                                         summary = switchField.hintResId?.let { stringResource(it) },
                                         checked = switchField.valueOf(draft),
                                         onCheckedChange = { value -> onSwitchChange(switchField, value) },
                                         enabled = editable,
-                                        endActions = warnings[field]?.takeIf { it.isNotBlank() }?.let { message ->
-                                            {
+                                        endActions = {
+                                            warnings[field]?.takeIf { it.isNotBlank() }?.let { message ->
                                                 AppInfoTooltip(text = message, showArrow = false)
                                             }
                                         },

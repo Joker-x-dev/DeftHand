@@ -333,6 +333,7 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 <string name="rule_editor_selector_edit_hint">Selector</string>
 <string name="rule_editor_selector_valid">Selector is valid</string>
 <string name="rule_editor_match_test">Test match</string>
+<string name="rule_editor_match_not_tested">Not tested yet</string>
 <string name="rule_editor_match_snapshot">Snapshot</string>
 <string name="rule_editor_match_nodes">Node tree</string>
 <string name="rule_editor_match_truncated">Only the first %1$d nodes are shown</string>
