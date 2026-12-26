@@ -11,25 +11,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.user.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.component.SpaceVerticalXLarge
-import com.joker.defthand.core.designsystem.component.StartRow
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.feature.auth.api.component.*
-import com.joker.defthand.feature.user.impl.viewmodel.UpdatePasswordViewModel
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.ui.component.button.AppButton
+import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
+import com.joker.defthand.feature.auth.api.component.AnimatedAuthPage
+import com.joker.defthand.feature.auth.api.component.PasswordInputField
+import com.joker.defthand.feature.auth.api.component.VerificationCodeField
+import com.joker.defthand.feature.auth.api.form.AccountField
 import com.joker.defthand.feature.user.api.R as UserRes
+import com.joker.defthand.feature.user.impl.viewmodel.UpdatePasswordViewModel
 
 /**
  * 修改密码路由
@@ -41,28 +37,25 @@ import com.joker.defthand.feature.user.api.R as UserRes
 internal fun UpdatePasswordRoute(
     viewModel: UpdatePasswordViewModel = hiltViewModel()
 ) {
-    // 收集旧密码输入
-    val oldPassword by viewModel.oldPassword.collectAsState()
-    // 收集新密码输入
-    val newPassword by viewModel.newPassword.collectAsState()
-    // 收集确认密码输入
-    val confirmPassword by viewModel.confirmPassword.collectAsState()
-    // 收集验证码输入
-    val verificationCode by viewModel.verificationCode.collectAsState()
-    // 收集是否已设置密码
+    // 账号输入由当前页面的表单会话持有。
+    val draft by viewModel.draft.collectAsState()
+    // 当前操作涉及的字段错误。
+    val errors by viewModel.errors.collectAsState()
+    // 请求期间锁定输入和重复点击。
+    val pending by viewModel.pending.collectAsState()
+    // 已设置密码时展示旧密码输入。
     val hasPassword by viewModel.hasPassword.collectAsState()
-    // 收集更新按钮启用状态
-    val isUpdateEnabled by viewModel.isUpdateEnabled.collectAsState()
-    // 收集验证码发送倒计时
+    // 发码倒计时。
     val countdownSeconds by viewModel.countdownSeconds.collectAsState()
-
     UpdatePasswordScreen(
-        oldPassword = oldPassword,
-        newPassword = newPassword,
-        confirmPassword = confirmPassword,
-        verificationCode = verificationCode,
+        errors = errors,
+        pending = pending,
+        oldPassword = draft.oldPassword,
+        newPassword = draft.password,
+        confirmPassword = draft.confirmation,
+        verificationCode = draft.code,
         hasPassword = hasPassword,
-        isUpdateEnabled = isUpdateEnabled,
+        isUpdateEnabled = draft.hasInput() && !pending,
         countdownSeconds = countdownSeconds,
         onOldPasswordChange = viewModel::updateOldPassword,
         onNewPasswordChange = viewModel::updateNewPassword,
@@ -76,6 +69,8 @@ internal fun UpdatePasswordRoute(
 /**
  * 修改密码页
  *
+ * @param errors 字段错误资源
+ * @param pending 请求锁
  * @param oldPassword 旧密码
  * @param newPassword 新密码
  * @param confirmPassword 确认新密码
@@ -93,6 +88,8 @@ internal fun UpdatePasswordRoute(
  */
 @Composable
 internal fun UpdatePasswordScreen(
+    errors: Map<AccountField, Int> = emptyMap(),
+    pending: Boolean = false,
     oldPassword: String = "",
     newPassword: String = "",
     confirmPassword: String = "",
@@ -112,9 +109,11 @@ internal fun UpdatePasswordScreen(
         onBackClick = { navigateBack() },
     ) {
         // 旧密码输入，仅在已设置密码时展示
-        if (hasPassword) {
+        AppExpandableGroupContent(expanded = hasPassword) {
             PasswordInputField(
                 password = oldPassword,
+                enabled = !pending,
+                error = errors[AccountField.OldPassword],
                 onPasswordChange = onOldPasswordChange,
                 placeholder = stringResource(UserRes.string.old_password_hint),
                 nextAction = ImeAction.Next,
@@ -125,6 +124,8 @@ internal fun UpdatePasswordScreen(
 
         PasswordInputField(
             password = newPassword,
+            enabled = !pending,
+            error = errors[AccountField.Password],
             onPasswordChange = onNewPasswordChange,
             placeholder = stringResource(UserRes.string.new_password_hint),
             nextAction = ImeAction.Next,
@@ -134,6 +135,8 @@ internal fun UpdatePasswordScreen(
 
         PasswordInputField(
             password = confirmPassword,
+            enabled = !pending,
+            error = errors[AccountField.Confirmation],
             onPasswordChange = onConfirmPasswordChange,
             placeholder = stringResource(UserRes.string.confirm_new_password_hint),
             nextAction = ImeAction.Next,
@@ -143,6 +146,8 @@ internal fun UpdatePasswordScreen(
 
         VerificationCodeField(
             verificationCode = verificationCode,
+            enabled = !pending,
+            error = errors[AccountField.Code],
             onVerificationCodeChange = onVerificationCodeChange,
             onSendVerificationCode = onSendVerificationCode,
             placeholder = stringResource(CoreRes.string.verification_code),
@@ -152,17 +157,6 @@ internal fun UpdatePasswordScreen(
         )
 
         SpaceVerticalMedium()
-
-        // 两次密码不一致提示
-        if (newPassword.isNotEmpty() && confirmPassword.isNotEmpty() && newPassword != confirmPassword) {
-            StartRow {
-                AppText(
-                    text = stringResource(CoreRes.string.password_mismatch),
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.error,
-                )
-            }
-        }
 
         SpaceVerticalXLarge()
 

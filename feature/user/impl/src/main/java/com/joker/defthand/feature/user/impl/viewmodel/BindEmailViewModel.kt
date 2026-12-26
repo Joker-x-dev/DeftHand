@@ -1,31 +1,27 @@
 package com.joker.defthand.feature.user.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.user.api.R
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.feature.auth.api.repository.AuthRepository
-import com.joker.defthand.feature.user.api.repository.UserInfoRepository
-import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.request.BindEmailRequest
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.network.result.ResultHandler
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.result.asResult
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.feature.user.api.state.UserState
-import com.joker.defthand.core.foundation.util.validation.ValidationUtil
 import com.joker.defthand.feature.auth.api.component.showCaptchaDialog
+import com.joker.defthand.feature.auth.api.form.AccountForm
+import com.joker.defthand.feature.auth.api.form.AccountTask
+import com.joker.defthand.feature.auth.api.model.Captcha
+import com.joker.defthand.feature.auth.api.repository.AuthRepository
+import com.joker.defthand.feature.user.api.R as UserRes
+import com.joker.defthand.feature.user.api.repository.UserInfoRepository
+import com.joker.defthand.feature.user.api.state.UserState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.user.api.R as UserRes
 
 /**
  * 绑定邮箱 ViewModel
@@ -42,31 +38,17 @@ class BindEmailViewModel @Inject constructor(
     private val appState: UserState
 ) : BaseViewModel() {
 
-    /**
-     * 邮箱输入
-     */
-    private val _email = MutableStateFlow("")
-    val email: StateFlow<String> = _email
+    /** 独立的账号表单会话，保留底部操作与直接返回。 */
+    private val form = AccountForm(AccountTask.EmailCode)
 
-    /**
-     * 验证码输入
-     */
-    private val _verificationCode = MutableStateFlow("")
-    val verificationCode: StateFlow<String> = _verificationCode
+    /** 账号输入快照。 */
+    val draft = form.draft
 
-    /**
-     * 邮箱是否有效
-     */
-    val isEmailValid: StateFlow<Boolean> = _email.map { email ->
-        ValidationUtil.isValidEmail(email)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** 字段校验结果。 */
+    val errors = form.errors
 
-    /**
-     * 绑定按钮是否可用
-     */
-    val isBindEnabled: StateFlow<Boolean> = combine(_email, _verificationCode) { email, code ->
-        ValidationUtil.isValidEmail(email) && code.isNotEmpty()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** 发码与提交共用的操作锁。 */
+    val pending = form.pending
 
     /**
      * 验证码发送倒计时剩余秒数
@@ -81,7 +63,7 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateEmail(value: String) {
-        _email.value = value
+        form.edit { it.copy(email = value) }
     }
 
     /**
@@ -91,7 +73,7 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateVerificationCode(value: String) {
-        _verificationCode.value = value
+        form.edit { it.copy(code = value) }
     }
 
     /**
@@ -100,10 +82,6 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onSendCodeButtonClick() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
         fetchCaptcha { captcha -> openCaptchaDialog(captcha) }
     }
 
@@ -129,13 +107,15 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun sendVerificationCode(captcha: Captcha, imageCode: String) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         val params = mapOf(
-            "email" to email.value,
+            "email" to draft.value.email,
             "captchaId" to captcha.captchaId,
             "code" to imageCode
         )
         ResultHandler.handleResult(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getSmsCode(params).asResult(),
             onSuccess = { response ->
                 if (response.isSucceeded) {
@@ -167,18 +147,11 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     fun bindEmail() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
-        if (_verificationCode.value.isEmpty()) {
-            AppSnackbar.show(CoreRes.string.invalid_verification_code)
-            return
-        }
-
-        val params = BindEmailRequest(email = email.value, code = verificationCode.value)
+        val snapshot = form.beginSubmit() ?: return
+        val params = BindEmailRequest(email = snapshot.email, code = snapshot.code)
         ResultHandler.handleResult(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = userInfoRepository.bindEmail(params).asResult(),
             onSuccess = { response ->
                 if (response.isSucceeded) {
@@ -197,8 +170,10 @@ class BindEmailViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun fetchCaptcha(onSuccess: (Captcha) -> Unit) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         ResultHandler.handleResultWithData(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getCaptcha().asResult(),
             onData = { captcha -> onSuccess(captcha) }
         )
