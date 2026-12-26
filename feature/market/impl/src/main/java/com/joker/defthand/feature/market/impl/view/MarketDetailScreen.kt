@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.market.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
@@ -28,11 +30,9 @@ import com.joker.defthand.core.base.state.BaseNetWorkUiState
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceDivider
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
@@ -185,104 +185,104 @@ private fun MarketDetailContent(
     onToggleFavorite: () -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "market-detail-summary") {
+        animatedPageItem(key = "market-detail-summary") {
             MarketDetailSummaryCard(plan = plan, onToggleFavorite = onToggleFavorite)
         }
-        item(key = "market-detail-info-heading") {
-            SectionHeading(titleResId = MarketRes.string.market_detail_section_info)
-        }
-        item(key = "market-detail-info") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item(key = "market-detail-info-type") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_type),
-                            value = stringResource(
-                                if (mode == MarketMode.RECORD) {
-                                    MarketRes.string.market_mode_record
-                                } else {
-                                    MarketRes.string.market_mode_rule
-                                },
-                            ),
-                        )
-                    }
-                    plan.category?.takeIf { it.isNotBlank() }?.let { category ->
-                        item(key = "market-detail-info-category") {
+        animatedPageItem(key = "market-detail-info") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(MarketRes.string.market_detail_section_info))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    // 行间分隔线与首末行位置由 COUI 列表分组绘制。
+                    AppListGroup {
+                        item(key = "market-detail-info-type") {
                             MarketDetailRow(
-                                label = stringResource(MarketRes.string.market_detail_field_category),
-                                value = category,
+                                label = stringResource(MarketRes.string.market_detail_field_type),
+                                value = stringResource(
+                                    if (mode == MarketMode.RECORD) {
+                                        MarketRes.string.market_mode_record
+                                    } else {
+                                        MarketRes.string.market_mode_rule
+                                    },
+                                ),
                             )
                         }
-                    }
-                    item(key = "market-detail-info-version") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_version),
-                            value = stringResource(MarketRes.string.market_version, plan.version),
-                        )
-                    }
-                    if (mode == MarketMode.RECORD) {
-                        item(key = "market-detail-info-steps") {
-                            MarketDetailRow(
-                                label = stringResource(MarketRes.string.market_detail_field_steps),
-                                value = stringResource(MarketRes.string.market_detail_steps_value, plan.stepCount),
-                            )
-                        }
-                        item(key = "market-detail-info-duration") {
-                            MarketDetailRow(
-                                label = stringResource(MarketRes.string.market_detail_field_duration),
-                                value = stringResource(MarketRes.string.market_detail_duration_value, plan.durationSeconds),
-                            )
-                        }
-                    } else {
-                        plan.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-                            item(key = "market-detail-info-scale") {
+                        plan.category?.takeIf { it.isNotBlank() }?.let { category ->
+                            item(key = "market-detail-info-category") {
                                 MarketDetailRow(
-                                    label = stringResource(MarketRes.string.market_detail_field_scale),
-                                    value = summary,
+                                    label = stringResource(MarketRes.string.market_detail_field_category),
+                                    value = category,
                                 )
                             }
                         }
-                    }
-                    item(key = "market-detail-info-format") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_format),
-                            value = stringResource(
-                                if (mode == MarketMode.RECORD) {
-                                    MarketRes.string.market_detail_format_json
-                                } else {
-                                    MarketRes.string.market_detail_format_json5
-                                },
-                            ),
-                        )
+                        item(key = "market-detail-info-version") {
+                            MarketDetailRow(
+                                label = stringResource(MarketRes.string.market_detail_field_version),
+                                value = stringResource(MarketRes.string.market_version, plan.version),
+                            )
+                        }
+                        if (mode == MarketMode.RECORD) {
+                            item(key = "market-detail-info-steps") {
+                                MarketDetailRow(
+                                    label = stringResource(MarketRes.string.market_detail_field_steps),
+                                    value = stringResource(MarketRes.string.market_detail_steps_value, plan.stepCount),
+                                )
+                            }
+                            item(key = "market-detail-info-duration") {
+                                MarketDetailRow(
+                                    label = stringResource(MarketRes.string.market_detail_field_duration),
+                                    value = stringResource(MarketRes.string.market_detail_duration_value, plan.durationSeconds),
+                                )
+                            }
+                        } else {
+                            plan.summary?.takeIf { it.isNotBlank() }?.let { summary ->
+                                item(key = "market-detail-info-scale") {
+                                    MarketDetailRow(
+                                        label = stringResource(MarketRes.string.market_detail_field_scale),
+                                        value = summary,
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "market-detail-info-format") {
+                            MarketDetailRow(
+                                label = stringResource(MarketRes.string.market_detail_field_format),
+                                value = stringResource(
+                                    if (mode == MarketMode.RECORD) {
+                                        MarketRes.string.market_detail_format_json
+                                    } else {
+                                        MarketRes.string.market_detail_format_json5
+                                    },
+                                ),
+                            )
+                        }
                     }
                 }
             }
         }
-        item(key = "market-detail-data-heading") {
-            SectionHeading(titleResId = MarketRes.string.market_detail_section_data)
-        }
-        item(key = "market-detail-data") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                // 行间分隔线与首末行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    item(key = "market-detail-data-download") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_download),
-                            value = plan.downloadCount.toString(),
-                        )
-                    }
-                    item(key = "market-detail-data-favorite") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_favorite),
-                            value = plan.favoriteCount.toString(),
-                        )
-                    }
-                    item(key = "market-detail-data-report") {
-                        MarketDetailRow(
-                            label = stringResource(MarketRes.string.market_detail_field_report),
-                            value = plan.reportCount.toString(),
-                        )
+        animatedPageItem(key = "market-detail-data") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(MarketRes.string.market_detail_section_data))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    // 行间分隔线与首末行位置由 COUI 列表分组绘制。
+                    AppListGroup {
+                        item(key = "market-detail-data-download") {
+                            MarketDetailRow(
+                                label = stringResource(MarketRes.string.market_detail_field_download),
+                                value = plan.downloadCount.toString(),
+                            )
+                        }
+                        item(key = "market-detail-data-favorite") {
+                            MarketDetailRow(
+                                label = stringResource(MarketRes.string.market_detail_field_favorite),
+                                value = plan.favoriteCount.toString(),
+                            )
+                        }
+                        item(key = "market-detail-data-report") {
+                            MarketDetailRow(
+                                label = stringResource(MarketRes.string.market_detail_field_report),
+                                value = plan.reportCount.toString(),
+                            )
+                        }
                     }
                 }
             }
@@ -335,7 +335,7 @@ private fun MarketDetailSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            AppIconButton(onClick = onToggleFavorite) {
+            AppIconButton(onClick = onToggleFavorite, material = false) {
                 CommonIcon(
                     painter = if (plan.favorited) painterResource(MarketRes.drawable.ic_tabler_heart_filled) else painterResource(CoreRes.drawable.ic_tabler_heart),
                     contentDescription = stringResource(
@@ -382,10 +382,8 @@ private fun MarketDetailRow(label: String, value: String) {
         endActions = {
             AppText(
                 text = value,
-                level = AppTextLevel.SECONDARY,
-                color = AppColors.onSurfaceContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.onSurfaceSecondary,
             )
         },
     )

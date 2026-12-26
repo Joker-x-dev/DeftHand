@@ -84,7 +84,7 @@ fun MarketPlanCard(
                 }
                 if (onFavoriteClick != null) {
                     // 可交互的心形使用图标按钮，保留点击反馈与无障碍操作语义。
-                    AppIconButton(onClick = onFavoriteClick) {
+                    AppIconButton(onClick = onFavoriteClick, material = false) {
                         CommonIcon(
                             painter = if (favorited) painterResource(MarketRes.drawable.ic_tabler_heart_filled) else painterResource(CoreRes.drawable.ic_tabler_heart),
                             contentDescription = stringResource(

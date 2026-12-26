@@ -76,6 +76,7 @@ fun MarketPlanList(
         ) {
             items(items = plans, key = { it.id }) { plan ->
                 MarketPlanCard(
+                    modifier = Modifier.animateItem(),
                     plan = plan,
                     mode = mode,
                     showStatus = showStatus,

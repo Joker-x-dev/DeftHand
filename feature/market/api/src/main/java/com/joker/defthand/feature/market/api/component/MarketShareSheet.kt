@@ -1,18 +1,17 @@
 package com.joker.defthand.feature.market.api.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
@@ -119,13 +118,7 @@ private fun MarketShareSheetContent(
                             // 非本人发布的方案只允许导出，禁用分享入口避免重复发布。
                             summary = shareDisabledSummary,
                             enabled = shareEnabled,
-                            startAction = {
-                                CommonIcon(
-                                    painter = painterResource(CoreRes.drawable.ic_tabler_share),
-                                    contentDescription = stringResource(MarketRes.string.market_share_to_market),
-                                    tint = AppColors.primary,
-                                )
-                            },
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_share) },
                             onClick = {
                                 if (shareEnabled) {
                                     // 先关闭弹层再跳转，避免返回时仍有弹层停留在页面上。
@@ -136,7 +129,7 @@ private fun MarketShareSheetContent(
                         )
                     }
                     item(key = "export-file") {
-                        AppArrowPreference(
+                        AppBasicComponent(
                             title = stringResource(
                                 if (mode == MarketMode.RULE) {
                                     MarketRes.string.market_share_export_json5
@@ -144,13 +137,7 @@ private fun MarketShareSheetContent(
                                     MarketRes.string.market_share_export_json
                                 },
                             ),
-                            startAction = {
-                                CommonIcon(
-                                    painter = painterResource(CoreRes.drawable.ic_tabler_download),
-                                    contentDescription = stringResource(MarketRes.string.market_share_export_file),
-                                    tint = AppColors.primary,
-                                )
-                            },
+                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_download) },
                             onClick = {
                                 AppBottomSheetState.hide()
                                 onExport()
