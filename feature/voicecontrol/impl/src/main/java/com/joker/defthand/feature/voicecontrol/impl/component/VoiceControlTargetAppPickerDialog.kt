@@ -1,8 +1,8 @@
 package com.joker.defthand.feature.voicecontrol.impl.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,14 +14,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppDialog
@@ -109,7 +107,7 @@ internal fun VoiceControlTargetAppPickerDialog(
                         verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                     ) {
                         items(items = filteredApps, key = { app -> app.packageName }) { app ->
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                            AppCard(modifier = Modifier.fillMaxWidth().animateItem()) {
                                 AppListGroup(showDividers = false) {
                                     item(key = app.packageName) {
                                         AppBasicComponent(
@@ -122,18 +120,14 @@ internal fun VoiceControlTargetAppPickerDialog(
                                                     size = AppIconSize.SMALL,
                                                 )
                                             },
+                                            selected = app.packageName == selectedPackage,
                                             endActions = {
-                                                if (app.packageName == selectedPackage) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-                                                    ) {
-                                                        AppText(
-                                                            text = stringResource(R.string.voicecontrol_target_picker_selected),
-                                                            level = AppTextLevel.LABEL,
-                                                            color = AppColors.primary,
-                                                        )
-                                                    }
+                                                AnimatedVisibility(visible = app.packageName == selectedPackage) {
+                                                    AppText(
+                                                        text = stringResource(R.string.voicecontrol_target_picker_selected),
+                                                        level = AppTextLevel.CAPTION,
+                                                        color = AppColors.primary,
+                                                    )
                                                 }
                                             },
                                             onClick = { onPick(app.packageName) },

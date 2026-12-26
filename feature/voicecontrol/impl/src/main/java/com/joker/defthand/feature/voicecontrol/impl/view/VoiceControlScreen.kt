@@ -1,7 +1,14 @@
 package com.joker.defthand.feature.voicecontrol.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.list.animatedListItem
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedContent
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,7 +43,6 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.state.AppDialogAction
 import com.joker.defthand.core.state.AppDialogListItem as AppDialogListItemData
 import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
-import com.joker.defthand.core.ui.component.dialog.AppDialogDefaults
 import com.joker.defthand.core.ui.component.dialog.AppListDialog
 import com.joker.defthand.core.ui.component.icon.AppIcon
 import com.joker.defthand.core.ui.component.icon.rememberAppIconByPackage
@@ -47,7 +53,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.system.api.navigation.SystemNavigator
@@ -445,7 +450,7 @@ private fun VoiceControlContent(
         horizontalPadding = SpaceHorizontalLarge,
         verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
     ) {
-        item(key = "voicecontrol-hero") {
+        animatedPageItem(key = "voicecontrol-hero") {
             VoiceControlHeroCard(
                 targetLabel = targetLabel,
                 actionLabel = actionLabel,
@@ -453,22 +458,20 @@ private fun VoiceControlContent(
                 onClick = if (sessionActive) onStopSessionClick else onPrimaryClick,
             )
         }
-        item(key = "voicecontrol-account") {
+        animatedPageItem(key = "voicecontrol-account") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup(showDividers = false) {
                     item(key = "voicecontrol-account-row") {
                         AppArrowPreference(
                             title = stringResource(R.string.voicecontrol_account_title),
                             endActions = {
-                                AppText(
-                                    text = stringResource(accountStatus.labelResId()),
-                                    level = AppTextLevel.CAPTION,
-                                    color = if (accountStatus == VoiceControlAccountStatus.SIGNED_IN) {
-                                        AppColors.primary
-                                    } else {
-                                        AppColors.onSurfaceVariantSummary
-                                    },
-                                )
+                                AnimatedContent(targetState = accountStatus, label = "accountStatus") { status ->
+                                    AppText(
+                                        text = stringResource(status.labelResId()),
+                                        level = AppTextLevel.CAPTION,
+                                        color = AppColors.onSurfaceSecondary,
+                                    )
+                                }
                             },
                             onClick = onAccountClick,
                         )
@@ -476,111 +479,109 @@ private fun VoiceControlContent(
                 }
             }
         }
-        item(key = "voicecontrol-permissions-heading") {
-            SectionHeading(titleResId = R.string.voicecontrol_section_permissions)
-        }
-        item(key = "voicecontrol-permissions-card") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppListGroup {
-                    item(key = "voicecontrol-accessibility") {
-                        AppArrowPreference(
-                            title = stringResource(R.string.voicecontrol_accessibility_title),
-                            summary = stringResource(R.string.voicecontrol_accessibility_summary),
-                            startAction = {
-                                AppPreferenceIcon(CoreRes.drawable.ic_tabler_accessible)
-                            },
-                            endActions = {
-                                AppText(
-                                    text = stringResource(accessibilityStatus.labelResId()),
-                                    level = AppTextLevel.CAPTION,
-                                    color = if (accessibilityStatus == VoiceControlAccessibilityStatus.CONNECTED) {
-                                        AppColors.primary
-                                    } else {
-                                        AppColors.onSurfaceVariantSummary
-                                    },
-                                )
-                            },
-                            // 无障碍授权与连接入口复用项目权限中心。
-                            onClick = { SystemNavigator.toPermissionCenter() },
-                        )
-                    }
-                    item(key = "voicecontrol-privilege") {
-                        AppArrowPreference(
-                            title = stringResource(R.string.voicecontrol_privilege_title),
-                            summary = stringResource(R.string.voicecontrol_privilege_summary),
-                            startAction = {
-                                AppPreferenceIcon(CoreRes.drawable.ic_tabler_shield)
-                            },
-                            endActions = {
-                                AppText(
-                                    text = stringResource(privilegeStatus.labelResId()),
-                                    level = AppTextLevel.CAPTION,
-                                    color = if (privilegeStatus == VoiceControlPrivilegeStatus.CONNECTED) {
-                                        AppColors.primary
-                                    } else {
-                                        AppColors.onSurfaceVariantSummary
-                                    },
-                                )
-                            },
-                            // 高级权限入口复用现有特权服务页，优先引导 Shizuku。
-                            onClick = { SystemNavigator.toPrivilegeService() },
-                        )
+        animatedPageItem(key = "voicecontrol-permissions-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(R.string.voicecontrol_section_permissions))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        item(key = "voicecontrol-accessibility") {
+                            AppArrowPreference(
+                                title = stringResource(R.string.voicecontrol_accessibility_title),
+                                summary = stringResource(R.string.voicecontrol_accessibility_summary),
+                                startAction = {
+                                    AppPreferenceIcon(CoreRes.drawable.ic_tabler_accessible)
+                                },
+                                endActions = {
+                                    AnimatedContent(targetState = accessibilityStatus, label = "accessibilityStatus") { status ->
+                                        AppText(
+                                            text = stringResource(status.labelResId()),
+                                            level = AppTextLevel.CAPTION,
+                                            color = AppColors.onSurfaceSecondary,
+                                        )
+                                    }
+                                },
+                                // 无障碍授权与连接入口复用项目权限中心。
+                                onClick = { SystemNavigator.toPermissionCenter() },
+                            )
+                        }
+                        item(key = "voicecontrol-privilege") {
+                            AppArrowPreference(
+                                title = stringResource(R.string.voicecontrol_privilege_title),
+                                summary = stringResource(R.string.voicecontrol_privilege_summary),
+                                startAction = {
+                                    AppPreferenceIcon(CoreRes.drawable.ic_tabler_shield)
+                                },
+                                endActions = {
+                                    AnimatedContent(targetState = privilegeStatus, label = "privilegeStatus") { status ->
+                                        AppText(
+                                            text = stringResource(status.labelResId()),
+                                            level = AppTextLevel.CAPTION,
+                                            color = AppColors.onSurfaceSecondary,
+                                        )
+                                    }
+                                },
+                                // 高级权限入口复用现有特权服务页，优先引导 Shizuku。
+                                onClick = { SystemNavigator.toPrivilegeService() },
+                            )
+                        }
                     }
                 }
             }
         }
-        item(key = "voicecontrol-settings-heading") {
-            SectionHeading(titleResId = R.string.voicecontrol_section_settings)
-        }
-        item(key = "voicecontrol-settings-card") {
-            // 小窗打开时增减目标应用与手动操作两行，卡片高度平滑过渡。
-            AppCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-                AppListGroup {
-                    item(key = "voicecontrol-pip") {
-                        AppSwitchPreference(
-                            title = stringResource(R.string.voicecontrol_pip_title),
-                            summary = stringResource(R.string.voicecontrol_pip_summary),
-                            startAction = {
-                                AppPreferenceIcon(CoreRes.drawable.ic_tabler_picture_in_picture)
-                            },
-                            checked = preferences.pipEnabled,
-                            onCheckedChange = onPipEnabledChange,
-                        )
-                    }
-                    if (preferences.pipEnabled) {
-                        item(key = "voicecontrol-target-app") {
-                            AppArrowPreference(
+        animatedPageItem(key = "voicecontrol-settings-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(R.string.voicecontrol_section_settings))
+                // 小窗打开时增减目标应用与手动操作两行，卡片高度平滑过渡。
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        item(key = "voicecontrol-pip") {
+                            AppSwitchPreference(
+                                title = stringResource(R.string.voicecontrol_pip_title),
+                                summary = stringResource(R.string.voicecontrol_pip_summary),
+                                startAction = {
+                                    AppPreferenceIcon(CoreRes.drawable.ic_tabler_picture_in_picture)
+                                },
+                                checked = preferences.pipEnabled,
+                                onCheckedChange = onPipEnabledChange,
+                            )
+                        }
+                        animatedListItem("voicecontrol-target-app", preferences.pipEnabled) {
+                            AppBasicComponent(
                                 title = stringResource(R.string.voicecontrol_target_app_title),
+                                enabled = preferences.pipEnabled,
                                 endActions = {
-                                    if (targetApp != null) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall),
-                                        ) {
-                                            AppIcon(
-                                                name = targetApp.name,
-                                                icon = rememberAppIconByPackage(targetApp.packageName),
-                                            )
+                                    AnimatedContent(targetState = targetApp, label = "targetApp") { app ->
+                                        if (app != null) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalXSmall),
+                                            ) {
+                                                AppIcon(
+                                                    name = app.name,
+                                                    icon = rememberAppIconByPackage(app.packageName),
+                                                )
+                                                AppText(
+                                                    text = app.name,
+                                                    level = AppTextLevel.CAPTION,
+                                                    color = AppColors.onSurfaceSecondary,
+                                                )
+                                            }
+                                        } else {
                                             AppText(
-                                                text = targetApp.name,
+                                                text = stringResource(R.string.voicecontrol_target_app_placeholder),
                                                 level = AppTextLevel.CAPTION,
-                                                color = AppColors.onSurfaceVariantSummary,
+                                                color = AppColors.onSurfaceSecondary,
                                             )
                                         }
-                                    } else {
-                                        AppText(
-                                            text = stringResource(R.string.voicecontrol_target_app_placeholder),
-                                            level = AppTextLevel.CAPTION,
-                                            color = AppColors.onSurfaceVariantSummary,
-                                        )
                                     }
                                 },
                                 onClick = onTargetAppClick,
                             )
                         }
-                        item(key = "voicecontrol-manual-operate") {
+                        animatedListItem("voicecontrol-manual-operate", preferences.pipEnabled) {
                             AppSwitchPreference(
                                 title = stringResource(R.string.voicecontrol_manual_operate_title),
+                                enabled = preferences.pipEnabled,
                                 summary = stringResource(R.string.voicecontrol_manual_operate_summary),
                                 startAction = {
                                     AppPreferenceIcon(CoreRes.drawable.ic_tabler_cursor_text)
@@ -589,17 +590,17 @@ private fun VoiceControlContent(
                                 onCheckedChange = onManualOperateEnabledChange,
                             )
                         }
-                    }
-                    item(key = "voicecontrol-feedback") {
-                        AppSwitchPreference(
-                            title = stringResource(R.string.voicecontrol_feedback_title),
-                            summary = stringResource(R.string.voicecontrol_feedback_summary),
-                            startAction = {
-                                AppPreferenceIcon(CoreRes.drawable.ic_tabler_ripple)
-                            },
-                            checked = preferences.feedbackEnabled,
-                            onCheckedChange = onFeedbackEnabledChange,
-                        )
+                        item(key = "voicecontrol-feedback") {
+                            AppSwitchPreference(
+                                title = stringResource(R.string.voicecontrol_feedback_title),
+                                summary = stringResource(R.string.voicecontrol_feedback_summary),
+                                startAction = {
+                                    AppPreferenceIcon(CoreRes.drawable.ic_tabler_ripple)
+                                },
+                                checked = preferences.feedbackEnabled,
+                                onCheckedChange = onFeedbackEnabledChange,
+                            )
+                        }
                     }
                 }
             }
