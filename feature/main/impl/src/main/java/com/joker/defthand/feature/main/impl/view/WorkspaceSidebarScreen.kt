@@ -65,6 +65,7 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
 import com.joker.defthand.feature.main.impl.component.AiSidebarFeatureCard
 import com.joker.defthand.feature.main.impl.component.AiSidebarDialogs
+import com.joker.defthand.feature.main.impl.component.aiSidebarBatchItems
 import com.joker.defthand.feature.main.impl.component.aiSidebarItems
 import com.joker.defthand.feature.main.impl.component.aiSidebarSearchItems
 import com.joker.defthand.feature.main.impl.component.groupAiConversations
@@ -269,6 +270,25 @@ private fun WorkspaceSidebarContent(
             aiConversations.filter { it.title.contains(keyword, ignoreCase = true) }
         }
     }
+    // 多选态切换为批量列表，由分组标题的多选入口进入，退出或切换场景后回到分组视图。
+    val aiSelecting = aiState.batchSelecting
+    // 搜索关键词变化时重置搜索分页，避免沿用上一次的加载范围。
+    LaunchedEffect(keyword) {
+        aiState.resetSearchLimit()
+    }
+    // 切换模式或进入搜索时退出批量操作，避免选择状态跨视图残留。
+    LaunchedEffect(mode, searching) {
+        if (mode != WorkspaceMode.AI || searching) {
+            aiState.clearSelection()
+        }
+    }
+    // 会话被移除后同步收缩选择集合，避免选中已不存在的会话。
+    LaunchedEffect(aiConversations) {
+        aiState.selection.retain(aiConversations.mapTo(HashSet()) { it.id })
+        if (aiConversations.isEmpty()) {
+            aiState.clearSelection()
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         MiuixPageLazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -295,8 +315,8 @@ private fun WorkspaceSidebarContent(
             }
             when (mode) {
                 WorkspaceMode.AI -> {
-                    if (searching) {
-                        aiSidebarSearchItems(
+                    when {
+                        searching -> aiSidebarSearchItems(
                             conversations = filteredConversations,
                             currentId = aiCurrentConversationId,
                             state = aiState,
@@ -305,8 +325,11 @@ private fun WorkspaceSidebarContent(
                             onTogglePin = onTogglePin,
                             onDelete = onDeleteConversation,
                         )
-                    } else {
-                        aiSidebarItems(
+                        aiSelecting -> aiSidebarBatchItems(
+                            conversations = aiConversations,
+                            state = aiState,
+                        )
+                        else -> aiSidebarItems(
                             groups = aiGroups,
                             currentId = aiCurrentConversationId,
                             state = aiState,

@@ -23,6 +23,12 @@
 <string name="ai_sidebar_group_last_7_days">Last 7 days</string>
 <string name="ai_sidebar_group_last_30_days">Last 30 days</string>
 <string name="ai_sidebar_group_month">%2$d/%1$d</string>
+    <string name="ai_sidebar_load_more">Show more</string>
+    <string name="ai_sidebar_select_all">Select all</string>
+    <string name="ai_sidebar_multi_select">Select</string>
+<string name="ai_sidebar_selected_count">%1$d selected</string>
+<string name="ai_sidebar_exit_selection">Exit</string>
+<string name="ai_conversation_batch_delete_summary">Messages and screenshots in the selected %1$d chats will be deleted permanently.</string>
 <string name="workspace_sidebar_models">Models</string>
 <string name="workspace_sidebar_schedule">Scheduled tasks</string>
 <string name="workspace_sidebar_memory">Memory</string>

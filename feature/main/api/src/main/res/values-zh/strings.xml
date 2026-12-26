@@ -23,6 +23,12 @@
 <string name="ai_sidebar_group_last_7_days">过去 7 天</string>
 <string name="ai_sidebar_group_last_30_days">过去 30 天</string>
 <string name="ai_sidebar_group_month">%1$d 年 %2$d 月</string>
+    <string name="ai_sidebar_load_more">展开更多</string>
+    <string name="ai_sidebar_select_all">全选</string>
+    <string name="ai_sidebar_multi_select">多选</string>
+<string name="ai_sidebar_selected_count">已选择 %1$d 项</string>
+<string name="ai_sidebar_exit_selection">退出</string>
+<string name="ai_conversation_batch_delete_summary">删除后所选 %1$d 个对话的消息与截图会一并清除，且无法恢复。</string>
 <string name="workspace_sidebar_models">模型管理</string>
 <string name="workspace_sidebar_schedule">定时任务</string>
 <string name="workspace_sidebar_memory">记忆</string>

@@ -1,10 +1,10 @@
 package com.joker.defthand.feature.main.impl.component
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,11 +41,17 @@ import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.MultiSelectionState
+import com.joker.defthand.core.ui.component.list.animatedListItem
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.ui.component.list.rememberMultiSelectionState
 import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
 import com.joker.defthand.core.ui.component.menu.AppDropdownItem
 import com.joker.defthand.core.ui.component.menu.AppListPopup
 import com.joker.defthand.core.ui.component.menu.AppPopupAlignment
 import com.joker.defthand.core.ui.component.menu.AppPopupPosition
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
+import com.joker.defthand.core.ui.component.preference.AppCheckboxPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
@@ -59,16 +67,26 @@ import com.joker.defthand.feature.main.api.R as MainRes
 /** 分组时间基准的刷新间隔，分组粒度精确到自然日，按分钟刷新即可。 */
 private const val TimeRefreshIntervalMillis = 60_000L
 
+/** 卡片内会话行收起动画时长，与列表行显隐动画保持一致。 */
+private const val SidebarRowExitDurationMillis = 400L
+
+/** 侧边抽屉会话列表的单次分页条数，分组、搜索结果与多选列表共用。 */
+private const val AiSidebarPageSize = 10
+
 /**
  * AI 模式侧边抽屉的会话交互状态。
  *
- * 集中保存长按菜单目标、重命名输入、删除确认与时间分组基准，供抽屉列表条目与对话框共享，
- * 避免状态随单个条目回收而丢失。
+ * 集中保存长按菜单目标、重命名输入、删除确认、时间分组基准、分页上限与多选状态，
+ * 供抽屉列表条目与对话框共享，避免状态随单个条目回收而丢失。
  *
+ * @param selection 批量操作的多选状态，键为会话标识
  * @author Joker.X
  */
 @Stable
-class AiSidebarState internal constructor() {
+class AiSidebarState internal constructor(
+    /** 批量操作的多选状态，键为会话标识。 */
+    internal val selection: MultiSelectionState<String>,
+) {
     /** 长按选中的会话，非空时展开该条目的操作菜单。 */
     internal var actionTarget by mutableStateOf<AiConversation?>(null)
 
@@ -83,6 +101,59 @@ class AiSidebarState internal constructor() {
 
     /** 时间分组的计算基准，定时刷新。 */
     internal var now by mutableLongStateOf(System.currentTimeMillis())
+
+    /** 各分组已展开的会话条数上限，键为分组稳定标识。 */
+    internal val groupLimits = mutableStateMapOf<String, Int>()
+
+    /** 搜索结果的已展开条数上限。 */
+    internal var searchLimit by mutableIntStateOf(AiSidebarPageSize)
+
+    /** 多选列表的已展开条数上限。 */
+    internal var batchLimit by mutableIntStateOf(AiSidebarPageSize)
+
+    /** 待批量删除确认的会话，非空时展开批量删除确认对话框。 */
+    internal var batchDeleteTargets by mutableStateOf<List<AiConversation>>(emptyList())
+
+    /** 是否处于多选态，由分组标题的多选入口进入，退出或切换场景后关闭。 */
+    internal var batchSelecting by mutableStateOf(false)
+
+    /**
+     * 读取分组已展开的会话条数上限。
+     *
+     * @param key 分组标识
+     * @return 分组当前展示的会话条数上限
+     */
+    internal fun groupLimit(key: AiSidebarGroupKey): Int = groupLimits[key.stableKey] ?: AiSidebarPageSize
+
+    /**
+     * 追加加载分组下一批会话。
+     *
+     * @param key 分组标识
+     */
+    internal fun loadMoreGroup(key: AiSidebarGroupKey) {
+        groupLimits[key.stableKey] = groupLimit(key) + AiSidebarPageSize
+    }
+
+    /** 清空多选状态并重置批量列表分页。 */
+    internal fun clearSelection() {
+        selection.clear()
+        batchSelecting = false
+        batchLimit = AiSidebarPageSize
+        batchDeleteTargets = emptyList()
+    }
+
+    /** 进入多选态并重置批量列表分页。 */
+    internal fun enterSelection() {
+        selection.clear()
+        batchSelecting = true
+        batchLimit = AiSidebarPageSize
+        batchDeleteTargets = emptyList()
+    }
+
+    /** 重置搜索结果的已展开条数上限。 */
+    internal fun resetSearchLimit() {
+        searchLimit = AiSidebarPageSize
+    }
 }
 
 /**
@@ -95,7 +166,8 @@ class AiSidebarState internal constructor() {
  */
 @Composable
 fun rememberAiSidebarState(): AiSidebarState {
-    val state = remember { AiSidebarState() }
+    val selection = rememberMultiSelectionState<String>()
+    val state = remember(selection) { AiSidebarState(selection) }
     LaunchedEffect(state) {
         while (true) {
             delay(TimeRefreshIntervalMillis)
@@ -103,6 +175,115 @@ fun rememberAiSidebarState(): AiSidebarState {
         }
     }
     return state
+}
+
+/**
+ * 卡片内会话行声明。
+ *
+ * @property conversation 会话数据
+ * @property expanded 是否处于展开状态，离场行为 false
+ * @author Joker.X
+ */
+private data class AiSidebarRow(
+    val conversation: AiConversation,
+    val expanded: Boolean,
+)
+
+/**
+ * 侧边抽屉卡片内会话行的显隐状态。
+ *
+ * 记录上一帧的声明顺序与正在收起的离场会话，使会话在置顶、删除或筛选变化时保留在
+ * 原位置播放收起动画，动画结束后再移除声明。
+ *
+ * @author Joker.X
+ */
+@Stable
+private class AiSidebarRowRetainer {
+    /** 上一帧可见的会话，用于识别本帧离场的行。 */
+    private var visible: List<AiConversation> = emptyList()
+
+    /** 正在播放收起动画的离场会话。 */
+    private var exiting: List<AiConversation> = emptyList()
+
+    /** 上一帧声明的行标识顺序，用于把离场行保留在原位置。 */
+    private var declaredOrder: List<String> = emptyList()
+
+    /** 退场行清理后的重组计数。 */
+    private var revision by mutableIntStateOf(0)
+
+    /**
+     * 计算当前帧需要声明的会话行。
+     *
+     * 当前可见行展开；本帧消失的行保持收起状态并留在原声明位置，重新出现的会话恢复展开。
+     *
+     * @param conversations 当前可见会话
+     * @return 按声明顺序排列的会话行
+     */
+    fun rowsFor(conversations: List<AiConversation>): List<AiSidebarRow> {
+        // 读取版本号以在退场行清理后触发重组。
+        @Suppress("UNUSED_VARIABLE")
+        val currentRevision = revision
+        val visibleIds = conversations.mapTo(HashSet()) { it.id }
+        // 本帧离场与尚未完成收起的会话合并为退场列表，重新出现的会话不再保留退场状态。
+        val leaving = visible.filter { it.id !in visibleIds }
+        val stillExiting = exiting.filter { it.id !in visibleIds }
+        exiting = (leaving + stillExiting).distinctBy { it.id }
+        visible = conversations
+        // 离场行按上次声明顺序插回原位置：锚点为它之后的首个可见行，没有锚点时排到末尾。
+        val visibleIndex = conversations.withIndex().associate { it.value.id to it.index }
+        val exitingByAnchor = exiting.map { conversation ->
+            val previousIndex = declaredOrder.indexOf(conversation.id)
+            val anchorId = declaredOrder.drop(previousIndex + 1).firstOrNull { it in visibleIndex }
+            val anchor = anchorId?.let { visibleIndex[it] } ?: conversations.size
+            anchor to conversation
+        }.groupBy({ it.first }, { it.second })
+        val rows = mutableListOf<AiSidebarRow>()
+        for (index in 0..conversations.size) {
+            exitingByAnchor[index]?.forEach { conversation ->
+                rows += AiSidebarRow(conversation = conversation, expanded = false)
+            }
+            if (index < conversations.size) {
+                rows += AiSidebarRow(conversation = conversations[index], expanded = true)
+            }
+        }
+        declaredOrder = rows.map { it.conversation.id }
+        return rows
+    }
+
+    /**
+     * 移除收起动画已结束的退场行。
+     *
+     * @param conversations 当前可见会话
+     */
+    fun prune(conversations: List<AiConversation>) {
+        val visibleIds = conversations.mapTo(HashSet()) { it.id }
+        val remaining = exiting.filter { it.id !in visibleIds }
+        if (remaining.size != exiting.size) {
+            exiting = remaining
+            revision++
+        }
+    }
+}
+
+/**
+ * 记住卡片内会话行的显隐状态。
+ *
+ * 数据变化当帧保留离场行并播放收起动画，动画结束后移除退场声明。
+ *
+ * @param conversations 当前可见会话
+ * @return 需要声明的会话行
+ * @author Joker.X
+ */
+@Composable
+private fun rememberAiSidebarRows(conversations: List<AiConversation>): List<AiSidebarRow> {
+    val retainer = remember { AiSidebarRowRetainer() }
+    val rows = retainer.rowsFor(conversations)
+    LaunchedEffect(conversations) {
+        // 收起动画结束后移除退场行，避免残留行长期占用声明。
+        delay(SidebarRowExitDurationMillis)
+        retainer.prune(conversations)
+    }
+    return rows
 }
 
 /**
@@ -129,21 +310,41 @@ fun LazyListScope.aiSidebarItems(
     onDelete: (String) -> Unit = {},
 ) {
     if (groups.isEmpty()) {
-        item(key = "ai-sidebar-empty") { AiSidebarEmptyCard() }
+        animatedPageItem("ai-sidebar-empty") { AiSidebarEmptyCard() }
         return
     }
     groups.forEach { group ->
-        item(key = "ai-sidebar-" + group.key.stableKey) {
+        animatedPageItem("ai-sidebar-" + group.key.stableKey) {
+            // 分组按页展示会话，超出部分通过卡片底部的展开更多行追加。
+            val visibleConversations = group.conversations.take(state.groupLimit(group.key))
+            val hasMore = visibleConversations.size < group.conversations.size
+            // 会话行保留刚离场的行以播放收起动画，避免置顶、删除时行高直接跳变。
+            val rows = rememberAiSidebarRows(visibleConversations)
+            // 分组标题右侧提供多选入口，点击后进入批量选择模式。
+            val multiSelectAction: (@Composable RowScope.() -> Unit)? = if (visibleConversations.isNotEmpty()) {
+                {
+                    AppCategoryTextButton(
+                        text = stringResource(MainRes.string.ai_sidebar_multi_select),
+                        onClick = { state.enterSelection() },
+                    )
+                }
+            } else {
+                null
+            }
             // 分组标题与卡片共用一个条目，卡片底部留出分组间距，与列表分组规范一致。
             AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
-                AppPreferenceCategory(title = aiSidebarGroupTitle(group.key))
+                AppPreferenceCategory(
+                    title = aiSidebarGroupTitle(group.key),
+                    endWidget = multiSelectAction,
+                )
                 AppCard {
                     AppListGroup {
-                        group.conversations.forEach { conversation ->
-                            item(key = conversation.id) {
+                        rows.forEach { row ->
+                            animatedListItem(key = row.conversation.id, expanded = row.expanded) {
                                 AiSidebarSessionItem(
-                                    conversation = conversation,
-                                    selected = conversation.id == currentId,
+                                    conversation = row.conversation,
+                                    selected = row.conversation.id == currentId,
+                                    expanded = row.expanded,
                                     state = state,
                                     onSelect = onSelect,
                                     onRename = onRename,
@@ -151,6 +352,16 @@ fun LazyListScope.aiSidebarItems(
                                     onDelete = onDelete,
                                 )
                             }
+                        }
+                        // 展开更多行在数据变化当帧收起，收起期间不再响应点击。
+                        animatedListItem(
+                            key = "ai-sidebar-load-more-" + group.key.stableKey,
+                            expanded = hasMore,
+                        ) {
+                            AiSidebarLoadMoreRow(
+                                enabled = hasMore,
+                                onClick = { state.loadMoreGroup(group.key) },
+                            )
                         }
                     }
                 }
@@ -183,22 +394,115 @@ fun LazyListScope.aiSidebarSearchItems(
     onDelete: (String) -> Unit = {},
 ) {
     if (conversations.isEmpty()) {
-        item(key = "ai-sidebar-search-empty") { AiSidebarEmptyCard() }
+        animatedPageItem("ai-sidebar-search-empty") { AiSidebarEmptyCard() }
         return
     }
-    item(key = "ai-sidebar-search") {
+    animatedPageItem("ai-sidebar-search") {
+        // 搜索结果按页展示，超出部分通过卡片底部的展开更多行追加。
+        val visibleConversations = conversations.take(state.searchLimit)
+        val hasMore = visibleConversations.size < conversations.size
+        // 筛选变化时保留离场行并播放收起动画，与分组卡片内的行动画一致。
+        val rows = rememberAiSidebarRows(visibleConversations)
         AppCard {
             AppListGroup {
-                conversations.forEach { conversation ->
-                    item(key = conversation.id) {
+                rows.forEach { row ->
+                    animatedListItem(key = row.conversation.id, expanded = row.expanded) {
                         AiSidebarSessionItem(
-                            conversation = conversation,
-                            selected = conversation.id == currentId,
+                            conversation = row.conversation,
+                            selected = row.conversation.id == currentId,
+                            expanded = row.expanded,
                             state = state,
                             onSelect = onSelect,
                             onRename = onRename,
                             onTogglePin = onTogglePin,
                             onDelete = onDelete,
+                        )
+                    }
+                }
+                // 展开更多行在数据变化当帧收起，收起期间不再响应点击。
+                animatedListItem(key = "ai-sidebar-search-load-more", expanded = hasMore) {
+                    AiSidebarLoadMoreRow(
+                        enabled = hasMore,
+                        onClick = { state.searchLimit += AiSidebarPageSize },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 输出 AI 模式多选态下的批量会话条目。
+ *
+ * 多选态把全部会话平铺到单张卡片，标题区承载已选数量与批量操作，行内使用复选框；
+ * 会话按页展示，已选会话始终落在首批展示范围内，避免选中项被分页隐藏。
+ *
+ * @param conversations 全部会话列表
+ * @param state 侧边抽屉会话交互状态
+ * @author Joker.X
+ */
+fun LazyListScope.aiSidebarBatchItems(
+    conversations: List<AiConversation>,
+    state: AiSidebarState,
+) {
+    if (conversations.isEmpty()) {
+        animatedPageItem("ai-sidebar-batch-empty") { AiSidebarEmptyCard() }
+        return
+    }
+    animatedPageItem("ai-sidebar-batch") {
+        val selectedKeys = state.selection.selectedKeys
+        // 最后一个选中项所在的索引决定首批展示范围，保证选中项始终可见。
+        val selectedTail = conversations.indexOfLast { it.id in selectedKeys } + 1
+        val visibleConversations = conversations.take(maxOf(state.batchLimit, selectedTail))
+        val hasMore = visibleConversations.size < conversations.size
+        val rows = rememberAiSidebarRows(visibleConversations)
+        AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+            AppPreferenceCategory(
+                title = stringResource(MainRes.string.ai_sidebar_selected_count, selectedKeys.size),
+                endWidget = {
+                    if (selectedKeys.size < visibleConversations.size) {
+                        AppCategoryTextButton(
+                            text = stringResource(MainRes.string.ai_sidebar_select_all),
+                            onClick = { state.selection.selectAll(visibleConversations.map { it.id }) },
+                        )
+                    }
+                    if (selectedKeys.isNotEmpty()) {
+                        AppCategoryTextButton(
+                            text = stringResource(MainRes.string.ai_conversation_delete),
+                            color = AppColors.error,
+                            onClick = {
+                                state.batchDeleteTargets = conversations.filter { it.id in selectedKeys }
+                            },
+                        )
+                    }
+                    AppCategoryTextButton(
+                        text = stringResource(MainRes.string.ai_sidebar_exit_selection),
+                        onClick = { state.clearSelection() },
+                    )
+                },
+            )
+            AppCard {
+                AppListGroup {
+                    rows.forEach { row ->
+                        animatedListItem(key = row.conversation.id, expanded = row.expanded) {
+                            AiSidebarBatchRow(
+                                conversation = row.conversation,
+                                checked = row.conversation.id in selectedKeys,
+                                enabled = row.expanded,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        state.selection.select(row.conversation.id)
+                                    } else {
+                                        state.selection.deselectMany(listOf(row.conversation.id))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    animatedListItem(key = "ai-sidebar-batch-load-more", expanded = hasMore) {
+                        AiSidebarLoadMoreRow(
+                            enabled = hasMore,
+                            onClick = { state.batchLimit += AiSidebarPageSize },
                         )
                     }
                 }
@@ -256,6 +560,27 @@ fun AiSidebarDialogs(
         onCancel = { state.deleteTarget = null },
         options = AppDialogOptions(largeScreen = false),
     )
+
+    // 批量删除二次确认：确认后逐个删除所选会话并退出多选态。
+    val pendingBatchDelete = state.batchDeleteTargets
+    AppConfirmDialog(
+        show = pendingBatchDelete.isNotEmpty(),
+        title = stringResource(MainRes.string.ai_conversation_delete_title),
+        summary = stringResource(
+            MainRes.string.ai_conversation_batch_delete_summary,
+            pendingBatchDelete.size,
+        ),
+        confirmText = stringResource(MainRes.string.ai_conversation_delete),
+        cancelText = stringResource(MainRes.string.ai_conversation_cancel),
+        destructive = true,
+        onDismissRequest = { state.batchDeleteTargets = emptyList() },
+        onConfirm = {
+            pendingBatchDelete.forEach { onDelete(it.id) }
+            state.clearSelection()
+        },
+        onCancel = { state.batchDeleteTargets = emptyList() },
+        options = AppDialogOptions(largeScreen = false),
+    )
 }
 
 /**
@@ -305,6 +630,78 @@ private fun AiSidebarEmptyCard() {
 }
 
 /**
+ * 会话卡片底部的展开更多行。
+ *
+ * 使用基础条目承载主题色文案与行首下箭头，不显示行尾箭头，提示还有未加载的会话；
+ * 收起期间关闭点击，避免过期点击继续增加分页。
+ *
+ * @param enabled 是否响应点击
+ * @param onClick 加载下一批会话回调
+ * @author Joker.X
+ */
+@Composable
+private fun AiSidebarLoadMoreRow(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    AppBasicComponent(
+        title = stringResource(MainRes.string.ai_sidebar_load_more),
+        titleColor = AppColors.primary,
+        enabled = enabled,
+        startAction = {
+            CommonIcon(
+                resId = CoreRes.drawable.ic_tabler_chevron_down,
+                contentDescription = null,
+                tint = AppColors.primary,
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+/**
+ * 多选态下的单个会话行。
+ *
+ * 选择态使用复选框行，行首图标与会话列表保持一致；收起中的离场行只保留静态标题，
+ * 不接受勾选变更。
+ *
+ * @param conversation 会话数据
+ * @param checked 是否已选中
+ * @param enabled 是否接受勾选变更，离场行收起期间关闭交互
+ * @param onCheckedChange 勾选变更回调
+ * @author Joker.X
+ */
+@Composable
+private fun AiSidebarBatchRow(
+    conversation: AiConversation,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    if (!enabled) {
+        AppBasicComponent(
+            title = conversation.title,
+            insideMargin = SidebarPreferenceMargin,
+        )
+        return
+    }
+    AppCheckboxPreference(
+        title = conversation.title,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        startAction = {
+            if (conversation.parentConversationId != null) {
+                // 分支会话使用与普通会话同规格的分支图标。
+                AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrows_split_2)
+            } else {
+                AppPreferenceIcon(MainRes.drawable.ic_tabler_message)
+            }
+        },
+        insideMargin = SidebarPreferenceMargin,
+    )
+}
+
+/**
  * 侧边抽屉中的单个会话条目及其操作菜单。
  *
  * 条目与菜单包在同一容器内：菜单锚点取所在节点的窗口边界，因此从该条目正下方弹出；
@@ -312,6 +709,7 @@ private fun AiSidebarEmptyCard() {
  *
  * @param conversation 会话数据
  * @param selected 是否为当前会话
+ * @param expanded 是否处于展开状态，离场行收起期间不接受交互
  * @param state 侧边抽屉会话交互状态
  * @param onSelect 切换会话回调
  * @param onRename 重命名回调
@@ -323,6 +721,7 @@ private fun AiSidebarEmptyCard() {
 private fun AiSidebarSessionItem(
     conversation: AiConversation,
     selected: Boolean,
+    expanded: Boolean,
     state: AiSidebarState,
     onSelect: (String) -> Unit,
     onRename: (String, String) -> Unit,
@@ -333,12 +732,15 @@ private fun AiSidebarSessionItem(
         AiSidebarSessionRow(
             conversation = conversation,
             selected = selected,
+            enabled = expanded,
             onClick = { onSelect(conversation.id) },
-            onLongClick = { state.actionTarget = conversation },
+            onLongClick = {
+                state.actionTarget = conversation
+            },
         )
         val pinned = conversation.pinnedAt != null
         // 仅在当前条目菜单展开时组合弹出层，避免每个会话行常驻 OverlayListPopup 的开销。
-        if (state.actionTarget?.id == conversation.id) {
+        if (expanded && state.actionTarget?.id == conversation.id) {
             AppListPopup(
                 show = true,
                 onDismissRequest = { state.actionTarget = null },
@@ -420,6 +822,7 @@ private fun AiSidebarSessionItem(
  *
  * @param conversation 会话数据
  * @param selected 是否为当前会话
+ * @param enabled 是否接受点击与长按，离场行收起期间关闭交互
  * @param onClick 点击回调
  * @param onLongClick 长按回调
  * @author Joker.X
@@ -428,6 +831,7 @@ private fun AiSidebarSessionItem(
 private fun AiSidebarSessionRow(
     conversation: AiConversation,
     selected: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -447,6 +851,7 @@ private fun AiSidebarSessionRow(
         modifier = Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
+            enabled = enabled,
             onClick = onClick,
             onLongClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
