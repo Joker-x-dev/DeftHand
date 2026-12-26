@@ -1,32 +1,35 @@
 package com.joker.defthand.feature.market.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.market.api.R
-import com.joker.defthand.core.base.viewmodel.BaseViewModel
+import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.core.data.repository.DictRepository
-import com.joker.defthand.feature.market.api.repository.MarketRepository
-import com.joker.defthand.feature.market.api.model.MarketMode
-import com.joker.defthand.feature.market.api.model.MarketPlan
-import com.joker.defthand.feature.record.api.model.RecordMacroSource
-import com.joker.defthand.core.model.request.MarketPublishRequest
-import com.joker.defthand.feature.market.api.navigation.MarketRoutes
+import com.joker.defthand.core.model.entity.DictItem
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.network.result.ResultHandler
 import com.joker.defthand.core.result.asResult
-import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.feature.record.api.state.RecordMacroState
+import com.joker.defthand.core.ui.component.form.showFormFeedback
+import com.joker.defthand.feature.market.api.R as MarketRes
+import com.joker.defthand.feature.market.api.model.MarketMode
+import com.joker.defthand.feature.market.api.model.MarketPlan
+import com.joker.defthand.feature.market.api.navigation.MarketRoutes
+import com.joker.defthand.feature.market.api.repository.MarketRepository
+import com.joker.defthand.feature.market.api.state.MarketShareState
+import com.joker.defthand.feature.market.impl.state.MarketPublishField
 import com.joker.defthand.feature.market.impl.state.MarketPublishFormData
 import com.joker.defthand.feature.market.impl.state.MarketPublishUiState
-import com.joker.defthand.feature.market.api.state.MarketShareState
+import com.joker.defthand.feature.market.impl.state.toRequest
+import com.joker.defthand.feature.market.impl.state.validatePublish
+import com.joker.defthand.feature.record.api.model.RecordMacroSource
+import com.joker.defthand.feature.record.api.state.RecordMacroState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import com.joker.defthand.feature.market.api.R as MarketRes
 
 /**
  * 分享到市场页面 ViewModel。
@@ -44,41 +47,29 @@ class MarketPublishViewModel @AssistedInject constructor(
     @Assisted navKey: MarketRoutes.MarketPublish,
     private val marketRepository: MarketRepository,
     private val dictRepository: DictRepository,
-) : BaseViewModel() {
+) : BaseFormViewModel<MarketPublishFormData, MarketPublishField, Int>(
+    initial = MarketPublishFormData(mode = MarketMode.fromValue(navKey.mode)),
+    validator = ::validatePublish,
+) {
+    /** 来源仅消费一次，编辑、重置和重试共用同一份正文。 */
+    private val source = MarketShareState.consume()
 
-    /** 待发布的方案草稿，创建时消费一次，之后不再变化。 */
-    private val draft = MarketShareState.consume()
+    /** 无来源时仅展示缺省页。 */
+    val uiState: StateFlow<MarketPublishUiState> = MutableStateFlow<MarketPublishUiState>(
+        if (source == null) MarketPublishUiState.Missing else MarketPublishUiState.Success,
+    ).asStateFlow()
 
-    private val _formData = MutableStateFlow(
-        MarketPublishFormData(
-            mode = draft?.mode ?: MarketMode.fromValue(navKey.mode),
-            name = draft?.name.orEmpty(),
-            summary = draft?.summary.orEmpty(),
-        ),
-    )
+    /** 字典更新不改变草稿基准。 */
+    private val _categories = MutableStateFlow<List<DictItem>>(emptyList())
 
-    /** 表单数据。 */
-    val formData: StateFlow<MarketPublishFormData> = _formData.asStateFlow()
-
-    private val _uiState = MutableStateFlow<MarketPublishUiState>(MarketPublishUiState.Success)
-
-    /** 页面阶段状态。 */
-    val uiState: StateFlow<MarketPublishUiState> = _uiState.asStateFlow()
-
-    /** 是否缺少待发布的方案。 */
-    private val _missing = MutableStateFlow(draft == null)
-
-    /** 缺少的方案正文标记。 */
-    val missing: StateFlow<Boolean> = _missing.asStateFlow()
-
-    /** 是否正在提交。 */
-    private val _submitting = MutableStateFlow(false)
-
-    /** 提交中状态。 */
-    val submitting: StateFlow<Boolean> = _submitting.asStateFlow()
+    /** 可选分类。 */
+    val categories = _categories.asStateFlow()
 
     init {
-        loadCategories()
+        source?.let {
+            form.load(MarketPublishFormData(mode = it.mode, name = it.name, summary = it.summary))
+            loadCategories()
+        }
     }
 
     /**
@@ -93,84 +84,53 @@ class MarketPublishViewModel @AssistedInject constructor(
             scope = viewModelScope,
             flow = dictRepository.getDictItems(DICT_MARKET_CATEGORY).asResult(),
             showToast = false,
-            onData = { items -> _formData.update { it.copy(categories = items) } },
+            onData = { items -> _categories.value = items },
         )
     }
 
-    /**
-     * 修改方案名称。
-     *
-     * @param value 方案名称
-     * @author Joker.X
-     */
-    fun onNameChange(value: String) {
-        _formData.update { it.copy(name = value) }
-    }
+    /** @param value 方案名称 */
+    fun onNameChange(value: String) = form.update(draft.value.copy(name = value))
 
-    /**
-     * 修改方案简介。
-     *
-     * @param value 方案简介
-     * @author Joker.X
-     */
-    fun onDescriptionChange(value: String) {
-        _formData.update { it.copy(description = value) }
-    }
+    /** @param value 必填简介 */
+    fun onDescriptionChange(value: String) = form.update(draft.value.copy(description = value))
 
-    /**
-     * 选择分类。
-     *
-     * @param index 分类在字典中的下标，越界时忽略
-     * @author Joker.X
-     */
+    /** @param index 分类下标，首项清空分类 */
     fun onCategorySelected(index: Int) {
-        val item = _formData.value.categories.getOrNull(index) ?: return
-        _formData.update { it.copy(category = item.name) }
+        val name = if (index == 0) null else categories.value.getOrNull(index - 1)?.name ?: return
+        form.update(draft.value.copy(category = name))
     }
 
     /**
-     * 提交方案审核。
-     *
-     * 名称未填写时直接提示，不发起请求；提交成功后关闭页面。
-     *
-     * @author Joker.X
+     * 提交审核并等待包含登录续期的请求完成。
+     * @param snapshot 提交时冻结的草稿
+     * @return 成功提交的表单基准
      */
-    fun submit() {
-        val currentDraft = draft ?: return
-        val form = _formData.value
-        if (_submitting.value) return
-        if (form.name.isBlank()) {
-            AppSnackbar.show(MarketRes.string.market_publish_name_required)
-            return
-        }
-        val request = MarketPublishRequest(
-            name = form.name.trim(),
-            description = form.description.trim().ifBlank { null },
-            category = form.category,
-            // 规模摘要只对规则方案有语义，录制方案的规模由服务端从步骤中统计。
-            summary = if (currentDraft.mode == MarketMode.RULE) {
-                currentDraft.summary.ifBlank { null }
-            } else {
-                null
-            },
-            content = currentDraft.content,
-        )
+    override suspend fun persist(snapshot: MarketPublishFormData): MarketPublishFormData {
+        val currentDraft = checkNotNull(source)
+        val request = snapshot.toRequest(currentDraft)
         val requestFlow = if (currentDraft.mode == MarketMode.RULE) {
             marketRepository.publishRule(request)
         } else {
             marketRepository.publishRecord(request)
         }
-        _submitting.value = true
-        ResultHandler.handleResultWithData(
-            scope = viewModelScope,
-            flow = requestFlow.asResult(),
-            onData = { plan ->
-                applyRecordSource(currentDraft, plan)
-                AppSnackbar.show(MarketRes.string.market_publish_success)
-                navigateBack()
-            },
-            onFinally = { _submitting.value = false },
-        )
+        var published: MarketPlan? = null
+        // ResultHandler 在传入的作用域中启动子协程，等待其结束后才能解除保存锁。
+        coroutineScope {
+            ResultHandler.handleResultWithData(
+                scope = this,
+                flow = requestFlow.asResult(),
+                showToast = false,
+                onData = { published = it },
+            )
+        }
+        applyRecordSource(currentDraft, checkNotNull(published))
+        return snapshot
+    }
+
+    /** @param result 发布结果，失败时保留草稿供重试 */
+    override fun onResult(result: Result<MarketPublishFormData>) {
+        showFormFeedback(result, MarketRes.string.market_publish_success, MarketRes.string.api_market_publish_failed)
+        if (result.isSuccess) navigateBack()
     }
 
     /**

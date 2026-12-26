@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="market_publish_name_required">Plan name is required</string>
+<string name="api_market_publish_subtitle">%1$s · %2$s</string>
+<string name="api_market_publish_description_required">Enter a description</string>
+<string name="api_market_publish_description_hint">Briefly describe what this plan does and when to use it</string>
+<string name="api_market_publish_failed">Submission failed. Please try again.</string>
 <string name="market_publish_success">Submitted for review</string>
 <string name="market_fav_failed">Favorite action failed</string>
 <string name="market_download_failed">Import failed</string>

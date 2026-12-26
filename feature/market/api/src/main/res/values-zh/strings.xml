@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="market_publish_name_required">请填写方案名称</string>
+<string name="api_market_publish_subtitle">%1$s · %2$s</string>
+<string name="api_market_publish_description_required">请填写方案简介</string>
+<string name="api_market_publish_description_hint">简要说明方案的用途和适用场景</string>
+<string name="api_market_publish_failed">提交审核失败，请重试。</string>
 <string name="market_publish_success">已提交审核</string>
 <string name="market_fav_failed">收藏操作失败</string>
 <string name="market_download_failed">导入失败</string>
