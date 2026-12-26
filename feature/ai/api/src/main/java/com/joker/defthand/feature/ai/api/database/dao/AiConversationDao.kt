@@ -20,6 +20,7 @@ private const val SQL_CONVERSATION_COLUMNS = """
            c.createdAt AS createdAt,
            c.updatedAt AS updatedAt,
            c.pinnedAt AS pinnedAt,
+           c.parentConversationId AS parentConversationId,
            c.status AS status,
            (SELECT COUNT(*) FROM ai_messages m WHERE m.conversationId = c.id) AS messageCount,
            (SELECT COALESCE(m.resultSummary, m.content)

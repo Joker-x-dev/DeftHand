@@ -1,21 +1,20 @@
 package com.joker.defthand.feature.main.impl.component
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.padding
-import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,188 +32,124 @@ import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.state.AppDialogOptions
+import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.menu.AppDropdownGroup
+import com.joker.defthand.core.ui.component.menu.AppDropdownItem
+import com.joker.defthand.core.ui.component.menu.AppListPopup
+import com.joker.defthand.core.ui.component.menu.AppPopupAlignment
+import com.joker.defthand.core.ui.component.menu.AppPopupPosition
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.scaffold.AppScaffold
+import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.feature.main.api.preview.AiSidebarPreviewData
 import kotlinx.coroutines.delay
-import io.github.suqi8.coui.kmp.basic.DropdownImpl
-import io.github.suqi8.coui.kmp.basic.DropdownItem
-import io.github.suqi8.coui.kmp.basic.ListPopupColumn
-import io.github.suqi8.coui.kmp.basic.PopupPositionProvider
-import io.github.suqi8.coui.kmp.window.WindowListPopup
-import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.main.api.R as MainRes
-import com.joker.defthand.core.ui.component.card.AppCard
 
-/** 相对时间的刷新间隔，保证「N 分钟前」不会长期停留。 */
-private const val TimeRefreshIntervalMillis = 30_000L
+/** 分组时间基准的刷新间隔，分组粒度精确到自然日，按分钟刷新即可。 */
+private const val TimeRefreshIntervalMillis = 60_000L
 
 /**
- * AI 模式的侧边抽屉条目。
+ * AI 模式侧边抽屉的会话交互状态。
  *
- * 上半部分为功能入口（模型管理、定时任务、记忆与技能、浏览器），下半部分为会话记录；
- * 用户区、执行模式切换与底部动作由抽屉骨架统一渲染，搜索关键词由骨架下发。
+ * 集中保存长按菜单目标、重命名输入、删除确认与时间分组基准，供抽屉列表条目与对话框共享，
+ * 避免状态随单个条目回收而丢失。
  *
- * @param conversations 会话列表
+ * @author Joker.X
+ */
+@Stable
+class AiSidebarState internal constructor() {
+    /** 长按选中的会话，非空时展开该条目的操作菜单。 */
+    internal var actionTarget by mutableStateOf<AiConversation?>(null)
+
+    /** 正在重命名的会话，非空时展开重命名对话框。 */
+    internal var renameTarget by mutableStateOf<AiConversation?>(null)
+
+    /** 重命名输入框文本。 */
+    internal var renameText by mutableStateOf("")
+
+    /** 待删除确认的会话，非空时展开二次确认对话框。 */
+    internal var deleteTarget by mutableStateOf<AiConversation?>(null)
+
+    /** 时间分组的计算基准，定时刷新。 */
+    internal var now by mutableLongStateOf(System.currentTimeMillis())
+}
+
+/**
+ * 创建并记住 AI 模式侧边抽屉的会话交互状态。
+ *
+ * 状态创建后按固定间隔刷新分组时间基准，使跨天后的会话自动归入新的时间分组。
+ *
+ * @return 侧边抽屉会话交互状态
+ * @author Joker.X
+ */
+@Composable
+fun rememberAiSidebarState(): AiSidebarState {
+    val state = remember { AiSidebarState() }
+    LaunchedEffect(state) {
+        while (true) {
+            delay(TimeRefreshIntervalMillis)
+            state.now = System.currentTimeMillis()
+        }
+    }
+    return state
+}
+
+/**
+ * 输出 AI 模式侧边抽屉的会话分组条目。
+ *
+ * 每个非空分组作为独立的懒加载条目，由分组标题与单张会话卡片组成；分组为空时输出空态卡片。
+ *
+ * @param groups 已按置顶与时间划分的会话分组
  * @param currentId 当前对话会话标识
- * @param keyword 搜索关键词，用于过滤会话标题
- * @param onCreate 新建会话回调
+ * @param state 侧边抽屉会话交互状态
  * @param onSelect 切换会话回调
  * @param onRename 重命名回调，参数为会话标识与新标题
  * @param onTogglePin 置顶开关回调，参数为会话标识与目标置顶状态
  * @param onDelete 删除回调
  * @author Joker.X
  */
-@Composable
-fun AiSidebarTab(
-    conversations: List<AiConversation>,
+fun LazyListScope.aiSidebarItems(
+    groups: List<AiSidebarGroup>,
     currentId: String?,
-    keyword: String = "",
-    onCreate: () -> Unit = {},
+    state: AiSidebarState,
     onSelect: (String) -> Unit = {},
     onRename: (String, String) -> Unit = { _, _ -> },
     onTogglePin: (String, Boolean) -> Unit = { _, _ -> },
     onDelete: (String) -> Unit = {},
 ) {
-    // 长按选中的会话，非空时展开该条目的操作菜单。
-    var actionTarget by remember { mutableStateOf<AiConversation?>(null) }
-    // 正在重命名的会话，非空时展开重命名对话框。
-    var renameTarget by remember { mutableStateOf<AiConversation?>(null) }
-    // 重命名输入框文本。
-    var renameText by remember { mutableStateOf("") }
-    // 待删除确认的会话，非空时展开二次确认对话框。
-    var deleteTarget by remember { mutableStateOf<AiConversation?>(null) }
-    // 相对时间的计算基准，定时刷新。
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(TimeRefreshIntervalMillis)
-            now = System.currentTimeMillis()
-        }
+    if (groups.isEmpty()) {
+        item(key = "ai-sidebar-empty") { AiSidebarEmptyCard() }
+        return
     }
-
-    // 关键词按标题过滤，空关键词展示全部会话。
-    val visible = if (keyword.isBlank()) {
-        conversations
-    } else {
-        conversations.filter { it.title.contains(keyword, ignoreCase = true) }
-    }
-
-    // 条目区按卡片分组，与设置页保持同一视觉语言；卡片间距来自设计系统的垂直间距令牌。
-    AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-        AppCard(modifier = Modifier.animateContentSize()) {
-            if (visible.isEmpty()) {
-                AppBox(
-                    contentAlignment = Alignment.Center,
-                    padding = SpaceVerticalLarge,
-                ) {
-                    AppText(
-                        text = stringResource(MainRes.string.ai_conversation_empty),
-                        level = AppTextLevel.SECONDARY,
-                        color = AppColors.onSurfaceVariantSummary,
-                    )
-                }
-            } else {
-                // 会话条目同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    visible.forEach { conversation ->
-                        item(key = conversation.id) {
-                            // 会话条目与操作菜单包在同一容器内：菜单锚点取所在节点的窗口边界，
-                            // 因此从该条目正下方弹出，而不是页面底部。
-                            AppBox(fillMaxWidth = false) {
-                                AiSidebarSessionRow(
+    groups.forEach { group ->
+        item(key = "ai-sidebar-" + group.key.stableKey) {
+            // 分组标题与卡片共用一个条目，卡片底部留出分组间距，与列表分组规范一致。
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = aiSidebarGroupTitle(group.key))
+                AppCard {
+                    AppListGroup {
+                        group.conversations.forEach { conversation ->
+                            item(key = conversation.id) {
+                                AiSidebarSessionItem(
                                     conversation = conversation,
                                     selected = conversation.id == currentId,
-                                    onClick = { onSelect(conversation.id) },
-                                    onLongClick = { actionTarget = conversation },
+                                    state = state,
+                                    onSelect = onSelect,
+                                    onRename = onRename,
+                                    onTogglePin = onTogglePin,
+                                    onDelete = onDelete,
                                 )
-                                // 菜单宿主使用窗口层实现，抽屉的宽度与变换不会裁剪菜单。
-                                WindowListPopup(
-                                    show = actionTarget?.id == conversation.id,
-                                    alignment = PopupPositionProvider.Align.Start,
-                                    onDismissRequest = { actionTarget = null },
-                                ) {
-                                    val pinned = conversation.pinnedAt != null
-                                    ListPopupColumn {
-                                        DropdownImpl(
-                                            item = DropdownItem(
-                                                text = stringResource(MainRes.string.ai_conversation_rename),
-                                                icon = { iconModifier ->
-                                                    CommonIcon(
-                                                        painter = painterResource(CoreRes.drawable.ic_tabler_pencil),
-                                                        contentDescription = null,
-                                                        modifier = iconModifier,
-                                                        size = null,
-                                                        tint = AppColors.onSurfaceVariantSummary,
-                                                    )
-                                                },
-                                            ),
-                                            optionSize = 3,
-                                            isSelected = false,
-                                            index = 0,
-                                            onSelectedIndexChange = {
-                                                renameText = conversation.title
-                                                renameTarget = conversation
-                                                actionTarget = null
-                                            },
-                                        )
-                                        DropdownImpl(
-                                            item = DropdownItem(
-                                                text = stringResource(
-                                                    if (pinned) {
-                                                        MainRes.string.ai_conversation_unpin
-                                                    } else {
-                                                        MainRes.string.ai_conversation_pin
-                                                    },
-                                                ),
-                                                icon = { iconModifier ->
-                                                    CommonIcon(
-                                                        painter = painterResource(MainRes.drawable.ic_tabler_pin),
-                                                        contentDescription = null,
-                                                        modifier = iconModifier,
-                                                        size = null,
-                                                        tint = AppColors.onSurfaceVariantSummary,
-                                                    )
-                                                },
-                                            ),
-                                            optionSize = 3,
-                                            isSelected = false,
-                                            index = 1,
-                                            onSelectedIndexChange = {
-                                                onTogglePin(conversation.id, !pinned)
-                                                actionTarget = null
-                                            },
-                                        )
-                                        DropdownImpl(
-                                            item = DropdownItem(
-                                                text = stringResource(MainRes.string.ai_conversation_delete),
-                                                icon = { iconModifier ->
-                                                    CommonIcon(
-                                                        painter = painterResource(CoreRes.drawable.ic_tabler_trash),
-                                                        contentDescription = null,
-                                                        modifier = iconModifier,
-                                                        size = null,
-                                                        tint = AppColors.onSurfaceVariantSummary,
-                                                    )
-                                                },
-                                            ),
-                                            optionSize = 3,
-                                            isSelected = false,
-                                            index = 2,
-                                            onSelectedIndexChange = {
-                                                deleteTarget = conversation
-                                                actionTarget = null
-                                            },
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -222,24 +157,90 @@ fun AiSidebarTab(
             }
         }
     }
+}
+
+/**
+ * 输出 AI 模式搜索态下的平铺会话条目。
+ *
+ * 搜索结果不分组，整张卡片作为单个懒加载条目；无结果时输出空态卡片。
+ *
+ * @param conversations 过滤后的会话列表
+ * @param currentId 当前对话会话标识
+ * @param state 侧边抽屉会话交互状态
+ * @param onSelect 切换会话回调
+ * @param onRename 重命名回调，参数为会话标识与新标题
+ * @param onTogglePin 置顶开关回调，参数为会话标识与目标置顶状态
+ * @param onDelete 删除回调
+ * @author Joker.X
+ */
+fun LazyListScope.aiSidebarSearchItems(
+    conversations: List<AiConversation>,
+    currentId: String?,
+    state: AiSidebarState,
+    onSelect: (String) -> Unit = {},
+    onRename: (String, String) -> Unit = { _, _ -> },
+    onTogglePin: (String, Boolean) -> Unit = { _, _ -> },
+    onDelete: (String) -> Unit = {},
+) {
+    if (conversations.isEmpty()) {
+        item(key = "ai-sidebar-search-empty") { AiSidebarEmptyCard() }
+        return
+    }
+    item(key = "ai-sidebar-search") {
+        AppCard {
+            AppListGroup {
+                conversations.forEach { conversation ->
+                    item(key = conversation.id) {
+                        AiSidebarSessionItem(
+                            conversation = conversation,
+                            selected = conversation.id == currentId,
+                            state = state,
+                            onSelect = onSelect,
+                            onRename = onRename,
+                            onTogglePin = onTogglePin,
+                            onDelete = onDelete,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * AI 模式侧边抽屉的重命名与删除确认对话框。
+ *
+ * 对话框挂在抽屉页面根部而非单个列表条目内，条目滚出可视区域时对话框仍保持完整。
+ *
+ * @param state 侧边抽屉会话交互状态
+ * @param onRename 重命名回调，参数为会话标识与新标题
+ * @param onDelete 删除回调
+ * @author Joker.X
+ */
+@Composable
+fun AiSidebarDialogs(
+    state: AiSidebarState,
+    onRename: (String, String) -> Unit = { _, _ -> },
+    onDelete: (String) -> Unit = {},
+) {
     // 退场动画期间目标可能已置空，先记录目标再交给按钮回调。
-    val pendingRename = renameTarget
+    val pendingRename = state.renameTarget
     AppInputDialog(
         show = pendingRename != null,
-        value = renameText,
-        onValueChange = { renameText = it },
-        onDismissRequest = { renameTarget = null },
+        value = state.renameText,
+        onValueChange = { state.renameText = it },
+        onDismissRequest = { state.renameTarget = null },
         title = stringResource(MainRes.string.ai_conversation_rename_title),
         label = stringResource(MainRes.string.ai_conversation_rename_field),
-        confirmEnabled = renameText.isNotBlank(),
+        confirmEnabled = state.renameText.isNotBlank(),
         onConfirm = { value ->
-            commitRename(pendingRename, value, onRename) { renameTarget = null }
+            commitRename(pendingRename, value, onRename) { state.renameTarget = null }
         },
-        onCancel = { renameTarget = null },
+        onCancel = { state.renameTarget = null },
     )
 
     // 删除二次确认：确认后由仓库连带清理消息与截图；删除不可恢复，按钮使用错误色。
-    val pendingDelete = deleteTarget
+    val pendingDelete = state.deleteTarget
     AppConfirmDialog(
         show = pendingDelete != null,
         title = stringResource(MainRes.string.ai_conversation_delete_title),
@@ -247,21 +248,175 @@ fun AiSidebarTab(
         confirmText = stringResource(MainRes.string.ai_conversation_delete),
         cancelText = stringResource(MainRes.string.ai_conversation_cancel),
         destructive = true,
-        onDismissRequest = { deleteTarget = null },
+        onDismissRequest = { state.deleteTarget = null },
         onConfirm = {
             pendingDelete?.let { onDelete(it.id) }
-            deleteTarget = null
+            state.deleteTarget = null
         },
-        onCancel = { deleteTarget = null },
+        onCancel = { state.deleteTarget = null },
         options = AppDialogOptions(largeScreen = false),
     )
+}
+
+/**
+ * 解析分组标题文案。
+ *
+ * 固定分组使用字符串资源，更早会话按年份与月份格式化。
+ *
+ * @param key 分组标识
+ * @return 分组标题文案
+ * @author Joker.X
+ */
+@Composable
+private fun aiSidebarGroupTitle(key: AiSidebarGroupKey): String = when (key) {
+    AiSidebarGroupKey.Pinned -> stringResource(MainRes.string.ai_sidebar_group_pinned)
+    is AiSidebarGroupKey.Time -> when (key.bucket) {
+        AiSidebarTimeBucket.TODAY -> stringResource(MainRes.string.ai_sidebar_group_today)
+        AiSidebarTimeBucket.YESTERDAY -> stringResource(MainRes.string.ai_sidebar_group_yesterday)
+        AiSidebarTimeBucket.LAST_7_DAYS -> stringResource(MainRes.string.ai_sidebar_group_last_7_days)
+        AiSidebarTimeBucket.LAST_30_DAYS -> stringResource(MainRes.string.ai_sidebar_group_last_30_days)
+    }
+    is AiSidebarGroupKey.Month -> stringResource(
+        MainRes.string.ai_sidebar_group_month,
+        key.year,
+        key.month,
+    )
+}
+
+/**
+ * 无会话时的空态卡片。
+ *
+ * @author Joker.X
+ */
+@Composable
+private fun AiSidebarEmptyCard() {
+    AppCard {
+        AppBox(
+            contentAlignment = Alignment.Center,
+            padding = SpaceVerticalLarge,
+        ) {
+            AppText(
+                text = stringResource(MainRes.string.ai_conversation_empty),
+                level = AppTextLevel.SECONDARY,
+                color = AppColors.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+/**
+ * 侧边抽屉中的单个会话条目及其操作菜单。
+ *
+ * 条目与菜单包在同一容器内：菜单锚点取所在节点的窗口边界，因此从该条目正下方弹出；
+ * 菜单由页面脚手架提供宿主，抽屉的宽度与变换不会裁剪菜单。
+ *
+ * @param conversation 会话数据
+ * @param selected 是否为当前会话
+ * @param state 侧边抽屉会话交互状态
+ * @param onSelect 切换会话回调
+ * @param onRename 重命名回调
+ * @param onTogglePin 置顶开关回调
+ * @param onDelete 删除回调
+ * @author Joker.X
+ */
+@Composable
+private fun AiSidebarSessionItem(
+    conversation: AiConversation,
+    selected: Boolean,
+    state: AiSidebarState,
+    onSelect: (String) -> Unit,
+    onRename: (String, String) -> Unit,
+    onTogglePin: (String, Boolean) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    AppBox(fillMaxWidth = false) {
+        AiSidebarSessionRow(
+            conversation = conversation,
+            selected = selected,
+            onClick = { onSelect(conversation.id) },
+            onLongClick = { state.actionTarget = conversation },
+        )
+        val pinned = conversation.pinnedAt != null
+        // 仅在当前条目菜单展开时组合弹出层，避免每个会话行常驻 OverlayListPopup 的开销。
+        if (state.actionTarget?.id == conversation.id) {
+            AppListPopup(
+                show = true,
+                onDismissRequest = { state.actionTarget = null },
+                alignment = AppPopupAlignment.START,
+                position = AppPopupPosition.DROPDOWN,
+                groups = listOf(
+                    AppDropdownGroup(
+                        items = listOf(
+                            AppDropdownItem(
+                                text = stringResource(MainRes.string.ai_conversation_rename),
+                                icon = { iconModifier ->
+                                    CommonIcon(
+                                        painter = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                                        contentDescription = null,
+                                        modifier = iconModifier,
+                                        size = null,
+                                        tint = AppColors.onSurfaceVariantSummary,
+                                    )
+                                },
+                                onClick = {
+                                    state.renameText = conversation.title
+                                    state.renameTarget = conversation
+                                    state.actionTarget = null
+                                },
+                            ),
+                            AppDropdownItem(
+                                text = stringResource(
+                                    if (pinned) {
+                                        MainRes.string.ai_conversation_unpin
+                                    } else {
+                                        MainRes.string.ai_conversation_pin
+                                    },
+                                ),
+                                icon = { iconModifier ->
+                                    CommonIcon(
+                                        painter = painterResource(MainRes.drawable.ic_tabler_pin),
+                                        contentDescription = null,
+                                        modifier = iconModifier,
+                                        size = null,
+                                        tint = AppColors.onSurfaceVariantSummary,
+                                    )
+                                },
+                                onClick = {
+                                    onTogglePin(conversation.id, !pinned)
+                                    state.actionTarget = null
+                                },
+                            ),
+                            AppDropdownItem(
+                                text = stringResource(MainRes.string.ai_conversation_delete),
+                                alert = true,
+                                icon = { iconModifier ->
+                                    CommonIcon(
+                                        painter = painterResource(CoreRes.drawable.ic_tabler_trash),
+                                        contentDescription = null,
+                                        modifier = iconModifier,
+                                        size = null,
+                                        tint = AppColors.error,
+                                    )
+                                },
+                                onClick = {
+                                    state.deleteTarget = conversation
+                                    state.actionTarget = null
+                                },
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        }
+    }
 }
 
 /**
  * 侧边抽屉中的单个会话条目。
  *
  * 使用 Miuix 的基础条目承载标题与选中态，长按进入重命名、置顶与删除操作。
- * 会话标题由首条指令生成，长度不可控，抽屉为窄栏场景，标题固定单行并在超出时省略。
+ * 分支会话在行首展示分支图标以区分来源；会话标题由首条指令生成，长度不可控，
+ * 抽屉为窄栏场景，标题固定单行并在超出时省略。
  *
  * @param conversation 会话数据
  * @param selected 是否为当前会话
@@ -281,7 +436,14 @@ private fun AiSidebarSessionRow(
     // 长按与普通点击共用一套手势，避免长按后切换会话。
     AppBasicComponent(
         insideMargin = SidebarPreferenceMargin,
-        startAction = { AppPreferenceIcon(MainRes.drawable.ic_tabler_message) },
+        startAction = {
+            if (conversation.parentConversationId != null) {
+                // 分支会话使用与普通会话同规格的分支图标。
+                AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrows_split_2)
+            } else {
+                AppPreferenceIcon(MainRes.drawable.ic_tabler_message)
+            }
+        },
         modifier = Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
@@ -331,7 +493,7 @@ private fun commitRename(
 /**
  * AI 模式抽屉条目浅色 + 深色预览。
  *
- * 预览包一层常规页面左右边距与底色，还原抽屉内的最终留白。
+ * 预览包一层页面脚手架以提供弹出层宿主，并还原抽屉内的最终留白。
  *
  * @author Joker.X
  */
@@ -339,17 +501,25 @@ private fun commitRename(
 @Composable
 private fun AiSidebarTabPreview() {
     AppTheme {
-        AppColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppColors.background),
-            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
-            padding = SpaceVerticalLarge,
-        ) {
-            AiSidebarTab(
-                conversations = AiSidebarPreviewData.conversations,
-                currentId = AiSidebarPreviewData.conversations.firstOrNull()?.id,
-            )
+        val state = rememberAiSidebarState()
+        AppScaffold(showBackIcon = false) { padding ->
+            val groups = remember(AiSidebarPreviewData.conversations, state.now) {
+                groupAiConversations(AiSidebarPreviewData.conversations, state.now)
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                MiuixPageLazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    edgeSpacing = false,
+                    contentPadding = padding,
+                ) {
+                    aiSidebarItems(
+                        groups = groups,
+                        currentId = AiSidebarPreviewData.conversations.firstOrNull()?.id,
+                        state = state,
+                    )
+                }
+                AiSidebarDialogs(state = state, onRename = { _, _ -> }, onDelete = {})
+            }
         }
     }
 }

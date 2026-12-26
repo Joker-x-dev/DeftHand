@@ -146,6 +146,7 @@ enum class AiChatConversationStatus(val value: Int) {
  * @param createdAt 创建时间
  * @param updatedAt 最后更新时间
  * @param pinnedAt 置顶时间，未置顶为 null
+ * @param parentConversationId 分支来源会话标识，普通会话为 null
  * @param status 会话状态
  * @param preview 最后一条消息摘要
  * @param messageCount 消息条数
@@ -157,6 +158,7 @@ data class AiConversation(
     val createdAt: Long,
     val updatedAt: Long,
     val pinnedAt: Long? = null,
+    val parentConversationId: String? = null,
     val status: AiChatConversationStatus = AiChatConversationStatus.IDLE,
     val preview: String = "",
     val messageCount: Int = 0,

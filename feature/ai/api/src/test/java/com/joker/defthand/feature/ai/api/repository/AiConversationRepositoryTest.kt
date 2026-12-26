@@ -114,6 +114,23 @@ class AiConversationRepositoryTest {
     }
 
     /**
+     * 分支会话记录来源标识，空来源按普通会话处理。
+     */
+    @Test
+    fun createConversationRecordsParentId() = runBlocking {
+        val source = conversations.createConversation("原会话")
+        val branch = conversations.createConversation("分支会话", parentConversationId = source)
+        val blankSource = conversations.createConversation("空来源", parentConversationId = "  ")
+
+        val savedBranch = assertNotNull(conversationDao.rows[branch])
+        assertEquals(source, savedBranch.parentConversationId)
+        assertNull(assertNotNull(conversationDao.rows[blankSource]).parentConversationId)
+        val models = conversations.listConversations()
+        assertEquals(source, models.first { it.id == branch }.parentConversationId)
+        assertNull(models.first { it.id == blankSource }.parentConversationId)
+    }
+
+    /**
      * 空库时新建会话，非空时直接返回最近更新的会话。
      */
     @Test
@@ -489,6 +506,7 @@ private class FakeConversationDao(
                 createdAt = row.createdAt,
                 updatedAt = row.updatedAt,
                 pinnedAt = row.pinnedAt,
+                parentConversationId = row.parentConversationId,
                 status = row.status,
                 messageCount = conversationMessages.size,
                 preview = last?.let { message -> message.resultSummary ?: message.content },

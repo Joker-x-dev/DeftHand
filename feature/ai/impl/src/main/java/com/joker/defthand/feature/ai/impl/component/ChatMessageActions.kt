@@ -156,7 +156,7 @@ internal fun ChatAssistantActionRow(
             onClick = onDelete,
         )
         MessageActionIcon(
-            iconRes = ImplRes.drawable.ic_tabler_arrows_split_2,
+            iconRes = CoreRes.drawable.ic_tabler_arrows_split_2,
             description = stringResource(ImplRes.string.ai_chat_branch),
             enabled = actionsEnabled,
             onClick = onBranch,

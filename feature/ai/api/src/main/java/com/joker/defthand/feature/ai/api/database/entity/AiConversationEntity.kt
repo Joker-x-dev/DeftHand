@@ -18,6 +18,7 @@ import androidx.room.PrimaryKey
  * @param createdAt 创建时间戳
  * @param updatedAt 最后更新时间戳，会话列表按该列倒序
  * @param pinnedAt 置顶时间戳，未置顶为 null；比 Eta 的布尔标记多保留置顶顺序
+ * @param parentConversationId 分支来源会话标识，普通会话为 null
  * @param status 最近一次运行状态：0 空闲 / 1 运行中 / 2 已完成 / 3 失败
  * @author Joker.X
  */
@@ -29,5 +30,6 @@ data class AiConversationEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val pinnedAt: Long? = null,
+    val parentConversationId: String? = null,
     val status: Int = 0,
 )

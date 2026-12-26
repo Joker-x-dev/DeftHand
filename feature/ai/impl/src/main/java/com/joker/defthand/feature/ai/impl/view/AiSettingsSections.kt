@@ -367,7 +367,7 @@ internal fun AiSettingsAutomationCard(
                         // 菜单项按识别方式给出综合、节点与视觉图标。
                         itemIcons = RecognitionMode.entries.map {
                             when (it) {
-                                RecognitionMode.AUTO -> AiImplRes.drawable.ic_tabler_arrows_split_2
+                                RecognitionMode.AUTO -> CoreRes.drawable.ic_tabler_arrows_split_2
                                 RecognitionMode.NODE -> AiImplRes.drawable.ic_tabler_hierarchy
                                 RecognitionMode.VISION -> AiImplRes.drawable.ic_tabler_eye
                             }

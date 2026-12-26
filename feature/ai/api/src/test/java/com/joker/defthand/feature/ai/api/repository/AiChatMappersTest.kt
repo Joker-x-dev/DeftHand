@@ -31,6 +31,7 @@ class AiChatMappersTest {
             createdAt = 1000L,
             updatedAt = 2000L,
             pinnedAt = 1500L,
+            parentConversationId = "conv-0",
             status = AiChatConversationStatus.RUNNING.value,
             messageCount = 3,
             preview = "帮我查一下快递",
@@ -43,6 +44,7 @@ class AiChatMappersTest {
         assertEquals(row.createdAt, model.createdAt)
         assertEquals(row.updatedAt, model.updatedAt)
         assertEquals(row.pinnedAt, model.pinnedAt)
+        assertEquals(row.parentConversationId, model.parentConversationId)
         assertEquals(AiChatConversationStatus.RUNNING, model.status)
         assertEquals(3, model.messageCount)
         assertEquals("帮我查一下快递", model.preview)

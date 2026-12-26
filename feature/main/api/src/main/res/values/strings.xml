@@ -17,6 +17,12 @@
 <string name="ai_conversation_delete_title">Delete chat</string>
 <string name="ai_conversation_delete_summary">Messages and screenshots in this chat will be deleted permanently.</string>
 <string name="ai_conversation_cancel">Cancel</string>
+<string name="ai_sidebar_group_pinned">Pinned</string>
+<string name="ai_sidebar_group_today">Today</string>
+<string name="ai_sidebar_group_yesterday">Yesterday</string>
+<string name="ai_sidebar_group_last_7_days">Last 7 days</string>
+<string name="ai_sidebar_group_last_30_days">Last 30 days</string>
+<string name="ai_sidebar_group_month">%2$d/%1$d</string>
 <string name="workspace_sidebar_models">Models</string>
 <string name="workspace_sidebar_schedule">Scheduled tasks</string>
 <string name="workspace_sidebar_memory">Memory</string>

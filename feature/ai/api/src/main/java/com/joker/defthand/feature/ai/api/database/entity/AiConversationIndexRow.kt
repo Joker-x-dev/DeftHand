@@ -11,6 +11,7 @@ package com.joker.defthand.feature.ai.api.database.entity
  * @param createdAt 创建时间戳
  * @param updatedAt 最后更新时间戳
  * @param pinnedAt 置顶时间戳，未置顶为 null
+ * @param parentConversationId 分支来源会话标识，普通会话为 null
  * @param status 最近一次运行状态
  * @param messageCount 消息条数
  * @param preview 最后一条消息的预览文本，无消息时为 null
@@ -25,4 +26,5 @@ data class AiConversationIndexRow(
     val status: Int,
     val messageCount: Int,
     val preview: String?,
+    val parentConversationId: String? = null,
 )

@@ -34,6 +34,7 @@ internal fun AiConversationIndexRow.toModel(): AiConversation = AiConversation(
     createdAt = createdAt,
     updatedAt = updatedAt,
     pinnedAt = pinnedAt,
+    parentConversationId = parentConversationId,
     status = AiChatConversationStatus.findByValue(status),
     preview = preview.orEmpty().replace('\n', ' ').trim().take(CONVERSATION_PREVIEW_LENGTH),
     messageCount = messageCount,
@@ -53,6 +54,7 @@ internal fun AiConversationEntity.toModel(): AiConversation = AiConversation(
     createdAt = createdAt,
     updatedAt = updatedAt,
     pinnedAt = pinnedAt,
+    parentConversationId = parentConversationId,
     status = AiChatConversationStatus.findByValue(status),
 )
 

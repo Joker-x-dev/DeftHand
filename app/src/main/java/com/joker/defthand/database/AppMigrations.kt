@@ -253,6 +253,17 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/**
+ * 10 → 11：AI 会话表增加分支来源列。
+ *
+ * 历史会话与分支会话没有来源记录，按空值补齐；空值会话按普通会话展示，不影响既有会话数据。
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ai_conversations ADD COLUMN parentConversationId TEXT")
+    }
+}
+
 /** 全部迁移，供数据库构建时注册。 */
 val AppDatabaseMigrations =
-    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10)
+    arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)

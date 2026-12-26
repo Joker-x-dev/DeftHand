@@ -67,11 +67,15 @@ class AiConversationRepository @Inject constructor(
      * 新建会话。
      *
      * @param title 初始标题，为空时用占位标题，首条用户消息写入后自动更新
+     * @param parentConversationId 分支来源会话标识，普通会话为 null
      * @return 会话标识
      * @author Joker.X
      */
-    suspend fun createConversation(title: String? = null): String = writeLock.mutex.withLock {
-        createConversationLocked(title)
+    suspend fun createConversation(
+        title: String? = null,
+        parentConversationId: String? = null,
+    ): String = writeLock.mutex.withLock {
+        createConversationLocked(title, parentConversationId)
     }
 
     /**
@@ -155,10 +159,14 @@ class AiConversationRepository @Inject constructor(
      * 新建会话并返回标识，调用方需持有写锁。
      *
      * @param title 初始标题
+     * @param parentConversationId 分支来源会话标识
      * @return 会话标识
      * @author Joker.X
      */
-    private suspend fun createConversationLocked(title: String?): String {
+    private suspend fun createConversationLocked(
+        title: String?,
+        parentConversationId: String? = null,
+    ): String {
         val now = System.currentTimeMillis()
         val id = imageStore.newId()
         conversationDataSource.upsert(
@@ -167,6 +175,7 @@ class AiConversationRepository @Inject constructor(
                 title = title?.takeIf { it.isNotBlank() } ?: AiConversationTitles.DEFAULT,
                 createdAt = now,
                 updatedAt = now,
+                parentConversationId = parentConversationId?.takeIf { it.isNotBlank() },
                 status = AiChatConversationStatus.IDLE.value,
             ),
         )

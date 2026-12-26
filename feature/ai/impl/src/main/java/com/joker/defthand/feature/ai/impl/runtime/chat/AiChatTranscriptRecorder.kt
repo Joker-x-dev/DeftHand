@@ -245,7 +245,10 @@ internal class AiChatTranscriptRecorder @Inject constructor(
             val selected = rows.subList(0, endIndex)
             if (selected.isEmpty()) return null
             val title = conversationRepository.findConversation(conversationId)?.title
-            val newConversationId = conversationRepository.createConversation(title)
+            val newConversationId = conversationRepository.createConversation(
+                title = title,
+                parentConversationId = conversationId,
+            )
             messageRepository.replaceTranscript(
                 conversationId = newConversationId,
                 fromSortIndex = 0,

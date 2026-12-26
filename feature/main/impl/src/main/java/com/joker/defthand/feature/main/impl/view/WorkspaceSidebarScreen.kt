@@ -9,7 +9,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.joker.defthand.core.ui.component.animation.AppCrossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -34,8 +34,6 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.main.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
-import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.component.SpaceVerticalMedium as SpaceVerticalMediumSpacer
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
@@ -66,7 +64,11 @@ import com.joker.defthand.core.ui.component.scaffold.LocalTopBarGlowActive
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
 import com.joker.defthand.feature.main.impl.component.AiSidebarFeatureCard
-import com.joker.defthand.feature.main.impl.component.AiSidebarTab
+import com.joker.defthand.feature.main.impl.component.AiSidebarDialogs
+import com.joker.defthand.feature.main.impl.component.aiSidebarItems
+import com.joker.defthand.feature.main.impl.component.aiSidebarSearchItems
+import com.joker.defthand.feature.main.impl.component.groupAiConversations
+import com.joker.defthand.feature.main.impl.component.rememberAiSidebarState
 import com.joker.defthand.feature.main.impl.component.RecordSidebarTab
 import com.joker.defthand.feature.main.impl.component.RuleSidebarTab
 import com.joker.defthand.feature.main.api.preview.AiSidebarPreviewData
@@ -97,7 +99,6 @@ private val SidebarAvatarSize = 40.dp
  * @param onModeChange 切换模式回调
  * @param onSearchToggle 搜索状态切换回调
  * @param onKeywordChange 关键词变化回调
- * @param onCreateConversation 新建会话回调
  * @param onSelectConversation 切换会话回调
  * @param onRenameConversation 重命名会话回调
  * @param onTogglePin 置顶开关回调
@@ -115,7 +116,6 @@ fun WorkspaceSidebarScreen(
     onModeChange: (WorkspaceMode) -> Unit,
     onSearchToggle: () -> Unit,
     onKeywordChange: (String) -> Unit,
-    onCreateConversation: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onRenameConversation: (String, String) -> Unit,
     onTogglePin: (String, Boolean) -> Unit,
@@ -211,7 +211,6 @@ fun WorkspaceSidebarScreen(
                 userInfo = userInfo,
                 onModeChange = onModeChange,
                 onKeywordChange = onKeywordChange,
-                onCreateConversation = onCreateConversation,
                 onSelectConversation = onSelectConversation,
                 onRenameConversation = onRenameConversation,
                 onTogglePin = onTogglePin,
@@ -235,7 +234,6 @@ fun WorkspaceSidebarScreen(
  * @param userInfo 当前用户资料，未登录时为 null
  * @param onModeChange 切换模式回调
  * @param onKeywordChange 关键词变化回调
- * @param onCreateConversation 新建会话回调
  * @param onSelectConversation 切换会话回调
  * @param onRenameConversation 重命名会话回调
  * @param onTogglePin 置顶开关回调
@@ -253,83 +251,85 @@ private fun WorkspaceSidebarContent(
     userInfo: User?,
     onModeChange: (WorkspaceMode) -> Unit,
     onKeywordChange: (String) -> Unit,
-    onCreateConversation: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onRenameConversation: (String, String) -> Unit,
     onTogglePin: (String, Boolean) -> Unit,
     onDeleteConversation: (String) -> Unit,
 ) {
-    MiuixPageLazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        // 抽屉是紧凑列表：关闭首尾占位条目带来的间距，顶部按卡片间距单独补一份。
-        edgeSpacing = false,
-        contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + SpaceVerticalMedium,
-            bottom = contentPadding.calculateBottomPadding(),
-        ),
-        verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
-    ) {
-        // 模式卡片与条目区合成一个条目：列表的条目间距对零高度的动画同样生效，
-        // 拆成多个条目会多出一份无法消除的空白，因此区块间距由条目内的固定间距承担。
-        animatedPageItem("workspace-content") {
-            AppColumn {
-                // 搜索展开时模式选择卡片与功能入口一同收起，避免占用搜索内容区域。
-                AppCrossfade(
-                    targetState = searching,
-                    durationMillis = 200,
-                    animateSize = true,
-                    contentAlignment = Alignment.TopStart,
-                ) { isSearching ->
-                    if (!isSearching) {
-                        Column {
-                            SidebarModeCard(mode = mode, onModeChange = onModeChange)
-                            // 模式卡片与下方内容保持统一区块间距，卡片收起时同步收起间距。
-                            SpaceVerticalMediumSpacer()
-                        }
-                    }
+    val aiState = rememberAiSidebarState()
+    // 非搜索态按置顶与时间划分会话分组，空分组不展示。
+    val aiGroups = remember(aiConversations, aiState.now) {
+        groupAiConversations(aiConversations, aiState.now)
+    }
+    // 搜索态按标题过滤会话，结果平铺展示。
+    val filteredConversations = remember(aiConversations, keyword) {
+        if (keyword.isBlank()) {
+            aiConversations
+        } else {
+            aiConversations.filter { it.title.contains(keyword, ignoreCase = true) }
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        MiuixPageLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            // 抽屉是紧凑列表：关闭首尾占位条目带来的间距，顶部按卡片间距单独补一份。
+            edgeSpacing = false,
+            contentPadding = PaddingValues(
+                top = contentPadding.calculateTopPadding() + SpaceVerticalMedium,
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
+            verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
+        ) {
+            // 搜索展开时模式选择卡片与功能入口一同收起，避免占用搜索内容区域。
+            if (!searching) {
+                animatedPageItem("workspace-mode") {
+                    SidebarModeCard(mode = mode, onModeChange = onModeChange)
                 }
-                // 功能入口卡片只属于 AI 模式，搜索期间收起。
-                AppCrossfade(
-                    targetState = mode == WorkspaceMode.AI && !searching,
-                    durationMillis = 200,
-                    animateSize = true,
-                    contentAlignment = Alignment.TopStart,
-                ) { visible ->
-                    if (visible) {
-                        Column {
-                            // 浏览器入口与本页展示的当前对话保持一致，进入后看到的是该对话的页面。
-                            AiSidebarFeatureCard(conversationId = aiCurrentConversationId)
-                            // 功能入口卡片与会话列表之间保持与区块间距同档，使用设计系统令牌。
-                            SpaceVerticalMediumSpacer()
-                        }
-                    }
+            }
+            // 功能入口卡片只属于 AI 模式，搜索期间收起。
+            if (mode == WorkspaceMode.AI && !searching) {
+                animatedPageItem("workspace-feature") {
+                    // 浏览器入口与本页展示的当前对话保持一致，进入后看到的是该对话的页面。
+                    AiSidebarFeatureCard(conversationId = aiCurrentConversationId)
                 }
-                // 模式条目区随模式切换淡入淡出，避免内容瞬间替换。
-                AppCrossfade(
-                    targetState = mode,
-                    durationMillis = 200,
-                    contentAlignment = Alignment.TopStart,
-                ) {
-                    when (it) {
-                        WorkspaceMode.AI -> AiSidebarTab(
-                            conversations = aiConversations,
+            }
+            when (mode) {
+                WorkspaceMode.AI -> {
+                    if (searching) {
+                        aiSidebarSearchItems(
+                            conversations = filteredConversations,
                             currentId = aiCurrentConversationId,
-                            keyword = keyword,
-                            onCreate = onCreateConversation,
+                            state = aiState,
                             onSelect = onSelectConversation,
                             onRename = onRenameConversation,
                             onTogglePin = onTogglePin,
                             onDelete = onDeleteConversation,
                         )
-
-                        WorkspaceMode.RULE -> RuleSidebarTab()
-                        WorkspaceMode.RECORD -> RecordSidebarTab()
-                        // 语音操控不展示聊天历史，侧边抽屉只保留模式单选卡片。
-                        WorkspaceMode.VOICE_CONTROL -> Unit
+                    } else {
+                        aiSidebarItems(
+                            groups = aiGroups,
+                            currentId = aiCurrentConversationId,
+                            state = aiState,
+                            onSelect = onSelectConversation,
+                            onRename = onRenameConversation,
+                            onTogglePin = onTogglePin,
+                            onDelete = onDeleteConversation,
+                        )
                     }
                 }
+
+                WorkspaceMode.RULE -> animatedPageItem("workspace-rule") { RuleSidebarTab() }
+                WorkspaceMode.RECORD -> animatedPageItem("workspace-record") { RecordSidebarTab() }
+                // 语音操控不展示聊天历史，侧边抽屉只保留模式单选卡片。
+                WorkspaceMode.VOICE_CONTROL -> Unit
             }
         }
+        // 对话框挂在列表外，条目回收或滚出可视区域时保持完整。
+        AiSidebarDialogs(
+            state = aiState,
+            onRename = onRenameConversation,
+            onDelete = onDeleteConversation,
+        )
     }
 }
 
@@ -498,7 +498,6 @@ private fun WorkspaceSidebarPreview() {
             onModeChange = {},
             onSearchToggle = {},
             onKeywordChange = {},
-            onCreateConversation = {},
             onSelectConversation = {},
             onRenameConversation = { _, _ -> },
             onTogglePin = { _, _ -> },
@@ -526,7 +525,6 @@ private fun WorkspaceSidebarDarkPreview() {
             onModeChange = {},
             onSearchToggle = {},
             onKeywordChange = {},
-            onCreateConversation = {},
             onSelectConversation = {},
             onRenameConversation = { _, _ -> },
             onTogglePin = { _, _ -> },

@@ -228,7 +228,6 @@ fun MainScreen(
                 onModeChange = onModeChange,
                 onSearchToggle = onSidebarSearchToggle,
                 onKeywordChange = onSidebarKeywordChange,
-                onCreateConversation = onCreateConversation,
                 onSelectConversation = onSelectConversation,
                 onRenameConversation = onRenameConversation,
                 onTogglePin = onTogglePin,
