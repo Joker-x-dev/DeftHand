@@ -67,6 +67,8 @@ internal fun LoginRoute() {
 @Composable
 internal fun LoginScreen() {
     AppScaffold(
+        backgroundColor = AppColors.background,
+        topBarColor = AppColors.background,
         titleText = "",
         onBackClick = { navigateBack() },
     ) { _ ->

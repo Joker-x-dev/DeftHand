@@ -25,6 +25,7 @@ import com.joker.defthand.core.designsystem.component.TopColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXXLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXXLarge
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
 import com.joker.defthand.core.ui.component.text.AppText
@@ -63,6 +64,8 @@ fun AnimatedAuthPage(
     }
 
     AppScaffold(
+        backgroundColor = AppColors.background,
+        topBarColor = AppColors.background,
         titleText = title,
         onBackClick = onBackClick,
         // 表单型页面用 COUI 小标题形态：标题与返回按钮常驻，表单不被大标题折叠挤压。
