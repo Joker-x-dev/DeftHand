@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.main.impl.component
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.padding
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -28,7 +32,6 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SizeIconEntry
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.state.AppDialogOptions
@@ -39,7 +42,6 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.main.api.preview.AiSidebarPreviewData
 import kotlinx.coroutines.delay
-import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.DropdownImpl
 import io.github.suqi8.coui.kmp.basic.DropdownItem
 import io.github.suqi8.coui.kmp.basic.ListPopupColumn
@@ -107,7 +109,7 @@ fun AiSidebarTab(
 
     // 条目区按卡片分组，与设置页保持同一视觉语言；卡片间距来自设计系统的垂直间距令牌。
     AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-        AppCard {
+        AppCard(modifier = Modifier.animateContentSize()) {
             if (visible.isEmpty()) {
                 AppBox(
                     contentAlignment = Alignment.Center,
@@ -276,18 +278,10 @@ private fun AiSidebarSessionRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    // 列表行使用 interactionSource 参数，AppBasicComponent 未暴露该能力，保留 COUI BasicComponent。
-    BasicComponent(
+    // 长按与普通点击共用一套手势，避免长按后切换会话。
+    AppBasicComponent(
         insideMargin = SidebarPreferenceMargin,
-        // 与自定义手势共用同一个交互源，按压反馈由 Miuix 指示器绘制。
-        interactionSource = interactionSource,
-        startAction = {
-            CommonIcon(
-                painter = painterResource(MainRes.drawable.ic_tabler_message),
-                contentDescription = null,
-                size = SizeIconEntry,
-            )
-        },
+        startAction = { AppPreferenceIcon(MainRes.drawable.ic_tabler_message) },
         modifier = Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,

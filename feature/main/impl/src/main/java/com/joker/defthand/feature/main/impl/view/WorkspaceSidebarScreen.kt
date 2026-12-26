@@ -1,5 +1,12 @@
 package com.joker.defthand.feature.main.impl.view
 
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import com.joker.defthand.core.ui.component.preference.AppRadioButton
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.joker.defthand.core.ui.component.animation.AppCrossfade
@@ -33,8 +40,6 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SizeIconEntry
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
@@ -68,10 +73,7 @@ import com.joker.defthand.feature.main.api.preview.AiSidebarPreviewData
 import com.joker.defthand.feature.main.impl.component.SidebarPreferenceMargin
 import com.joker.defthand.feature.main.api.model.WorkspaceMode
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
-import io.github.suqi8.coui.kmp.preference.RadioButtonLocation
-import io.github.suqi8.coui.kmp.preference.RadioButtonPreference
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.main.api.R as MainRes
@@ -269,7 +271,7 @@ private fun WorkspaceSidebarContent(
     ) {
         // 模式卡片与条目区合成一个条目：列表的条目间距对零高度的动画同样生效，
         // 拆成多个条目会多出一份无法消除的空白，因此区块间距由条目内的固定间距承担。
-        item {
+        animatedPageItem("workspace-content") {
             AppColumn {
                 // 搜索展开时模式选择卡片与功能入口一同收起，避免占用搜索内容区域。
                 AppCrossfade(
@@ -334,8 +336,7 @@ private fun WorkspaceSidebarContent(
 /**
  * 抽屉内的执行模式单选卡片。
  *
- * 各工作模式互斥，选中项由右侧单选标记表达；抽屉属于窄栏场景，正文与摘要各降一号，
- * 避免条目过高挤压可见条目数。
+ * 工作模式互斥，整行切换模式，右侧单选标记只展示选择状态。
  *
  * @param mode 当前工作模式
  * @param onModeChange 切换模式回调
@@ -346,35 +347,21 @@ private fun SidebarModeCard(
     mode: WorkspaceMode,
     onModeChange: (WorkspaceMode) -> Unit,
 ) {
-    COUITheme(
-        colors = COUITheme.colorScheme,
-        textStyles = COUITheme.textStyles.copy(
-            headlineXS = AppTextStyles.body1,
-            bodyM = AppTextStyles.footnote1,
-        ),
-    ) {
-        AppCard {
-            // 所有工作模式同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
-            AppListGroup {
-                WorkspaceMode.entries.forEach { entry ->
-                    item(key = entry.name) {
-                        RadioButtonPreference(
-                            title = stringResource(entry.titleResId),
-                            summary = stringResource(entry.descResId),
-                            selected = entry == mode,
-                            startAction = {
-                                CommonIcon(
-                                    resId = entry.iconResId,
-                                    contentDescription = null,
-                                    size = SizeIconEntry,
-                                )
-                            },
-                            radioButtonLocation = RadioButtonLocation.End,
-                            // 抽屉属于窄栏场景，行内边距保持抽屉统一的紧凑取值。
-                            insideMargin = SidebarPreferenceMargin,
-                            onClick = { onModeChange(entry) },
-                        )
-                    }
+    AppCard {
+        AppListGroup {
+            WorkspaceMode.entries.forEach { entry ->
+                item(key = entry.name) {
+                    val selected = entry == mode
+                    AppBasicComponent(
+                        title = stringResource(entry.titleResId),
+                        summary = stringResource(entry.descResId),
+                        startAction = { AppPreferenceIcon(entry.iconResId) },
+                        endActions = { AppRadioButton(selected = selected, onClick = null) },
+                        insideMargin = SidebarPreferenceMargin,
+                        role = Role.RadioButton,
+                        modifier = Modifier.semantics { this.selected = selected },
+                        onClick = { onModeChange(entry) },
+                    )
                 }
             }
         }

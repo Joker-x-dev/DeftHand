@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.main.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -17,8 +18,6 @@ import com.joker.defthand.feature.main.api.R
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SizeIconEntry
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
@@ -72,13 +71,7 @@ fun SidebarEntryCard(entries: List<SidebarEntry>) {
                 item(key = entry.titleResId) {
                     AppArrowPreference(
                         title = stringResource(entry.titleResId),
-                        startAction = {
-                            CommonIcon(
-                                resId = entry.iconResId,
-                                contentDescription = null,
-                                size = SizeIconEntry,
-                            )
-                        },
+                        startAction = { AppPreferenceIcon(entry.iconResId) },
                         // 抽屉属于窄栏场景，行内边距保持抽屉统一的紧凑取值。
                         insideMargin = SidebarPreferenceMargin,
                         onClick = entry.onClick,

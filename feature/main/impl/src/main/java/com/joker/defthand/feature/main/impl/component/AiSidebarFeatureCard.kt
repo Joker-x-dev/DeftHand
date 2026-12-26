@@ -1,18 +1,12 @@
 package com.joker.defthand.feature.main.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
+import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
-import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SizeIconEntry
-import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.AiBrowserSessionKeys
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.main.api.R as MainRes
@@ -92,45 +86,23 @@ internal fun sidebarBrowserSessionKey(conversationId: String?): String =
 /**
  * 抽屉中的功能入口。
  *
- * 图标与文案同行排列，尚未开发的入口在右侧展示灰色「规划中」标签，点击统一给出同一条提示。
+ * 功能入口使用统一的侧边栏内边距和跳转箭头。
  *
  * @param iconRes 图标资源
  * @param label 入口文案资源
- * @param planned 是否为尚未开发的入口
- * @param onClick 点击回调；未开发入口忽略该回调
+ * @param onClick 打开对应功能页
  * @author Joker.X
  */
 @Composable
 private fun AiSidebarEntry(
     @DrawableRes iconRes: Int,
     @StringRes label: Int,
-    planned: Boolean = false,
-    onClick: () -> Unit = {},
+    onClick: () -> Unit,
 ) {
-    AppBasicComponent(
+    AppArrowPreference(
         title = stringResource(label),
-        startAction = {
-            CommonIcon(
-                resId = iconRes,
-                contentDescription = null,
-                size = SizeIconEntry,
-                tint = AppColors.onSurface,
-            )
-        },
-        endActions = {
-            if (planned) {
-                AppText(
-                    text = stringResource(MainRes.string.workspace_sidebar_planned),
-                    level = AppTextLevel.LABEL,
-                    color = AppColors.onSurfaceVariantSummary,
-                )
-            }
-        },
-        // 未开发入口统一给出规划提示，避免点击后没有任何反馈。
-        onClick = if (planned) {
-            { AppSnackbar.show(MainRes.string.workspace_sidebar_planned_hint) }
-        } else {
-            onClick
-        },
+        startAction = { AppPreferenceIcon(iconRes) },
+        insideMargin = SidebarPreferenceMargin,
+        onClick = onClick,
     )
 }
