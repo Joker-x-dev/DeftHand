@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
  * 加号在收起态与展开态都打开同一个附件操作栏：图片、文件、文件夹与手动路径。
  *
  * @param contract 输入胶囊契约
+ * @param conversationId 输入任务和附件所属会话
  * @param imeTargetVisible 键盘目标是否可见：动画开始时即切换，输入框随之展开或折叠
  * @param onSend 提交任务回调，参数为待发送附件，返回输入是否被接受
  * @param runControls 运行控制入口：生成中右下角换成停止按钮，长按在暂停与继续之间切换
@@ -64,6 +66,7 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 @Composable
 internal fun AiComposer(
     contract: AiComposerContract,
+    conversationId: String?,
     imeTargetVisible: Boolean = false,
     onSend: (List<AiComposerAttachment>) -> Boolean,
     runControls: AiRunControls = AiRunControls(),
@@ -74,13 +77,14 @@ internal fun AiComposer(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    // 切换会话时取消图片读取和语音启动任务，保留输入栏布局。
+    val scope = key(conversationId) { rememberCoroutineScope() }
     // 任务输入来自契约，输入变化直接回写契约动作。
     val task by contract.taskDraft.collectAsStateWithLifecycle()
     // 待发送附件：图片进入多模态输入，文件、文件夹与路径写入请求正文的附件清单。
-    val attachments = remember { mutableStateListOf<AiComposerAttachment>() }
+    val attachments = remember(conversationId) { mutableStateListOf<AiComposerAttachment>() }
     // 生图卡片投递的继续改图图片，收集后追加为输入附件并清空通道。
-    LaunchedEffect(Unit) {
+    LaunchedEffect(conversationId) {
         AiComposerPendingAttachments.pending.collect { pending ->
             if (pending.isNotEmpty()) {
                 pending.forEach { attachment ->
@@ -91,42 +95,48 @@ internal fun AiComposer(
         }
     }
     // 手动输入路径的弹窗输入值。
-    var pathInput by remember { mutableStateOf("") }
-    var pathDialogVisible by remember { mutableStateOf(false) }
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(),
-    ) { uris ->
-        uris.forEach { uri ->
-            scope.launch {
-                val attachment = withContext(Dispatchers.IO) {
-                    AiComposerAttachmentReader.readImage(context, uri)
+    var pathInput by remember(conversationId) { mutableStateOf("") }
+    var pathDialogVisible by remember(conversationId) { mutableStateOf(false) }
+    val photoPicker = key(conversationId) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickMultipleVisualMedia(),
+        ) { uris ->
+            uris.forEach { uri ->
+                scope.launch {
+                    val attachment = withContext(Dispatchers.IO) {
+                        AiComposerAttachmentReader.readImage(context, uri)
+                    }
+                    if (attachment != null) attachments.add(attachment)
                 }
-                if (attachment != null) attachments.add(attachment)
             }
         }
     }
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        uris.forEach { uri -> attachments.add(AiComposerAttachmentReader.readFile(context, uri)) }
+    val filePicker = key(conversationId) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenMultipleDocuments(),
+        ) { uris ->
+            uris.forEach { uri -> attachments.add(AiComposerAttachmentReader.readFile(context, uri)) }
+        }
     }
-    val folderPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) attachments.add(AiComposerAttachmentReader.readFolder(context, uri))
+    val folderPicker = key(conversationId) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocumentTree(),
+        ) { uri ->
+            if (uri != null) attachments.add(AiComposerAttachmentReader.readFolder(context, uri))
+        }
     }
     // 录音状态：点击语音进入，取消、停止或发送后退出。
-    var recording by remember { mutableStateOf(false) }
+    var recording by remember(conversationId) { mutableStateOf(false) }
     // 模型选择菜单展开状态：展开时操作行保持可见，模型芯片有稳定的展开位置。
-    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var modelMenuExpanded by remember(conversationId) { mutableStateOf(false) }
     // 语音识别运行时：开关、运行状态与结果都来自语音设置与识别控制器。
     val speechInput: AiSpeechInputViewModel = hiltViewModel()
     val recognitionEnabled by speechInput.enabled.collectAsState()
     val recognitionState by speechInput.state.collectAsState()
     // 开始识别前的输入文本，识别结果追加在它之后。
-    var voiceBase by remember { mutableStateOf("") }
+    var voiceBase by remember(conversationId) { mutableStateOf("") }
     // 语音启动等待设置水合期间阻止重复受理。
-    var voiceStarting by remember { mutableStateOf(false) }
+    var voiceStarting by remember(conversationId) { mutableStateOf(false) }
     // 识别中的实时文本，录音形态下展示给用户确认。
     val recognitionText = recognitionState.partialText
     // 录音波形的归一化音量，只跟随识别状态中的真实采样结果。
@@ -166,7 +176,7 @@ internal fun AiComposer(
         }
     }
     // 实时文本回填：识别过程中持续把当前结果写回输入框。
-    LaunchedEffect(speechInput) {
+    LaunchedEffect(speechInput, conversationId) {
         speechInput.state.collect { state ->
             if (state is AiRecognitionState.Listening && state.partial.isNotBlank()) {
                 contract.onTaskChange(mergeVoiceText(voiceBase, state.partial))
@@ -174,7 +184,7 @@ internal fun AiComposer(
         }
     }
     // 最终结果回填：识别结果写回输入框，停顿触发的自动发送仍然生效。
-    LaunchedEffect(speechInput) {
+    LaunchedEffect(speechInput, conversationId) {
         speechInput.outcomes.collect { outcome ->
             val merged = mergeVoiceText(voiceBase, outcome.text)
             // 停止或取消录音后的最终识别结果写回输入框；停顿触发的自动发送仍然生效。

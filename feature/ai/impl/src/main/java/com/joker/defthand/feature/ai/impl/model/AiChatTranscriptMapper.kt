@@ -126,6 +126,7 @@ internal object AiChatTranscriptMapper {
                 entries.add(
                     AiChatEntry.User(
                         key = keyPrefix + "-user",
+                        fromHistory = true,
                         text = currentUser,
                         turnIndex = turnIndex,
                         images = userImages,
@@ -150,6 +151,7 @@ internal object AiChatTranscriptMapper {
                 entries.add(
                     AiChatEntry.Assistant(
                         key = keyPrefix + "-assistant",
+                        fromHistory = true,
                         body = AiAssistantBody(
                             text = body.toString(),
                             streaming = false,

@@ -3,12 +3,10 @@ package com.joker.defthand.feature.ai.impl.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,56 +63,55 @@ internal fun UserBubble(
     onRewind: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
-    BoxWithConstraints(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalXSmall),
+        horizontalAlignment = Alignment.End,
     ) {
-        // 气泡宽度由内容决定，上限取可用宽度的八成：短句不撑满，长句不顶到屏幕边缘。
-        val bubbleMaxWidth = maxWidth * 0.8f
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.End,
-        ) {
-            // 图片独立于文字气泡右对齐排布，气泡本身的配色、圆角、字体与内边距保持不变。
-            if (images.isNotEmpty()) {
-                UserMessageImages(
-                    images = images,
-                    sharedElementKeyPrefix = imageSharedElementKeyPrefix,
-                )
-                if (text.isNotBlank()) VS()
-            }
-            if (text.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = bubbleMaxWidth)
-                        // 参考 Google AI Edge Gallery：整圈大圆角，仅靠近发送者一侧的顶角收成直角。
-                        .clip(MessageBubbleShape())
-                        .background(AppColors.primary)
-                        .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-                ) {
-                    SelectionContainer {
-                        AppText(
-                            text = text,
-                            level = AppTextLevel.BODY,
-                            color = AppColors.onPrimary,
-                        )
+        // 图片独立于文字气泡右对齐排布，气泡本身的配色、圆角、字体与内边距保持不变。
+        if (images.isNotEmpty()) {
+            UserMessageImages(
+                images = images,
+                sharedElementKeyPrefix = imageSharedElementKeyPrefix,
+            )
+            if (text.isNotBlank()) VS()
+        }
+        if (text.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        // 测量阶段限制宽度，避免每个用户气泡建立独立的子组合。
+                        val maxWidth = (constraints.maxWidth * 0.8f).toInt().coerceAtLeast(constraints.minWidth)
+                        val bubble = measurable.measure(constraints.copy(maxWidth = maxWidth))
+                        layout(bubble.width, bubble.height) { bubble.placeRelative(0, 0) }
                     }
+                    // 参考 Google AI Edge Gallery：整圈大圆角，仅靠近发送者一侧的顶角收成直角。
+                    .clip(MessageBubbleShape())
+                    .background(AppColors.primary)
+                    .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
+            ) {
+                SelectionContainer {
+                    AppText(
+                        text = text,
+                        level = AppTextLevel.BODY,
+                        color = AppColors.onPrimary,
+                    )
                 }
             }
-            VXS()
-            Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalLarge)) {
-                MessageActionIcon(
-                    iconRes = CoreRes.drawable.ic_tabler_pencil,
-                    description = stringResource(AiRes.string.ai_chat_rewind),
-                    onClick = onRewind,
-                )
-                MessageActionIcon(
-                    iconRes = CoreRes.drawable.ic_tabler_copy,
-                    description = stringResource(AiRes.string.ai_chat_copy),
-                    onClick = { clipboard.setText(AnnotatedString(text)) },
-                )
-            }
+        }
+        VXS()
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalLarge)) {
+            MessageActionIcon(
+                iconRes = CoreRes.drawable.ic_tabler_pencil,
+                description = stringResource(AiRes.string.ai_chat_rewind),
+                onClick = onRewind,
+            )
+            MessageActionIcon(
+                iconRes = CoreRes.drawable.ic_tabler_copy,
+                description = stringResource(AiRes.string.ai_chat_copy),
+                onClick = { clipboard.setText(AnnotatedString(text)) },
+            )
         }
     }
 }

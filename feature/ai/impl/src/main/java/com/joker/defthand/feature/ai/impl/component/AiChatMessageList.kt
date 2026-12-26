@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -87,9 +88,10 @@ internal fun AiChatMessageList(
         )
     }
     // 会话累计轮数与步数：一轮为一次用户输入，一步为一次模型请求（每轮首次请求与每次工具调用后的请求）。
-    val sessionTurns = entries.count { entry -> entry is AiChatEntry.User }
-    val sessionSteps = sessionTurns + entries.filterIsInstance<AiChatEntry.Assistant>()
-        .sumOf { entry -> entry.tools.size }
+    val (sessionTurns, sessionSteps) = remember(entries) {
+        val turns = entries.count { it is AiChatEntry.User }
+        turns to (turns + entries.sumOf { (it as? AiChatEntry.Assistant)?.tools?.size ?: 0 })
+    }
     // 动作建议以固定提示词进入既有转存链路，文案本身仍由对话内运行时解释。
     val macroPrompt = stringResource(AiRes.string.ai_convert_to_macro_prompt)
     val rulePrompt = stringResource(AiRes.string.ai_convert_to_rule_prompt)
@@ -108,6 +110,15 @@ internal fun AiChatMessageList(
         ) {
             LazyColumn(
                 state = scroll.listState,
+                // 双向保留邻近气泡，快速反向滚动时复用文本布局与操作栏。
+                cacheWindow = remember {
+                    LazyLayoutCacheWindow(
+                        aheadFraction = 1f,
+                        behindFraction = 1.5f,
+                        // 会话切换先完成首屏测量，滚动期间再预取相邻消息。
+                        isNonScrollCachingEnabled = false,
+                    )
+                },
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = insets.top,
@@ -126,6 +137,11 @@ internal fun AiChatMessageList(
                 MessageAppear(
                     isUser = entry is AiChatEntry.User,
                     enabled = animateAppear,
+                    awaitVisible = {
+                        scroll.animationTracker.awaitEntrance(entry.key) {
+                            scroll.listState.layoutInfo.visibleItemsInfo.any { it.key == entry.key }
+                        }
+                    },
                 ) {
                     when (entry) {
                         is AiChatEntry.User -> ChatBubble(
@@ -248,7 +264,8 @@ internal fun AiChatMessageList(
  * @author Joker.X
  */
 private fun streamingStateKeys(entries: List<AiChatEntry>): Set<String> = buildSet {
-    entries.filterIsInstance<AiChatEntry.Assistant>().forEach { entry ->
+    entries.forEach { entry ->
+        if (entry !is AiChatEntry.Assistant) return@forEach
         if (entry.body.streaming) {
             add(streamingMarkdownCacheKey(entry.key, StreamingMarkdownRegion.Body))
         }

@@ -8,16 +8,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +49,7 @@ import com.joker.defthand.feature.ai.impl.component.AiRunControls
 import com.joker.defthand.feature.ai.impl.component.AiTtsControlBar
 import com.joker.defthand.feature.ai.impl.contract.AiChatScreenContract
 import com.joker.defthand.feature.ai.impl.contract.AiComposerContract
+import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
 import com.joker.defthand.feature.ai.impl.state.AiUiState
@@ -127,6 +127,7 @@ internal typealias AiComposerSlot = @Composable (
  * @param contract 页面契约
  * @param composerContract 输入胶囊契约
  * @param viewport 视口尺寸
+ * @param entries 与滚动状态对应的消息快照
  * @param scroll 消息列表滚动状态
  * @param tts 朗读渲染状态
  * @param onSend 提交任务回调
@@ -138,6 +139,7 @@ internal typealias AiComposerSlot = @Composable (
  */
 @Composable
 internal fun AiScreenContent(
+    entries: List<AiChatEntry>,
     contract: AiChatScreenContract,
     composerContract: AiComposerContract,
     viewport: AiChatViewport,
@@ -151,13 +153,11 @@ internal fun AiScreenContent(
 ) {
     // 页面阶段。
     val uiState by contract.uiState.collectAsStateWithLifecycle()
-    // 会话消息列表。
-    val entries by contract.messages.collectAsStateWithLifecycle()
     // 当前运行阶段。
     val runPhase by contract.runPhase.collectAsStateWithLifecycle()
     // 待审批工具请求。
     val pendingApprovals by contract.pendingApprovals.collectAsStateWithLifecycle()
-    // 当前会话标识：切换会话时重建输入胶囊。
+    // 当前会话标识：切换会话时隔离附件与输入任务。
     val conversationId by contract.currentConversationId.collectAsStateWithLifecycle()
     // 键盘高度由外层 Box 的 imePadding 在布局阶段处理，组合期只使用安全区高度。
     val bottomInset = bottomSafeArea()
@@ -339,15 +339,14 @@ internal fun AiScreenContent(
                                     onSend,
                                 )
                             } else {
-                                key(conversationId) {
-                                    AiComposer(
-                                        contract = composerContract,
-                                        imeTargetVisible = viewport.imeTargetVisible,
-                                        onSend = onSend,
-                                        runControls = runControls,
-                                        onDebugClick = { AiNavigator.toDebug() },
-                                    )
-                                }
+                                AiComposer(
+                                    contract = composerContract,
+                                    conversationId = conversationId,
+                                    imeTargetVisible = viewport.imeTargetVisible,
+                                    onSend = onSend,
+                                    runControls = runControls,
+                                    onDebugClick = { AiNavigator.toDebug() },
+                                )
                             }
                         }
                     }

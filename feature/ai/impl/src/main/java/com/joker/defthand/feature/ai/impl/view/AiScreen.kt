@@ -1,15 +1,17 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
-import android.os.SystemClock
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,9 +20,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -38,12 +40,17 @@ import com.joker.defthand.feature.ai.impl.contract.AiComposerContractAdapter
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.state.AiUiState
+import com.joker.defthand.feature.ai.impl.viewmodel.AiChatReadingPositions
 import com.joker.defthand.feature.ai.impl.viewmodel.AiViewModel
+import io.github.suqi8.coui.kmp.basic.SnackbarHostState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 
 /**
  * AI 模式页面路由入口。
@@ -66,6 +73,7 @@ fun AiRoute(
     val composerContract = remember(viewModel) { AiComposerContractAdapter(viewModel) }
     AiScreen(
         contract = contract,
+        readingPositions = viewModel.readingPositions,
         composerContract = composerContract,
         topInset = topInset,
         imeEnabled = imeEnabled,
@@ -79,6 +87,7 @@ fun AiRoute(
  * 成功状态的业务布局交给 [AiScreenContent]。
  *
  * @param contract 页面契约
+ * @param readingPositions 会话阅读位置
  * @param composerContract 输入胶囊契约
  * @param topInset 首页共用顶栏高度
  * @param imeEnabled 是否响应键盘高度
@@ -87,6 +96,7 @@ fun AiRoute(
 @Composable
 internal fun AiScreen(
     contract: AiChatScreenContract,
+    readingPositions: AiChatReadingPositions,
     composerContract: AiComposerContract,
     topInset: Dp = 0.dp,
     imeEnabled: Boolean = true,
@@ -133,12 +143,72 @@ internal fun AiScreen(
     val composerReserve = with(density) { composerHeight.toDp() }
     // 键盘弹出时按返回键先收起键盘，而不是直接退出页面。
     BackHandler(enabled = imeEnabled && imeVisible) { focusManager.clearFocus() }
-    val listState = rememberLazyListState()
+    // 会话标识先于异步历史返回，以消息首键区分真正挂载的列表，避免旧消息触发新会话定位。
+    val firstKey = entries.firstOrNull()?.key
+    val tailKey = entries.lastOrNull()?.key
+    val owner = remember(firstKey) { conversationId }
+    val restored = remember(firstKey) { readingPositions.restore(owner, entries.size) }
+    val listState = remember(firstKey) {
+        LazyListState(restored?.index ?: entries.lastIndex.coerceAtLeast(0), restored?.offset ?: 0)
+    }
+    DisposableEffect(listState) {
+        // 绑定列表创建时所属的会话，切换时不能用目标会话标识覆盖来源位置。
+        onDispose {
+            if (firstKey != null && listState.layoutInfo.visibleItemsInfo.isNotEmpty()) {
+                val position = if (listState.canScrollForward) {
+                    AiChatReadingPositions.Position(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                } else null
+                readingPositions.save(owner, position)
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
-    // 动画播放记录按会话重建：首次进入会话时播放，之后只有新消息播放。
-    val animationTracker = remember(conversationId) { AiMessageAnimationTracker() }
+    // 应用启动与会话切换共享首屏动画，空列表不消耗首次展示机会。
+    val view = LocalView.current
+    var lastSelection by remember { mutableStateOf(conversationId) }
+    val switched = remember(conversationId) { lastSelection != conversationId }
+    val firstPresentation = remember(listState) { !readingPositions.hasPresentedMessages }
+    var awaitingViewport by remember(listState) {
+        mutableStateOf(
+            (firstPresentation || switched) && owner == conversationId && entries.firstOrNull()?.fromHistory == true,
+        )
+    }
+    // 实时新增只按本批次计数，流式正文更新不产生新的入场机会。
+    val previousSize = remember(conversationId) { mutableIntStateOf(entries.size) }
+    val animationTracker = remember(listState, previousSize, entries.size, tailKey) {
+        AiMessageAnimationTracker(entries, previousSize.intValue, switching = awaitingViewport)
+    }
+    SideEffect {
+        lastSelection = conversationId
+        previousSize.intValue = entries.size
+        awaitingViewport = false
+    }
     // 是否贴近底部：以「末项底部距离视口底部」的余量判定，轻微滑动不会立刻弹出回到底部入口。
-    var atBottom by remember { mutableStateOf(true) }
+    var atBottom by remember(listState) { mutableStateOf(restored == null) }
+    LaunchedEffect(animationTracker) {
+        if (animationTracker.switching) {
+            // 等待贴底或阅读锚点完成布局，只截取一次，避免上翻时新进入视口的历史消息补播。
+            try {
+                // 系统启动页可阻止窗口绘制，首屏动画必须等到实际绘制后开始。
+                if (firstPresentation) view.awaitChatDraw() else withFrameNanos { }
+                val items = snapshotFlow { listState.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
+                readingPositions.markPresented()
+                animationTracker.captureViewport(items.mapTo(mutableSetOf()) { it.key })
+            } finally {
+                animationTracker.captureViewport(emptySet())
+            }
+            return@LaunchedEffect
+        }
+        if (firstKey != null) readingPositions.markPresented()
+        // 浏览历史时收到的屏外回复不参与入场，主动发送的问题仍随列表定位。
+        if (!animationTracker.sentQuestion && (!atBottom || listState.lastScrolledBackward)) {
+            animationTracker.expire()
+        } else {
+            animationTracker.awaitPlacement {
+                listState.layoutInfo.visibleItemsInfo.any { it.key == tailKey }
+            }
+        }
+    }
     LaunchedEffect(listState) {
         val slopPx = with(density) { BOTTOM_SLOP.toPx() }
         snapshotFlow { listState.isNearBottom(slopPx) }
@@ -168,31 +238,31 @@ internal fun AiScreen(
     LaunchedEffect(tts) { tts?.prepare() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { tts?.stop() }
     LaunchedEffect(conversationId) { tts?.stop() }
-    // 进入会话立即定位到最底部，避免首屏先显示旧消息再跳。
-    LaunchedEffect(conversationId, entries.isNotEmpty()) {
-        if (entries.isNotEmpty()) listState.scrollToBottom(animate = false)
-    }
-    // 发送新消息后无条件滚到底部：用户刚发出问题，必须看到自己的话。
-    val lastUserMessageIndex = remember(entries) {
-        entries.indexOfLast { entry -> entry is AiChatEntry.User }
-    }
-    LaunchedEffect(lastUserMessageIndex) {
-        if (lastUserMessageIndex >= 0 && entries.isNotEmpty()) {
-            listState.scrollToBottom(animate = true)
+    // 首次进入只补齐末项高度，恢复阅读位置时不滚动。发送、运行阶段和建议条共用一个滚动任务。
+    val hasSuggestions = replySuggestions.hasContent
+    var positionedTail by remember(listState) { mutableStateOf<String?>(null) }
+    LaunchedEffect(listState, conversationId, tailKey, runPhase, hasSuggestions) {
+        // 目标历史尚未返回时，原列表保持阅读位置。
+        if (tailKey == null || owner != conversationId) return@LaunchedEffect
+        val initial = positionedTail == null
+        val sent = positionedTail != tailKey && animationTracker.sentQuestion
+        positionedTail = tailKey
+        if (initial && restored != null) return@LaunchedEffect
+        // 按钮显隐含防抖，滚动决策还需直接检查最近一次滚动方向。
+        if (!initial && !sent && (!atBottom || listState.lastScrolledBackward)) {
+            return@LaunchedEffect
         }
-    }
-    // 执行过程中新增消息只在本来就贴底时跟随，避免打断向上翻阅。
-    LaunchedEffect(entries.size, runPhase) {
-        if (entries.isNotEmpty() && atBottom) {
-            listState.scrollToBottom(animate = true)
+        // 等待列表接收新增条目，用户开始翻阅后不再追赶底部。
+        if (!initial) withFrameNanos { }
+        if (listState.isScrollInProgress) return@LaunchedEffect
+        listState.scrollToBottom(animate = !initial)
+        // Markdown 完成排版时末项可能增高。仅观察布局变化，手势或其他滚动一开始即退出。
+        snapshotFlow {
+            if (listState.isScrollInProgress || listState.lastScrolledBackward) null
+            else listState.bottomOverflow()
+        }.takeWhile { it != null }.collect { overflow ->
+            if (overflow != null && overflow > 0) listState.scrollBy(overflow.toFloat())
         }
-    }
-    // 推荐条在运行结束后异步出现，贴底时把它带入视野，避免新增入口停在屏幕下方。
-    LaunchedEffect(replySuggestions.hasContent) {
-        if (!replySuggestions.hasContent || entries.isEmpty() || !atBottom) return@LaunchedEffect
-        // 等待尾部条目完成一次布局测量后再滚动到最后一项。
-        withFrameNanos { }
-        listState.scrollToBottom(animate = true)
     }
     val snackbarHostState = remember { SnackbarHostState() }
     // 页面级失败以 Snackbar 呈现，不打断已有对话内容。
@@ -229,6 +299,7 @@ internal fun AiScreen(
         snackbarHostState = snackbarHostState,
     ) { paddingValues ->
         AiScreenContent(
+            entries = entries,
             contract = contract,
             composerContract = composerContract,
             viewport = AiChatViewport(
@@ -263,6 +334,25 @@ internal fun AiScreen(
 }
 
 /**
+ * 等待承载聊天列表的窗口完成一次绘制，避免启动页遮挡消息入场动画。
+ */
+private suspend fun View.awaitChatDraw() {
+    val drawn = CompletableDeferred<Unit>()
+    val observer = viewTreeObserver
+    val listener = ViewTreeObserver.OnDrawListener {
+        // 绘制回调期间禁止移除监听，投递到主线程下一次消息处理。
+        post { drawn.complete(Unit) }
+    }
+    observer.addOnDrawListener(listener)
+    try {
+        invalidate()
+        drawn.await()
+    } finally {
+        if (observer.isAlive) observer.removeOnDrawListener(listener)
+    }
+}
+
+/**
  * 判断列表是否贴近底部。
  *
  * 末项仍在视口内且其底部与视口底部的距离不超过 [slopPx] 时视为贴底；
@@ -284,7 +374,7 @@ private fun LazyListState.isNearBottom(slopPx: Float): Boolean {
  * 滚动到对话列表真正的底部。
  *
  * 只滚动到末项会把末项顶部对齐视口顶部，长消息因此停在半途；
- * 这里在末项进入视口后补齐它超出视口的高度与底部内边距，确保最终落在内容末尾。
+ * 末项进入视口后补齐超出视口的高度与底部内边距。
  *
  * @param animate 是否使用平滑滚动
  * @author Joker.X
@@ -292,21 +382,23 @@ private fun LazyListState.isNearBottom(slopPx: Float): Boolean {
 private suspend fun LazyListState.scrollToBottom(animate: Boolean) {
     val lastIndex = layoutInfo.totalItemsCount - 1
     if (lastIndex < 0) return
-    if (animate) animateScrollToItem(lastIndex) else scrollToItem(lastIndex)
-    // 消息展开或流式输出会在滚动期间继续撑高，单次滚动无法到底：在短时间内持续追赶末尾。
-    val deadline = SystemClock.uptimeMillis() + BOTTOM_FOLLOW_MILLIS
-    while (canScrollForward && SystemClock.uptimeMillis() < deadline) {
-        val info = layoutInfo
-        val viewport = info.viewportEndOffset - info.viewportStartOffset
-        val lastItem = info.visibleItemsInfo.firstOrNull { item -> item.index == info.totalItemsCount - 1 }
-        if (lastItem == null) {
-            scrollToItem((info.totalItemsCount - 1).coerceAtLeast(0))
-            continue
-        }
-        val overflow = (lastItem.size + info.afterContentPadding - viewport).coerceAtLeast(0)
-        if (overflow > 0) scrollBy(overflow.toFloat()) else scrollBy(info.viewportEndOffset.toFloat())
-        withFrameNanos { }
+    if (layoutInfo.visibleItemsInfo.lastOrNull()?.index != lastIndex) {
+        if (animate) animateScrollToItem(lastIndex) else scrollToItem(lastIndex)
     }
+    val overflow = bottomOverflow()
+    if (overflow > 0) scrollBy(overflow.toFloat())
+}
+
+/**
+ * 计算末项及底部留白超出视口的距离。
+ *
+ * @return 需要向下滚动的像素量，末项不在视口时为零
+ */
+private fun LazyListState.bottomOverflow(): Int {
+    val info = layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull() ?: return 0
+    if (last.index != info.totalItemsCount - 1) return 0
+    return (last.offset + last.size + info.afterContentPadding - info.viewportEndOffset).coerceAtLeast(0)
 }
 
 /** 底部判定防抖时长（毫秒）。 */
@@ -314,9 +406,6 @@ private const val BOTTOM_SETTLE_MILLIS = 500L
 
 /** 距底部仍视为贴底的余量。 */
 private val BOTTOM_SLOP = 24.dp
-
-/** 回到底部时继续追赶内容增长的时长（毫秒）。 */
-private const val BOTTOM_FOLLOW_MILLIS = 600L
 
 /** 朗读播放条或消息进入动画时长（毫秒）。 */
 internal const val ANIM_MILLIS = 300

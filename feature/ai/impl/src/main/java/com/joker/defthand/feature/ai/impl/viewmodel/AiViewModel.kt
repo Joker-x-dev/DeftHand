@@ -106,6 +106,9 @@ internal class AiViewModel @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val subagentSessionStore: com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore,
 ) : BaseViewModel() {
+    /** 各会话的阅读锚点，随页面 ViewModel 释放。 */
+    val readingPositions = AiChatReadingPositions()
+
 
     /** 生图卡片操作的一次性提示。 */
     private val _imageGenNotice = MutableStateFlow<String?>(null)

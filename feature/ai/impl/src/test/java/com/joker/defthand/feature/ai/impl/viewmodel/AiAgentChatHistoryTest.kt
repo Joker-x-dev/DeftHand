@@ -75,6 +75,14 @@ import com.joker.defthand.feature.ai.impl.state.AiSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiImageGenSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import java.io.File
+import com.joker.defthand.feature.ai.api.repository.AiImageRepository
+import com.joker.defthand.feature.ai.impl.coordinator.AiChatSessionCoordinator
+import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSessionRepository
+import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -300,6 +308,45 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
         imageGenRunContextHolder = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder(),
     )
+
+    /** 阻塞旧会话查询时，切换会话应取消旧查询并只展示目标历史。 */
+    @Test
+    fun rapidSelectionCancelsPreviousHistory() = runBlocking {
+        val first = repository.createConversation()
+        val second = repository.createConversation()
+        messageDataSource.upsert(row(second, 0, AiMessageTypes.USER, "目标问题"))
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        messageDataSource.beforeRead = { id ->
+            if (id == first) {
+                started.complete(Unit)
+                try {
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }
+        }
+        val selections = MutableStateFlow<String?>(first)
+        val session = AiChatSessionCoordinator(
+            scope, controller, recorder, AiImageRepository(FakeImageDataSource()),
+            SubagentSessionStore(FakeSubagentSessionRepository()),
+        )
+        val observer = launch { session.observeConversations(selections) {} }
+        try {
+            withTimeout(5_000) {
+                started.await()
+                selections.value = second
+                cancelled.await()
+                val question = session.messages.first { it.isNotEmpty() }.single() as AiChatEntry.User
+                assertEquals("目标问题", question.text)
+                assertTrue(question.fromHistory)
+            }
+        } finally {
+            observer.cancel()
+            scope.cancel()
+        }
+    }
 
     /**
      * 首轮对话没有历史，请求里的历史列表为空。
@@ -602,7 +649,18 @@ private class FakeMessageDataSource : AiMessageDataSource {
     override fun observeByConversation(conversationId: String): Flow<List<AiMessageEntity>> =
         flowOf(list(conversationId))
 
-    override suspend fun listByConversation(conversationId: String): List<AiMessageEntity> = list(conversationId)
+    /** 查询执行前的挂起点，用于验证切换会话时的取消行为。 */
+    var beforeRead: suspend (String) -> Unit = {}
+
+    /**
+     * 读取指定会话的消息。
+     * @param conversationId 会话标识
+     * @return 按序排列的历史消息
+     */
+    override suspend fun listByConversation(conversationId: String): List<AiMessageEntity> {
+        beforeRead(conversationId)
+        return list(conversationId)
+    }
 
     override suspend fun findById(id: String): AiMessageEntity? = rows[id]
 

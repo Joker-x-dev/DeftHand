@@ -164,12 +164,9 @@ internal fun AssistantBubble(
                 color = AppColors.error,
             )
         }
-        // 生成中不提供操作；显现排空后淡入，避免贴底滚动时突然跳动一行。
-        AnimatedVisibility(
-            visible = !entry.body.streaming && hasBody && revealComplete,
-            enter = fadeIn(tween(ACTION_REVEAL_MILLIS)) + expandVertically(tween(ACTION_REVEAL_MILLIS)),
-            exit = fadeOut(tween(ACTION_REVEAL_MILLIS)) + shrinkVertically(tween(ACTION_REVEAL_MILLIS)),
-        ) {
+        // 历史气泡的操作栏始终处于终态，不创建逐项过渡与尺寸动画。
+        val showActions = !entry.body.streaming && hasBody && revealComplete
+        val actions: @Composable () -> Unit = {
             AppColumn {
                 VXS()
                 ChatAssistantActionRow(
@@ -184,6 +181,17 @@ internal fun AssistantBubble(
                     sessionTurns = sessionTurns,
                     sessionSteps = sessionSteps,
                 )
+            }
+        }
+        if (entry.fromHistory) {
+            if (showActions) actions()
+        } else {
+            AnimatedVisibility(
+                visible = showActions,
+                enter = fadeIn(tween(ACTION_REVEAL_MILLIS)) + expandVertically(tween(ACTION_REVEAL_MILLIS)),
+                exit = fadeOut(tween(ACTION_REVEAL_MILLIS)) + shrinkVertically(tween(ACTION_REVEAL_MILLIS)),
+            ) {
+                actions()
             }
         }
     }

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +103,16 @@ fun MainRoute(
     val recordCategories by RecordMacroState.categoriesFlow.collectAsState()
     val recordCategoryFilter by RecordMacroState.selectedCategoryIdFlow.collectAsState()
 
+    // 收起侧栏的首帧先提交，避免同帧重建输入区和测量历史气泡。
+    var pendingConversation by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingConversation, sidebarOpen) {
+        val target = pendingConversation ?: return@LaunchedEffect
+        if (sidebarOpen) return@LaunchedEffect
+        withFrameNanos { }
+        AiConversationState.selectConversation(target)
+        pendingConversation = null
+    }
+
     MainScreen(
         mode = mode,
         sidebarOpen = sidebarOpen,
@@ -125,7 +137,7 @@ fun MainRoute(
             viewModel.onSidebarOpenChange(false)
         },
         onSelectConversation = { id ->
-            AiConversationState.selectConversation(id)
+            pendingConversation = id
             viewModel.onSidebarOpenChange(false)
         },
         onRenameConversation = AiConversationState::renameConversation,

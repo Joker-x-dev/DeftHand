@@ -128,6 +128,7 @@ private fun AiScreenPreviewContent(
                 .background(AppColors.background),
         ) {
             AiScreenContent(
+                entries = entries,
                 contract = contract,
                 composerContract = composerContract,
                 viewport = AiChatViewport(

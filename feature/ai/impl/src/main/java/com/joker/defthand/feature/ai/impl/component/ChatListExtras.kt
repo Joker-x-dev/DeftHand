@@ -1,11 +1,8 @@
 package com.joker.defthand.feature.ai.impl.component
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,17 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.ui.component.animation.AppCrossfade
-import com.joker.defthand.core.ui.component.button.CircleIconButton
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
@@ -37,14 +34,16 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.ui.component.animation.AppCrossfade
+import com.joker.defthand.core.ui.component.button.CircleIconButton
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
-import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentPendingApproval
-import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentPendingApproval
 
 /**
  * 工具审批入口。
@@ -91,6 +90,7 @@ internal fun AiApprovalActionRow(
  *
  * @param isUser 是否用户消息
  * @param enabled 是否播放动画
+ * @param awaitVisible 等待新增消息实际进入视口
  * @param content 消息内容
  * @author Joker.X
  */
@@ -98,19 +98,27 @@ internal fun AiApprovalActionRow(
 internal fun MessageAppear(
     isUser: Boolean,
     enabled: Boolean,
+    awaitVisible: suspend () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     if (!enabled) {
         content()
         return
     }
-    val state = remember { MutableTransitionState(false).apply { targetState = true } }
-    AnimatedVisibility(
-        visibleState = state,
-        enter = slideInHorizontally(
-            initialOffsetX = { width -> if (isUser) width / 4 else -width / 4 },
-            animationSpec = tween(MESSAGE_ANIM_MILLIS, easing = FastOutSlowInEasing),
-        ) + fadeIn(tween(MESSAGE_ANIM_MILLIS)),
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(progress) {
+        // 预取阶段不启动动画，自动定位结束后仍在屏外的条目直接呈现终态。
+        if (awaitVisible()) {
+            progress.animateTo(1f, tween(MESSAGE_ANIM_MILLIS, easing = FastOutSlowInEasing))
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationX = (1f - progress.value) * size.width * if (isUser) 0.25f else -0.25f
+        },
     ) {
         content()
     }

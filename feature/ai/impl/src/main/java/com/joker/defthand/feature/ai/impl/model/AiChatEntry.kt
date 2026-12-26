@@ -19,6 +19,9 @@ internal sealed interface AiChatEntry {
     /** 列表项稳定键。 */
     val key: String
 
+    /** 历史回填的消息不参与实时入场动画。 */
+    val fromHistory: Boolean
+
     /**
      * 用户消息。
      *
@@ -34,6 +37,7 @@ internal sealed interface AiChatEntry {
         val turnIndex: Int = 0,
         /** 随消息发送的图片 data URL，顺序与输入栏附件顺序一致。 */
         val images: List<String> = emptyList(),
+        override val fromHistory: Boolean = false,
     ) : AiChatEntry
 
     /**
@@ -66,6 +70,7 @@ internal sealed interface AiChatEntry {
         val error: String? = null,
         /** 助手回复对应的用户轮次序号，从 0 开始；触发操作时据此定位整轮。 */
         val turnIndex: Int = 0,
+        override val fromHistory: Boolean = false,
     ) : AiChatEntry {
 
         /** 生图工具活动，直接在对话正文中渲染为图片卡片。 */

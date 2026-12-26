@@ -3,21 +3,22 @@ package com.joker.defthand.feature.ai.impl.coordinator
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.api.repository.AiImageRepository
 import com.joker.defthand.feature.ai.api.state.AiConversationState
+import com.joker.defthand.feature.ai.impl.R as ImplRes
+import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiChatSnapshotMapper
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentRunPhase
 import com.joker.defthand.feature.ai.impl.runtime.chat.AiChatTranscriptRecorder
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
-import com.joker.defthand.feature.ai.impl.R as ImplRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.feature.ai.impl.markdown.text
 
 /**
  * AI 对话会话协调器。
@@ -164,11 +165,16 @@ internal class AiChatSessionCoordinator(
      *
      * 切换时终止当前运行、清空本轮消息并读取目标会话的历史消息；推荐等上一轮产物由调用方清理。
      *
+     * @param selections 首页选中的会话标识流
      * @param onSwitched 会话切换后的附加处理，用于丢弃上一轮推荐
      * @author Joker.X
      */
-    suspend fun observeConversations(onSwitched: () -> Unit) {
-        AiConversationState.currentConversationId.collect { id ->
+    suspend fun observeConversations(
+        selections: StateFlow<String?> = AiConversationState.currentConversationId,
+        onSwitched: () -> Unit,
+    ) {
+        // 快速连续切换时取消旧查询，避免过期历史覆盖目标会话。
+        selections.collectLatest { id ->
             draftInternal.value = ""
             chatController.finish()
             currentEntries.value = emptyList()
