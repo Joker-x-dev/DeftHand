@@ -1,6 +1,12 @@
 package com.joker.defthand.feature.system.impl.view
 
-import androidx.compose.animation.animateContentSize
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedListItem
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.foundation.layout.padding
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -9,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
@@ -167,74 +172,69 @@ private fun SettingContent(
 
     MiuixPageLazyColumn(
         modifier = Modifier.fillMaxSize(),
-        // 页面左右内边距由 MiuixPageLazyColumn 统一提供，区块标题使用 SectionHeading。
+        // 页面左右内边距由 MiuixPageLazyColumn 统一提供。
         contentPadding = contentPadding,
         // 二级页面由列表叠加系统底部安全区，末项不被系统导航条遮挡。
     ) {
         // 主题：主题模式与帧率监控都属于显示效果；页面首组标题不叠加顶部区块间距。
-        item(key = "settings-theme-title") {
-            SectionHeading(
-                titleResId = SystemRes.string.settings_theme,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "settings-theme-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "settings-theme-mode") {
-                        AppDropdownPreference(
-                            title = stringResource(SystemRes.string.settings_theme_mode),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_palette) },
-                            // 菜单项按「固定 / 动态取色」两组着色模式给出图标。
-                            itemIcons = listOf(
-                                CoreRes.drawable.ic_tabler_device_desktop,
-                                CoreRes.drawable.ic_tabler_sun,
-                                CoreRes.drawable.ic_tabler_moon,
-                                CoreRes.drawable.ic_tabler_palette,
-                                CoreRes.drawable.ic_tabler_palette,
-                                CoreRes.drawable.ic_tabler_palette,
-                            ),
-                            summary = stringResource(SystemRes.string.settings_theme_mode_summary),
-                            items = themeItems,
-                            selectedIndex = settings.themeMode,
-                            onSelectedIndexChange = onThemeModeChange,
-                        )
-                    }
-                    item(key = "settings-fps") {
-                        AppSwitchPreference(
-                            title = stringResource(SystemRes.string.settings_fps),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_gauge) },
-                            summary = stringResource(SystemRes.string.settings_fps_summary),
-                            checked = settings.showFpsMonitor,
-                            onCheckedChange = onShowFpsMonitorChange,
-                        )
+        animatedPageItem(key = "settings-theme-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(SystemRes.string.settings_theme))
+                AppCard {
+                    AppListGroup {
+                        item(key = "settings-theme-mode") {
+                            AppDropdownPreference(
+                                title = stringResource(SystemRes.string.settings_theme_mode),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_palette) },
+                                // 菜单项按「固定 / 动态取色」两组着色模式给出图标。
+                                itemIcons = listOf(
+                                    CoreRes.drawable.ic_tabler_device_desktop,
+                                    CoreRes.drawable.ic_tabler_sun,
+                                    CoreRes.drawable.ic_tabler_moon,
+                                    CoreRes.drawable.ic_tabler_palette,
+                                    CoreRes.drawable.ic_tabler_palette,
+                                    CoreRes.drawable.ic_tabler_palette,
+                                ),
+                                summary = stringResource(SystemRes.string.settings_theme_mode_summary),
+                                items = themeItems,
+                                selectedIndex = settings.themeMode,
+                                onSelectedIndexChange = onThemeModeChange,
+                            )
+                        }
+                        item(key = "settings-fps") {
+                            AppSwitchPreference(
+                                title = stringResource(SystemRes.string.settings_fps),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_gauge) },
+                                summary = stringResource(SystemRes.string.settings_fps_summary),
+                                checked = settings.showFpsMonitor,
+                                onCheckedChange = onShowFpsMonitorChange,
+                            )
+                        }
                     }
                 }
             }
         }
         // 取色：主色为主选择，选定主色后才提供调色板样式与颜色规范。
         if (dynamicColors) {
-            item(key = "settings-color-title") {
-                SectionHeading(titleResId = SystemRes.string.settings_color)
-            }
-            item(key = "settings-color-card") {
-                // 主色切换会增减行，卡片高度由 animateContentSize 过渡。
-                AppCard(modifier = Modifier.animateContentSize()) {
-                    AppListGroup {
-                        item(key = "settings-key-color") {
-                            AppDropdownPreference(
-                                title = stringResource(SystemRes.string.settings_key_color),
-                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_color_swatch) },
-                                summary = stringResource(SystemRes.string.settings_key_color_summary),
-                                items = keyColorItems,
-                                selectedIndex = settings.keyColor.coerceIn(keyColorItems.indices),
-                                onSelectedIndexChange = onKeyColorChange,
-                            )
-                        }
-                        if (settings.keyColor > 0) {
-                            item(key = "settings-palette-style") {
+            animatedPageItem(key = "settings-color-card") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppPreferenceCategory(title = stringResource(SystemRes.string.settings_color))
+                    AppCard {
+                        AppListGroup {
+                            item(key = "settings-key-color") {
+                                AppDropdownPreference(
+                                    title = stringResource(SystemRes.string.settings_key_color),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_color_swatch) },
+                                    summary = stringResource(SystemRes.string.settings_key_color_summary),
+                                    items = keyColorItems,
+                                    selectedIndex = settings.keyColor.coerceIn(keyColorItems.indices),
+                                    onSelectedIndexChange = onKeyColorChange,
+                                )
+                            }
+                            animatedListItem("settings-palette-style", settings.keyColor > 0) {
                                 AppDropdownPreference(
                                     title = stringResource(SystemRes.string.settings_palette_style),
+                                    enabled = settings.keyColor > 0,
                                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_color_filter) },
                                     summary = stringResource(SystemRes.string.settings_palette_style_summary),
                                     items = paletteStyleItems,
@@ -242,9 +242,10 @@ private fun SettingContent(
                                     onSelectedIndexChange = onPaletteStyleChange,
                                 )
                             }
-                            item(key = "settings-color-spec") {
+                            animatedListItem("settings-color-spec", settings.keyColor > 0) {
                                 AppDropdownPreference(
                                     title = stringResource(SystemRes.string.settings_color_spec),
+                                    enabled = settings.keyColor > 0,
                                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_contrast) },
                                     summary = stringResource(SystemRes.string.settings_color_spec_summary),
                                     items = colorSpecItems,
@@ -258,118 +259,118 @@ private fun SettingContent(
             }
         }
         // 材质：平滑圆角、材质模糊与滚动边缘触感都是渲染与反馈效果。
-        item(key = "settings-material-title") {
-            SectionHeading(titleResId = SystemRes.string.settings_material)
-        }
-        item(key = "settings-material-card") {
-            AppCard {
-                AppListGroup {
-                    // 平滑圆角与材质模糊依赖运行时 Shader 能力，设备生命周期内固定。
-                    if (isRuntimeShaderSupported()) {
-                        item(key = "settings-squircle") {
+        animatedPageItem(key = "settings-material-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(SystemRes.string.settings_material))
+                AppCard {
+                    AppListGroup {
+                        // 平滑圆角与材质模糊依赖运行时 Shader 能力，设备生命周期内固定。
+                        if (isRuntimeShaderSupported()) {
+                            item(key = "settings-squircle") {
+                                AppSwitchPreference(
+                                    title = stringResource(SystemRes.string.settings_squircle),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_border_radius) },
+                                    summary = stringResource(SystemRes.string.settings_squircle_summary),
+                                    checked = settings.enableSquircle,
+                                    onCheckedChange = onEnableSquircleChange,
+                                )
+                            }
+                            item(key = "settings-blur") {
+                                AppSwitchPreference(
+                                    title = stringResource(SystemRes.string.settings_blur),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_blur) },
+                                    summary = stringResource(SystemRes.string.settings_blur_summary),
+                                    checked = settings.enableBlur,
+                                    onCheckedChange = onEnableBlurChange,
+                                )
+                            }
+                        }
+                        item(key = "settings-haptic") {
                             AppSwitchPreference(
-                                title = stringResource(SystemRes.string.settings_squircle),
-                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_border_radius) },
-                                summary = stringResource(SystemRes.string.settings_squircle_summary),
-                                checked = settings.enableSquircle,
-                                onCheckedChange = onEnableSquircleChange,
+                                title = stringResource(SystemRes.string.settings_haptic),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_ripple) },
+                                summary = stringResource(SystemRes.string.settings_haptic_summary),
+                                checked = settings.enableScrollEndHaptic,
+                                onCheckedChange = onEnableScrollEndHapticChange,
                             )
                         }
-                        item(key = "settings-blur") {
-                            AppSwitchPreference(
-                                title = stringResource(SystemRes.string.settings_blur),
-                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_blur) },
-                                summary = stringResource(SystemRes.string.settings_blur_summary),
-                                checked = settings.enableBlur,
-                                onCheckedChange = onEnableBlurChange,
-                            )
-                        }
-                    }
-                    item(key = "settings-haptic") {
-                        AppSwitchPreference(
-                            title = stringResource(SystemRes.string.settings_haptic),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_ripple) },
-                            summary = stringResource(SystemRes.string.settings_haptic_summary),
-                            checked = settings.enableScrollEndHaptic,
-                            onCheckedChange = onEnableScrollEndHapticChange,
-                        )
                     }
                 }
             }
         }
         // 调试示例入口
-        item(key = "settings-debug-title") {
-            SectionHeading(titleResId = SystemRes.string.settings_debug)
-        }
-        item(key = "settings-debug-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "settings-list-guide") {
-                        AppArrowPreference(
-                            title = stringResource(DemoRes.string.guide_list),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_list_check) },
-                            summary = stringResource(DemoRes.string.guide_list_summary),
-                            onClick = DemoNavigator::toListGuide,
-                        )
-                    }
-                    item(key = "settings-form-guide") {
-                        AppArrowPreference(
-                            title = stringResource(DemoRes.string.guide_form),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_pencil) },
-                            summary = stringResource(DemoRes.string.guide_form_summary),
-                            onClick = DemoNavigator::toFormGuide,
-                        )
-                    }
-                    item(key = "settings-composer-states") {
-                        AppArrowPreference(
-                            title = stringResource(SystemRes.string.settings_composer_states),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cursor_text) },
-                            summary = stringResource(SystemRes.string.settings_composer_states_summary),
-                            onClick = DemoNavigator::toComposerStates,
-                        )
-                    }
-                }
-            }
-        }
-        item(key = "settings-background-title") {
-            SectionHeading(titleResId = SystemRes.string.settings_background)
-        }
-        item(key = "settings-background-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "settings-background-resident") {
-                        AppSwitchPreference(
-                            title = stringResource(SystemRes.string.settings_background_resident),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrow_back_up) },
-                            summary = stringResource(SystemRes.string.settings_background_resident_summary),
-                            checked = backgroundResident,
-                            onCheckedChange = onBackgroundResidentChange,
-                        )
+        animatedPageItem(key = "settings-debug-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(SystemRes.string.settings_debug))
+                AppCard {
+                    AppListGroup {
+                        item(key = "settings-list-guide") {
+                            AppArrowPreference(
+                                title = stringResource(DemoRes.string.guide_list),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_list_check) },
+                                summary = stringResource(DemoRes.string.guide_list_summary),
+                                onClick = DemoNavigator::toListGuide,
+                            )
+                        }
+                        item(key = "settings-form-guide") {
+                            AppArrowPreference(
+                                title = stringResource(DemoRes.string.guide_form),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_pencil) },
+                                summary = stringResource(DemoRes.string.guide_form_summary),
+                                onClick = DemoNavigator::toFormGuide,
+                            )
+                        }
+                        item(key = "settings-composer-states") {
+                            AppArrowPreference(
+                                title = stringResource(SystemRes.string.settings_composer_states),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cursor_text) },
+                                summary = stringResource(SystemRes.string.settings_composer_states_summary),
+                                onClick = DemoNavigator::toComposerStates,
+                            )
+                        }
                     }
                 }
             }
         }
-        item(key = "settings-about-title") {
-            SectionHeading(titleResId = CoreRes.string.settings_about)
-        }
-        item(key = "settings-about-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "settings-about") {
-                        AppArrowPreference(
-                            title = stringResource(CoreRes.string.settings_about),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_info_circle) },
-                            summary = stringResource(SystemRes.string.settings_about_summary),
-                            onClick = onAboutClick,
-                        )
+        animatedPageItem(key = "settings-background-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(SystemRes.string.settings_background))
+                AppCard {
+                    AppListGroup {
+                        item(key = "settings-background-resident") {
+                            AppSwitchPreference(
+                                title = stringResource(SystemRes.string.settings_background_resident),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrow_back_up) },
+                                summary = stringResource(SystemRes.string.settings_background_resident_summary),
+                                checked = backgroundResident,
+                                onCheckedChange = onBackgroundResidentChange,
+                            )
+                        }
                     }
-                    item(key = "settings-update-check") {
-                        AppArrowPreference(
-                            title = stringResource(SystemRes.string.update_check),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_download) },
-                            summary = stringResource(SystemRes.string.update_check_summary),
-                            onClick = onCheckUpdateClick,
-                        )
+                }
+            }
+        }
+        animatedPageItem(key = "settings-about-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(CoreRes.string.settings_about))
+                AppCard {
+                    AppListGroup {
+                        item(key = "settings-about") {
+                            AppArrowPreference(
+                                title = stringResource(CoreRes.string.settings_about),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_info_circle) },
+                                summary = stringResource(SystemRes.string.settings_about_summary),
+                                onClick = onAboutClick,
+                            )
+                        }
+                        item(key = "settings-update-check") {
+                            AppBasicComponent(
+                                title = stringResource(SystemRes.string.update_check),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_download) },
+                                summary = stringResource(SystemRes.string.update_check_summary),
+                                onClick = onCheckUpdateClick,
+                            )
+                        }
                     }
                 }
             }

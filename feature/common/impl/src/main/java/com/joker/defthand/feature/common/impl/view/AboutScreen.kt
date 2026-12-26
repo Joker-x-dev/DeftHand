@@ -5,6 +5,11 @@
 
 package com.joker.defthand.feature.common.impl.view
 
+import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -81,7 +86,6 @@ import com.joker.defthand.core.ui.component.appbar.BackButton
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.LocalTopBarBackgroundColor
 import com.joker.defthand.core.ui.component.scaffold.LocalTopBarGlowActive
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.sheet.sheetBottomSpace
 import androidx.compose.ui.graphics.BlendMode as ComposeBlendMode
 import com.joker.defthand.feature.common.impl.component.blend.ColorBlendToken
@@ -455,13 +459,13 @@ private fun AboutContent(
                 ),
             contentPadding = PaddingValues(
                 top = scrollPadding.calculateTopPadding(),
-                // 水平基准与其它页面统一：列表提供 12dp，区块标题再叠加 SmallTitle 内边距，
+                // 水平基准与其它页面统一：列表提供 12dp，区块标题再叠加 PreferenceCategory 内边距，
                 // 使标题与卡片内容对齐；卡片本身不再自带水平内边距。
                 start = scrollPadding.calculateLeftPadding(LayoutDirection.Ltr) + SpaceHorizontalMedium,
                 end = scrollPadding.calculateRightPadding(LayoutDirection.Ltr) + SpaceHorizontalMedium,
                 bottom = scrollPadding.calculateBottomPadding(),
             ),
-            // 区块标题作为独立条目，条目间距由列表统一提供。
+            // 分组内部间距由分类标题提供，组间间距由列表提供。
             verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium),
         ) {
             // Transparent spacer matching logo height
@@ -482,7 +486,7 @@ private fun AboutContent(
                 )
             }
 
-            item(key = "about-app-info") {
+            animatedPageItem(key = "about-app-info") {
                 // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
                 Card(
                     modifier = Modifier
@@ -521,114 +525,108 @@ private fun AboutContent(
                     }
                 }
             }
-            item(key = "about-developer-heading") {
-                SectionHeading(titleResId = R.string.about_developer)
-            }
-            item(key = "about-developer") {
-                // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-                Card(
-                    modifier = Modifier
-                        .then(
-                            aboutCardBlur(
-                                backdrop,
-                                cardBlend,
-                                blurRadius,
-                                noiseCoefficient,
-                                brightness,
-                                contrast,
-                                saturation
-                            )
-                        ),
-                    colors = aboutCardColors(backdrop),
-                ) {
-                    AppListGroup {
-                        item(key = "about-developer") {
-                            AppArrowPreference(
-                                title = developerLink.titleResId?.let { stringResource(it) } ?: developerLink.title,
-                                summary = developerLink.description.orEmpty(),
-                                startAction = {
-                                    Image(
-                                        painter = painterResource(R.drawable.ic_avatar),
-                                        contentDescription = "Joker.X",
-                                        modifier = Modifier
-                                            .size(AboutConstants.AvatarSize)
-                                            .clip(CircleShape),
-                                    )
-                                },
-                                onClick = { onDeveloperClick(developerLink) },
-                            )
-                        }
-                    }
-                }
-            }
-            item(key = "about-project-heading") {
-                SectionHeading(titleResId = R.string.about_project_links)
-            }
-            item(key = "about-project") {
-                // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-                Card(
-                    modifier = Modifier
-                        .then(
-                            aboutCardBlur(
-                                backdrop,
-                                cardBlend,
-                                blurRadius,
-                                noiseCoefficient,
-                                brightness,
-                                contrast,
-                                saturation
-                            )
-                        ),
-                    colors = aboutCardColors(backdrop),
-                ) {
-                    AppListGroup {
-                        projectLinks.forEach { link ->
-                            item(key = link.url) {
+            animatedPageItem(key = "about-developer") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppPreferenceCategory(title = stringResource(R.string.about_developer))
+                    // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
+                    Card(
+                        modifier = Modifier
+                            .then(
+                                aboutCardBlur(
+                                    backdrop,
+                                    cardBlend,
+                                    blurRadius,
+                                    noiseCoefficient,
+                                    brightness,
+                                    contrast,
+                                    saturation
+                                )
+                            ),
+                        colors = aboutCardColors(backdrop),
+                    ) {
+                        AppListGroup {
+                            item(key = "about-developer") {
                                 AppArrowPreference(
-                                    title = link.titleResId?.let { stringResource(it) } ?: link.title,
-                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_external_link) },
-                                    endActions = {
-                                        AppText(
-                                            text = link.description.orEmpty(),
-                                            style = AppTextStyles.body1.copy(fontSize = AppTextStyles.body2.fontSize),
-                                            color = AppColors.onSurfaceVariantActions,
+                                    title = developerLink.titleResId?.let { stringResource(it) } ?: developerLink.title,
+                                    summary = developerLink.description?.takeIf { it.isNotBlank() },
+                                    startAction = {
+                                        Image(
+                                            painter = painterResource(R.drawable.ic_avatar),
+                                            contentDescription = "Joker.X",
+                                            modifier = Modifier
+                                                .size(AboutConstants.AvatarSize)
+                                                .clip(CircleShape),
                                         )
                                     },
-                                    onClick = { onProjectLinkClick(link) },
+                                    onClick = { onDeveloperClick(developerLink) },
                                 )
                             }
                         }
                     }
                 }
             }
-            item(key = "about-resources-heading") {
-                SectionHeading(titleResId = R.string.about_related_links)
-            }
-            item(key = "about-resources") {
-                // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-                Card(
-                    modifier = Modifier
-                        .then(
-                            aboutCardBlur(
-                                backdrop,
-                                cardBlend,
-                                blurRadius,
-                                noiseCoefficient,
-                                brightness,
-                                contrast,
-                                saturation
-                            )
-                        ),
-                    colors = aboutCardColors(backdrop),
-                ) {
-                    AppListGroup {
-                        resourceLinks.forEach { link ->
-                            item(key = link.url) {
-                                AppArrowPreference(
-                                    title = link.titleResId?.let { stringResource(it) } ?: link.title,
-                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_link) },
-                                    onClick = { onResourceLinkClick(link) },
+            animatedPageItem(key = "about-project") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppPreferenceCategory(title = stringResource(R.string.about_project_links))
+                    // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
+                    Card(
+                        modifier = Modifier
+                            .then(
+                                aboutCardBlur(
+                                    backdrop,
+                                    cardBlend,
+                                    blurRadius,
+                                    noiseCoefficient,
+                                    brightness,
+                                    contrast,
+                                    saturation
                                 )
+                            ),
+                        colors = aboutCardColors(backdrop),
+                    ) {
+                        AppListGroup {
+                            projectLinks.forEach { link ->
+                                item(key = link.url) {
+                                    AppArrowPreference(
+                                        title = link.titleResId?.let { stringResource(it) } ?: link.title,
+                                        startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_external_link) },
+                                        summary = link.description?.takeIf { it.isNotBlank() },
+                                        onClick = { onProjectLinkClick(link) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            animatedPageItem(key = "about-resources") {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AppPreferenceCategory(title = stringResource(R.string.about_related_links))
+                    // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
+                    Card(
+                        modifier = Modifier
+                            .then(
+                                aboutCardBlur(
+                                    backdrop,
+                                    cardBlend,
+                                    blurRadius,
+                                    noiseCoefficient,
+                                    brightness,
+                                    contrast,
+                                    saturation
+                                )
+                            ),
+                        colors = aboutCardColors(backdrop),
+                    ) {
+                        AppListGroup {
+                            resourceLinks.forEach { link ->
+                                item(key = link.url) {
+                                    AppArrowPreference(
+                                        title = link.titleResId?.let { stringResource(it) } ?: link.title,
+                                        startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_link) },
+                                        onClick = { onResourceLinkClick(link) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -671,21 +669,11 @@ private fun AboutInfoRow(
     value: String,
 ) {
     AppBasicComponent(
+        title = title,
         endActions = {
-            AppText(
-                text = value,
-                style = AppTextStyles.body1.copy(fontSize = AppTextStyles.body2.fontSize),
-                color = AppColors.onSurfaceVariantActions,
-            )
+            AppText(text = value, level = AppTextLevel.CAPTION, color = AppColors.onSurfaceSecondary)
         },
-    ) {
-        AppText(
-            text = title,
-            style = AppTextStyles.body1.copy(fontSize = AppTextStyles.headline1.fontSize),
-            fontWeight = FontWeight.Medium,
-            color = AppColors.onBackground,
-        )
-    }
+    )
 }
 
 /**

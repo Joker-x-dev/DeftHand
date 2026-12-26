@@ -1,17 +1,18 @@
 package com.joker.defthand.feature.user.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,14 +23,10 @@ import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.feature.user.api.model.User
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.user.api.navigation.UserNavigator
@@ -37,7 +34,6 @@ import com.joker.defthand.core.navigation.LocalSharedTransitionScope
 import com.joker.defthand.core.ui.component.image.SharedElementAvatar
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.user.impl.viewmodel.ProfileViewModel
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.user.api.R as UserRes
@@ -156,7 +152,7 @@ private fun ProfileContent(
         contentPadding = contentPadding,
     ) {
         // 基础资料
-        item(key = "profile-basic-card") {
+        animatedPageItem(key = "profile-basic-card") {
             AppCard {
                 AppListGroup {
                     item(key = "profile-avatar") {
@@ -174,15 +170,11 @@ private fun ProfileContent(
                         )
                     }
                     item(key = "profile-nickname") {
-                        AppArrowPreference(
+                        AppBasicComponent(
                             title = stringResource(UserRes.string.profile_nickname),
+                            summary = userInfo?.nickName?.takeIf { it.isNotBlank() }
+                                ?: stringResource(UserRes.string.not_set),
                             startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_user) },
-                            endActions = {
-                                ProfileValueText(
-                                    userInfo?.nickName?.takeIf { it.isNotBlank() }
-                                        ?: stringResource(UserRes.string.not_set)
-                                )
-                            },
                             onClick = onNicknameClick,
                         )
                     }
@@ -191,137 +183,76 @@ private fun ProfileContent(
         }
 
         // 账号信息
-        item(key = "profile-account-title") {
-            SectionHeading(titleResId = UserRes.string.account_info)
-        }
-        item(key = "profile-account-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "profile-email") {
-                        ProfileValueRow(
-                            title = stringResource(UserRes.string.profile_email),
-                            iconRes = CoreRes.drawable.ic_tabler_mail,
-                            value = email?.takeIf { it.isNotBlank() }
-                                ?: stringResource(UserRes.string.profile_email_unbound),
-                            clickable = email.isNullOrEmpty(),
-                            onClick = onBindEmailClick,
-                        )
-                    }
-                    item(key = "profile-account-id") {
-                        ProfileValueRow(
-                            title = stringResource(UserRes.string.account_label),
-                            iconRes = CoreRes.drawable.ic_tabler_id,
-                            value = userInfo?.id?.toString() ?: stringResource(UserRes.string.not_set),
-                        )
+        animatedPageItem(key = "profile-account-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(UserRes.string.account_info))
+                AppCard {
+                    AppListGroup {
+                        item(key = "profile-email") {
+                            if (email.isNullOrEmpty()) {
+                                AppArrowPreference(
+                                    title = stringResource(UserRes.string.profile_email),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_mail) },
+                                    summary = stringResource(UserRes.string.profile_email_unbound),
+                                    onClick = onBindEmailClick,
+                                )
+                            } else {
+                                AppBasicComponent(
+                                    title = stringResource(UserRes.string.profile_email),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_mail) },
+                                    summary = email,
+                                )
+                            }
+                        }
+                        item(key = "profile-account-id") {
+                            AppBasicComponent(
+                                title = stringResource(UserRes.string.account_label),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_id) },
+                                summary = userInfo?.id?.toString() ?: stringResource(UserRes.string.not_set),
+                            )
+                        }
                     }
                 }
             }
         }
 
         // 安全
-        item(key = "profile-security-title") {
-            SectionHeading(titleResId = UserRes.string.security)
-        }
-        item(key = "profile-security-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "profile-update-password") {
-                        AppArrowPreference(
-                            title = stringResource(UserRes.string.profile_update_password),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_lock) },
-                            onClick = onUpdatePasswordClick,
-                        )
-                    }
-                    item(key = "profile-delete-account") {
-                        AppArrowPreference(
-                            title = stringResource(UserRes.string.delete_account),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_trash) },
-                            onClick = onDeleteAccountClick,
-                        )
+        animatedPageItem(key = "profile-security-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(UserRes.string.security))
+                AppCard {
+                    AppListGroup {
+                        item(key = "profile-update-password") {
+                            AppArrowPreference(
+                                title = stringResource(UserRes.string.profile_update_password),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_lock) },
+                                onClick = onUpdatePasswordClick,
+                            )
+                        }
+                        item(key = "profile-delete-account") {
+                            AppBasicComponent(
+                                title = stringResource(UserRes.string.delete_account),
+                                titleColor = AppColors.error,
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_trash) },
+                                onClick = onDeleteAccountClick,
+                            )
+                        }
                     }
                 }
             }
         }
 
         // 退出登录
-        item {
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onLogoutClick,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = SpaceVerticalLarge),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AppText(
-                        text = stringResource(UserRes.string.user_logout),
-                        style = AppTextStyles.main,
-                        color = AppColors.error,
-                    )
-                }
+        animatedPageItem(key = "profile-logout") {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppBasicComponent(
+                    title = stringResource(UserRes.string.user_logout),
+                    titleColor = AppColors.error,
+                    onClick = onLogoutClick,
+                )
             }
         }
     }
-}
-
-/**
- * 带右侧取值的列表项
- *
- * 可点击时展示箭头并响应点击，否则仅展示标题与取值。
- *
- * @param title 标题
- * @param value 右侧取值文本
- * @param clickable 是否可点击
- * @param onClick 点击回调
- * @param iconRes 行首图标资源，为空时不展示图标
- * @author Joker.X
- */
-@Composable
-private fun ProfileValueRow(
-    title: String,
-    value: String,
-    clickable: Boolean = false,
-    onClick: () -> Unit = {},
-    iconRes: Int? = null,
-) {
-    val endActions: @Composable RowScope.() -> Unit = {
-        ProfileValueText(value)
-    }
-    // 行首图标复用设置项图标规格，行内只声明资源。
-    val startAction: (@Composable () -> Unit)? = iconRes?.let { res ->
-        { AppPreferenceIcon(res) }
-    }
-    if (clickable) {
-        AppArrowPreference(
-            title = title,
-            startAction = startAction,
-            endActions = endActions,
-            onClick = onClick,
-        )
-    } else {
-        AppBasicComponent(
-            title = title,
-            startAction = startAction,
-            endActions = endActions,
-        )
-    }
-}
-
-/**
- * 列表项右侧取值文本
- *
- * @param text 取值文本
- * @author Joker.X
- */
-@Composable
-private fun ProfileValueText(text: String) {
-    AppText(
-        text = text,
-        level = AppTextLevel.CAPTION,
-        color = AppColors.onSurfaceContainerVariant,
-    )
 }
 
 /**
