@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.Display
@@ -36,8 +37,11 @@ import com.joker.defthand.feature.rule.api.snapshot.expandNodeSnapshot
 import com.joker.defthand.core.accessibility.A11yChannel
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -122,7 +126,7 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
 
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || instance !== this) return
         // 先向运行时分发事件，配对码读取等辅助能力不依赖规则事件掩码
         A11yRuntime.onAccessibilityEvent(event)
         if (event.eventType and requestedEventTypes == 0) return
@@ -130,7 +134,14 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
     }
 
 
+    /** 创建时间用于区分同一进程内的服务实例。 */
     private val startTime = System.currentTimeMillis()
+
+    /** 记录系统创建服务的时刻，区分尚未连接就被解绑的实例。 */
+    override fun onCreate() {
+        super.onCreate()
+        AppLogger.d("无障碍服务已创建", startTime)
+    }
 
     override var justStarted: Boolean = true
         get() {
@@ -184,8 +195,12 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         }
     }
 
+    /** 仅允许存活实例接收系统连接，避免迟到的回调重新注册已销毁的宿主。 */
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (!scope.isActive) return
+        // 重叠连接期间，旧实例持有的订阅和通道不能覆盖新连接。
+        instance?.takeIf { it !== this }?.releaseConnection()
         observeEventSubscription()
         instance = this
         // 覆盖层窗口只由无障碍服务承载，且与当前应用走哪条执行通道无关，
@@ -196,7 +211,7 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         // 记录用户希望无障碍保持开启，供应用启动时自动恢复。
         A11yServiceController.markUserEnabled(true)
         updateRunning(true)
-        AppLogger.d("无障碍服务已连接")
+        AppLogger.d("无障碍服务已连接", startTime)
         // 后台被系统重新绑定时不提示，避免每次拉起都弹 toast。
         if (currentAppUseA11y) activateSystemChannel()
         observeAssistChannel()
@@ -210,9 +225,13 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
      * @author Joker.X
      */
     fun activateSystemChannel() {
-        A11yRuntime.bindSystemChannel(this)
-        A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
-        A11yRuntime.onChannelConnected(this)
+        // 后台恢复请求与系统解绑回调在主线程串行处理，执行时复核宿主身份。
+        scope.launch(Dispatchers.Main.immediate) {
+            if (instance !== this@RuleAccessibilityService) return@launch
+            A11yRuntime.bindSystemChannel(this@RuleAccessibilityService)
+            A11yRuntime.bindGesturePerformer(serviceGesturePerformer)
+            A11yRuntime.onChannelConnected(this@RuleAccessibilityService)
+        }
     }
 
     /**
@@ -317,18 +336,37 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
         ): Boolean = this@RuleAccessibilityService.dispatchGesture(gesture, callback, null)
     }
 
-    override fun onDestroy() {
-        scope.cancel()
+    /** 按实例释放订阅与运行时注册，避免旧实例销毁时清空新连接。 */
+    private fun releaseConnection() {
+        eventSubscription?.cancel()
+        eventSubscription = null
         assistSubscription?.cancel()
         assistSubscription = null
+        assistBound = false
+        requestedEventTypes = 0
+        A11yRuntime.detachHost(this)
         if (instance === this) {
             instance = null
-            // 通道、窗口宿主、手势执行者与快照来源统一按身份解绑：
-            // 旧实例销毁只能释放自己注册的能力，不会清掉新实例的注册。
-            A11yRuntime.detachHost(this)
             updateRunning(false)
         }
-        AppLogger.d("无障碍服务已销毁")
+    }
+
+    /**
+     * 系统解绑时释放连接，保留服务作用域供同一实例再次绑定。
+     * @param intent 系统绑定请求
+     * @return 父类指定的重新绑定策略
+     */
+    override fun onUnbind(intent: Intent): Boolean {
+        AppLogger.d("无障碍服务已解绑", startTime)
+        releaseConnection()
+        return super.onUnbind(intent)
+    }
+
+    /** 终止服务作用域并清理未收到解绑回调的连接。 */
+    override fun onDestroy() {
+        scope.cancel()
+        releaseConnection()
+        AppLogger.d("无障碍服务已销毁", startTime)
         super.onDestroy()
     }
 

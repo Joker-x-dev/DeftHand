@@ -72,6 +72,26 @@ class A11yRuntimeDetachTest {
         assertTrue(A11yRuntime.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
     }
 
+    /** 新宿主仅接管窗口与快照时，旧实例的解绑和销毁仍须释放旧通道及手势。 */
+    @Test
+    fun `宿主交接期间只回收旧实例持有的能力`() {
+        val old = FakeA11yHost()
+        val fresh = FakeA11yHost()
+        A11yRuntime.bindSystemChannel(old)
+        A11yRuntime.bindGesturePerformer(FakePerformer(old))
+        A11yRuntime.bindWindowHost(fresh)
+        A11ySnapshotSourceRegistry.register(fresh)
+
+        // 系统解绑与服务销毁可能先后触发同一宿主的清理。
+        A11yRuntime.detachHost(old)
+        A11yRuntime.detachHost(old)
+
+        assertNull(A11yRuntime.service)
+        assertFalse(A11yRuntime.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        assertTrue(A11yRuntime.windowHost === fresh)
+        assertTrue(A11ySnapshotSourceRegistry.current === fresh)
+    }
+
     /** 重复解绑保持幂等，不会误清后续状态。 */
     @Test
     fun `重复解绑保持幂等`() {
