@@ -40,4 +40,6 @@
 <string name="privacy_policy">Privacy Policy</string>
 <string name="verification_code_countdown_format">%1$ds</string>
 <string name="get_verification_code">Send code</string>
+<string name="api_old_password_required">Enter your current password</string>
+<string name="api_confirm_password_required">Confirm your password</string>
 </resources>

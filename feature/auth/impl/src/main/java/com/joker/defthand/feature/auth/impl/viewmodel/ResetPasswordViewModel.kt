@@ -1,29 +1,25 @@
 package com.joker.defthand.feature.auth.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.auth.api.R
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.feature.auth.api.repository.AuthRepository
-import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.request.ResetPasswordRequest
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.network.result.ResultHandler
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.result.asResult
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.core.foundation.util.validation.ValidationUtil
+import com.joker.defthand.feature.auth.api.R as AuthRes
 import com.joker.defthand.feature.auth.api.component.showCaptchaDialog
+import com.joker.defthand.feature.auth.api.form.AccountForm
+import com.joker.defthand.feature.auth.api.form.AccountTask
+import com.joker.defthand.feature.auth.api.model.Captcha
+import com.joker.defthand.feature.auth.api.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.auth.api.R as AuthRes
 
 /**
  * 找回密码 ViewModel
@@ -36,49 +32,17 @@ class ResetPasswordViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : BaseViewModel() {
 
-    /**
-     * 邮箱输入
-     */
-    private val _email = MutableStateFlow("")
-    val email: StateFlow<String> = _email
+    /** 独立的账号表单会话，保留底部操作与直接返回。 */
+    private val form = AccountForm(AccountTask.SetPassword)
 
-    /**
-     * 新密码输入
-     */
-    private val _newPassword = MutableStateFlow("")
-    val newPassword: StateFlow<String> = _newPassword
+    /** 账号输入快照。 */
+    val draft = form.draft
 
-    /**
-     * 确认密码输入
-     */
-    private val _confirmPassword = MutableStateFlow("")
-    val confirmPassword: StateFlow<String> = _confirmPassword
+    /** 字段校验结果。 */
+    val errors = form.errors
 
-    /**
-     * 验证码输入
-     */
-    private val _verificationCode = MutableStateFlow("")
-    val verificationCode: StateFlow<String> = _verificationCode
-
-    /**
-     * 邮箱是否有效
-     */
-    val isEmailValid: StateFlow<Boolean> = _email.map { email ->
-        ValidationUtil.isValidEmail(email)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    /**
-     * 重置密码按钮是否可用
-     */
-    val isResetEnabled: StateFlow<Boolean> = combine(
-        _email, _verificationCode, _newPassword, _confirmPassword
-    ) { email, code, newPwd, confirmPwd ->
-        ValidationUtil.isValidEmail(email) &&
-                code.isNotEmpty() &&
-                newPwd.isNotEmpty() &&
-                confirmPwd.isNotEmpty() &&
-                newPwd == confirmPwd
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** 发码与提交共用的操作锁。 */
+    val pending = form.pending
 
     /**
      * 验证码发送倒计时剩余秒数
@@ -93,7 +57,7 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateEmail(value: String) {
-        _email.value = value
+        form.edit { it.copy(email = value) }
     }
 
     /**
@@ -103,7 +67,7 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateNewPassword(value: String) {
-        _newPassword.value = value
+        form.edit { it.copy(password = value) }
     }
 
     /**
@@ -113,7 +77,7 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateConfirmPassword(value: String) {
-        _confirmPassword.value = value
+        form.edit { it.copy(confirmation = value) }
     }
 
     /**
@@ -123,7 +87,7 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateVerificationCode(value: String) {
-        _verificationCode.value = value
+        form.edit { it.copy(code = value) }
     }
 
     /**
@@ -132,10 +96,6 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onSendCodeButtonClick() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
         fetchCaptcha { captcha -> openCaptchaDialog(captcha) }
     }
 
@@ -161,13 +121,15 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun sendVerificationCode(captcha: Captcha, imageCode: String) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         val params = mapOf(
-            "email" to email.value,
+            "email" to draft.value.email,
             "captchaId" to captcha.captchaId,
             "code" to imageCode
         )
         ResultHandler.handleResult(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getSmsCode(params).asResult(),
             onSuccess = { response ->
                 if (response.isSucceeded) {
@@ -199,28 +161,17 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     fun resetPassword() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
-        if (_verificationCode.value.isEmpty()) {
-            AppSnackbar.show(CoreRes.string.invalid_verification_code)
-            return
-        }
-        if (_newPassword.value != _confirmPassword.value) {
-            AppSnackbar.show(CoreRes.string.password_mismatch)
-            return
-        }
-
+        val snapshot = form.beginSubmit() ?: return
         val params = ResetPasswordRequest(
-            email = email.value,
-            smsCode = verificationCode.value,
-            password = newPassword.value,
-            confirmPassword = confirmPassword.value
+            email = snapshot.email,
+            smsCode = snapshot.code,
+            password = snapshot.password,
+            confirmPassword = snapshot.confirmation
         )
 
         ResultHandler.handleResult(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.resetPassword(params).asResult(),
             onSuccess = { response ->
                 if (response.isSucceeded) {
@@ -238,8 +189,10 @@ class ResetPasswordViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun fetchCaptcha(onSuccess: (Captcha) -> Unit) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         ResultHandler.handleResultWithData(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getCaptcha().asResult(),
             onData = { captcha -> onSuccess(captcha) }
         )

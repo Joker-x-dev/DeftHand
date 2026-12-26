@@ -1,30 +1,26 @@
 package com.joker.defthand.feature.auth.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.auth.api.R
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.feature.auth.api.repository.AuthRepository
-import com.joker.defthand.feature.auth.api.model.Auth
-import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.network.result.ResultHandler
+import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.result.asResult
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.feature.user.api.state.UserState
-import com.joker.defthand.core.foundation.util.validation.ValidationUtil
+import com.joker.defthand.feature.auth.api.R as AuthRes
 import com.joker.defthand.feature.auth.api.component.showCaptchaDialog
+import com.joker.defthand.feature.auth.api.form.AccountForm
+import com.joker.defthand.feature.auth.api.form.AccountTask
+import com.joker.defthand.feature.auth.api.model.Auth
+import com.joker.defthand.feature.auth.api.model.Captcha
+import com.joker.defthand.feature.auth.api.repository.AuthRepository
+import com.joker.defthand.feature.user.api.state.UserState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.auth.api.R as AuthRes
 
 /**
  * 用户注册 ViewModel
@@ -39,51 +35,17 @@ class RegisterViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : BaseViewModel() {
 
-    /**
-     * 邮箱输入
-     */
-    private val _email = MutableStateFlow("")
-    val email: StateFlow<String> = _email
+    /** 独立的账号表单会话，保留底部操作与直接返回。 */
+    private val form = AccountForm(AccountTask.SetPassword)
 
-    /**
-     * 密码输入
-     */
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password
+    /** 账号输入快照。 */
+    val draft = form.draft
 
-    /**
-     * 确认密码输入
-     */
-    private val _confirmPassword = MutableStateFlow("")
-    val confirmPassword: StateFlow<String> = _confirmPassword
+    /** 字段校验结果。 */
+    val errors = form.errors
 
-    /**
-     * 验证码输入
-     */
-    private val _verificationCode = MutableStateFlow("")
-    val verificationCode: StateFlow<String> = _verificationCode
-
-    /**
-     * 邮箱是否有效
-     */
-    val isEmailValid: StateFlow<Boolean> = _email.map { email ->
-        ValidationUtil.isValidEmail(email)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    /**
-     * 注册按钮是否可用
-     */
-    val isRegisterEnabled: StateFlow<Boolean> = combine(
-        _email,
-        _verificationCode,
-        _password,
-        _confirmPassword
-    ) { email, code, password, confirmPassword ->
-        ValidationUtil.isValidEmail(email) &&
-                ValidationUtil.isValidSmsCode(code) &&
-                ValidationUtil.isValidPassword(password) &&
-                password == confirmPassword
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    /** 发码与提交共用的操作锁。 */
+    val pending = form.pending
 
     /**
      * 验证码发送倒计时剩余秒数
@@ -98,7 +60,7 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateEmail(value: String) {
-        _email.value = value
+        form.edit { it.copy(email = value) }
     }
 
     /**
@@ -108,7 +70,7 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updatePassword(value: String) {
-        _password.value = value
+        form.edit { it.copy(password = value) }
     }
 
     /**
@@ -118,7 +80,7 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateConfirmPassword(value: String) {
-        _confirmPassword.value = value
+        form.edit { it.copy(confirmation = value) }
     }
 
     /**
@@ -128,7 +90,7 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun updateVerificationCode(value: String) {
-        _verificationCode.value = value
+        form.edit { it.copy(code = value) }
     }
 
     /**
@@ -137,10 +99,6 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onSendCodeButtonClick() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
         fetchCaptcha { captcha -> openCaptchaDialog(captcha) }
     }
 
@@ -166,13 +124,15 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun sendVerificationCode(captcha: Captcha, imageCode: String) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         val params = mapOf(
-            "email" to email.value,
+            "email" to draft.value.email,
             "captchaId" to captcha.captchaId,
             "code" to imageCode
         )
         ResultHandler.handleResult(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getSmsCode(params).asResult(),
             onSuccess = { response ->
                 if (response.isSucceeded) {
@@ -204,34 +164,18 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     fun register() {
-        if (!ValidationUtil.isValidEmail(_email.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_email)
-            return
-        }
-        if (!ValidationUtil.isValidSmsCode(_verificationCode.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_verification_code)
-            return
-        }
-        if (!ValidationUtil.isValidPassword(_password.value)) {
-            AppSnackbar.show(CoreRes.string.invalid_password)
-            return
-        }
-        if (_password.value != _confirmPassword.value) {
-            AppSnackbar.show(CoreRes.string.password_mismatch)
-            return
-        }
-
-        val params = mapOf(
-            "email" to email.value,
-            "smsCode" to verificationCode.value,
-            "password" to password.value,
-            "confirmPassword" to confirmPassword.value
-        )
-
-        ResultHandler.handleResultWithData(
+        form.submitAuth(
             scope = viewModelScope,
-            flow = authRepository.register(params).asResult(),
-            onData = { authData -> registerSuccess(authData) }
+            request = { snapshot ->
+                val params = mapOf(
+                    "email" to snapshot.email,
+                    "smsCode" to snapshot.code,
+                    "password" to snapshot.password,
+                    "confirmPassword" to snapshot.confirmation
+                )
+                authRepository.register(params)
+            },
+            onSuccess = { auth, _ -> registerSuccess(auth) },
         )
     }
 
@@ -241,13 +185,11 @@ class RegisterViewModel @Inject constructor(
      * @param authData 认证数据
      * @author Joker.X
      */
-    private fun registerSuccess(authData: Auth) {
-        viewModelScope.launch {
-            AppSnackbar.show(AuthRes.string.register_success)
-            appState.updateAuth(authData)
-            appState.refreshUserInfo()
-            navigateBack()
-        }
+    private suspend fun registerSuccess(authData: Auth) {
+        appState.updateAuth(authData)
+        AppSnackbar.show(AuthRes.string.register_success)
+        appState.refreshUserInfo()
+        navigateBack()
     }
 
     /**
@@ -257,8 +199,10 @@ class RegisterViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun fetchCaptcha(onSuccess: (Captcha) -> Unit) {
+        if (!form.beginCodeRequest(_countdownSeconds.value)) return
         ResultHandler.handleResultWithData(
             scope = viewModelScope,
+            onFinally = form::finishRequest,
             flow = authRepository.getCaptcha().asResult(),
             onData = { captcha -> onSuccess(captcha) }
         )
