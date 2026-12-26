@@ -5,7 +5,6 @@ import androidx.annotation.Keep
 import com.joker.defthand.feature.user.api.model.User
 import com.joker.defthand.core.model.network.NetworkResponse
 import com.joker.defthand.core.model.request.BindEmailRequest
-import com.joker.defthand.core.model.request.BindQqRequest
 import com.joker.defthand.core.model.request.UpdatePasswordRequest
 import com.joker.defthand.core.model.request.UpdatePersonInfoRequest
 import retrofit2.http.Body
@@ -48,16 +47,6 @@ interface UserInfoService {
      */
     @POST("user/info/bindEmail")
     suspend fun bindEmail(@Body params: BindEmailRequest): NetworkResponse<Unit>
-
-    /**
-     * 绑定 QQ
-     *
-     * @param params 绑定 QQ 请求参数
-     * @return 响应结果
-     * @author Joker.X
-     */
-    @POST("user/info/bindQq")
-    suspend fun bindQq(@Body params: BindQqRequest): NetworkResponse<Unit>
 
     /**
      * 更新用户信息

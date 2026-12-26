@@ -140,7 +140,7 @@ internal fun SmsLoginScreen(
 
         BottomNavigationRow(
             messageText = stringResource(AuthRes.string.sms_not_available),
-            actionText = stringResource(AuthRes.string.use_third_party_login),
+            actionText = stringResource(AuthRes.string.use_other_login_method),
             onActionClick = { navigateBack() },
         )
     }

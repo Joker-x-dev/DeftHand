@@ -11,9 +11,6 @@
 <string name="enter_nickname">请输入昵称</string>
 <string name="nickname_cannot_be_empty">昵称不能为空</string>
 <string name="nickname_update_success">昵称已更新</string>
-<string name="bind_qq_failed">QQ 绑定失败</string>
-<string name="bind_qq_cancelled">已取消 QQ 绑定</string>
-<string name="bind_qq_success">QQ 绑定成功</string>
 <string name="update_password_success">密码已更新</string>
 <string name="update_password_title">修改密码</string>
 <string name="old_password_hint">当前密码</string>
@@ -29,10 +26,6 @@
 <string name="profile_email">邮箱</string>
 <string name="profile_email_unbound">未绑定</string>
 <string name="account_label">账号</string>
-<string name="social_account">社交账号</string>
-<string name="profile_social_unavailable">暂未开放</string>
-<string name="profile_bound">已绑定</string>
-<string name="go_bind">去绑定</string>
 <string name="security">安全</string>
 <string name="profile_update_password">修改密码</string>
 <string name="user_logout">退出登录</string>

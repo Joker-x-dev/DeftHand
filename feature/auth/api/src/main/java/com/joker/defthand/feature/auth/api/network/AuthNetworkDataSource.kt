@@ -3,7 +3,6 @@ package com.joker.defthand.feature.auth.api.network
 import com.joker.defthand.feature.auth.api.model.Auth
 import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.network.NetworkResponse
-import com.joker.defthand.core.model.request.QQLoginRequest
 import com.joker.defthand.core.model.request.ResetPasswordRequest
 
 /**
@@ -12,24 +11,6 @@ import com.joker.defthand.core.model.request.ResetPasswordRequest
  * @author Joker.X
  */
 interface AuthNetworkDataSource {
-
-    /**
-     * 微信 APP 授权登录
-     *
-     * @param params 请求参数
-     * @return 认证信息响应
-     * @author Joker.X
-     */
-    suspend fun loginByWx(params: Map<String, String>): NetworkResponse<Auth>
-
-    /**
-     * QQ APP 授权登录
-     *
-     * @param params QQ 登录请求参数
-     * @return 认证信息响应
-     * @author Joker.X
-     */
-    suspend fun loginByQqApp(params: QQLoginRequest): NetworkResponse<Auth>
 
     /**
      * 用户注册

@@ -25,7 +25,6 @@ import androidx.core.view.WindowCompat
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.joker.defthand.core.sdk.analytics.UmengAnalytics
-import com.joker.defthand.core.sdk.auth.QqAuthClient
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.resolveDarkTheme
 import com.joker.defthand.navigation.AppNavHost
@@ -39,7 +38,6 @@ import com.joker.defthand.core.navigation.AppNavigator
 import com.joker.defthand.core.data.state.AppSettingsState
 import com.joker.defthand.core.state.AppSnackbarInsets
 import com.joker.defthand.core.state.LocalAppSettings
-import com.joker.defthand.core.data.update.AppUpdateManager
 import com.joker.defthand.core.ui.component.dialog.AppDialogHost
 import com.joker.defthand.core.ui.component.scaffold.ProvidePageMaterial
 import com.joker.defthand.core.ui.component.sheet.AppBottomSheetHost
@@ -79,10 +77,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var appSettingsState: AppSettingsState
-
-    // 三方 SDK 客户端：QQ 授权回调与友盟会话上报
-    @Inject
-    lateinit var qqAuthClient: QqAuthClient
 
     @Inject
     lateinit var umengAnalytics: UmengAnalytics
@@ -310,21 +304,5 @@ class MainActivity : ComponentActivity() {
         }
         archivedConversationOpener = null
         super.onDestroy()
-    }
-
-    /**
-     * 转发 QQ 授权回调给 QQ SDK
-     *
-     * @param requestCode 请求码
-     * @param resultCode 结果码
-     * @param data 授权返回数据
-     * @author Joker.X
-     */
-    @Deprecated("Deprecated in Java")
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        // 由 SDK 客户端判断是否属于 QQ 授权回调，业务侧不感知具体请求码
-        qqAuthClient.handleActivityResult(requestCode, resultCode, data)
-        super.onActivityResult(requestCode, resultCode, data)
     }
 }

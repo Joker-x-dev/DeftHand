@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.auth.impl.view
 
-import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
@@ -26,17 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.ui.component.button.AppButton
 import com.joker.defthand.core.ui.component.button.AppButtonStyle
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.auth.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.SpaceEvenlyRow
@@ -44,82 +40,47 @@ import com.joker.defthand.core.designsystem.component.SpaceVerticalXLarge
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.LogoIcon
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.feature.auth.api.navigation.AuthNavigator
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.common.api.navigation.CommonNavigator
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.feature.auth.api.component.UserAgreement
-import com.joker.defthand.feature.auth.api.component.*
-import com.joker.defthand.feature.auth.impl.viewmodel.LoginViewModel
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.auth.api.R as AuthRes
+import com.joker.defthand.core.state.AppSnackbar
 
 /**
  * 登录主页路由
  *
- * @param viewModel 登录页 ViewModel
  * @author Joker.X
  */
 @Composable
-internal fun LoginRoute(
-    viewModel: LoginViewModel = hiltViewModel()
-) {
-    val context = LocalContext.current
-    LoginScreen(
-        onWechatLoginClick = viewModel::onWechatLoginClick,
-        onAlipayLoginClick = viewModel::onAlipayLoginClick,
-        onQQLogin = {
-            // QQ 授权需要 Activity 实例
-            val activity = context as? Activity
-            if (activity != null) {
-                viewModel.startQQLogin(activity)
-            }
-        },
-    )
+internal fun LoginRoute() {
+    LoginScreen()
 }
 
 /**
  * 登录主页
  *
- * @param onWechatLoginClick 微信登录点击回调
- * @param onAlipayLoginClick 支付宝登录点击回调
- * @param onQQLogin QQ 登录点击回调
  * @author Joker.X
  */
 @Composable
-internal fun LoginScreen(
-    onWechatLoginClick: () -> Unit = {},
-    onAlipayLoginClick: () -> Unit = {},
-    onQQLogin: () -> Unit = {},
-) {
+internal fun LoginScreen() {
     AppScaffold(
         titleText = "",
         onBackClick = { navigateBack() },
     ) { _ ->
-        LoginContentView(
-            onWechatLoginClick = onWechatLoginClick,
-            onAlipayLoginClick = onAlipayLoginClick,
-            onQQLogin = onQQLogin,
-        )
+        LoginContentView()
     }
 }
 
 /**
  * 登录主页内容
  *
- * @param onWechatLoginClick 微信登录点击回调
- * @param onAlipayLoginClick 支付宝登录点击回调
- * @param onQQLogin QQ 登录点击回调
  * @author Joker.X
  */
 @Composable
-private fun LoginContentView(
-    onWechatLoginClick: () -> Unit,
-    onAlipayLoginClick: () -> Unit,
-    onQQLogin: () -> Unit,
-) {
+private fun LoginContentView() {
     // 预览环境直接展示内容，避免动画未播放导致预览空白
     val inPreview = LocalInspectionMode.current
     // 记录动画是否已播放，避免配置变更后重复入场
@@ -202,17 +163,14 @@ private fun LoginContentView(
                     ThirdPartyLoginButton(
                         iconRes = AuthRes.drawable.ic_wechat,
                         name = stringResource(CoreRes.string.wechat),
-                        onClick = onWechatLoginClick,
                     )
                     ThirdPartyLoginButton(
                         iconRes = AuthRes.drawable.ic_qq,
                         name = stringResource(CoreRes.string.qq),
-                        onClick = onQQLogin,
                     )
                     ThirdPartyLoginButton(
                         iconRes = AuthRes.drawable.ic_alipay,
                         name = stringResource(AuthRes.string.alipay),
-                        onClick = onAlipayLoginClick,
                     )
                 }
 
@@ -233,23 +191,24 @@ private fun LoginContentView(
  *
  * @param iconRes 图标资源 ID
  * @param name 平台名称
- * @param onClick 点击回调
  * @author Joker.X
  */
 @Composable
 private fun ThirdPartyLoginButton(
     iconRes: Int,
     name: String,
-    onClick: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier.clickable {
+            AppSnackbar.show(AuthRes.string.third_party_login_unavailable)
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Image(
             painter = painterResource(id = iconRes),
             contentDescription = name,
             contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(32.dp)
-                .clickable(onClick = onClick),
+            modifier = Modifier.size(32.dp),
         )
         AppText(
             text = name,

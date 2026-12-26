@@ -1,5 +1,5 @@
 plugins {
-    // 三方 SDK 封装：QQ 登录与友盟统计
+    // 友盟统计 SDK 封装
     alias(libs.plugins.defthand.android.library)
     alias(libs.plugins.defthand.hilt)
 }
@@ -20,10 +20,7 @@ android {
 }
 
 dependencies {
-    // 本地 QQ 登录 SDK
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
     implementation(libs.umeng.common)
     implementation(libs.umeng.asms)
     implementation(libs.umeng.apm)
-    implementation(libs.kotlinx.coroutines.core)
 }

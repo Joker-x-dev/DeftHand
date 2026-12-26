@@ -3,7 +3,6 @@ package com.joker.defthand.feature.user.api.network
 import com.joker.defthand.feature.user.api.model.User
 import com.joker.defthand.core.model.network.NetworkResponse
 import com.joker.defthand.core.model.request.BindEmailRequest
-import com.joker.defthand.core.model.request.BindQqRequest
 import com.joker.defthand.core.model.request.UpdatePasswordRequest
 import com.joker.defthand.core.model.request.UpdatePersonInfoRequest
 
@@ -39,15 +38,6 @@ interface UserInfoNetworkDataSource {
      * @author Joker.X
      */
     suspend fun bindEmail(params: BindEmailRequest): NetworkResponse<Unit>
-
-    /**
-     * 绑定 QQ
-     *
-     * @param params 绑定 QQ 请求参数
-     * @return 响应结果
-     * @author Joker.X
-     */
-    suspend fun bindQq(params: BindQqRequest): NetworkResponse<Unit>
 
     /**
      * 更新用户信息

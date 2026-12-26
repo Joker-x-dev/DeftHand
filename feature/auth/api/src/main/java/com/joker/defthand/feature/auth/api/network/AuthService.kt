@@ -3,7 +3,6 @@ package com.joker.defthand.feature.auth.api.network
 import com.joker.defthand.feature.auth.api.model.Auth
 import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.network.NetworkResponse
-import com.joker.defthand.core.model.request.QQLoginRequest
 import com.joker.defthand.core.model.request.ResetPasswordRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -16,26 +15,6 @@ import retrofit2.http.Query
  * @author Joker.X
  */
 interface AuthService {
-
-    /**
-     * 微信 APP 授权登录
-     *
-     * @param params 请求参数，包含微信授权码 code
-     * @return 认证信息响应
-     * @author Joker.X
-     */
-    @POST("user/login/wx")
-    suspend fun loginByWx(@Body params: Map<String, String>): NetworkResponse<Auth>
-
-    /**
-     * QQ APP 授权登录
-     *
-     * @param params QQ 登录请求参数
-     * @return 认证信息响应
-     * @author Joker.X
-     */
-    @POST("user/login/qq")
-    suspend fun loginByQqApp(@Body params: QQLoginRequest): NetworkResponse<Auth>
 
     /**
      * 用户注册

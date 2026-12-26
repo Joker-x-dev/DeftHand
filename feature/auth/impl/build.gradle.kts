@@ -8,7 +8,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.sdk)
     implementation(projects.feature.common.api)
     implementation(projects.feature.user.api)
 }

@@ -49,7 +49,6 @@
 <string name="verification_code_sent">Verification code sent</string>
 <string name="invalid_verification_code">Enter the 4-digit code</string>
 <string name="password_mismatch">The two passwords do not match</string>
-<string name="start_qq_login_failed">Unable to start QQ sign-in</string>
 <string name="invalid_password">Password must be at least 6 characters</string>
 <string name="email_hint">Email</string>
 <string name="verification_code">Code</string>

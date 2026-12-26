@@ -3,8 +3,6 @@
 <string name="login_success">Login successful</string>
 <string name="reset_password_success">Password reset</string>
 <string name="login_failed">Sign-in failed</string>
-<string name="login_cancelled">Sign-in cancelled</string>
-<string name="third_party_login_only_qq">Only QQ sign-in is available for now</string>
 <string name="register_success">Sign-up successful</string>
 <string name="welcome_login">Welcome</string>
 <string name="password_hint">Password</string>
@@ -13,11 +11,9 @@
 <string name="go_register">Sign up</string>
 <string name="forgot_password">Forgot password</string>
 <string name="sms_not_available">Didn\'t get the code?</string>
-<string name="use_third_party_login">Use another sign-in method</string>
+<string name="use_other_login_method">Use another sign-in method</string>
 <string name="sms_login">Sign in with email code</string>
 <string name="account_login">Sign in with password</string>
-<string name="other_login_methods">Other sign-in methods</string>
-<string name="alipay">Alipay</string>
 <string name="reset_password">Forgot password</string>
 <string name="set_new_password">New password</string>
 <string name="confirm_new_password">Confirm new password</string>
@@ -42,4 +38,7 @@
 <string name="get_verification_code">Send code</string>
 <string name="api_old_password_required">Enter your current password</string>
 <string name="api_confirm_password_required">Confirm your password</string>
+<string name="other_login_methods">Other sign-in methods</string>
+<string name="alipay">Alipay</string>
+<string name="third_party_login_unavailable">This sign-in method is unavailable. Please sign in with your email.</string>
 </resources>

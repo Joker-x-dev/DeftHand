@@ -3,7 +3,6 @@ package com.joker.defthand.feature.auth.api.repository
 import com.joker.defthand.feature.auth.api.model.Auth
 import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.network.NetworkResponse
-import com.joker.defthand.core.model.request.QQLoginRequest
 import com.joker.defthand.core.model.request.ResetPasswordRequest
 import com.joker.defthand.feature.auth.api.network.AuthNetworkDataSource
 import javax.inject.Inject
@@ -21,28 +20,6 @@ import kotlinx.coroutines.flow.flowOn
 class AuthRepository @Inject internal constructor(
     private val authNetworkDataSource: AuthNetworkDataSource
 ) {
-
-    /**
-     * 微信 APP 授权登录
-     *
-     * @param params 登录参数
-     * @return 认证信息 Flow
-     * @author Joker.X
-     */
-    fun loginByWx(params: Map<String, String>): Flow<NetworkResponse<Auth>> = flow {
-        emit(authNetworkDataSource.loginByWx(params))
-    }.flowOn(Dispatchers.IO)
-
-    /**
-     * QQ APP 授权登录
-     *
-     * @param params QQ 登录请求参数
-     * @return 认证信息 Flow
-     * @author Joker.X
-     */
-    fun loginByQqApp(params: QQLoginRequest): Flow<NetworkResponse<Auth>> = flow {
-        emit(authNetworkDataSource.loginByQqApp(params))
-    }.flowOn(Dispatchers.IO)
 
     /**
      * 用户注册

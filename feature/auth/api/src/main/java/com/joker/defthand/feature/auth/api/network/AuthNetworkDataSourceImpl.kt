@@ -3,7 +3,6 @@ package com.joker.defthand.feature.auth.api.network
 import com.joker.defthand.feature.auth.api.model.Auth
 import com.joker.defthand.feature.auth.api.model.Captcha
 import com.joker.defthand.core.model.network.NetworkResponse
-import com.joker.defthand.core.model.request.QQLoginRequest
 import com.joker.defthand.core.model.request.ResetPasswordRequest
 import com.joker.defthand.core.network.base.BaseNetworkDataSource
 import com.joker.defthand.feature.auth.api.network.AuthService
@@ -19,28 +18,6 @@ import javax.inject.Inject
 class AuthNetworkDataSourceImpl @Inject constructor(
     private val authService: AuthService
 ) : BaseNetworkDataSource(), AuthNetworkDataSource {
-
-    /**
-     * 微信 APP 授权登录
-     *
-     * @param params 请求参数，包含微信授权码
-     * @return 登录结果响应数据
-     * @author Joker.X
-     */
-    override suspend fun loginByWx(params: Map<String, String>): NetworkResponse<Auth> {
-        return authService.loginByWx(params)
-    }
-
-    /**
-     * QQ APP 授权登录
-     *
-     * @param params 请求参数，包含 QQ 授权信息
-     * @return 登录结果响应数据
-     * @author Joker.X
-     */
-    override suspend fun loginByQqApp(params: QQLoginRequest): NetworkResponse<Auth> {
-        return authService.loginByQqApp(params)
-    }
 
     /**
      * 用户注册

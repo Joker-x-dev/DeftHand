@@ -49,7 +49,6 @@
 <string name="verification_code_sent">验证码已发送</string>
 <string name="invalid_verification_code">请输入 4 位验证码</string>
 <string name="password_mismatch">两次输入的密码不一致</string>
-<string name="start_qq_login_failed">无法启动 QQ 登录</string>
 <string name="invalid_password">密码长度至少为 6 位</string>
 <string name="email_hint">邮箱</string>
 <string name="verification_code">验证码</string>

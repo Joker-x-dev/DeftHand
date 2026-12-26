@@ -5,7 +5,6 @@ import com.joker.defthand.BuildConfig
 import com.joker.defthand.core.automation.privilege.installPrivilegeBackDispatcher
 import com.joker.defthand.core.foundation.util.storage.MMKVUtils
 import com.joker.defthand.core.sdk.analytics.UmengAnalytics
-import com.joker.defthand.core.sdk.auth.QqAuthClient
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
@@ -19,12 +18,10 @@ import timber.log.Timber
  * 这些能力被后续所有阶段依赖，必须最先执行。
  *
  * @param umengAnalytics 友盟统计封装
- * @param qqAuthClient QQ 授权客户端
  * @author Joker.X
  */
 class PlatformBootstrapper @Inject constructor(
     private val umengAnalytics: UmengAnalytics,
-    private val qqAuthClient: QqAuthClient,
 ) : AppBootstrapper {
 
     /**
@@ -49,6 +46,5 @@ class PlatformBootstrapper @Inject constructor(
         installPrivilegeBackDispatcher()
 
         umengAnalytics.init(application)
-        qqAuthClient.init(application)
     }
 }

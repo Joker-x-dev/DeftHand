@@ -11,9 +11,6 @@
 <string name="enter_nickname">Enter nickname</string>
 <string name="nickname_cannot_be_empty">Nickname cannot be empty</string>
 <string name="nickname_update_success">Nickname updated</string>
-<string name="bind_qq_failed">Failed to bind QQ</string>
-<string name="bind_qq_cancelled">QQ binding cancelled</string>
-<string name="bind_qq_success">QQ bound</string>
 <string name="update_password_success">Password updated</string>
 <string name="update_password_title">Change password</string>
 <string name="old_password_hint">Current password</string>
@@ -29,10 +26,6 @@
 <string name="profile_email">Email</string>
 <string name="profile_email_unbound">Not bound</string>
 <string name="account_label">Account</string>
-<string name="social_account">Social accounts</string>
-<string name="profile_social_unavailable">Not available yet</string>
-<string name="profile_bound">Bound</string>
-<string name="go_bind">Bind</string>
 <string name="security">Security</string>
 <string name="profile_update_password">Change password</string>
 <string name="user_logout">Log Out</string>

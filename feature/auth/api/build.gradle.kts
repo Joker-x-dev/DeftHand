@@ -10,5 +10,4 @@ android {
 dependencies {
     implementation(projects.core.foundation)
     implementation(projects.core.datastore)
-    implementation(projects.core.sdk)
 }

@@ -1,15 +1,10 @@
 package com.joker.defthand.feature.user.impl.viewmodel
 
-import android.app.Activity
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.feature.user.api.R
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.core.sdk.auth.QqAuthClient
-import com.joker.defthand.core.sdk.auth.QqAuthResult
 import com.joker.defthand.feature.rule.api.repository.RuleLogRepository
 import com.joker.defthand.feature.user.api.repository.UserInfoRepository
 import com.joker.defthand.feature.user.api.model.User
-import com.joker.defthand.core.model.request.BindQqRequest
 import com.joker.defthand.core.model.request.UpdatePersonInfoRequest
 import com.joker.defthand.feature.auth.api.navigation.AuthNavigator
 import com.joker.defthand.core.navigation.navigateBack
@@ -21,12 +16,10 @@ import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.user.api.state.UserState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.user.api.R as UserRes
 
 /**
@@ -42,13 +35,7 @@ class ProfileViewModel @Inject constructor(
     private val userInfoRepository: UserInfoRepository,
     private val logRepository: RuleLogRepository,
     private val appState: UserState,
-    private val qqAuthClient: QqAuthClient,
 ) : BaseViewModel() {
-
-    /**
-     * QQ 授权结果监听任务
-     */
-    private var qqLoginJob: Job? = null
 
     /**
      * 用户登录状态
@@ -192,73 +179,5 @@ class ProfileViewModel @Inject constructor(
                 }
             }
         )
-    }
-
-    /**
-     * 启动 QQ 授权并绑定
-     *
-     * @param activity 当前 Activity 实例
-     * @author Joker.X
-     */
-    fun startQQBind(activity: Activity) {
-        try {
-            qqLoginJob?.cancel()
-            qqAuthClient.startAuth(activity)
-            qqLoginJob = viewModelScope.launch {
-                qqAuthClient.authResult.collect { result ->
-                    when (result) {
-                        is QqAuthResult.Success -> {
-                            bindQQ(result.accessToken, result.openId)
-                            qqAuthClient.clearResult()
-                        }
-
-                        is QqAuthResult.Error -> {
-                            AppSnackbar.show(UserRes.string.bind_qq_failed)
-                            qqAuthClient.clearResult()
-                        }
-
-                        is QqAuthResult.Cancel -> {
-                            AppSnackbar.show(UserRes.string.bind_qq_cancelled)
-                            qqAuthClient.clearResult()
-                        }
-
-                        else -> Unit
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            AppSnackbar.show(CoreRes.string.start_qq_login_failed)
-        }
-    }
-
-    /**
-     * 调用后端绑定 QQ 接口
-     *
-     * @param accessToken QQ 授权返回的访问令牌
-     * @param openId QQ 授权返回的用户唯一标识
-     * @author Joker.X
-     */
-    private fun bindQQ(accessToken: String, openId: String) {
-        val params = BindQqRequest(accessToken = accessToken, openId = openId)
-        ResultHandler.handleResult(
-            scope = viewModelScope,
-            flow = userInfoRepository.bindQq(params).asResult(),
-            onSuccess = { response ->
-                if (response.isSucceeded) {
-                    AppSnackbar.show(UserRes.string.bind_qq_success)
-                    appState.refreshUserInfo()
-                }
-            }
-        )
-    }
-
-    /**
-     * ViewModel 销毁时清理 QQ 授权监听
-     *
-     * @author Joker.X
-     */
-    override fun onCleared() {
-        super.onCleared()
-        qqLoginJob?.cancel()
     }
 }

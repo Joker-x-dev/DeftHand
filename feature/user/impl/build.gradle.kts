@@ -8,7 +8,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.sdk)
     implementation(projects.feature.auth.api)
     implementation(projects.feature.rule.api)
 }

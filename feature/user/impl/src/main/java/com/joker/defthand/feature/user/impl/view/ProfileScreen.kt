@@ -1,6 +1,5 @@
 package com.joker.defthand.feature.user.impl.view
 
-import android.app.Activity
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -26,7 +24,6 @@ import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.user.api.R
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
@@ -36,14 +33,12 @@ import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.feature.user.api.model.User
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.user.api.navigation.UserNavigator
-import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.navigation.LocalSharedTransitionScope
 import com.joker.defthand.core.ui.component.image.SharedElementAvatar
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.user.impl.viewmodel.ProfileViewModel
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.user.api.R as UserRes
 
@@ -59,7 +54,6 @@ internal fun ProfileRoute(
     avatarUrl: String = "",
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     // 收集用户信息
     val userInfo by viewModel.userInfo.collectAsState()
     // 共享元素转场所需的作用域，由 NavDisplay 在 NavEntry 内提供
@@ -74,15 +68,6 @@ internal fun ProfileRoute(
         onNicknameClick = viewModel::onNicknameClick,
         onUpdatePasswordClick = viewModel::onUpdatePasswordClick,
         onBindEmailClick = { UserNavigator.toBindEmail() },
-        onBindQqClick = {
-            // QQ 授权需要 Activity 实例
-            val activity = context as? Activity
-            if (activity != null) {
-                viewModel.startQQBind(activity)
-            } else {
-                AppSnackbar.show(CoreRes.string.start_qq_login_failed)
-            }
-        },
         onLogoutClick = viewModel::showLogoutConfirmDialog,
         onDeleteAccountClick = viewModel::showDeleteAccountConfirmDialog,
     )
@@ -98,7 +83,6 @@ internal fun ProfileRoute(
  * @param onNicknameClick 昵称点击回调
  * @param onUpdatePasswordClick 修改密码点击回调
  * @param onBindEmailClick 绑定邮箱点击回调
- * @param onBindQqClick 绑定 QQ 点击回调
  * @param onLogoutClick 退出登录点击回调
  * @param onDeleteAccountClick 注销账号点击回调
  * @author Joker.X
@@ -112,7 +96,6 @@ internal fun ProfileScreen(
     onNicknameClick: () -> Unit = {},
     onUpdatePasswordClick: () -> Unit = {},
     onBindEmailClick: () -> Unit = {},
-    onBindQqClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     onDeleteAccountClick: () -> Unit = {},
 ) {
@@ -130,7 +113,6 @@ internal fun ProfileScreen(
             onNicknameClick = onNicknameClick,
             onUpdatePasswordClick = onUpdatePasswordClick,
             onBindEmailClick = onBindEmailClick,
-            onBindQqClick = onBindQqClick,
             onLogoutClick = onLogoutClick,
             onDeleteAccountClick = onDeleteAccountClick,
         )
@@ -148,7 +130,6 @@ internal fun ProfileScreen(
  * @param onNicknameClick 昵称点击回调
  * @param onUpdatePasswordClick 修改密码点击回调
  * @param onBindEmailClick 绑定邮箱点击回调
- * @param onBindQqClick 绑定 QQ 点击回调
  * @param onLogoutClick 退出登录点击回调
  * @param onDeleteAccountClick 注销账号点击回调
  * @author Joker.X
@@ -163,12 +144,10 @@ private fun ProfileContent(
     onNicknameClick: () -> Unit,
     onUpdatePasswordClick: () -> Unit,
     onBindEmailClick: () -> Unit,
-    onBindQqClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onDeleteAccountClick: () -> Unit,
 ) {
     val email = userInfo?.email
-    val qqBound = !userInfo?.qqOpenid.isNullOrEmpty()
     // 路由参数优先：转场开始时用户信息尚未加载也能渲染同一张头像
     val displayAvatarUrl = avatarUrl.ifEmpty { userInfo?.avatarUrl.orEmpty() }
 
@@ -233,38 +212,6 @@ private fun ProfileContent(
                             title = stringResource(UserRes.string.account_label),
                             iconRes = CoreRes.drawable.ic_tabler_id,
                             value = userInfo?.id?.toString() ?: stringResource(UserRes.string.not_set),
-                        )
-                    }
-                }
-            }
-        }
-
-        // 社交账号
-        item(key = "profile-social-title") {
-            SectionHeading(titleResId = UserRes.string.social_account)
-        }
-        item(key = "profile-social-card") {
-            AppCard {
-                AppListGroup {
-                    item(key = "profile-wechat") {
-                        // 微信绑定暂未开放，仅展示状态且不响应点击
-                        ProfileValueRow(
-                            title = stringResource(CoreRes.string.wechat),
-                            iconRes = CoreRes.drawable.ic_tabler_brand_wechat,
-                            value = stringResource(UserRes.string.profile_social_unavailable),
-                        )
-                    }
-                    item(key = "profile-qq") {
-                        ProfileValueRow(
-                            title = stringResource(CoreRes.string.qq),
-                            iconRes = CoreRes.drawable.ic_tabler_brand_qq,
-                            value = if (qqBound) {
-                                stringResource(UserRes.string.profile_bound)
-                            } else {
-                                stringResource(UserRes.string.go_bind)
-                            },
-                            clickable = !qqBound,
-                            onClick = onBindQqClick,
                         )
                     }
                 }
@@ -391,7 +338,6 @@ private fun ProfileScreenPreview() {
                 id = 3,
                 nickName = "Joker",
                 email = "853230859@qq.com",
-                qqOpenid = "******",
             ),
         )
     }
