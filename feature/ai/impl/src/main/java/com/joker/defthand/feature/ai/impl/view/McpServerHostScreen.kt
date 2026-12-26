@@ -1,5 +1,12 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import androidx.compose.animation.AnimatedContent
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipDescription
@@ -47,7 +54,6 @@ import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
@@ -326,83 +332,55 @@ private fun McpServerHostContent(
         // 关闭时服务完全不监听（包括本机地址），其余设置一并隐藏。
         if (!settings.enabled) return@MiuixPageLazyColumn
 
-        animatedPageItem(key = "mcp-host-connection-heading") {
-            SectionHeading(titleResId = AiImplRes.string.mcp_host_group_connection)
-        }
         animatedPageItem(key = "mcp-host-connection") {
-            AppCard {
-                AppListGroup {
-                    item(key = "url") {
-                        AppArrowPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_url),
-                            summary = urls.joinToString("\n"),
-                            onClick = { copyText(primaryUrl, false) },
-                        )
-                    }
-                    item(key = "token") {
-                        AppArrowPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_token),
-                            summary = stringResource(AiImplRes.string.mcp_host_token_summary),
-                            onClick = { showTokenMenu = true },
-                        )
-                    }
-                    item(key = "lan") {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_lan),
-                            summary = stringResource(
-                                if (settings.lanEnabled && !localNetworkGranted) {
-                                    AiImplRes.string.mcp_host_lan_permission_missing
-                                } else {
-                                    AiImplRes.string.mcp_host_lan_summary
-                                },
-                            ),
-                            checked = settings.lanEnabled,
-                            onCheckedChange = { enabled ->
-                                onLanEnabledChange(enabled)
-                                if (enabled) onRequestLocalNetwork()
-                            },
-                        )
-                    }
-                    item(key = "port") {
-                        AppArrowPreference(
-                            title = portTitle,
-                            endActions = {
-                                AppText(
-                                    text = settings.port.toString(),
-                                    level = AppTextLevel.CAPTION,
-                                    color = AppColors.onSurfaceVariantActions,
-                                )
-                            },
-                            onClick = { showPortDialog = true },
-                        )
-                    }
-                }
-            }
-        }
-
-        animatedPageItem(key = "mcp-host-tiers-heading") {
-            SectionHeading(titleResId = AiImplRes.string.mcp_host_group_tiers)
-        }
-        animatedPageItem(key = "mcp-host-tiers") {
-            AppCard {
-                AppListGroup {
-                    McpExposureTier.entries.forEach { tier ->
-                        item(key = tier.wireValue) {
-                            // 本机缺少所需权限或工具被关闭时置灰并按关闭展示。
-                            // 可用分级尚未计算完成时按不可用展示，避免提前开放没有工具的分级
-                            val available = availableTiers?.contains(tier) == true
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.mcp_host_group_connection))
+                AppCard {
+                    AppListGroup {
+                        item(key = "url") {
+                            AppBasicComponent(
+                                title = stringResource(AiImplRes.string.mcp_host_url),
+                                summary = urls.joinToString("\n"),
+                                onClick = { copyText(primaryUrl, false) },
+                            )
+                        }
+                        item(key = "token") {
+                            AppBasicComponent(
+                                title = stringResource(AiImplRes.string.mcp_host_token),
+                                summary = stringResource(AiImplRes.string.mcp_host_token_summary),
+                                onClick = { showTokenMenu = true },
+                            )
+                        }
+                        item(key = "lan") {
                             AppSwitchPreference(
-                                title = stringResource(McpServerConfirmation.tierTitleRes(tier)),
-                                summary = stringResource(mcpTierSummaryRes(tier)),
-                                checked = tier in settings.tiers && available,
-                                enabled = available,
+                                title = stringResource(AiImplRes.string.mcp_host_lan),
+                                summary = stringResource(
+                                    if (settings.lanEnabled && !localNetworkGranted) {
+                                        AiImplRes.string.mcp_host_lan_permission_missing
+                                    } else {
+                                        AiImplRes.string.mcp_host_lan_summary
+                                    },
+                                ),
+                                checked = settings.lanEnabled,
                                 onCheckedChange = { enabled ->
-                                    when {
-                                        !enabled -> onTierEnabledChange(tier, false)
-                                        tier.defaultEnabled -> onTierEnabledChange(tier, true)
-                                        else -> pendingTier = tier
+                                    onLanEnabledChange(enabled)
+                                    if (enabled) onRequestLocalNetwork()
+                                },
+                            )
+                        }
+                        item(key = "port") {
+                            AppBasicComponent(
+                                title = portTitle,
+                                endActions = {
+                                    AnimatedContent(targetState = settings.port, label = "host-port") { port ->
+                                        AppText(
+                                            text = port.toString(),
+                                            level = AppTextLevel.CAPTION,
+                                            color = AppColors.primary,
+                                        )
                                     }
                                 },
+                                onClick = { showPortDialog = true },
                             )
                         }
                     }
@@ -410,46 +388,76 @@ private fun McpServerHostContent(
             }
         }
 
-        animatedPageItem(key = "mcp-host-security-heading") {
-            SectionHeading(titleResId = AiImplRes.string.mcp_host_group_security)
-        }
-        animatedPageItem(key = "mcp-host-security") {
-            AppCard {
-                AppListGroup {
-                    item(key = "confirm-sensitive") {
-                        if (notificationsEnabled) {
-                            AppSwitchPreference(
-                                title = stringResource(AiImplRes.string.mcp_host_confirm_sensitive),
-                                summary = stringResource(AiImplRes.string.mcp_host_confirm_sensitive_summary),
-                                checked = settings.confirmSensitive,
-                                onCheckedChange = onConfirmSensitiveChange,
-                            )
-                        } else {
-                            // 通知不可用时敏感调用会被拒绝，点击该行前往系统通知设置。
-                            AppArrowPreference(
-                                title = stringResource(AiImplRes.string.mcp_host_confirm_sensitive),
-                                summary = stringResource(AiImplRes.string.mcp_host_notification_missing),
-                                onClick = { openNotificationSettings(context) },
-                            )
+        animatedPageItem(key = "mcp-host-tiers") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.mcp_host_group_tiers))
+                AppCard {
+                    AppListGroup {
+                        McpExposureTier.entries.forEach { tier ->
+                            item(key = tier.wireValue) {
+                                // 本机缺少所需权限或工具被关闭时置灰并按关闭展示。
+                                // 可用分级尚未计算完成时按不可用展示，避免提前开放没有工具的分级
+                                val available = availableTiers?.contains(tier) == true
+                                AppSwitchPreference(
+                                    title = stringResource(McpServerConfirmation.tierTitleRes(tier)),
+                                    summary = stringResource(mcpTierSummaryRes(tier)),
+                                    checked = tier in settings.tiers && available,
+                                    enabled = available,
+                                    onCheckedChange = { enabled ->
+                                        when {
+                                            !enabled -> onTierEnabledChange(tier, false)
+                                            tier.defaultEnabled -> onTierEnabledChange(tier, true)
+                                            else -> pendingTier = tier
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
-                    item(key = "root") {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_allow_root),
-                            summary = stringResource(AiImplRes.string.mcp_host_allow_root_summary),
-                            checked = settings.allowRoot && rootAvailable,
-                            enabled = rootAvailable,
-                            onCheckedChange = { enabled ->
-                                if (enabled) showRootConfirm = true else onAllowRootChange(false)
-                            },
-                        )
-                    }
-                    item(key = "calls") {
-                        AppArrowPreference(
-                            title = stringResource(AiImplRes.string.mcp_host_calls),
-                            summary = stringResource(AiImplRes.string.mcp_host_calls_summary, recentCallCount),
-                            onClick = { AiNavigator.toMcpServerCalls() },
-                        )
+                }
+            }
+        }
+
+        animatedPageItem(key = "mcp-host-security") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.mcp_host_group_security))
+                AppCard {
+                    AppListGroup {
+                        item(key = "confirm-sensitive") {
+                            if (notificationsEnabled) {
+                                AppSwitchPreference(
+                                    title = stringResource(AiImplRes.string.mcp_host_confirm_sensitive),
+                                    summary = stringResource(AiImplRes.string.mcp_host_confirm_sensitive_summary),
+                                    checked = settings.confirmSensitive,
+                                    onCheckedChange = onConfirmSensitiveChange,
+                                )
+                            } else {
+                                // 通知不可用时敏感调用会被拒绝，点击该行前往系统通知设置。
+                                AppArrowPreference(
+                                    title = stringResource(AiImplRes.string.mcp_host_confirm_sensitive),
+                                    summary = stringResource(AiImplRes.string.mcp_host_notification_missing),
+                                    onClick = { openNotificationSettings(context) },
+                                )
+                            }
+                        }
+                        item(key = "root") {
+                            AppSwitchPreference(
+                                title = stringResource(AiImplRes.string.mcp_host_allow_root),
+                                summary = stringResource(AiImplRes.string.mcp_host_allow_root_summary),
+                                checked = settings.allowRoot && rootAvailable,
+                                enabled = rootAvailable,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) showRootConfirm = true else onAllowRootChange(false)
+                                },
+                            )
+                        }
+                        item(key = "calls") {
+                            AppArrowPreference(
+                                title = stringResource(AiImplRes.string.mcp_host_calls),
+                                summary = stringResource(AiImplRes.string.mcp_host_calls_summary, recentCallCount),
+                                onClick = { AiNavigator.toMcpServerCalls() },
+                            )
+                        }
                     }
                 }
             }

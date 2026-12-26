@@ -59,7 +59,7 @@
     <string name="ai_mcp_failure_closed">连接已关闭</string>
     <string name="ai_mcp_failure_unknown">发生未预期错误</string>
     <string name="ai_mcp_settings_entry">MCP 服务器</string>
-    <string name="ai_mcp_settings_summary">连接外部 HTTP 工具服务器，把它们的工具开放给助手</string>
+    <string name="ai_mcp_settings_summary">连接外部 HTTP 工具服务器，把它们的工具开放给助手。</string>
     <string name="ai_mcp_auth_method">认证方式</string>
     <string name="ai_mcp_auth_none">无认证</string>
     <string name="ai_mcp_auth_bearer">Bearer 令牌</string>
@@ -89,6 +89,7 @@
     <string name="ai_mcp_oauth_detected_hint">此服务器要求 OAuth 授权，已切换为 OAuth，点击授权继续。</string>
     <string name="ai_mcp_oauth_failed">OAuth 授权失败：%1$s</string>
     <string name="ai_mcp_oauth_cancelled">已取消授权</string>
+    <string name="ai_mcp_group_busy">执行中</string>
     <string name="ai_mcp_refresh_tools">刷新工具</string>
     <string name="ai_mcp_refreshing">正在刷新…</string>
     <string name="ai_mcp_tools_header">工具（已启用 %1$d / 共 %2$d）</string>

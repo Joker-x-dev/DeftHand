@@ -33,5 +33,5 @@
     <string name="ai_skills_notice_uninstalled">技能已卸载</string>
     <string name="ai_skills_notice_failed">操作失败：%1$s</string>
     <string name="ai_settings_skills">技能</string>
-    <string name="ai_settings_skills_summary">管理内置与已安装技能，可启停或卸载</string>
+    <string name="ai_settings_skills_summary">管理内置与已安装技能，可启停或卸载。</string>
 </resources>

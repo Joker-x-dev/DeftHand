@@ -1,5 +1,10 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
@@ -33,7 +37,6 @@ import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.dialog.AppInputDialog
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.impl.component.ModelCard
 import com.joker.defthand.feature.ai.impl.component.ModelCardAction
 import com.joker.defthand.feature.ai.impl.component.formatModelSize
@@ -146,65 +149,29 @@ fun LocalModelTabScreen(
             },
         ) {
             MiuixPageLazyColumn(contentPadding = contentPadding, bottomSafeArea = false) {
-            item {
-                SectionHeading(
-                    titleResId = AiRes.string.ai_model_downloaded,
-                    topSpacing = 0.dp,
-                    actionText = stringResource(
-                        AiRes.string.ai_model_storage,
-                        formatModelSize(totalBytes)
-                    ),
-                )
-            }
-            items(downloaded, key = { "down-${it.id}" }) { model ->
-                ModelCard(
-                    title = model.displayName,
-                    statusText = modelStatusText(
-                        model.sizeBytes,
-                        model.supportVision,
-                        model.supportThinking,
-                        model.supportAgent,
-                    ),
-                    description = model.description,
-                    leadingAction = ModelCardAction(
-                        icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                        label = stringResource(AiRes.string.ai_local_delete),
-                        onClick = { onDelete(model) },
-                    ),
-                    primaryAction = ModelCardAction(
-                        icon = painterResource(CoreRes.drawable.ic_tabler_adjustments_horizontal),
-                        label = stringResource(AiRes.string.ai_model_tune),
-                        onClick = { onTune(model) },
-                    ),
-                )
-            }
-            if (imported.isNotEmpty()) {
-                item { SectionHeading(titleResId = AiRes.string.ai_model_imported) }
-                items(imported, key = { "imp-${it.id}" }) { model ->
-                    ModelCard(
-                        title = model.displayName,
-                        statusText = modelStatusText(
-                        model.sizeBytes,
-                        model.supportVision,
-                        model.supportThinking,
-                        model.supportAgent,
-                    ),
-                        // 导入模型没有说明文本。
-                        description = "",
-                        leadingAction = ModelCardAction(
-                            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
-                            label = stringResource(AiRes.string.ai_local_delete),
-                            onClick = { onDelete(model) },
-                        ),
-                        primaryAction = ModelCardAction(
-                            icon = painterResource(CoreRes.drawable.ic_tabler_adjustments_horizontal),
-                            label = stringResource(AiRes.string.ai_model_tune),
-                            onClick = { onTune(model) },
-                        ),
-                    )
+                itemsIndexed(downloaded, key = { _, model -> "down-${model.id}" }) { index, model ->
+                    AppColumn(modifier = Modifier.animateItem()) {
+                        if (index == 0) {
+                            AppPreferenceCategory(title = stringResource(AiRes.string.ai_model_downloaded)) {
+                                AppText(
+                                    text = stringResource(AiRes.string.ai_model_storage, formatModelSize(totalBytes)),
+                                    level = AppTextLevel.CAPTION,
+                                    color = AppColors.onSurfaceSecondary,
+                                )
+                            }
+                        }
+                        LocalModelCard(model, onDelete, onTune)
+                    }
+                }
+                itemsIndexed(imported, key = { _, model -> "imp-${model.id}" }) { index, model ->
+                    AppColumn(modifier = Modifier.animateItem()) {
+                        if (index == 0) {
+                            AppPreferenceCategory(title = stringResource(AiRes.string.ai_model_imported))
+                        }
+                        LocalModelCard(model, onDelete, onTune)
+                    }
                 }
             }
-        }
         }
         // 右下角悬浮按钮：在线下载 / 本地导入 / 通过链接添加。
         AppBox(
@@ -263,6 +230,40 @@ fun LocalModelTabScreen(
             showLink = false
         },
         onCancel = { showLink = false },
+    )
+}
+
+/**
+ * 已下载与已导入模型共用的管理卡片。
+ * @param model 本地模型
+ * @param onDelete 删除当前模型
+ * @param onTune 打开性能调节面板
+ */
+@Composable
+private fun LocalModelCard(
+    model: LocalModel,
+    onDelete: (LocalModel) -> Unit,
+    onTune: (LocalModel) -> Unit,
+) {
+    ModelCard(
+        title = model.displayName,
+        statusText = modelStatusText(
+            model.sizeBytes,
+            model.supportVision,
+            model.supportThinking,
+            model.supportAgent,
+        ),
+        description = if (model.imported) "" else model.description,
+        leadingAction = ModelCardAction(
+            icon = painterResource(CoreRes.drawable.ic_tabler_trash),
+            label = stringResource(AiRes.string.ai_local_delete),
+            onClick = { onDelete(model) },
+        ),
+        primaryAction = ModelCardAction(
+            icon = painterResource(CoreRes.drawable.ic_tabler_adjustments_horizontal),
+            label = stringResource(AiRes.string.ai_model_tune),
+            onClick = { onTune(model) },
+        ),
     )
 }
 

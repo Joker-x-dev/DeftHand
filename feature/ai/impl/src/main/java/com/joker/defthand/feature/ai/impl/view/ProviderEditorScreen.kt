@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,19 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.AppColumn
-import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.ui.component.button.AppTextButton
-import com.joker.defthand.core.ui.component.button.AppTextButtonTone
+import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.expandable.AppExpandableGroupContent
@@ -45,7 +43,6 @@ import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
@@ -503,23 +500,18 @@ private fun LazyListScope.providerEditorContent(
     val editable = !isSaving && !isTesting && !fetchingModels && loginPhase == ProviderLoginPhase.IDLE
     // 认证方式仅在服务商具备真实账号登录配置时展示，选项固定为 API Key 与对应订阅登录。
     val accountMode = draft.accountAuthMode?.takeIf { draft.accountLoginSupported }
-        animatedPageItem("provider-connection") {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_provider_section_connection,
-                topSpacing = 0.dp,
-            )
-        }
-        if (!draft.isOAuth) {
+    if (!draft.isOAuth) {
         animatedPageItem("provider-protocol") {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_connection))
             // 接口格式是连接配置区的首要选项，决定请求编解码实现与后续字段的显隐。
             val protocols = draft.allowedProtocols
             val protocolIndex = protocols.indexOf(draft.protocol).coerceAtLeast(0)
             val protocolLabels = protocols.map { apiProtocolLabel(it) }
             AppCard {
                 AppDropdownPreference(
-                        title = stringResource(AiImplRes.string.ai_provider_format),
-                        items = protocolLabels,
-                        selectedIndex = protocolIndex,
+                    title = stringResource(AiImplRes.string.ai_provider_format),
+                    items = protocolLabels,
+                    selectedIndex = protocolIndex,
                     onSelectedIndexChange = { index ->
                         protocols.getOrNull(index)?.let(onProtocolChange)
                     },
@@ -527,367 +519,362 @@ private fun LazyListScope.providerEditorContent(
                 )
             }
         }
+    }
+    animatedPageItem("provider-name") {
+        if (draft.isOAuth) {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_connection))
         }
-        animatedPageItem("provider-name") {
-            // 配置名称：列表与输入栏模型标签都读取该名称。
+        // 配置名称：列表与输入栏模型标签都读取该名称。
+        AppInputView(
+            value = draft.providerName,
+            required = true,
+            onValueChange = onNameChange,
+            title = stringResource(AiImplRes.string.ai_provider_name),
+            showClearButton = true,
+            errorMessage = fieldErrors[ProviderEditorField.Name].orEmpty(),
+            enabled = editable,
+        )
+    }
+    if (accountMode != null) {
+        animatedPageItem("provider-auth") {
+            val authModes = listOf(ProviderAuthModes.API_KEY) + listOfNotNull(accountMode)
+            val authLabels = listOf(
+                stringResource(AiImplRes.string.ai_provider_auth_api_key),
+                stringResource(AiImplRes.string.ai_provider_auth_account),
+            )
+            AppCard {
+                AppDropdownPreference(
+                    title = stringResource(AiImplRes.string.ai_provider_auth_method),
+                    items = authLabels,
+                    selectedIndex = if (draft.isOAuth) 1 else 0,
+                    onSelectedIndexChange = { index ->
+                        authModes.getOrNull(index)?.let(onAuthModeChange)
+                    },
+                    enabled = editable,
+                )
+            }
+        }
+    }
+    if (draft.isOAuth && !draft.accountLoginSupported) {
+        animatedPageItem("provider-unsupported") {
+            AppText(
+                text = stringResource(AiImplRes.string.ai_provider_login_unavailable),
+                level = AppTextLevel.CAPTION,
+                color = AppColors.error,
+                modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+            )
+        }
+    } else if (draft.isOAuth) {
+        animatedPageItem("provider-account") {
+            ProviderAccountSummaryCard(
+                enabled = !isSaving && !isTesting && !fetchingModels,
+                draft = draft,
+                account = account,
+                loginPhase = loginPhase,
+                loginPrompt = loginPrompt,
+                message = loginMessage,
+                onOpenBrowser = onOpenBrowser,
+                onManageUsage = onManageUsage,
+                onLogin = onLogin,
+                onCancelLogin = onCancelLogin,
+                onDisconnect = onDisconnect,
+            )
+        }
+    } else {
+        animatedPageItem("provider-endpoint") {
+            // 接口地址：预置服务商已自动预填官方地址，自定义配置由用户填写。
             AppInputView(
-                value = draft.providerName,
-                required = true,
-                onValueChange = onNameChange,
-                title = stringResource(AiImplRes.string.ai_provider_name),
+                value = draft.baseUrl,
+                required = draft.baseUrlRequired,
+                onValueChange = onBaseUrlChange,
+                title = stringResource(AiImplRes.string.ai_provider_base_url),
+                label = stringResource(AiImplRes.string.ai_provider_base_url_example, draft.protocol.placeholderBaseUrl),
                 showClearButton = true,
-                errorMessage = fieldErrors[ProviderEditorField.Name].orEmpty(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                errorMessage = fieldErrors[ProviderEditorField.BaseUrl].orEmpty(),
                 enabled = editable,
             )
         }
-        if (accountMode != null) {
-            animatedPageItem("provider-auth") {
-                val authModes = listOf(ProviderAuthModes.API_KEY) + listOfNotNull(accountMode)
-                val authLabels = listOf(
-                    stringResource(AiImplRes.string.ai_provider_auth_api_key),
-                    stringResource(AiImplRes.string.ai_provider_auth_account),
-                )
-                AppCard {
-                    AppDropdownPreference(
-                        title = stringResource(AiImplRes.string.ai_provider_auth_method),
-                        items = authLabels,
-                        selectedIndex = if (draft.isOAuth) 1 else 0,
-                        onSelectedIndexChange = { index ->
-                            authModes.getOrNull(index)?.let(onAuthModeChange)
-                        },
-                        enabled = editable,
-                    )
-                }
-            }
-        }
-        if (draft.isOAuth && !draft.accountLoginSupported) {
-            animatedPageItem("provider-unsupported") {
+        draft.endpointPreview?.let { preview ->
+            animatedPageItem("provider-endpoint-hint") {
                 AppText(
-                    text = stringResource(AiImplRes.string.ai_provider_login_unavailable),
+                    text = stringResource(AiImplRes.string.ai_provider_endpoint_preview, preview),
                     level = AppTextLevel.CAPTION,
-                    color = AppColors.error,
+                    color = AppColors.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
                 )
             }
-        } else if (draft.isOAuth) {
-            animatedPageItem("provider-account") {
-                ProviderAccountSummaryCard(
-                    enabled = !isSaving && !isTesting && !fetchingModels,
-                    draft = draft,
-                    account = account,
-                    loginPhase = loginPhase,
-                    loginPrompt = loginPrompt,
-                    message = loginMessage,
-                    onOpenBrowser = onOpenBrowser,
-                    onManageUsage = onManageUsage,
-                    onLogin = onLogin,
-                    onCancelLogin = onCancelLogin,
-                    onDisconnect = onDisconnect,
-                )
-            }
-        } else {
-            animatedPageItem("provider-endpoint") {
-                // 接口地址：预置服务商已自动预填官方地址，自定义配置由用户填写。
+        }
+        animatedPageItem("provider-key") {
+            // API Key 的明文查看由输入卡片自带的密码显隐负责。
+            AppInputView(
+                value = draft.apiKey,
+                required = draft.apiKeyRequired,
+                onValueChange = onApiKeyChange,
+                title = stringResource(AiImplRes.string.ai_provider_api_key),
+                showClearButton = true,
+                showPasswordToggle = true,
+                initialPasswordVisible = false,
+                errorMessage = fieldErrors[ProviderEditorField.ApiKey].orEmpty(),
+                enabled = editable,
+            )
+        }
+        if (draft.supportsVertexConfig) {
+            animatedPageItem("provider-project") {
                 AppInputView(
-                    value = draft.baseUrl,
-                    required = draft.baseUrlRequired,
-                    onValueChange = onBaseUrlChange,
-                    title = stringResource(AiImplRes.string.ai_provider_base_url),
-                    label = stringResource(AiImplRes.string.ai_provider_base_url_example, draft.protocol.placeholderBaseUrl),
+                    value = draft.vertexProject,
+                    required = draft.projectRequired,
+                    onValueChange = onVertexProjectChange,
+                    title = stringResource(AiImplRes.string.ai_provider_vertex_project),
                     showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    errorMessage = fieldErrors[ProviderEditorField.BaseUrl].orEmpty(),
                     enabled = editable,
                 )
             }
-            draft.endpointPreview?.let { preview ->
-                animatedPageItem("provider-endpoint-hint") {
-                    AppText(
-                        text = stringResource(AiImplRes.string.ai_provider_endpoint_preview, preview),
-                        level = AppTextLevel.CAPTION,
-                        color = AppColors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                    )
-                }
-            }
-            animatedPageItem("provider-key") {
-                // API Key 的明文查看由输入卡片自带的密码显隐负责。
+            animatedPageItem("provider-location") {
                 AppInputView(
-                    value = draft.apiKey,
-                    required = draft.apiKeyRequired,
-                    onValueChange = onApiKeyChange,
-                    title = stringResource(AiImplRes.string.ai_provider_api_key),
+                    value = draft.vertexLocation,
+                    onValueChange = onVertexLocationChange,
+                    title = stringResource(AiImplRes.string.ai_provider_vertex_location),
                     showClearButton = true,
-                    showPasswordToggle = true,
-                    initialPasswordVisible = false,
-                    errorMessage = fieldErrors[ProviderEditorField.ApiKey].orEmpty(),
                     enabled = editable,
                 )
             }
-            if (draft.supportsVertexConfig) {
-                animatedPageItem("provider-project") {
-                    AppInputView(
-                        value = draft.vertexProject,
-                        required = draft.projectRequired,
-                        onValueChange = onVertexProjectChange,
-                        title = stringResource(AiImplRes.string.ai_provider_vertex_project),
-                        showClearButton = true,
-                        enabled = editable,
-                    )
-                }
-                animatedPageItem("provider-location") {
-                    AppInputView(
-                        value = draft.vertexLocation,
-                        onValueChange = onVertexLocationChange,
-                        title = stringResource(AiImplRes.string.ai_provider_vertex_location),
-                        showClearButton = true,
-                        enabled = editable,
-                    )
-                }
-                animatedPageItem("provider-vertex-hint") {
-                    AppText(
-                        text = if (fieldErrors[ProviderEditorField.Vertex].isNullOrBlank()) {
-                            stringResource(AiImplRes.string.ai_provider_vertex_hint)
-                        } else {
-                            fieldErrors[ProviderEditorField.Vertex].orEmpty()
-                        },
-                        level = AppTextLevel.CAPTION,
-                        color = if (fieldErrors[ProviderEditorField.Vertex].isNullOrBlank()) AppColors.onSurfaceVariantSummary else AppColors.error,
-                        modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                    )
-                }
+            animatedPageItem("provider-vertex-hint") {
+                AppText(
+                    text = if (fieldErrors[ProviderEditorField.Vertex].isNullOrBlank()) {
+                        stringResource(AiImplRes.string.ai_provider_vertex_hint)
+                    } else {
+                        fieldErrors[ProviderEditorField.Vertex].orEmpty()
+                    },
+                    level = AppTextLevel.CAPTION,
+                    color = if (fieldErrors[ProviderEditorField.Vertex].isNullOrBlank()) AppColors.onSurfaceVariantSummary else AppColors.error,
+                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+                )
             }
-            if (draft.supportsAnthropicVersion) {
-                animatedPageItem("provider-anthropic") {
-                    // Anthropic 协议版本作为请求头发送，Messages 协议下可单独调整。
-                    AppInputView(
-                        value = draft.anthropicVersion,
-                        onValueChange = onAnthropicVersionChange,
-                        title = stringResource(AiImplRes.string.ai_provider_anthropic_version),
-                        showClearButton = true,
+        }
+        if (draft.supportsAnthropicVersion) {
+            animatedPageItem("provider-anthropic") {
+                // Anthropic 协议版本作为请求头发送，Messages 协议下可单独调整。
+                AppInputView(
+                    value = draft.anthropicVersion,
+                    onValueChange = onAnthropicVersionChange,
+                    title = stringResource(AiImplRes.string.ai_provider_anthropic_version),
+                    showClearButton = true,
+                    enabled = editable,
+                )
+            }
+        }
+        if (draft.supportsHostedWebSearch) {
+            animatedPageItem("provider-search") {
+                // 托管联网搜索按当前协议能力展示，不支持该能力的协议不保留隐藏取值。
+                AppCard {
+                    AppSwitchPreference(
+                        title = stringResource(
+                            if (draft.protocol.isGemini) AiImplRes.string.ai_provider_google_search else AiImplRes.string.ai_provider_web_search,
+                        ),
+                        checked = draft.hostedWebSearchEnabled,
+                        onCheckedChange = onWebSearchChange,
                         enabled = editable,
                     )
-                }
-            }
-            if (draft.supportsHostedWebSearch) {
-                animatedPageItem("provider-search") {
-                    // 托管联网搜索按当前协议能力展示，不支持该能力的协议不保留隐藏取值。
-                    AppCard {
-                        AppSwitchPreference(
-                            title = stringResource(
-                                if (draft.protocol.isGemini) AiImplRes.string.ai_provider_google_search else AiImplRes.string.ai_provider_web_search,
-                            ),
-                            checked = draft.hostedWebSearchEnabled,
-                            onCheckedChange = onWebSearchChange,
-                            enabled = editable,
-                        )
-                    }
                 }
             }
         }
-        animatedPageItem("provider-test") {
+    }
+    animatedPageItem("provider-test") {
+        AppFormAsyncAction(
+            title = stringResource(AiImplRes.string.ai_provider_test),
+            status = if (isTesting) stringResource(AiImplRes.string.ai_provider_testing) else "",
+            running = isTesting,
+            enabled = editable,
+            onStart = onTestConnection,
+            onCancel = onCancelAction,
+        )
+    }
+    animatedPageItem("provider-headers") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_headers))
+        ProviderHeadersSection(
+            headers = draft.headerRows,
+            enabled = editable,
+            expanded = headersExpanded,
+            onExpandedChange = onHeadersExpandedChange,
+            onAdd = onAddHeader,
+            onRemove = onRemoveHeader,
+            onNameChange = onHeaderNameChange,
+            onValueChange = onHeaderValueChange,
+            headerError = { id, isValue -> fieldErrors[ProviderEditorField.Header(id, isValue)].orEmpty() },
+        )
+    }
+    animatedPageItem("provider-body") {
+        ProviderCustomBodySection(
+            customBodyJson = draft.customBodyJson,
+            enabled = editable,
+            errorMessage = fieldErrors[ProviderEditorField.CustomBody],
+            expanded = bodyExpanded,
+            onExpandedChange = onBodyExpandedChange,
+            onValueChange = onCustomBodyChange,
+            onFormat = onFormatCustomBody,
+        )
+    }
+    animatedPageItem("provider-model") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_model))
+        // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
+        AppExpandableGroupContent(expanded = fetchingModels) {
             AppFormAsyncAction(
-                title = stringResource(AiImplRes.string.ai_provider_test),
-                status = if (isTesting) stringResource(AiImplRes.string.ai_provider_testing) else "",
-                running = isTesting,
-                enabled = editable,
-                onStart = onTestConnection,
+                title = stringResource(AiImplRes.string.ai_provider_model_fetch),
+                status = stringResource(AiImplRes.string.ai_provider_model_fetching),
+                running = true,
+                enabled = false,
+                onStart = onFetchModels,
                 onCancel = onCancelAction,
             )
         }
-        animatedPageItem("provider-headers-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_headers)
-        }
-        animatedPageItem("provider-headers") {
-            ProviderHeadersSection(
-                headers = draft.headerRows,
+        AppExpandableGroupContent(expanded = !fetchingModels) {
+            ProviderModelField(
+                value = draft.model,
+                required = draft.modelRequired,
                 enabled = editable,
-                expanded = headersExpanded,
-                onExpandedChange = onHeadersExpandedChange,
-                onAdd = onAddHeader,
-                onRemove = onRemoveHeader,
-                onNameChange = onHeaderNameChange,
-                onValueChange = onHeaderValueChange,
-                headerError = { id, isValue -> fieldErrors[ProviderEditorField.Header(id, isValue)].orEmpty() },
+                models = models,
+                fetching = fetchingModels,
+                onModelChange = onSelectModel,
+                onFetchModels = onFetchModels,
             )
         }
-        animatedPageItem("provider-body") {
-            ProviderCustomBodySection(
-                customBodyJson = draft.customBodyJson,
-                enabled = editable,
-                errorMessage = fieldErrors[ProviderEditorField.CustomBody],
-                expanded = bodyExpanded,
-                onExpandedChange = onBodyExpandedChange,
-                onValueChange = onCustomBodyChange,
-                onFormat = onFormatCustomBody,
+        fieldErrors[ProviderEditorField.Model]?.let { message ->
+            AppText(
+                text = message,
+                level = AppTextLevel.CAPTION,
+                color = AppColors.error,
+                modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
             )
         }
-        animatedPageItem("provider-model-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model)
-        }
-        animatedPageItem("provider-model") {
-            // 模型标识：点击行拉取或展开模型列表选择，列表不可用时手动输入兜底。
-            AppExpandableGroupContent(expanded = fetchingModels) {
-                AppFormAsyncAction(
-                    title = stringResource(AiImplRes.string.ai_provider_model_fetch),
-                    status = stringResource(AiImplRes.string.ai_provider_model_fetching),
-                    running = true,
-                    enabled = false,
-                    onStart = onFetchModels,
-                    onCancel = onCancelAction,
-                )
-            }
-            AppExpandableGroupContent(expanded = !fetchingModels) {
-                ProviderModelField(
-                    value = draft.model,
-                    required = draft.modelRequired,
-                    enabled = editable,
-                    models = models,
-                    fetching = fetchingModels,
-                    onModelChange = onSelectModel,
-                    onFetchModels = onFetchModels,
-                )
-            }
-            fieldErrors[ProviderEditorField.Model]?.let { message ->
-                AppText(
-                    text = message,
-                    level = AppTextLevel.CAPTION,
-                    color = AppColors.error,
-                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                )
-            }
-        }
-        animatedPageItem("provider-context") {
-            // 上下文窗口按 Token 计，留空表示沿用模型元数据。
-            AppInputView(
-                value = draft.contextWindow,
-                onValueChange = onContextWindowChange,
-                title = stringResource(AiImplRes.string.ai_provider_context_window),
-                label = stringResource(AiImplRes.string.ai_provider_context_window_hint),
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                errorMessage = fieldErrors[ProviderEditorField.ContextWindow].orEmpty(),
+    }
+    animatedPageItem("provider-context") {
+        // 上下文窗口按 Token 计，留空表示沿用模型元数据。
+        AppInputView(
+            value = draft.contextWindow,
+            onValueChange = onContextWindowChange,
+            title = stringResource(AiImplRes.string.ai_provider_context_window),
+            label = stringResource(AiImplRes.string.ai_provider_context_window_hint),
+            showClearButton = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            errorMessage = fieldErrors[ProviderEditorField.ContextWindow].orEmpty(),
+            enabled = editable,
+        )
+    }
+    animatedPageItem("provider-output") {
+        // 最大输出按 Token 计，留空表示沿用模型元数据。
+        AppInputView(
+            value = draft.maxOutputTokens,
+            onValueChange = onMaxOutputTokensChange,
+            title = stringResource(AiImplRes.string.ai_provider_max_output),
+            label = stringResource(AiImplRes.string.ai_provider_max_output_hint),
+            showClearButton = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            errorMessage = fieldErrors[ProviderEditorField.MaxOutputTokens].orEmpty(),
+            enabled = editable,
+        )
+    }
+    animatedPageItem("provider-images") {
+        // 图片能力默认开启；关闭后请求与观察都不再携带图片。
+        AppCard {
+            AppSwitchPreference(
+                title = stringResource(AiImplRes.string.ai_provider_support_vision),
+                summary = stringResource(AiImplRes.string.ai_provider_support_vision_summary),
+                checked = draft.supportsVision,
+                onCheckedChange = onSupportsVisionChange,
                 enabled = editable,
             )
         }
-        animatedPageItem("provider-output") {
-            // 最大输出按 Token 计，留空表示沿用模型元数据。
-            AppInputView(
-                value = draft.maxOutputTokens,
-                onValueChange = onMaxOutputTokensChange,
-                title = stringResource(AiImplRes.string.ai_provider_max_output),
-                label = stringResource(AiImplRes.string.ai_provider_max_output_hint),
-                showClearButton = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                errorMessage = fieldErrors[ProviderEditorField.MaxOutputTokens].orEmpty(),
-                enabled = editable,
-            )
-        }
-        animatedPageItem("provider-images") {
-            // 图片能力默认开启；关闭后请求与观察都不再携带图片。
-            AppCard {
-                AppSwitchPreference(
-                    title = stringResource(AiImplRes.string.ai_provider_support_vision),
-                    summary = stringResource(AiImplRes.string.ai_provider_support_vision_summary),
-                    checked = draft.supportsVision,
-                    onCheckedChange = onSupportsVisionChange,
-                    enabled = editable,
-                )
-            }
-        }
-        animatedPageItem("provider-thinking") {
-            // 思考开关与强度受当前模型能力约束：强制思考的模型不能关闭开关。
-            val reasoningOptions = draft.selectableReasoningEfforts
-            val effortLabels = reasoningOptions.map { effort -> reasoningEffortLabel(effort) }
-            val effortIndex = reasoningOptions.indexOf(draft.reasoningEffort).coerceAtLeast(0)
-            AppCard {
-                AppListGroup {
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.ai_provider_thinking),
-                            summary = if (draft.thinkingLocked) {
-                                stringResource(AiImplRes.string.ai_provider_thinking_mandatory)
-                            } else {
-                                null
-                            },
-                            checked = draft.thinkingLocked || draft.thinkingEnabled,
-                            onCheckedChange = onThinkingChange,
-                            enabled = !draft.thinkingLocked && editable,
-                        )
-                    }
-                    item {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_provider_effort),
-                            items = effortLabels,
-                            selectedIndex = effortIndex,
-                            enabled = (draft.thinkingEnabled || draft.thinkingLocked) && editable,
-                            onSelectedIndexChange = { index ->
-                                reasoningOptions.getOrNull(index)?.let(onReasoningEffortChange)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        if (draft.supportsModelProtocolOverride) {
-            animatedPageItem("provider-override-heading") {
-                SectionHeading(titleResId = AiImplRes.string.ai_provider_section_model_override)
-            }
-            animatedPageItem("provider-override") {
-                val modelProtocolValues = listOf("") + ApiProtocol.MODEL_OVERRIDABLE.map { it.wireId }
-                val modelProtocolLabels = listOf(stringResource(AiImplRes.string.ai_provider_model_protocol_inherit)) +
-                    ApiProtocol.MODEL_OVERRIDABLE.map { apiProtocolLabel(it) }
-                val modelProtocolIndex = modelProtocolValues.indexOf(draft.modelProtocolOverride).coerceAtLeast(0)
-                AppCard {
-                    AppDropdownPreference(
-                        title = stringResource(AiImplRes.string.ai_provider_model_protocol_override),
-                        items = modelProtocolLabels,
-                        selectedIndex = modelProtocolIndex,
-                        onSelectedIndexChange = { index ->
-                            modelProtocolValues.getOrNull(index)?.let(onModelProtocolOverrideChange)
+    }
+    animatedPageItem("provider-thinking") {
+        // 思考开关与强度受当前模型能力约束：强制思考的模型不能关闭开关。
+        val reasoningOptions = draft.selectableReasoningEfforts
+        val effortLabels = reasoningOptions.map { effort -> reasoningEffortLabel(effort) }
+        val effortIndex = reasoningOptions.indexOf(draft.reasoningEffort).coerceAtLeast(0)
+        AppCard {
+            AppListGroup {
+                item {
+                    AppSwitchPreference(
+                        title = stringResource(AiImplRes.string.ai_provider_thinking),
+                        summary = if (draft.thinkingLocked) {
+                            stringResource(AiImplRes.string.ai_provider_thinking_mandatory)
+                        } else {
+                            null
                         },
-                        enabled = editable,
+                        checked = draft.thinkingLocked || draft.thinkingEnabled,
+                        onCheckedChange = onThinkingChange,
+                        enabled = !draft.thinkingLocked && editable,
+                    )
+                }
+                item {
+                    AppDropdownPreference(
+                        title = stringResource(AiImplRes.string.ai_provider_effort),
+                        items = effortLabels,
+                        selectedIndex = effortIndex,
+                        enabled = (draft.thinkingEnabled || draft.thinkingLocked) && editable,
+                        onSelectedIndexChange = { index ->
+                            reasoningOptions.getOrNull(index)?.let(onReasoningEffortChange)
+                        },
                     )
                 }
             }
-            animatedPageItem("provider-override-url") {
-                AppInputView(
-                    value = draft.modelBaseUrlOverride,
-                    onValueChange = onModelBaseUrlOverrideChange,
-                    title = stringResource(AiImplRes.string.ai_provider_model_base_url_override),
-                    label = stringResource(AiImplRes.string.ai_provider_model_base_url_hint),
-                    showClearButton = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    errorMessage = fieldErrors[ProviderEditorField.ModelBaseUrlOverride].orEmpty(),
+        }
+    }
+    if (draft.supportsModelProtocolOverride) {
+        animatedPageItem("provider-override") {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_model_override))
+            val modelProtocolValues = listOf("") + ApiProtocol.MODEL_OVERRIDABLE.map { it.wireId }
+            val modelProtocolLabels = listOf(stringResource(AiImplRes.string.ai_provider_model_protocol_inherit)) +
+                ApiProtocol.MODEL_OVERRIDABLE.map { apiProtocolLabel(it) }
+            val modelProtocolIndex = modelProtocolValues.indexOf(draft.modelProtocolOverride).coerceAtLeast(0)
+            AppCard {
+                AppDropdownPreference(
+                    title = stringResource(AiImplRes.string.ai_provider_model_protocol_override),
+                    items = modelProtocolLabels,
+                    selectedIndex = modelProtocolIndex,
+                    onSelectedIndexChange = { index ->
+                        modelProtocolValues.getOrNull(index)?.let(onModelProtocolOverrideChange)
+                    },
                     enabled = editable,
                 )
             }
         }
-        animatedPageItem("provider-policy-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_provider_section_policy)
-        }
-        animatedPageItem("provider-policy") {
-            // 系统提示留空时使用 Agent 层默认提示，多行卡片固定高度并随列表滚动。
+        animatedPageItem("provider-override-url") {
             AppInputView(
-                value = draft.systemPrompt,
-                onValueChange = onSystemPromptChange,
-                title = stringResource(AiImplRes.string.ai_provider_system_prompt),
-                label = stringResource(AiImplRes.string.ai_provider_system_prompt_hint),
-                singleLine = false,
+                value = draft.modelBaseUrlOverride,
+                onValueChange = onModelBaseUrlOverrideChange,
+                title = stringResource(AiImplRes.string.ai_provider_model_base_url_override),
+                label = stringResource(AiImplRes.string.ai_provider_model_base_url_hint),
+                showClearButton = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                errorMessage = fieldErrors[ProviderEditorField.ModelBaseUrlOverride].orEmpty(),
                 enabled = editable,
             )
         }
-        if (notice != null) {
-            animatedPageItem("provider-notice") {
-                // 表单内提示：成功使用主色，失败使用错误色。
-                AppText(
-                    text = notice.message,
-                    level = AppTextLevel.SECONDARY,
-                    color = if (notice.success) AppColors.primary else AppColors.error,
-                    modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
-                )
-            }
+    }
+    animatedPageItem("provider-policy") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_policy))
+        // 系统提示留空时使用 Agent 层默认提示，多行卡片固定高度并随列表滚动。
+        AppInputView(
+            value = draft.systemPrompt,
+            onValueChange = onSystemPromptChange,
+            title = stringResource(AiImplRes.string.ai_provider_system_prompt),
+            label = stringResource(AiImplRes.string.ai_provider_system_prompt_hint),
+            singleLine = false,
+            enabled = editable,
+        )
+    }
+    if (notice != null) {
+        animatedPageItem("provider-notice") {
+            // 表单内提示：成功使用主色，失败使用错误色。
+            AppText(
+                text = notice.message,
+                level = AppTextLevel.SECONDARY,
+                color = if (notice.success) AppColors.primary else AppColors.error,
+                modifier = Modifier.padding(horizontal = SpaceHorizontalMedium),
+            )
         }
+    }
 }
 
 /**
@@ -898,8 +885,6 @@ private fun LazyListScope.providerEditorContent(
  */
 internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: ProviderEditorField): Int {
     var index = 0
-    // 连接配置标题。
-    index++
     if (!draft.isOAuth) index++
     if (field == ProviderEditorField.Name) return index
     index++
@@ -923,13 +908,9 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
     }
     // 测试连接。
     index++
-    // 请求头标题与编辑区。
-    index++
     if (field is ProviderEditorField.Header) return index
     index++
     if (field == ProviderEditorField.CustomBody) return index
-    index++
-    // 模型标题与模型选择。
     index++
     if (field == ProviderEditorField.Model) return index
     index++
@@ -942,12 +923,9 @@ internal fun providerEditorErrorIndex(draft: ProviderConfigDraft, field: Provide
     index++
     if (draft.supportsModelProtocolOverride) {
         index++
-        index++
         if (field == ProviderEditorField.ModelBaseUrlOverride) return index
         index++
     }
-    // 偏好与策略标题、系统提示。
-    index++
     index++
     return index
 }
@@ -1060,53 +1038,49 @@ private fun ProviderAccountSummaryCard(
                     modifier = Modifier.padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
                 )
             }
-            item {
-                AppRow(modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall)) {
-                    if (busy) {
-                        if (loginPrompt != null) {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_provider_open_browser),
-                                enabled = enabled,
-                                onClick = onOpenBrowser,
-                                tone = AppTextButtonTone.PRIMARY,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (loginPhase in setOf(ProviderLoginPhase.SAVING, ProviderLoginPhase.AUTHORIZING, ProviderLoginPhase.SYNCING)) {
-                            AppTextButton(
-                                text = stringResource(AiRes.string.ai_action_cancel),
-                                enabled = enabled,
-                                onClick = onCancelLogin,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    } else {
-                        if (needsLogin) {
-                            AppTextButton(
-                                text = stringResource(if (loggedIn) AiImplRes.string.ai_provider_reauthorize else if (grok) AiImplRes.string.ai_provider_auth_grok else AiImplRes.string.ai_provider_auth_codex),
-                                enabled = enabled,
-                                onClick = onLogin,
-                                tone = AppTextButtonTone.PRIMARY,
-                                modifier = Modifier.weight(1f),
-                            )
-                        } else if (!grok) {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_provider_manage_usage),
-                                enabled = enabled,
-                                onClick = onManageUsage,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (loggedIn) {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_provider_sign_out),
-                                enabled = enabled,
-                                onClick = onDisconnect,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+            val canCancel = loginPhase == ProviderLoginPhase.SAVING ||
+                loginPhase == ProviderLoginPhase.AUTHORIZING || loginPhase == ProviderLoginPhase.SYNCING
+            animatedFormItem("account-browser", busy && loginPrompt != null) {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_provider_open_browser),
+                    enabled = enabled && busy && loginPrompt != null,
+                    onClick = onOpenBrowser,
+                )
+            }
+            animatedFormItem("account-cancel", canCancel) {
+                AppBasicComponent(
+                    title = stringResource(AiRes.string.ai_action_cancel),
+                    enabled = enabled && canCancel,
+                    onClick = onCancelLogin,
+                )
+            }
+            animatedFormItem("account-login", !busy && needsLogin) {
+                AppBasicComponent(
+                    title = stringResource(
+                        when {
+                            loggedIn -> AiImplRes.string.ai_provider_reauthorize
+                            grok -> AiImplRes.string.ai_provider_auth_grok
+                            else -> AiImplRes.string.ai_provider_auth_codex
+                        },
+                    ),
+                    titleColor = AppColors.primary,
+                    enabled = enabled && !busy && needsLogin,
+                    onClick = onLogin,
+                )
+            }
+            animatedFormItem("account-usage", !busy && !needsLogin && !grok) {
+                AppArrowPreference(
+                    title = stringResource(AiImplRes.string.ai_provider_manage_usage),
+                    enabled = enabled && !busy && !needsLogin && !grok,
+                    onClick = onManageUsage,
+                )
+            }
+            animatedFormItem("account-disconnect", !busy && loggedIn) {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_provider_sign_out),
+                    enabled = enabled && !busy && loggedIn,
+                    onClick = onDisconnect,
+                )
             }
         }
     }

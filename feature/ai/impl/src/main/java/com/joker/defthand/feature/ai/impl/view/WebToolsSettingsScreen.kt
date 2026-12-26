@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -18,7 +20,6 @@ import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettings
 import com.joker.defthand.feature.ai.api.model.AiBrowserSessionKeys
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
@@ -180,7 +181,7 @@ private fun LazyListScope.webToolsSettingsContent(
     onOpenBrowserPageChange: (Boolean) -> Unit,
     onOpenBrowser: () -> Unit,
 ) {
-    item(key = "web-advanced") {
+    animatedPageItem(key = "web-advanced") {
         WebToolsAdvancedBlock(
             settings = settings,
             enabled = !saving,
@@ -188,10 +189,8 @@ private fun LazyListScope.webToolsSettingsContent(
             onFetchMaxCharsChange = onFetchMaxCharsChange,
         )
     }
-    item(key = "web-browser-title") {
-        SectionHeading(titleResId = AiImplRes.string.ai_web_tools_section_browser)
-    }
-    item(key = "web-browser") {
+    animatedPageItem(key = "web-browser") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_web_tools_section_browser))
         AppFormGroup {
             item {
                 // 自动拉起只在导航就绪时生效；默认关闭，开启后会在工具导航时打断当前界面。

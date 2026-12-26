@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,7 +42,6 @@ import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppInputPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTask
@@ -316,10 +316,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
 ) {
     val editable = !saving
 
-    row("basic") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_basic)
-    }
     row("name", ScheduledTaskEditorField.Name) {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_basic))
         AppInputView(
             value = draft.name,
             onValueChange = { onDraftChange(draft.copy(name = it.take(ScheduledTask.MAX_NAME_CHARS))) },
@@ -347,10 +345,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
             required = true,
         )
     }
-    row("trigger_heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_trigger)
-    }
     row("trigger_kind", ScheduledTaskEditorField.Trigger) {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_trigger))
         AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
             AppFormGroup {
                 item(key = "trigger") {
@@ -497,10 +493,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
             }
         }
     }
-    row("delivery_heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_delivery)
-    }
     row("delivery") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_delivery))
         AppFormGroup {
             item {
                 AppDropdownPreference(
@@ -548,10 +542,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
             }
         }
     }
-    row("model_heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_model)
-    }
     row("model", ScheduledTaskEditorField.Reasoning) {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_model))
         AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
             AppFormGroup {
                 item {
@@ -636,10 +628,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
             }
         }
     }
-    row("quiet_heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_quiet)
-    }
     row("quiet_switch") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_quiet))
         AppFormGroup {
             item {
                 AppSwitchPreference(
@@ -688,10 +678,8 @@ private fun AppFormItems<ScheduledTaskEditorField>.scheduledTaskEditorContent(
             )
         }
     }
-    row("caps_heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_capabilities)
-    }
     row("caps_note") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_capabilities))
         AppText(
             text = stringResource(AiImplRes.string.ai_scheduled_ui_capabilities_summary),
             level = AppTextLevel.CAPTION,

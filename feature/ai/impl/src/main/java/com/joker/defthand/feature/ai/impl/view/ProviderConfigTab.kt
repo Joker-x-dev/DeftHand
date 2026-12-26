@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -15,7 +17,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ComponentPreview
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
@@ -39,7 +40,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.scaffold.bottomSafeArea
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.sheet.sheetBottomSpace
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.ProviderSourceTypes
@@ -209,14 +209,11 @@ private fun ProviderConfigListContent(
         horizontalPadding = horizontalPadding,
         bottomSafeArea = false,
     ) {
-        item {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_provider_section_provider,
-                topSpacing = 0.dp,
-            )
-        }
-        items(configs, key = { config -> config.configId }) { config ->
+        itemsIndexed(configs, key = { _, config -> config.configId }) { index, config ->
             AppColumn(modifier = Modifier.animateItem()) {
+                if (index == 0) {
+                    AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_provider))
+                }
                 ModelCard(
                     title = config.configDisplayName(customName),
                     statusText = "${apiProtocolLabel(config.effectiveProtocolFor(null))} · ${config.baseUrl}",
@@ -278,6 +275,7 @@ internal fun ProviderPickerContent(
     LazyColumn(modifier = modifier) {
         items(profiles, key = { profile -> profile.id }) { profile ->
             AppBasicComponent(
+                modifier = Modifier.animateItem(),
                 title = profile.name,
                 summary = if (profile.isCustom) {
                     stringResource(AiImplRes.string.ai_provider_custom_summary)

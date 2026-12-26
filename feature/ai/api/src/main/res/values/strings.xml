@@ -105,6 +105,7 @@
 <string name="ai_process_duration_s">%1$s s</string>
 <string name="ai_settings_group_conversation">Conversation</string>
 <string name="ai_settings_group_voice">Voice</string>
+<string name="ai_settings_group_extensions">Extensions and services</string>
 <string name="ai_settings_group_tools">Tools &amp; permissions</string>
 <string name="ai_settings_group_display">Display &amp; hints</string>
 <string name="ai_settings_group_execution">Automation</string>

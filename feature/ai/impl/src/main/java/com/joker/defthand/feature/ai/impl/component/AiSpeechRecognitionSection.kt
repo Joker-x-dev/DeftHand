@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -10,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
@@ -27,7 +27,6 @@ import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiDoubaoSpeechConfig
@@ -74,6 +73,7 @@ internal fun LazyListScope.speechRecognitionSection(
     val resolved = AiSpeechModelCatalog.resolveAsr(settings)
     val caps = resolved.capabilities
     animatedPageItem(key = "recognition-provider") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_recognition))
         AppFormGroup {
             item {
                 AppSwitchPreference(
@@ -581,12 +581,6 @@ private fun AiSpeechSilencePreference(
 private fun AiSpeechRecognitionSectionPreview() {
     AppTheme {
         MiuixPageLazyColumn {
-            item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_recognition,
-                    topSpacing = 0.dp,
-                )
-            }
             speechRecognitionSection(
                 settings = PreviewSpeechSettings,
                 credentials = PreviewSpeechCredentials,
@@ -607,12 +601,6 @@ private fun AiSpeechRecognitionSectionPreview() {
 private fun AiSpeechQwenFileRecognitionPreview() {
     AppTheme {
         MiuixPageLazyColumn {
-            item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_recognition,
-                    topSpacing = 0.dp,
-                )
-            }
             speechRecognitionSection(
                 settings = PreviewSpeechFileSettings,
                 credentials = PreviewSpeechCredentials,
@@ -633,12 +621,6 @@ private fun AiSpeechQwenFileRecognitionPreview() {
 private fun AiSpeechOpenAiRecognitionPreview() {
     AppTheme {
         MiuixPageLazyColumn {
-            item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_recognition,
-                    topSpacing = 0.dp,
-                )
-            }
             speechRecognitionSection(
                 settings = PreviewSpeechOpenAiSettings,
                 credentials = PreviewSpeechCredentials,
@@ -661,12 +643,6 @@ private fun AiSpeechOpenAiRecognitionPreview() {
 private fun AiSpeechDoubaoRecognitionPreview() {
     AppTheme {
         MiuixPageLazyColumn {
-            item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_recognition,
-                    topSpacing = 0.dp,
-                )
-            }
             speechRecognitionSection(
                 settings = PreviewSpeechDoubaoLegacySettings,
                 credentials = PreviewSpeechCredentials,

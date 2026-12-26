@@ -1,22 +1,23 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.list.animatedListItem
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewPhoneAndTablet
-import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyError
@@ -27,9 +28,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.api.model.subagent.SubagentSettings
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -37,7 +35,6 @@ import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentModelOption
 import com.joker.defthand.feature.ai.impl.state.SubagentSettingsUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.SubagentSettingsViewModel
-import com.joker.defthand.core.resource.R as CoreRes
 
 /**
  * 子智能体设置页路由入口。
@@ -204,45 +201,45 @@ private fun SubagentSettingsContent(
     val selectedMaxStepsIndex = maxStepsOptions.indexOf(settings.effectiveMaxSteps).coerceAtLeast(0)
 
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "subagent-general-heading") {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_subagent_settings_group_general,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "subagent-general-card") {
-            AppCard {
-                AppListGroup {
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.ai_subagent_settings_enable),
-                            startAction = {
-                                AppPreferenceIcon(AiImplRes.drawable.ic_tabler_ai_agent)
-                            },
-                            checked = settings.enabled,
-                            onCheckedChange = onEnabledChange,
-                        )
-                    }
-                    item {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_subagent_settings_model),
-                            summary = selectedModelSummary,
-                            startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_cpu_2) },
-                            items = modelLabels,
-                            selectedIndex = selectedModelIndex.coerceIn(
-                                0,
-                                (modelLabels.size - 1).coerceAtLeast(0),
-                            ),
-                            // 当前选择的完整模型名已由摘要表达，行尾不再重复显示长选项文本。
-                            showValue = false,
-                            enabled = settings.enabled,
-                            onSelectedIndexChange = { index ->
-                                onModelSelected(modelOptions.getOrNull(index - 1)?.id.orEmpty())
-                            },
-                        )
-                    }
-                    if (reasoningOptions.size > 1) {
+        animatedPageItem(key = "subagent-general-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_subagent_settings_group_general)) {
+                    AppInfoTooltip(
+                        text = stringResource(AiImplRes.string.ai_subagent_settings_footer_hint),
+                        compact = true,
+                    )
+                }
+                AppCard {
+                    AppListGroup {
                         item {
+                            AppSwitchPreference(
+                                title = stringResource(AiImplRes.string.ai_subagent_settings_enable),
+                                startAction = {
+                                    AppPreferenceIcon(AiImplRes.drawable.ic_tabler_ai_agent)
+                                },
+                                checked = settings.enabled,
+                                onCheckedChange = onEnabledChange,
+                            )
+                        }
+                        item {
+                            AppDropdownPreference(
+                                title = stringResource(AiImplRes.string.ai_subagent_settings_model),
+                                summary = selectedModelSummary,
+                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_cpu_2) },
+                                items = modelLabels,
+                                selectedIndex = selectedModelIndex.coerceIn(
+                                    0,
+                                    (modelLabels.size - 1).coerceAtLeast(0),
+                                ),
+                                // 当前选择的完整模型名已由摘要表达，行尾不再重复显示长选项文本。
+                                showValue = false,
+                                enabled = settings.enabled,
+                                onSelectedIndexChange = { index ->
+                                    onModelSelected(modelOptions.getOrNull(index - 1)?.id.orEmpty())
+                                },
+                            )
+                        }
+                        animatedListItem("subagent-reasoning", reasoningOptions.size > 1) {
                             AppDropdownPreference(
                                 title = stringResource(AiImplRes.string.ai_subagent_settings_reasoning),
                                 startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bulb) },
@@ -251,7 +248,7 @@ private fun SubagentSettingsContent(
                                     0,
                                     (effortLabels.size - 1).coerceAtLeast(0),
                                 ),
-                                enabled = settings.enabled,
+                                enabled = settings.enabled && reasoningOptions.size > 1,
                                 onSelectedIndexChange = { index ->
                                     onReasoningSelected(reasoningOptions.getOrNull(index))
                                 },
@@ -261,52 +258,42 @@ private fun SubagentSettingsContent(
                 }
             }
         }
-        item(key = "subagent-limits-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_subagent_settings_group_limits)
-        }
-        item(key = "subagent-limits-card") {
-            AppCard {
-                AppListGroup {
-                    item {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_subagent_settings_max_concurrent),
-                            startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_users) },
-                            items = concurrentLabels,
-                            selectedIndex = selectedConcurrentIndex,
-                            enabled = settings.enabled,
-                            onSelectedIndexChange = { index ->
-                                onMaxConcurrentSelected(
-                                    concurrentOptions.getOrNull(index) ?: SubagentSettings.DEFAULT_MAX_CONCURRENT,
-                                )
-                            },
-                        )
-                    }
-                    item {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_subagent_settings_max_steps),
-                            startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_hourglass) },
-                            items = maxStepsLabels,
-                            selectedIndex = selectedMaxStepsIndex,
-                            enabled = settings.enabled,
-                            onSelectedIndexChange = { index ->
-                                onMaxStepsSelected(
-                                    maxStepsOptions.getOrNull(index) ?: SubagentSettings.DEFAULT_MAX_STEPS,
-                                )
-                            },
-                        )
+        animatedPageItem(key = "subagent-limits-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_subagent_settings_group_limits))
+                AppCard {
+                    AppListGroup {
+                        item {
+                            AppDropdownPreference(
+                                title = stringResource(AiImplRes.string.ai_subagent_settings_max_concurrent),
+                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_users) },
+                                items = concurrentLabels,
+                                selectedIndex = selectedConcurrentIndex,
+                                enabled = settings.enabled,
+                                onSelectedIndexChange = { index ->
+                                    onMaxConcurrentSelected(
+                                        concurrentOptions.getOrNull(index) ?: SubagentSettings.DEFAULT_MAX_CONCURRENT,
+                                    )
+                                },
+                            )
+                        }
+                        item {
+                            AppDropdownPreference(
+                                title = stringResource(AiImplRes.string.ai_subagent_settings_max_steps),
+                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_hourglass) },
+                                items = maxStepsLabels,
+                                selectedIndex = selectedMaxStepsIndex,
+                                enabled = settings.enabled,
+                                onSelectedIndexChange = { index ->
+                                    onMaxStepsSelected(
+                                        maxStepsOptions.getOrNull(index) ?: SubagentSettings.DEFAULT_MAX_STEPS,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
-        }
-        item(key = "subagent-footer-hint") {
-            AppText(
-                text = stringResource(AiImplRes.string.ai_subagent_settings_footer_hint),
-                level = AppTextLevel.CAPTION,
-                color = AppColors.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SpaceHorizontalXLarge, vertical = SpaceVerticalMedium),
-            )
         }
     }
 }

@@ -1,5 +1,11 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.component.AppColumn
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall as GroupBottomSpacing
+import androidx.compose.foundation.layout.padding
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -39,7 +45,6 @@ import com.joker.defthand.core.ui.component.menu.AppIconDropdownMenu
 import com.joker.defthand.core.ui.component.menu.AppMenuIcon
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
@@ -266,14 +271,14 @@ private fun AgentDebugContent(
     messageFields: Map<String, List<Pair<String, String>>>,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "debug-heading-conversation") {
-            SectionHeading(titleResId = AiImplRes.string.ai_debug_section_conversation)
-        }
-        item(key = "debug-conversation") {
-            AgentDebugConversationCard(conversation = conversation, conversationId = conversationId)
+        animatedPageItem(key = "debug-conversation") {
+            AppColumn(modifier = Modifier.padding(bottom = GroupBottomSpacing)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_debug_section_conversation))
+                AgentDebugConversationCard(conversation = conversation, conversationId = conversationId)
+            }
         }
         if (messages.isEmpty() && traces.isEmpty()) {
-            item(key = "debug-empty") {
+            animatedPageItem(key = "debug-empty") {
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     insideMargin = PaddingValues(SpacePaddingLarge),
@@ -285,13 +290,9 @@ private fun AgentDebugContent(
                 }
             }
         } else {
-            item(key = "debug-heading-rounds") {
-                SectionHeading(
-                    titleText = stringResource(AiImplRes.string.ai_debug_section_rounds, rounds.size),
-                )
-            }
             if (rounds.isEmpty()) {
-                item(key = "debug-trace-empty") {
+                animatedPageItem(key = "debug-trace-empty") {
+                    AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_debug_section_rounds, rounds.size))
                     AppCard(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(SpacePaddingLarge),
@@ -303,25 +304,31 @@ private fun AgentDebugContent(
                     }
                 }
             } else {
-                items(rounds, key = { round -> round.key }) { round ->
-                    AgentDebugRoundCard(round)
+                itemsIndexed(rounds, key = { _, round -> round.key }) { index, round ->
+                    AppColumn(modifier = Modifier.animateItem()) {
+                        if (index == 0) {
+                            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_debug_section_rounds, rounds.size))
+                        }
+                        AgentDebugRoundCard(round)
+                    }
                 }
             }
-            item(key = "debug-heading-messages") {
-                SectionHeading(
-                    titleText = stringResource(AiImplRes.string.ai_debug_section_messages, messages.size),
-                )
-            }
             if (messages.isEmpty()) {
-                item(key = "debug-message-empty") {
+                animatedPageItem(key = "debug-message-empty") {
+                    AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_debug_section_messages, messages.size))
                     AgentDebugHint(stringResource(AiImplRes.string.ai_debug_message_list_empty))
                 }
             } else {
-                items(messages, key = { message -> message.id }) { message ->
-                    AgentDebugMessageCard(
-                        message = message,
-                        fields = messageFields[message.id].orEmpty(),
-                    )
+                itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                    AppColumn(modifier = Modifier.animateItem()) {
+                        if (index == 0) {
+                            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_debug_section_messages, messages.size))
+                        }
+                        AgentDebugMessageCard(
+                            message = message,
+                            fields = messageFields[message.id].orEmpty(),
+                        )
+                    }
                 }
             }
         }

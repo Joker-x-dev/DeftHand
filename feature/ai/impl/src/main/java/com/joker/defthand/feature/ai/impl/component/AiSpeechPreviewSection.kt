@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -7,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.theme.AppTheme
@@ -17,7 +17,6 @@ import com.joker.defthand.core.ui.component.input.AppInputView
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechErrorCode
 import com.joker.defthand.feature.ai.impl.runtime.voice.AiSpeechFailure
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPreviewState
@@ -102,12 +101,7 @@ private fun AiSpeechPreviewSectionPreview() {
     AppTheme {
         MiuixPageLazyColumn {
             item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_synthesis_preview,
-                    topSpacing = 0.dp,
-                )
-            }
-            item {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_preview))
                 AiSpeechPreviewSection(
                     previewState = AiTtsPreviewState.IDLE,
                     previewFailure = null,
@@ -130,12 +124,7 @@ private fun AiSpeechPreviewSectionFailurePreview() {
     AppTheme {
         MiuixPageLazyColumn {
             item {
-                SectionHeading(
-                    titleResId = AiImplRes.string.ai_speech_section_synthesis_preview,
-                    topSpacing = 0.dp,
-                )
-            }
-            item {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_preview))
                 AiSpeechPreviewSection(
                     previewState = AiTtsPreviewState.PLAYING,
                     previewFailure = PreviewSpeechFailure,

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -7,7 +8,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.base.form.FormConfirmation
@@ -23,7 +23,6 @@ import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.datastore.AiOpenAiTtsConfig
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
@@ -183,12 +182,12 @@ internal fun AiSpeechOutputSettingsScreen(
             onConfirmReset = onConfirmReset,
             onDismissConfirmation = onDismissConfirmation,
             onSave = {
-                // 云端方向的服务、连接和音色各占一个标题与一个正文条目。
+                // 云端服务、连接和音色各占一项，系统引擎不显示连接分组。
                 when (onSave()) {
                     null -> null
-                    SpeechField.Model -> 1
-                    SpeechField.Endpoint, SpeechField.Key, SpeechField.AppId -> 3
-                    else -> 5
+                    SpeechField.Model -> 0
+                    SpeechField.Endpoint, SpeechField.Key, SpeechField.AppId -> 1
+                    else -> if (settings.ttsProvider == AiTtsProvider.SYSTEM) 1 else 2
                 }
             },
         ) {
@@ -238,14 +237,8 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
     onPreview: (String) -> Unit,
     onStopPreview: () -> Unit,
 ) {
-    animatedPageItem(key = "speech-output-service-heading") {
-        // 页面首个分组标题紧贴页面顶部。
-        SectionHeading(
-            titleResId = AiImplRes.string.ai_speech_section_synthesis_service,
-            topSpacing = 0.dp,
-        )
-    }
     animatedPageItem(key = "speech-output-service") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_service))
         AiSpeechSynthesisServiceSection(
             settings = settings,
             onUpdateSettings = onUpdateSettings,
@@ -254,10 +247,8 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
     if (settings.ttsProvider != AiTtsProvider.NONE) {
         // 系统引擎没有连接参数，不展示只有标题的空分区。
         if (settings.ttsProvider != AiTtsProvider.SYSTEM) {
-            animatedPageItem(key = "speech-output-connection-heading") {
-                SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_connection)
-            }
             animatedPageItem(key = "speech-output-connection-${settings.ttsProvider}") {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_connection))
                 AiSpeechSynthesisConnectionSection(
                     settings = settings,
                     credentials = credentials,
@@ -267,20 +258,16 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
                 )
             }
         }
-        animatedPageItem(key = "speech-output-voice-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_voice)
-        }
         animatedPageItem(key = "speech-output-voice-${settings.ttsProvider}") {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_voice))
             AiSpeechSynthesisVoiceSection(
                 settings = settings,
                 onUpdateSettings = onUpdateSettings,
                 onOpenAccountVoices = onOpenAccountVoices,
             )
         }
-        animatedPageItem(key = "speech-output-preview-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_synthesis_preview)
-        }
         animatedPageItem(key = "speech-output-preview") {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_synthesis_preview))
             AiSpeechPreviewSection(
                 previewState = previewState,
                 previewFailure = previewFailure,
@@ -289,10 +276,8 @@ private fun LazyListScope.AiSpeechOutputSettingsContent(
             )
         }
     }
-    animatedPageItem(key = "speech-output-assistant-heading") {
-        SectionHeading(titleResId = AiImplRes.string.ai_speech_section_assistant)
-    }
     animatedPageItem(key = "speech-output-assistant-card") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_assistant))
         AppFormGroup {
             // 播报关闭时自动朗读没有作用对象，直接禁用开关。
             item {

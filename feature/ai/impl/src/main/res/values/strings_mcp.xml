@@ -89,6 +89,7 @@
     <string name="ai_mcp_oauth_detected_hint">This server requires OAuth authorization. Authorization has been selected; tap Authorize to continue.</string>
     <string name="ai_mcp_oauth_failed">OAuth authorization failed: %1$s</string>
     <string name="ai_mcp_oauth_cancelled">Authorization cancelled</string>
+    <string name="ai_mcp_group_busy">Working…</string>
     <string name="ai_mcp_refresh_tools">Refresh tools</string>
     <string name="ai_mcp_refreshing">Refreshing…</string>
     <string name="ai_mcp_tools_header">Tools (%1$d enabled / %2$d)</string>

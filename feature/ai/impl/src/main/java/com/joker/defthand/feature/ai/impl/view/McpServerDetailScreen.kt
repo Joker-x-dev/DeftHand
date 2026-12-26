@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +19,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -57,7 +57,6 @@ import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
@@ -346,87 +345,87 @@ internal fun McpServerDetailContent(
     val authorizing = oauthFlow is McpOAuthFlowState.Discovering || oauthFlow is McpOAuthFlowState.WaitingForBrowser
     val authModes = McpAuthorizationType.values
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        animatedPageItem(key = "mcp-detail-settings-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_mcp_detail_settings, topSpacing = 0.dp)
-        }
         animatedPageItem(key = "mcp-detail-settings") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppListGroup {
-                    item(key = "enabled") {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.ai_mcp_enable_server),
-                            summary = detailStatusText(detail) + "\n" + config.url,
-                            checked = config.enabled,
-                            onCheckedChange = onEnabledChange,
-                            enabled = !saving,
-                        )
-                    }
-                    item(key = "protocol") {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_mcp_protocol_mode),
-                            items = listOf(
-                                stringResource(AiImplRes.string.ai_mcp_protocol_auto),
-                                stringResource(AiImplRes.string.ai_mcp_protocol_latest),
-                                stringResource(AiImplRes.string.ai_mcp_protocol_legacy),
-                            ),
-                            selectedIndex = McpProtocolMode.values.indexOf(config.protocolMode).coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
-                                McpProtocolMode.values.getOrNull(index)?.let(onProtocolModeChange)
-                            },
-                            enabled = !saving && !authorizing,
-                        )
-                    }
-                    item(key = "auth") {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_mcp_auth_method),
-                            items = listOf(
-                                stringResource(AiImplRes.string.ai_mcp_auth_none),
-                                stringResource(AiImplRes.string.ai_mcp_auth_bearer),
-                                stringResource(AiImplRes.string.ai_mcp_auth_oauth),
-                            ),
-                            selectedIndex = authModes.indexOf(config.authorizationType).coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
-                                authModes.getOrNull(index)?.let(onAuthorizationTypeChange)
-                            },
-                            enabled = !saving && !authorizing,
-                        )
-                    }
-                    animatedFormItem("bearer", config.authorizationType == McpAuthorizationType.BEARER) {
-                        AppArrowPreference(
-                            title = tokenTitle,
-                            summary = stringResource(AiImplRes.string.ai_mcp_token_configured),
-                            enabled = !saving && !authorizing,
-                            onClick = { showMcpTokenSheet(tokenTitle, onBearerTokenSubmit) },
-                        )
-                    }
-                    animatedFormItem("oauth", config.authorizationType == McpAuthorizationType.OAUTH) {
-                        AppColumn(modifier = Modifier.padding(SpaceHorizontalMedium)) {
-                            McpOAuthAccountControls(
-                                credential = detail.oauth,
-                                authorizing = authorizing,
-                                flow = oauthFlow,
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_mcp_detail_settings))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        item(key = "enabled") {
+                            AppSwitchPreference(
+                                title = stringResource(AiImplRes.string.ai_mcp_enable_server),
+                                summary = detailStatusText(detail) + "\n" + config.url,
+                                checked = config.enabled,
+                                onCheckedChange = onEnabledChange,
                                 enabled = !saving,
-                                onAuthorize = onAuthorize,
-                                onClear = onClearOAuth,
-                                onOpenBrowser = onOpenBrowser,
-                                onCancel = onCancelOAuth,
                             )
                         }
-                        AppArrowPreference(
-                            title = oauthTitle,
-                            summary = detail.oauth?.customClientId?.takeIf { it.isNotBlank() }
-                                ?: stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
-                            enabled = !saving && !authorizing,
-                            onClick = {
-                                showMcpOAuthSheet(
-                                    title = oauthTitle,
-                                    clientId = detail.oauth?.customClientId.orEmpty(),
-                                    scope = detail.oauth?.customScope.orEmpty(),
-                                    hasSecret = detail.oauth?.hasCustomClientSecret == true,
-                                    onConfirm = onOAuthOptionsSubmit,
+                        item(key = "protocol") {
+                            AppDropdownPreference(
+                                title = stringResource(AiImplRes.string.ai_mcp_protocol_mode),
+                                items = listOf(
+                                    stringResource(AiImplRes.string.ai_mcp_protocol_auto),
+                                    stringResource(AiImplRes.string.ai_mcp_protocol_latest),
+                                    stringResource(AiImplRes.string.ai_mcp_protocol_legacy),
+                                ),
+                                selectedIndex = McpProtocolMode.values.indexOf(config.protocolMode).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    McpProtocolMode.values.getOrNull(index)?.let(onProtocolModeChange)
+                                },
+                                enabled = !saving && !authorizing,
+                            )
+                        }
+                        item(key = "auth") {
+                            AppDropdownPreference(
+                                title = stringResource(AiImplRes.string.ai_mcp_auth_method),
+                                items = listOf(
+                                    stringResource(AiImplRes.string.ai_mcp_auth_none),
+                                    stringResource(AiImplRes.string.ai_mcp_auth_bearer),
+                                    stringResource(AiImplRes.string.ai_mcp_auth_oauth),
+                                ),
+                                selectedIndex = authModes.indexOf(config.authorizationType).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    authModes.getOrNull(index)?.let(onAuthorizationTypeChange)
+                                },
+                                enabled = !saving && !authorizing,
+                            )
+                        }
+                        animatedFormItem("bearer", config.authorizationType == McpAuthorizationType.BEARER) {
+                            AppArrowPreference(
+                                title = tokenTitle,
+                                summary = stringResource(AiImplRes.string.ai_mcp_token_configured),
+                                enabled = !saving && !authorizing,
+                                onClick = { showMcpTokenSheet(tokenTitle, onBearerTokenSubmit) },
+                            )
+                        }
+                        animatedFormItem("oauth", config.authorizationType == McpAuthorizationType.OAUTH) {
+                            AppColumn(modifier = Modifier.padding(SpaceHorizontalMedium)) {
+                                McpOAuthAccountControls(
+                                    credential = detail.oauth,
+                                    authorizing = authorizing,
+                                    flow = oauthFlow,
+                                    enabled = !saving,
+                                    onAuthorize = onAuthorize,
+                                    onClear = onClearOAuth,
+                                    onOpenBrowser = onOpenBrowser,
+                                    onCancel = onCancelOAuth,
                                 )
-                            },
-                        )
+                            }
+                            AppArrowPreference(
+                                title = oauthTitle,
+                                summary = detail.oauth?.customClientId?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(AiImplRes.string.ai_mcp_oauth_advanced_summary),
+                                enabled = !saving && !authorizing,
+                                onClick = {
+                                    showMcpOAuthSheet(
+                                        title = oauthTitle,
+                                        clientId = detail.oauth?.customClientId.orEmpty(),
+                                        scope = detail.oauth?.customScope.orEmpty(),
+                                        hasSecret = detail.oauth?.hasCustomClientSecret == true,
+                                        onConfirm = onOAuthOptionsSubmit,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -451,19 +450,24 @@ internal fun McpServerDetailContent(
             AppPreferenceCategory(
                 title = stringResource(AiImplRes.string.ai_mcp_tools_header, enabledCount, config.tools.size),
             ) {
-                if (config.tools.isEmpty()) {
-                    if (!saving && !authorizing && config.enabled) {
-                        AppCategoryTextButton(
-                            text = stringResource(AiImplRes.string.ai_mcp_refresh_tools),
-                            onClick = onRefresh,
-                        )
-                    }
-                } else if (!saving) {
+                val refresh = config.tools.isEmpty()
+                val busy = saving || (refresh && authorizing)
+                if (!refresh || config.enabled) {
                     AppCategoryTextButton(
                         text = stringResource(
-                            if (allEnabled) AiImplRes.string.ai_mcp_tools_all_off else AiImplRes.string.ai_mcp_tools_all_on,
+                            when {
+                                busy -> AiImplRes.string.ai_mcp_group_busy
+                                refresh -> AiImplRes.string.ai_mcp_refresh_tools
+                                allEnabled -> AiImplRes.string.ai_mcp_tools_all_off
+                                else -> AiImplRes.string.ai_mcp_tools_all_on
+                            },
                         ),
-                        onClick = { onAllToolsEnabledChange(!allEnabled) },
+                        color = if (busy) AppColors.disabledOnSurface else AppColors.primary,
+                        onClick = {
+                            if (!busy) {
+                                if (refresh) onRefresh() else onAllToolsEnabledChange(!allEnabled)
+                            }
+                        },
                     )
                 }
             }

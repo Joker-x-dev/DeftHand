@@ -1,27 +1,18 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.ShapeSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
-import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
-import com.joker.defthand.core.designsystem.theme.SpacePaddingXSmall
 import com.joker.defthand.core.ui.component.list.AppListGroup
-import com.joker.defthand.core.ui.component.section.SectionHeading
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.preview.AgentToolsPreviewData
 import com.joker.defthand.feature.ai.impl.model.AiToolAuthTarget
@@ -42,38 +33,20 @@ internal fun AgentToolsGroupHeader(
     group: AiToolGroup,
     onToggleGroup: (Boolean) -> Unit,
 ) {
-    SectionHeading(
-        titleText = stringResource(
+    AppPreferenceCategory(
+        title = stringResource(
             AiImplRes.string.ai_tools_group_title,
             stringResource(toolGroupTitle(group.category)),
             group.enabledCount,
             group.tools.size,
         ),
         // 整组开关：整组启用时提示可全部禁用，反之提示可全部启用。
-        action = {
-            AppText(
+        endWidget = {
+            AppCategoryTextButton(
                 text = stringResource(
-                    if (group.allEnabled) {
-                        AiImplRes.string.ai_tools_disable_all
-                    } else {
-                        AiImplRes.string.ai_tools_enable_all
-                    },
+                    if (group.allEnabled) AiImplRes.string.ai_tools_disable_all else AiImplRes.string.ai_tools_enable_all,
                 ),
-                level = AppTextLevel.CAPTION,
-                fontWeight = FontWeight.Medium,
-                color = if (group.allEnabled) {
-                    AppColors.onSurfaceVariantSummary
-                } else {
-                    AppColors.primary
-                },
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(ShapeSmall)
-                    .clickable(role = Role.Button) { onToggleGroup(!group.allEnabled) }
-                    .padding(
-                        horizontal = SpacePaddingSmall,
-                        vertical = SpacePaddingXSmall,
-                    ),
+                onClick = { onToggleGroup(!group.allEnabled) },
             )
         },
     )

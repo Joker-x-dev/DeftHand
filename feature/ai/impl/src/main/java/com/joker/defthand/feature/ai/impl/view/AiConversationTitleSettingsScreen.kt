@@ -1,11 +1,16 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -21,7 +26,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.datastore.AiConversationTitleSettings
 import com.joker.defthand.feature.ai.api.model.agent.ReasoningEffort
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -29,7 +33,6 @@ import com.joker.defthand.feature.ai.impl.state.AiConversationTitleUiState
 import com.joker.defthand.feature.ai.impl.model.AiConversationTitleModelOption
 import com.joker.defthand.feature.ai.impl.viewmodel.AiConversationTitleSettingsViewModel
 import com.joker.defthand.feature.ai.impl.component.providerName
-import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.core.ui.component.card.AppCard
 
 /**
@@ -174,59 +177,56 @@ private fun AiConversationTitleSettingsContent(
         }
     }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "conversation-title-section") {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_conversation_title_section,
-                topSpacing = 0.dp,
-            )
-        }
-        item(key = "conversation-title-settings") {
-            AppCard {
-                AppListGroup {
-                    item {
-                        AppSwitchPreference(
-                            title = stringResource(AiImplRes.string.ai_conversation_title_enabled),
-                            startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_message_circle) },
-                            checked = settings.enabled,
-                            onCheckedChange = onEnabledChange,
-                        )
-                    }
-                    item {
-                        AppDropdownPreference(
-                            title = stringResource(AiImplRes.string.ai_conversation_title_model),
-                            startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_brain) },
-                            items = modelLabels,
-                            selectedIndex = selectedModelIndex.coerceIn(
-                                0,
-                                (modelLabels.size - 1).coerceAtLeast(0),
-                            ),
-                            enabled = settings.enabled && modelLabels.isNotEmpty(),
-                            onSelectedIndexChange = onModelSelected,
-                        )
-                    }
-                    item {
-                        if (reasoningOptions.size > 1) {
+        animatedPageItem(key = "conversation-title-settings") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_conversation_title_section))
+                AppCard {
+                    AppListGroup {
+                        item {
+                            AppSwitchPreference(
+                                title = stringResource(AiImplRes.string.ai_conversation_title_enabled),
+                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_message_circle) },
+                                checked = settings.enabled,
+                                onCheckedChange = onEnabledChange,
+                            )
+                        }
+                        item {
                             AppDropdownPreference(
-                                title = stringResource(AiImplRes.string.ai_conversation_title_reasoning),
-                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bulb) },
-                                items = effortLabels,
-                                selectedIndex = selectedReasoningIndex.coerceIn(
+                                title = stringResource(AiImplRes.string.ai_conversation_title_model),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_brain) },
+                                items = modelLabels,
+                                selectedIndex = selectedModelIndex.coerceIn(
                                     0,
-                                    (effortLabels.size - 1).coerceAtLeast(0),
+                                    (modelLabels.size - 1).coerceAtLeast(0),
                                 ),
-                                enabled = settings.enabled,
-                                onSelectedIndexChange = onReasoningSelected,
+                                enabled = settings.enabled && modelLabels.isNotEmpty(),
+                                onSelectedIndexChange = onModelSelected,
                             )
-                        } else {
-                            // 模型未声明多档思考强度时，设置项置灰并说明原因。
-                            AppBasicComponent(
-                                title = stringResource(AiImplRes.string.ai_conversation_title_reasoning),
-                                startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bulb) },
-                                summary = stringResource(
-                                    AiImplRes.string.ai_conversation_title_reasoning_unsupported,
-                                ),
-                                enabled = false,
-                            )
+                        }
+                        item {
+                            if (reasoningOptions.size > 1) {
+                                AppDropdownPreference(
+                                    title = stringResource(AiImplRes.string.ai_conversation_title_reasoning),
+                                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bulb) },
+                                    items = effortLabels,
+                                    selectedIndex = selectedReasoningIndex.coerceIn(
+                                        0,
+                                        (effortLabels.size - 1).coerceAtLeast(0),
+                                    ),
+                                    enabled = settings.enabled,
+                                    onSelectedIndexChange = onReasoningSelected,
+                                )
+                            } else {
+                                // 模型未声明多档思考强度时，设置项置灰并说明原因。
+                                AppBasicComponent(
+                                    title = stringResource(AiImplRes.string.ai_conversation_title_reasoning),
+                                    startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bulb) },
+                                    summary = stringResource(
+                                        AiImplRes.string.ai_conversation_title_reasoning_unsupported,
+                                    ),
+                                    enabled = false,
+                                )
+                            }
                         }
                     }
                 }

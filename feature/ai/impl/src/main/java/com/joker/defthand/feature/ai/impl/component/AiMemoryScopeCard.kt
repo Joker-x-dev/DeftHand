@@ -59,7 +59,7 @@ internal fun AiMemoryScopeCard(
                     tint = AppColors.primary,
                 )
             }
-            AppIconButton(onClick = onDelete, enabled = enabled) {
+            AppIconButton(onClick = onDelete, enabled = enabled, material = false) {
                 CommonIcon(
                     painter = painterResource(CoreRes.drawable.ic_tabler_trash),
                     contentDescription = stringResource(AiImplRes.string.ai_memory_delete_action),

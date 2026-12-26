@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -8,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
@@ -16,7 +19,6 @@ import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
@@ -30,7 +32,6 @@ import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
@@ -216,31 +217,30 @@ private fun AppFormItems<Unit>.memoryContent(
     onDraftChange: (String) -> Unit,
 ) {
     val groups = entryRows.groupBy { it.kind }
-    AiMemoryScopeKind.entries.filter { it in groups }.forEachIndexed { index, kind ->
+    AiMemoryScopeKind.entries.filter { it in groups }.forEach { kind ->
         val entries = groups.getValue(kind)
-        row("memory-heading-" + kind.name) {
-            SectionHeading(
-                titleText = memoryGroupTitle(kind),
-                topSpacing = if (index == 0) 0.dp else SpaceVerticalMedium,
-            )
-        }
         row("memory-card-" + kind.name) {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AnimatedContent(
-                    targetState = entries,
-                    contentKey = { items -> items.map { it.storageKey } },
-                    label = "memory-scopes",
-                ) { visible ->
-                    AppListGroup {
-                        visible.forEach { entry ->
-                            item(key = entry.storageKey) {
-                                AiMemoryScopeCard(
-                                    entry = entry,
-                                    enabled = !isSaving,
-                                    selected = entry.storageKey == selectedEntry.storageKey,
-                                    onSelect = { onSelect(entry.storageKey) },
-                                    onDelete = { onDelete(entry.storageKey) },
-                                )
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = memoryGroupTitle(kind))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AnimatedContent(
+                        targetState = entries,
+                        contentKey = { items -> items.map { it.storageKey } },
+                        label = "memory-scopes",
+                    ) { visible ->
+                        // 列表退场期间禁止对旧作用域执行切换或删除。
+                        val active = !isSaving && visible == entries
+                        AppListGroup {
+                            visible.forEach { entry ->
+                                item(key = entry.storageKey) {
+                                    AiMemoryScopeCard(
+                                        entry = entry,
+                                        enabled = active,
+                                        selected = entry.storageKey == selectedEntry.storageKey,
+                                        onSelect = { onSelect(entry.storageKey) },
+                                        onDelete = { onDelete(entry.storageKey) },
+                                    )
+                                }
                             }
                         }
                     }

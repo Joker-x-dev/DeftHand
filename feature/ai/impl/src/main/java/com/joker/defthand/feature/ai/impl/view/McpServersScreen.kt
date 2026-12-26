@@ -1,5 +1,12 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.foundation.layout.padding
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -31,7 +38,6 @@ import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.McpServerRow
@@ -198,35 +204,38 @@ private fun McpServersContent(
     onEnabledChange: (McpServerCard, Boolean) -> Unit,
 ) {
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "mcp-server-host-entry") {
+        animatedPageItem(key = "mcp-server-host-entry") {
             // 本地 MCP 服务入口：开放本机工具给外部客户端，与外部服务器配置同页展示。
             McpServerHostEntryCard(running = localHostRunning)
         }
-        item(key = "mcp-servers-heading") {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_mcp_section_servers,
-                actionText = servers.size.toString(),
-            )
-        }
-        item(key = "mcp-servers-card") {
-            AppCard(modifier = Modifier.animateContentSize()) {
-                if (servers.isEmpty()) {
-                    EmptyData(
-                        modifier = Modifier.height(EmptyCardHeight),
-                        message = AiImplRes.string.ai_mcp_empty_title,
-                        subtitle = AiImplRes.string.ai_mcp_empty_summary,
-                        retryButtonText = AiImplRes.string.ai_mcp_add,
-                        onRetryClick = onAdd,
+        animatedPageItem(key = "mcp-servers-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_mcp_section_servers)) {
+                    AppText(
+                        text = servers.size.toString(),
+                        level = AppTextLevel.CAPTION,
+                        color = AppColors.onSurfaceSecondary,
                     )
-                } else {
-                    AppListGroup {
-                        servers.forEach { card ->
-                            item(key = card.id) {
-                                McpServerRow(
-                                    card = card,
-                                    onEnabledChange = { enabled -> onEnabledChange(card, enabled) },
-                                    onClick = { onServerSelected(card) },
-                                )
+                }
+                AppCard(modifier = Modifier.animateContentSize()) {
+                    if (servers.isEmpty()) {
+                        EmptyData(
+                            modifier = Modifier.height(EmptyCardHeight),
+                            message = AiImplRes.string.ai_mcp_empty_title,
+                            subtitle = AiImplRes.string.ai_mcp_empty_summary,
+                            retryButtonText = AiImplRes.string.ai_mcp_add,
+                            onRetryClick = onAdd,
+                        )
+                    } else {
+                        AppListGroup {
+                            servers.forEach { card ->
+                                item(key = card.id) {
+                                    McpServerRow(
+                                        card = card,
+                                        onEnabledChange = { enabled -> onEnabledChange(card, enabled) },
+                                        onClick = { onServerSelected(card) },
+                                    )
+                                }
                             }
                         }
                     }

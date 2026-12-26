@@ -1,7 +1,7 @@
 package com.joker.defthand.feature.ai.impl.view
 
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpServerCallRecord
-import kotlin.test.assertNotEquals
+import kotlin.test.assertEquals
 import org.junit.Test
 
 /**
@@ -15,7 +15,7 @@ import org.junit.Test
 class McpServerCallsScreenKeyTest {
 
     /**
-     * 确认同内容记录依据列表位置区分。
+     * 确认同内容记录依据同内容出现次数区分。
      */
     @Test
     fun `同毫秒同工具同客户端的重复记录使用不同行键`() {
@@ -27,7 +27,10 @@ class McpServerCallsScreenKeyTest {
             code = null,
             durationMs = 42,
         )
-        assertNotEquals(mcpCallRowKey(0, record), mcpCallRowKey(1, record))
-        assertNotEquals(mcpCallRowKey(0, record), mcpCallRowKey(0, record.copy(toolName = "get_setting")))
+        val calls = listOf(record, record.copy(toolName = "get_setting"), record.copy())
+        val keys = mcpCallRowKeys(calls)
+        assertEquals(3, keys.distinct().size)
+        val newer = record.copy(atEpochMs = record.atEpochMs + 1)
+        assertEquals(keys, mcpCallRowKeys(listOf(newer) + calls).drop(1))
     }
 }

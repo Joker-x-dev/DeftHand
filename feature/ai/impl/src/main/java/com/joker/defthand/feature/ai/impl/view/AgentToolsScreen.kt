@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -154,20 +157,20 @@ private fun AgentToolsContent(
     val groups by contract.displayGroups.collectAsStateWithLifecycle()
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         groups.forEach { group ->
-            item(key = "tools-group-title-" + group.category.name) {
-                AgentToolsGroupHeader(
-                    group = group,
-                    onToggleGroup = { enabled ->
-                        contract.onGroupEnabledChange(group.category, enabled)
-                    },
-                )
-            }
-            item(key = "tools-group-card-" + group.category.name) {
-                AgentToolsGroupCard(
-                    group = group,
-                    onToolEnabledChange = contract::onToolEnabledChange,
-                    onToolInfoClick = contract::onToolInfoClick,
-                )
+            animatedPageItem(key = "tools-group-" + group.category.name) {
+                AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                    AgentToolsGroupHeader(
+                        group = group,
+                        onToggleGroup = { enabled ->
+                            contract.onGroupEnabledChange(group.category, enabled)
+                        },
+                    )
+                    AgentToolsGroupCard(
+                        group = group,
+                        onToolEnabledChange = contract::onToolEnabledChange,
+                        onToolInfoClick = contract::onToolInfoClick,
+                    )
+                }
             }
         }
     }

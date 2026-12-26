@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.ShapeXSmall
 import com.joker.defthand.core.designsystem.theme.SizeIconBadge
-import com.joker.defthand.core.designsystem.theme.SizeIconPage
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
@@ -133,16 +133,7 @@ internal fun AgentToolRow(
         // 左侧点击打开完整说明，与右侧开关的启用语义分开。
         onClick = onInfoClick,
         startAction = {
-            // 工具图标随开关状态着色，与右侧开关形成同一视觉反馈。
-            CommonIcon(
-                resId = AiToolDisplay.icon(tool.name),
-                size = SizeIconPage,
-                tint = if (tool.enabled) {
-                    AppColors.primary
-                } else {
-                    AppColors.onSurfaceVariantSummary
-                },
-            )
+            AppPreferenceIcon(AiToolDisplay.icon(tool.name))
         },
         bottomAction = bottomAction,
     )

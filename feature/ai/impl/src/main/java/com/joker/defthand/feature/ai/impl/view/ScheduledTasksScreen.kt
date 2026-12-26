@@ -1,5 +1,22 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Spacer
+import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
+import com.joker.defthand.core.ui.component.button.CardPillActionButton
+import com.joker.defthand.core.ui.component.button.CardActionButton
+import com.joker.defthand.core.ui.component.tooltip.AppInfoTooltip
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedListItem
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
+import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
+import com.joker.defthand.core.ui.component.preference.AppButtonPreference
+import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,16 +42,12 @@ import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
-import com.joker.defthand.core.designsystem.theme.SizeIconPage
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
-import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
@@ -42,10 +55,8 @@ import com.joker.defthand.core.ui.component.empty.EmptyError
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.loading.PageLoading
-import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
@@ -236,41 +247,35 @@ private fun ScheduledTasksContent(
     val enabledCount = tasks.count { it.enabled }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (health.hasIssues) {
-            item(key = "health") {
+            animatedPageItem(key = "health") {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppListGroup {
-                        if (!health.batteryUnrestricted) {
-                            item(key = "battery") {
-                                HealthRow(
-                                    title = stringResource(AiImplRes.string.ai_scheduled_ui_health_battery_title),
-                                    summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_battery_summary),
-                                    onFix = onOpenBattery,
-                                )
-                            }
+                        animatedListItem("battery", !health.batteryUnrestricted) {
+                            HealthRow(
+                                title = stringResource(AiImplRes.string.ai_scheduled_ui_health_battery_title),
+                                summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_battery_summary),
+                                onFix = onOpenBattery,
+                            )
                         }
-                        if (!health.exactAlarmAllowed) {
-                            item(key = "exact") {
-                                HealthRow(
-                                    title = stringResource(AiImplRes.string.ai_scheduled_ui_health_exact_title),
-                                    summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_exact_summary),
-                                    onFix = onOpenExactAlarm,
-                                )
-                            }
+                        animatedListItem("exact", !health.exactAlarmAllowed) {
+                            HealthRow(
+                                title = stringResource(AiImplRes.string.ai_scheduled_ui_health_exact_title),
+                                summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_exact_summary),
+                                onFix = onOpenExactAlarm,
+                            )
                         }
-                        if (!health.notificationsEnabled) {
-                            item(key = "notifications") {
-                                HealthRow(
-                                    title = stringResource(AiImplRes.string.ai_scheduled_ui_health_notifications_title),
-                                    summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_notifications_summary),
-                                    onFix = onOpenNotifications,
-                                )
-                            }
+                        animatedListItem("notifications", !health.notificationsEnabled) {
+                            HealthRow(
+                                title = stringResource(AiImplRes.string.ai_scheduled_ui_health_notifications_title),
+                                summary = stringResource(AiImplRes.string.ai_scheduled_ui_health_notifications_summary),
+                                onFix = onOpenNotifications,
+                            )
                         }
                     }
                 }
             }
         } else {
-            item(key = "health_ok") {
+            animatedPageItem(key = "health_ok") {
                 AppRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -292,17 +297,9 @@ private fun ScheduledTasksContent(
                 }
             }
         }
-        item(key = "tasks_heading") {
-            SectionHeading(
-                titleText = stringResource(
-                    AiImplRes.string.ai_scheduled_ui_section_tasks,
-                    enabledCount,
-                    tasks.size,
-                ),
-            )
-        }
         if (tasks.isEmpty()) {
-            item(key = "tasks_empty") {
+            animatedPageItem(key = "tasks_empty") {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_tasks, enabledCount, tasks.size))
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     EmptyData(
                         // 与 MCP 服务列表空态一致：有界高度让插画、标题与副标题整体居中并保留上下留白
@@ -313,62 +310,55 @@ private fun ScheduledTasksContent(
                 }
             }
         } else {
-            items(count = tasks.size, key = { index -> tasks[index].id }) { index ->
-                val task = tasks[index]
-                ScheduledTaskCard(
-                    task = task,
-                    scheduleText = ScheduledTaskScheduleCalculator.describeSchedule(task.schedule, zone, texts),
-                    nextRunText = ScheduledTaskScheduleCalculator.formatNextRunLabel(task.nextRunAt, nowMs, zone, texts),
-                    isActive = task.id in activeTaskIds,
-                    onOpen = { onOpenTask(task) },
-                    onToggle = { enabled -> onToggle(task.id, enabled) },
-                    onRunNow = { onRunNow(task.id) },
-                    onStop = { onStop(task.id) },
-                )
+            itemsIndexed(tasks, key = { _, task -> task.id }) { index, task ->
+                AppColumn(modifier = Modifier.animateItem()) {
+                    if (index == 0) {
+                        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_tasks, enabledCount, tasks.size))
+                    }
+                    ScheduledTaskCard(
+                        task = task,
+                        scheduleText = ScheduledTaskScheduleCalculator.describeSchedule(task.schedule, zone, texts),
+                        nextRunText = ScheduledTaskScheduleCalculator.formatNextRunLabel(task.nextRunAt, nowMs, zone, texts),
+                        isActive = task.id in activeTaskIds,
+                        onOpen = { onOpenTask(task) },
+                        onToggle = { enabled -> onToggle(task.id, enabled) },
+                        onRunNow = { onRunNow(task.id) },
+                        onStop = { onStop(task.id) },
+                    )
+                }
             }
         }
-        item(key = "preset_heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_section_presets)
-        }
-        item(key = "preset_hint") {
-            AppText(
-                text = stringResource(AiImplRes.string.ai_scheduled_ui_presets_hint),
-                level = AppTextLevel.CAPTION,
-                color = AppColors.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = SpaceHorizontalXSmall),
-            )
-        }
-        items(
-            count = ScheduledTaskPresets.all.size,
-            key = { index -> "preset_" + ScheduledTaskPresets.all[index].id },
-        ) { index ->
-            val preset = ScheduledTaskPresets.all[index]
-            AppCard(modifier = Modifier.fillMaxWidth(), onClick = { onPreset(preset) }) {
-                AppBasicComponent(
-                    title = stringResource(preset.titleRes),
-                    summary = stringResource(preset.subtitleRes),
-                    startAction = {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_clock),
-                            contentDescription = null,
-                            size = SizeIconPage,
-                            tint = AppColors.primary,
-                        )
-                    },
-                    endActions = {
-                        AppTag(
-                            text = stringResource(
-                                when (preset.deliveryMode.wireValue) {
-                                    "on_change" -> AiImplRes.string.ai_scheduled_ui_badge_on_change
-                                    "silent" -> AiImplRes.string.ai_scheduled_ui_badge_silent
-                                    else -> AiImplRes.string.ai_scheduled_ui_badge_always
-                                },
-                            ),
-                            tone = AppTagTone.PRIMARY,
-                        )
-                    },
-                    onClick = { onPreset(preset) },
-                )
+        animatedPageItem(key = "presets") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_section_presets)) {
+                    AppInfoTooltip(text = stringResource(AiImplRes.string.ai_scheduled_ui_presets_hint), compact = true)
+                }
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        ScheduledTaskPresets.all.forEach { preset ->
+                            item(key = preset.id) {
+                                AppBasicComponent(
+                                    title = stringResource(preset.titleRes),
+                                    summary = stringResource(preset.subtitleRes),
+                                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_clock) },
+                                    endActions = {
+                                        AppTag(
+                                            text = stringResource(
+                                                when (preset.deliveryMode.wireValue) {
+                                                    "on_change" -> AiImplRes.string.ai_scheduled_ui_badge_on_change
+                                                    "silent" -> AiImplRes.string.ai_scheduled_ui_badge_silent
+                                                    else -> AiImplRes.string.ai_scheduled_ui_badge_always
+                                                },
+                                            ),
+                                            tone = AppTagTone.PRIMARY,
+                                        )
+                                    },
+                                    onClick = { onPreset(preset) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -377,25 +367,11 @@ private fun ScheduledTasksContent(
 /** 后台环境提示行：标题、说明与前往系统设置的操作。 */
 @Composable
 private fun HealthRow(title: String, summary: String, onFix: () -> Unit) {
-    AppBasicComponent(
+    AppButtonPreference(
         title = title,
         summary = summary,
-        titleColor = AppColors.onSurface,
-        summaryColor = AppColors.onSurfaceVariantSummary,
-        startAction = {
-            CommonIcon(
-                painter = painterResource(CoreRes.drawable.ic_tabler_alert_triangle),
-                contentDescription = null,
-                size = SizeIconPage,
-                tint = AppColors.error,
-            )
-        },
-        endActions = {
-            AppTextButton(
-                text = stringResource(AiImplRes.string.ai_scheduled_ui_health_fix),
-                onClick = onFix,
-            )
-        },
+        buttonText = stringResource(AiImplRes.string.ai_scheduled_ui_health_fix),
+        onButtonClick = onFix,
     )
 }
 
@@ -416,30 +392,15 @@ private fun ScheduledTaskCard(
     onRunNow: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val texts = remember { ScheduledTaskTexts.default() }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         AppListGroup {
             item(key = "main") {
-                AppBasicComponent(
+                AppSwitchWithDividerPreference(
                     title = task.name,
                     summary = scheduleText,
-                    titleColor = if (task.enabled) AppColors.onSurface else AppColors.onSurfaceVariantSummary,
-                    summaryColor = AppColors.onSurfaceVariantSummary,
-                    startAction = {
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_clock),
-                            contentDescription = null,
-                            size = SizeIconPage,
-                            tint = if (isActive) AppColors.primary else AppColors.onSurfaceVariantSummary,
-                        )
-                    },
-                    onClick = onOpen,
-                )
-            }
-            item(key = "switch") {
-                AppSwitchPreference(
-                    title = stringResource(AiImplRes.string.ai_scheduled_ui_task_enabled),
+                    startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_clock) },
                     checked = task.enabled,
+                    onClick = onOpen,
                     onCheckedChange = onToggle,
                 )
             }
@@ -447,7 +408,8 @@ private fun ScheduledTaskCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SpaceHorizontalLarge, vertical = SpaceVerticalMedium),
+                        .animateContentSize()
+                        .padding(SpacePaddingLarge),
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     Row(
@@ -494,24 +456,56 @@ private fun ScheduledTaskCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    AppRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall, Alignment.End),
-                    ) {
-                        if (isActive) {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_scheduled_ui_stop),
-                                onClick = onStop,
-                            )
-                        } else {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_scheduled_ui_run_now),
-                                onClick = onRunNow,
-                                enabled = task.enabled,
-                            )
-                        }
-                    }
                 }
+            }
+        }
+        ScheduledTaskActions(
+            running = isActive,
+            canRun = task.enabled,
+            onRun = onRunNow,
+            onStop = onStop,
+        )
+    }
+}
+
+/**
+ * 定时任务卡片的独立操作区，执行与停止共用同一位置。
+ * @param running 任务是否运行中
+ * @param canRun 是否允许手动执行
+ * @param onRun 运行任务
+ * @param onStop 停止当前执行
+ * @param onEdit 详情页编辑入口
+ */
+@Composable
+internal fun ScheduledTaskActions(
+    running: Boolean,
+    canRun: Boolean,
+    onRun: () -> Unit,
+    onStop: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+) {
+    AppHorizontalDivider(modifier = Modifier.padding(horizontal = SpacePaddingLarge))
+    AppRow(padding = SpacePaddingLarge, horizontalArrangement = Arrangement.SpaceBetween) {
+        if (onEdit != null) {
+            CardActionButton(
+                icon = painterResource(CoreRes.drawable.ic_tabler_pencil),
+                contentDescription = stringResource(AiImplRes.string.ai_scheduled_ui_edit),
+                onClick = onEdit,
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        AnimatedContent(targetState = running, label = "task-action") { stop ->
+            val label = stringResource(
+                if (stop) AiImplRes.string.ai_scheduled_ui_stop else AiImplRes.string.ai_scheduled_ui_run_now,
+            )
+            val icon = painterResource(
+                if (stop) AiImplRes.drawable.ic_tabler_square_filled else CoreRes.drawable.ic_tabler_player_play,
+            )
+            if (stop != running || (!stop && !canRun)) {
+                CardActionButton(icon = icon, contentDescription = label, enabled = false, onClick = if (stop) onStop else onRun)
+            } else {
+                CardPillActionButton(icon = icon, text = label, onClick = if (stop) onStop else onRun)
             }
         }
     }

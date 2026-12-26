@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_subagent_settings_entry">子智能体</string>
-    <string name="ai_subagent_settings_summary">独立上下文的委派、模型与并发步数限制</string>
+    <string name="ai_subagent_settings_summary">独立上下文的委派、模型与并发步数限制。</string>
     <string name="ai_subagent_title">子智能体</string>
     <string name="ai_subagent_settings_group_general">通用与模型</string>
     <string name="ai_subagent_settings_enable">启用子智能体</string>

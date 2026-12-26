@@ -1,7 +1,11 @@
 package com.joker.defthand.feature.ai.impl.view
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
@@ -21,7 +24,6 @@ import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.menu.AppPopupAlignment
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.contract.AiSettingsContract
 import com.joker.defthand.feature.ai.api.navigation.AiNavigator
@@ -127,7 +129,7 @@ private fun AiSettingsContent(
     val selectedProviderConfigId by contract.selectedProviderConfigId.collectAsStateWithLifecycle()
 
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "settings-card-model") {
+        animatedPageItem(key = "settings-card-model") {
             // 模型切换弹层与对话页共用同一组模型数据；展开状态归属本条目。
             var modelPickerExpanded by remember { mutableStateOf(false) }
             val unconfigured = stringResource(AiRes.string.ai_model_unconfigured)
@@ -135,95 +137,86 @@ private fun AiSettingsContent(
                 current = currentModel,
                 onManage = { AiNavigator.toModels() },
                 onTune = onTuneCurrentModel,
-                // 「切换模型」放在模型管理行内，弹层锚定该操作并向下展开。
-                switchContent = {
-                    Box {
-                        AiSettingsModelSwitchAction(
-                            onClick = { modelPickerExpanded = true },
-                        )
-                        AiModelPickerPopup(
-                            expanded = modelPickerExpanded,
-                            onExpandedChange = { expanded -> modelPickerExpanded = expanded },
-                            settings = settings,
-                            localModels = localModels,
-                            providerConfigs = providerConfigs,
-                            selectedConfigId = selectedProviderConfigId,
-                            unconfiguredText = unconfigured,
-                            alignment = AppPopupAlignment.TOP_END,
-                            // 当前行本身就是模型管理入口，弹层不再重复展示「管理模型」。
-                            showManageEntry = false,
-                            onSelectLocalModel = contract::onSelectLocalModel,
-                            onSelectProviderConfig = contract::onSelectProviderConfig,
-                        )
-                    }
+                onSwitch = { modelPickerExpanded = true },
+                picker = {
+                    AiModelPickerPopup(
+                        expanded = modelPickerExpanded,
+                        onExpandedChange = { expanded -> modelPickerExpanded = expanded },
+                        settings = settings,
+                        localModels = localModels,
+                        providerConfigs = providerConfigs,
+                        selectedConfigId = selectedProviderConfigId,
+                        unconfiguredText = unconfigured,
+                        alignment = AppPopupAlignment.TOP_END,
+                        // 当前行本身就是模型管理入口，弹层不再重复展示「管理模型」。
+                        showManageEntry = false,
+                        onSelectLocalModel = contract::onSelectLocalModel,
+                        onSelectProviderConfig = contract::onSelectProviderConfig,
+                    )
                 },
             )
         }
-        item(key = "settings-heading-conversation") {
-            SectionHeading(
-                titleResId = AiRes.string.ai_settings_group_conversation,
-            )
+        animatedPageItem(key = "settings-card-conversation") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_conversation))
+                AiSettingsConversationCard(
+                    replySuggestionEnabled = replySuggestionEnabled,
+                    thinkingDefault = thinkingDefault,
+                    autoCompactionDefault = autoCompactionDefault,
+                    onReplySuggestionEnabledChange = contract::onReplySuggestionEnabledChange,
+                    onThinkingDefaultChange = contract::onThinkingDefaultChange,
+                    onAutoCompactionDefaultChange = contract::onAutoCompactionDefaultChange,
+                )
+            }
         }
-        item(key = "settings-card-conversation") {
-            AiSettingsConversationCard(
-                replySuggestionEnabled = replySuggestionEnabled,
-                thinkingDefault = thinkingDefault,
-                autoCompactionDefault = autoCompactionDefault,
-                onReplySuggestionEnabledChange = contract::onReplySuggestionEnabledChange,
-                onThinkingDefaultChange = contract::onThinkingDefaultChange,
-                onAutoCompactionDefaultChange = contract::onAutoCompactionDefaultChange,
-            )
+        animatedPageItem(key = "settings-card-voice") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_voice))
+                AiSettingsVoiceCard()
+            }
         }
-        item(key = "settings-heading-voice") {
-            SectionHeading(
-                titleResId = AiRes.string.ai_settings_group_voice,
-            )
+        animatedPageItem(key = "settings-card-tools") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_tools))
+                AiSettingsToolsCard(
+                    compactMode = compactMode,
+                    compactModeForced = compactModeForced,
+                    onCompactModeChange = contract::onCompactModeChange,
+                )
+            }
         }
-        item(key = "settings-card-voice") {
-            AiSettingsVoiceCard()
+        animatedPageItem(key = "settings-card-extensions") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_extensions))
+                AiSettingsExtensionsCard()
+            }
         }
-        item(key = "settings-heading-tools") {
-            SectionHeading(
-                titleResId = AiRes.string.ai_settings_group_tools,
-            )
+        animatedPageItem(key = "settings-card-execution") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_execution))
+                AiSettingsAutomationCard(
+                    settings = settings,
+                    visionSupported = visionSupported,
+                    recordScreenshots = recordScreenshots,
+                    pipEnabled = settings.pipEnabled,
+                    pipOperable = settings.pipOperable,
+                    onPipEnabledChange = contract::onPipEnabledChange,
+                    onPipOperableChange = contract::onPipOperableChange,
+                    onRecognitionModeChange = contract::onRecognitionModeChange,
+                    onTaskVerifyEnabledChange = contract::onTaskVerifyEnabledChange,
+                    onRecordScreenshotsChange = contract::onRecordScreenshotsChange,
+                )
+            }
         }
-        item(key = "settings-card-tools") {
-            AiSettingsToolsCard(
-                compactMode = compactMode,
-                compactModeForced = compactModeForced,
-                onCompactModeChange = contract::onCompactModeChange,
-            )
-        }
-        item(key = "settings-heading-execution") {
-            SectionHeading(
-                titleResId = AiRes.string.ai_settings_group_execution,
-            )
-        }
-        item(key = "settings-card-execution") {
-            AiSettingsAutomationCard(
-                settings = settings,
-                visionSupported = visionSupported,
-                recordScreenshots = recordScreenshots,
-                pipEnabled = settings.pipEnabled,
-                pipOperable = settings.pipOperable,
-                onPipEnabledChange = contract::onPipEnabledChange,
-                onPipOperableChange = contract::onPipOperableChange,
-                onRecognitionModeChange = contract::onRecognitionModeChange,
-                onTaskVerifyEnabledChange = contract::onTaskVerifyEnabledChange,
-                onRecordScreenshotsChange = contract::onRecordScreenshotsChange,
-            )
-        }
-        item(key = "settings-heading-display") {
-            SectionHeading(
-                titleResId = AiRes.string.ai_settings_group_display,
-            )
-        }
-        item(key = "settings-card-display") {
-            AiSettingsDisplayCard(
-                floatingBallEnabled = floatingBallEnabled,
-                onFloatingBallEnabledChange = contract::onFloatingBallEnabledChange,
-                onIslandSettingsClick = contract::onIslandSettingsClick,
-            )
+        animatedPageItem(key = "settings-card-display") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiRes.string.ai_settings_group_display))
+                AiSettingsDisplayCard(
+                    floatingBallEnabled = floatingBallEnabled,
+                    onFloatingBallEnabledChange = contract::onFloatingBallEnabledChange,
+                    onIslandSettingsClick = contract::onIslandSettingsClick,
+                )
+            }
         }
     }
 }

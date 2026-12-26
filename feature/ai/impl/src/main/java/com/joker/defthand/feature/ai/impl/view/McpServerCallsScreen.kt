@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.view
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -111,6 +112,7 @@ private fun McpServerCallsContent(
 ) {
     val okLabel = stringResource(AiImplRes.string.mcp_host_call_ok)
     val errorLabel = stringResource(AiImplRes.string.mcp_host_call_error)
+    val rowKeys = remember(calls) { mcpCallRowKeys(calls) }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
         if (calls.isEmpty()) {
             animatedPageItem(key = "mcp-calls-empty") {
@@ -120,7 +122,7 @@ private fun McpServerCallsContent(
             }
         } else {
             // 记录按可见范围组合，避免一次格式化整天的调用时间和摘要。
-            itemsIndexed(calls, key = ::mcpCallRowKey) { _, call ->
+            itemsIndexed(calls, key = { index, _ -> rowKeys[index] }) { _, call ->
                 AppCard(modifier = Modifier.animateItem()) {
                     AppBasicComponent(
                         title = call.toolName,
@@ -139,17 +141,22 @@ private fun McpServerCallsContent(
 }
 
 /**
- * 构造调用记录行的组合键。
- *
- * 列表序号参与键值，确保同一毫秒内同一客户端对同一工具的重复调用不会共享行状态。
- *
- * @param index 记录在列表中的位置
- * @param call 调用记录
- * @return 调用记录行的唯一键
- * @author Joker.X
+ * 同内容调用按出现次数区分，插入其他调用时保留原有行状态。
+ * @param calls 按展示顺序排列的调用记录
+ * @return 与记录一一对应的可保存行键
  */
-internal fun mcpCallRowKey(index: Int, call: McpServerCallRecord): String =
-    index.toString() + ":" + call.atEpochMs + ":" + call.toolName + ":" + call.clientName
+internal fun mcpCallRowKeys(calls: List<McpServerCallRecord>): List<String> {
+    val occurrences = mutableMapOf<McpServerCallRecord, Int>()
+    return calls.map { call ->
+        val ordinal = occurrences[call] ?: 0
+        occurrences[call] = ordinal + 1
+        // 对可变长度字段编码长度，避免名称或错误码包含分隔符时发生冲突。
+        with(call) {
+            "$atEpochMs:$durationMs:$ok:${toolName.length}:$toolName:${clientName.length}:$clientName:" +
+                "${code?.length}:$code:$ordinal"
+        }
+    }
+}
 
 /**
  * 按当前时间格式化调用时间：当天与昨天使用相对日期，其余使用月日与时分。

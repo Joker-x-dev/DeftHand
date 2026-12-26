@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
+import com.joker.defthand.core.designsystem.component.AppColumn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,10 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -32,7 +36,6 @@ import com.joker.defthand.core.ui.component.menu.AppDropdownItem
 import com.joker.defthand.core.ui.component.menu.AppIconDropdownMenu
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.component.AiSkillDetailDialog
 import com.joker.defthand.feature.ai.impl.component.AiSkillImportReplaceDialog
@@ -333,27 +336,52 @@ private fun AiSkillsContent(
 ) {
     // 安装技能由用户自行管理，排在前面。
     val installed = skills.filter { skill -> skill.installed }
+    val installedIds = installed.map { it.id }
     // 内置技能随应用发布，只能启停，不能卸载。
     val builtin = skills.filterNot { skill -> skill.installed }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "skills-installed-heading") {
-            SectionHeading(
-                titleResId = AiImplRes.string.ai_skills_section_installed,
-                topSpacing = 0.dp,
-            )
+        animatedPageItem(key = "skills-installed-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_skills_section_installed))
+                AppCard {
+                    AnimatedContent(
+                        targetState = installed,
+                        contentKey = { rows -> rows.map { it.id } },
+                        label = "installed-skills",
+                    ) { rows ->
+                        val active = rows.map { it.id } == installedIds
+                        if (rows.isEmpty()) {
+                            EmptyData(
+                                modifier = Modifier.height(EmptyCardHeight),
+                                message = AiImplRes.string.ai_skills_installed_empty,
+                                subtitle = null,
+                            )
+                        } else {
+                            // 安装技能同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
+                            AppListGroup {
+                                rows.forEach { skill ->
+                                    item(key = skill.id) {
+                                        AiSkillRow(
+                                            skill = skill,
+                                            enabled = active,
+                                            onEnabledChange = { enabled -> onEnabledChange(skill, enabled) },
+                                            onClick = { onSkillClick(skill) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        item(key = "skills-installed-card") {
-            AppCard {
-                if (installed.isEmpty()) {
-                    EmptyData(
-                        modifier = Modifier.height(EmptyCardHeight),
-                        message = AiImplRes.string.ai_skills_installed_empty,
-                        subtitle = null,
-                    )
-                } else {
-                    // 安装技能同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
+        animatedPageItem(key = "skills-builtin-card") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_skills_section_builtin))
+                AppCard {
+                    // 内置技能同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
                     AppListGroup {
-                        installed.forEach { skill ->
+                        builtin.forEach { skill ->
                             item(key = skill.id) {
                                 AiSkillRow(
                                     skill = skill,
@@ -361,25 +389,6 @@ private fun AiSkillsContent(
                                     onClick = { onSkillClick(skill) },
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "skills-builtin-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_skills_section_builtin)
-        }
-        item(key = "skills-builtin-card") {
-            AppCard {
-                // 内置技能同属一个分组，行间分隔线与行位置由 COUI 列表分组绘制。
-                AppListGroup {
-                    builtin.forEach { skill ->
-                        item(key = skill.id) {
-                            AiSkillRow(
-                                skill = skill,
-                                onEnabledChange = { enabled -> onEnabledChange(skill, enabled) },
-                                onClick = { onSkillClick(skill) },
-                            )
                         }
                     }
                 }

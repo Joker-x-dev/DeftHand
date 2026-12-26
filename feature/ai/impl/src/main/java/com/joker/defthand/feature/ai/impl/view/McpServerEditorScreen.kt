@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
@@ -17,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
@@ -39,7 +39,6 @@ import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.model.agent.ProviderCustomHeader
@@ -233,15 +232,15 @@ private fun McpServerEditorScreen(
         confirmation = confirmation,
         onBackRequest = actions.onBackRequest,
         onSave = {
-            // 标题、名称、地址、认证组、请求头占固定位置，认证子项在组内展开。
+            // 名称、地址、认证组、请求头占固定位置，认证子项在组内展开。
             when (val field = actions.onSave()) {
                 null -> null
-                McpEditorField.Name -> 1
-                McpEditorField.Url -> 2
-                McpEditorField.Token -> 3
+                McpEditorField.Name -> 0
+                McpEditorField.Url -> 1
+                McpEditorField.Token -> 2
                 is McpEditorField.Header -> {
                     headersExpanded = true
-                    5 + draft.headers.keys.indexOf(field.id)
+                    4 + draft.headers.keys.indexOf(field.id)
                 }
             }
         },
@@ -287,10 +286,8 @@ private fun LazyListScope.mcpServerEditorContent(
     onHeadersExpandedChange: (Boolean) -> Unit,
     actions: McpEditorActions,
 ) {
-    animatedPageItem(key = "connection") {
-        SectionHeading(titleResId = AiImplRes.string.ai_provider_section_connection, topSpacing = 0.dp)
-    }
     animatedPageItem(key = "mcp-editor-name") {
+        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_provider_section_connection))
         val nameError = errors[McpEditorField.Name]
             ?.let { mcpEditorErrorText(it) }
             .orEmpty()

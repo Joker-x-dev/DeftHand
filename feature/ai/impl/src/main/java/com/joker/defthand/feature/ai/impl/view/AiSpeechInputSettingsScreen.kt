@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.foundation.lazy.LazyListScope
@@ -10,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hjq.permissions.permission.PermissionLists
@@ -25,7 +25,6 @@ import com.joker.defthand.core.ui.component.form.AppFormScaffold
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.ai.api.datastore.AiAsrProvider
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentialField
 import com.joker.defthand.feature.ai.api.datastore.AiSpeechCredentials
@@ -204,11 +203,11 @@ internal fun AiSpeechInputSettingsScreen(
             onConfirmReset = onConfirmReset,
             onDismissConfirmation = onDismissConfirmation,
             onSave = {
-                // 标题和服务商占两项，自定义模型与 OSS 入口按能力插入。
-                val connection = if (AiSpeechModelCatalog.resolveAsr(settings).capabilities.supportsModelSelection) 3 else 2
+                // 服务商分组占一项，自定义模型与 OSS 入口按能力插入。
+                val connection = if (AiSpeechModelCatalog.resolveAsr(settings).capabilities.supportsModelSelection) 2 else 1
                 when (onSave()) {
                     null -> null
-                    SpeechField.Model -> 2
+                    SpeechField.Model -> 1
                     SpeechField.Oss -> connection + 2
                     else -> connection
                 }
@@ -266,13 +265,6 @@ private fun LazyListScope.AiSpeechInputSettingsContent(
     onStopRecognitionTest: () -> Unit,
     onCancelRecognitionTest: () -> Unit,
 ) {
-    animatedPageItem(key = "speech-input-recognition-heading") {
-        // 页面首个分组标题紧贴页面顶部。
-        SectionHeading(
-            titleResId = AiImplRes.string.ai_speech_section_recognition,
-            topSpacing = 0.dp,
-        )
-    }
     speechRecognitionSection(
         settings = settings,
         credentials = credentials,
@@ -282,10 +274,8 @@ private fun LazyListScope.AiSpeechInputSettingsContent(
         onOpenOss = onOpenOss,
     )
     if (settings.recognitionEnabled && settings.asrProvider != AiAsrProvider.SYSTEM) {
-        animatedPageItem(key = "speech-input-test-heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_speech_section_recognition_test)
-        }
         animatedPageItem(key = "speech-input-test") {
+            AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_speech_section_recognition_test))
             AiSpeechRecognitionTestSection(
                 state = recognitionState,
                 resultText = recognitionResult,

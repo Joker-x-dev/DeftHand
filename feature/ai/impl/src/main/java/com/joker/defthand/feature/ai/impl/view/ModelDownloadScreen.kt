@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -164,8 +165,12 @@ private fun ModelDownloadContent(
                 // 下载进度：非空表示正在下载。
                 val downloadingProgress = status?.takeIf { it.downloading }?.progress
                 ModelCard(
+                    modifier = Modifier.animateItem(),
                     title = model.name,
-                    statusText = if (downloadingProgress != null) {
+                    statusText = if (installed) {
+                        stringResource(AiRes.string.ai_local_installed) + " · " +
+                            modelStatusText(model.sizeInBytes.toLongOrNull() ?: 0L, model.llmSupportImage)
+                    } else if (downloadingProgress != null) {
                         // 下载中显示百分比，否则显示体积与能力信息。
                         stringResource(AiRes.string.ai_local_downloading, (downloadingProgress * 100).toInt())
                     } else {

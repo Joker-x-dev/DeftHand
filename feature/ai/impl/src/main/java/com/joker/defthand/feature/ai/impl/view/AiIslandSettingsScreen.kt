@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -8,12 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.preference.AppDropdownPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
-import com.joker.defthand.feature.ai.api.R
 import com.joker.defthand.feature.ai.api.model.AiIslandCameraPosition
 import com.joker.defthand.feature.ai.api.model.AiIslandConfig
 import com.joker.defthand.feature.ai.impl.state.AiIslandPreviewState
@@ -28,9 +27,8 @@ import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.ai.api.preview.previewIslandConfig
 import com.joker.defthand.feature.ai.impl.viewmodel.AiIslandSettingsViewModel
 import kotlin.math.roundToInt
-import io.github.suqi8.coui.kmp.preference.SliderPreference
+import com.joker.defthand.core.ui.component.preference.AppSliderPreference
 import com.joker.defthand.feature.ai.api.R as AiRes
-import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppListGroup
 
@@ -160,7 +158,7 @@ private fun AiIslandSettingsContent(
     // 摄像头位置选项，顺序与 [AiIslandCameraPosition] 枚举一致。
     val cameraPositionItems = AiIslandCameraPosition.entries.map { stringResource(cameraPositionTitle(it)) }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item {
+        animatedPageItem("island-position") {
             // 挖孔位置：下拉选择，选中项直接写入配置。
             AppCard {
                 AppDropdownPreference(
@@ -184,7 +182,7 @@ private fun AiIslandSettingsContent(
                 )
             }
         }
-        item {
+        animatedPageItem("island-adjustments") {
             AppCard {
                 // 六个滑杆同属尺寸调节分组，行间分隔线与行位置由 COUI 列表分组绘制。
                 AppListGroup {
@@ -258,7 +256,7 @@ private fun IslandSlider(
     range: IntRange,
     onValueChange: (Int) -> Unit,
 ) {
-    SliderPreference(
+    AppSliderPreference(
         title = title,
         value = value.toFloat(),
         valueText = value.toString(),

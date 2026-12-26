@@ -105,6 +105,7 @@
 <string name="ai_process_duration_s">%1$s 秒</string>
 <string name="ai_settings_group_conversation">对话行为</string>
 <string name="ai_settings_group_voice">语音</string>
+<string name="ai_settings_group_extensions">扩展与服务</string>
 <string name="ai_settings_group_tools">工具与权限</string>
 <string name="ai_settings_group_display">显示与提示</string>
 <string name="ai_settings_group_execution">自动化配置</string>
@@ -112,16 +113,16 @@
 <string name="ai_task_verify">完成后二次校验</string>
 <string name="ai_task_verify_summary">完成后让模型再核对一次结果，更准确但更慢。</string>
 <string name="ai_settings_suggestions">推荐回复</string>
-<string name="ai_settings_suggestions_summary">每轮回复后给出可继续提问的话题与操作入口</string>
+<string name="ai_settings_suggestions_summary">每轮回复后给出可继续提问的话题与操作入口。</string>
 <string name="ai_island_settings">灵动岛设置</string>
 <string name="ai_settings_thinking_default">深度思考</string>
-<string name="ai_settings_thinking_default_summary">请求模型返回思考过程，占用更多上下文</string>
+<string name="ai_settings_thinking_default_summary">请求模型返回思考过程，占用更多上下文。</string>
 <string name="ai_settings_auto_compaction">自动压缩上下文</string>
-<string name="ai_settings_auto_compaction_summary">上下文接近窗口上限时自动压缩历史，保留最近消息</string>
+<string name="ai_settings_auto_compaction_summary">上下文接近窗口上限时自动压缩历史，保留最近消息。</string>
 <string name="ai_settings_tools_list">工具列表</string>
-<string name="ai_settings_tools_list_summary">按分区启用或停用单个工具</string>
+<string name="ai_settings_tools_list_summary">按分区启用或停用单个工具。</string>
 <string name="ai_settings_memory">记忆</string>
-<string name="ai_settings_memory_summary">按作用域查看与编辑 Agent 长期记忆</string>
+<string name="ai_settings_memory_summary">按作用域查看与编辑 Agent 长期记忆。</string>
 <string name="ai_recognition_auto">自动</string>
 <string name="ai_recognition_node">仅无障碍节点</string>
 <string name="ai_recognition_vision">仅截图识别</string>
@@ -169,7 +170,7 @@
 <string name="ai_tune_thinking_budget_summary">深度思考开启时生效；思考过程最多占用的 token 数</string>
 <string name="ai_settings_model_management">模型管理</string>
 <string name="ai_settings_model_none">未选择模型</string>
-<string name="ai_settings_model_tune_summary">运行方式、上下文长度、采样参数</string>
+<string name="ai_settings_model_tune_summary">运行方式、上下文长度、采样参数。</string>
 <string name="ai_settings_model_context">上下文 %1$d</string>
 <string name="ai_settings_switch_model">切换模型</string>
 <string name="ai_import_support_image">支持图片输入</string>
@@ -225,9 +226,9 @@
 <string name="ai_pip_notification_title">小窗运行中</string>
 <string name="ai_pip_notification_text">目标应用正在小窗中运行</string>
 <string name="ai_pip_setting_title">小窗打开</string>
-<string name="ai_pip_setting_summary">在悬浮小窗中执行任务，手机可以同时做别的事</string>
+<string name="ai_pip_setting_summary">在悬浮小窗中执行任务，手机可以同时做别的事。</string>
 <string name="ai_pip_operate_title">允许在小窗内操作</string>
-<string name="ai_pip_operate_summary">在小窗画面上点击会直接作用到目标应用</string>
+<string name="ai_pip_operate_summary">在小窗画面上点击会直接作用到目标应用。</string>
 <string name="ai_pip_unavailable">小窗不可用，已回退到主屏执行</string>
 <string name="ai_pip_suspend">挂起</string>
 <string name="ai_pip_reset_size">重置</string>
@@ -302,19 +303,19 @@
 <string name="ai_settings_speech_input">语音输入</string>
 <string name="ai_settings_speech_output">语音朗读</string>
 <string name="ai_settings_conversation_title">会话标题</string>
-<string name="ai_settings_conversation_title_summary">首轮回复后自动生成标题</string>
+<string name="ai_settings_conversation_title_summary">首轮回复后自动生成标题。</string>
     <string name="ai_context_compaction_skipped">当前上下文无需压缩</string>
     <string name="ai_context_compaction_failed_kept">上下文压缩失败，已保留原对话</string>
 
     <string name="ai_settings_record_screenshots">记录操作截图</string>
-    <string name="ai_settings_record_screenshots_summary">每次工具执行后保存一张截图，仅保留当前会话最近 50 张</string>
+    <string name="ai_settings_record_screenshots_summary">每次工具执行后保存一张截图，仅保留当前会话最近 50 张。</string>
     <string name="ai_process_summary_reasoning">其中推理 %1$s tok</string>
 
     <string name="ai_process_step_params">参数</string>
     <string name="ai_process_step_result">结果</string>
     <string name="ai_process_step_failed_code">出错 · %1$s</string>
 <string name="ai_settings_floating_ball">悬浮球</string>
-<string name="ai_settings_floating_ball_summary">任意界面按住悬浮球说话，松手发送（需开启无障碍服务）</string>
+<string name="ai_settings_floating_ball_summary">任意界面按住悬浮球说话，松手发送（需开启无障碍服务）。</string>
 <string name="ai_floating_ball">妙手助手</string>
 <string name="ai_floating_ball_speak_hint">按住悬浮球说话</string>
 <string name="ai_floating_ball_listening">正在听…</string>

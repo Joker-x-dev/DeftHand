@@ -24,6 +24,7 @@ import com.joker.defthand.feature.ai.impl.preview.AiSkillPreviewData
  * 列表行不再重复标记。
  *
  * @param skill 技能条目
+ * @param enabled 是否允许操作当前技能
  * @param onEnabledChange 启用开关变化回调
  * @param onClick 打开详情回调
  * @author Joker.X
@@ -33,11 +34,13 @@ internal fun AiSkillRow(
     skill: AiSkillItem,
     onEnabledChange: (Boolean) -> Unit,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     AppSwitchWithDividerPreference(
         title = skill.display,
         summary = skill.description,
         checked = skill.enabled,
+        enabled = enabled,
         onCheckedChange = onEnabledChange,
         onClick = onClick,
         bottomAction = {

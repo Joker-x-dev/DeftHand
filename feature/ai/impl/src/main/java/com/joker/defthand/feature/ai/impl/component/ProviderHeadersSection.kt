@@ -165,6 +165,7 @@ private fun ProviderHeaderRow(
             )
         }
         AppIconButton(
+            material = false,
             enabled = enabled,
             onClick = onRemove,
             modifier = Modifier.padding(start = SpaceHorizontalSmall),

@@ -137,7 +137,7 @@
     <string name="ai_provider_model_fetch_failure_hint">无法获取模型列表，请手动输入模型名。</string>
     <string name="ai_tools_title">工具列表</string>
     <string name="ai_tools_compact_mode_title">按需加载工具</string>
-    <string name="ai_tools_compact_mode_summary">减少上下文占用，本地模型自动开启</string>
+    <string name="ai_tools_compact_mode_summary">减少上下文占用，本地模型自动开启。</string>
     <string name="ai_tools_group_screen">屏幕观察</string>
     <string name="ai_tools_group_gesture">手势</string>
     <string name="ai_tools_group_text_system">文本与系统按键</string>

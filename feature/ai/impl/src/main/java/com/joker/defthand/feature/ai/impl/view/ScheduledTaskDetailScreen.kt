@@ -1,5 +1,16 @@
 package com.joker.defthand.feature.ai.impl.view
 
+import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.selection.SelectionContainer
+import com.joker.defthand.core.ui.component.button.CardPillActionButton
+import com.joker.defthand.core.ui.component.list.AppHorizontalDivider
+import com.joker.defthand.core.ui.component.list.AppBasicComponentDefaults
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
+import com.joker.defthand.core.ui.component.list.animatedPageItem
+import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,21 +24,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joker.defthand.core.designsystem.component.AppColumn
 import com.joker.defthand.core.designsystem.component.AppRow
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.state.AppDialogAction
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
-import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.dialog.AppConfirmDialog
 import com.joker.defthand.core.ui.component.empty.EmptyError
@@ -37,7 +43,6 @@ import com.joker.defthand.core.ui.component.loading.PageLoading
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
-import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.core.ui.component.tag.AppTag
 import com.joker.defthand.core.ui.component.tag.AppTagTone
 import com.joker.defthand.core.ui.component.text.AppText
@@ -202,7 +207,7 @@ private fun ScheduledTaskDetailContent(
     // 清空任务记事本确认弹层是否可见
     var confirmClearMemo by remember { mutableStateOf(false) }
     MiuixPageLazyColumn(contentPadding = contentPadding) {
-        item(key = "header") {
+        animatedPageItem(key = "header") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -247,25 +252,17 @@ private fun ScheduledTaskDetailContent(
                             color = AppColors.primary,
                         )
                     }
-                    AppRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall, Alignment.End),
-                    ) {
-                        AppTextButton(text = stringResource(AiImplRes.string.ai_scheduled_ui_edit), onClick = onEdit)
-                        if (isRunning) {
-                            AppButton(
-                                text = stringResource(AiImplRes.string.ai_scheduled_ui_stop),
-                                onClick = onStop,
-                                style = AppButtonStyle.OUTLINED,
-                            )
-                        } else {
-                            AppButton(text = stringResource(AiImplRes.string.ai_scheduled_ui_run_now), onClick = onRunNow)
-                        }
-                    }
                 }
+                ScheduledTaskActions(
+                    running = isRunning,
+                    canRun = true,
+                    onRun = onRunNow,
+                    onStop = onStop,
+                    onEdit = onEdit,
+                )
             }
         }
-        item(key = "enable") {
+        animatedPageItem(key = "enable") {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 AppListGroup {
                     item {
@@ -278,141 +275,129 @@ private fun ScheduledTaskDetailContent(
                 }
             }
         }
-        item(key = "schedule_heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_detail_schedule)
-        }
-        item(key = "schedule") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppListGroup {
-                    item {
-                        AppBasicComponent(
-                            title = ScheduledTaskScheduleCalculator.describeSchedule(task.schedule, zone, texts),
-                            summary = stringResource(
-                                AiImplRes.string.ai_scheduled_ui_detail_zone,
-                                task.schedule.timezoneId.takeIf { it.isNotBlank() }
-                                    ?: stringResource(AiImplRes.string.ai_scheduled_ui_zone_follow_device),
-                            ),
-                        )
-                    }
-                    item {
-                        AppBasicComponent(
-                            title = stringResource(
-                                AiImplRes.string.ai_scheduled_ui_detail_misfire,
-                                if (task.misfirePolicy == ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW) {
-                                    stringResource(AiImplRes.string.ai_scheduled_ui_misfire_catchup, task.misfireWindowMinutes)
-                                } else {
-                                    stringResource(AiImplRes.string.ai_scheduled_ui_misfire_skip)
-                                },
-                            ),
-                            summary = if (task.quietHours.enabled) {
-                                stringResource(
-                                    AiImplRes.string.ai_scheduled_ui_detail_quiet,
-                                    ScheduledTaskScheduleCalculator.formatHourMinute(task.quietHours.startHour, task.quietHours.startMinute) +
-                                        " – " + ScheduledTaskScheduleCalculator.formatHourMinute(task.quietHours.endHour, task.quietHours.endMinute),
-                                )
-                            } else {
-                                stringResource(AiImplRes.string.ai_scheduled_ui_detail_quiet, stringResource(AiImplRes.string.ai_scheduled_ui_quiet_off))
-                            },
-                        )
-                    }
-                    item {
-                        AppBasicComponent(
-                            title = stringResource(
-                                AiImplRes.string.ai_scheduled_ui_detail_model,
-                                task.modelId?.takeIf { it.isNotBlank() }
-                                    ?: stringResource(AiImplRes.string.ai_scheduled_ui_model_follow_default),
-                            ),
-                            summary = listOf(
-                                stringResource(
-                                    AiImplRes.string.ai_scheduled_ui_detail_thinking,
-                                    task.reasoningEffort?.takeIf { it.isNotBlank() }
-                                        ?: stringResource(AiImplRes.string.ai_scheduled_ui_thinking_follow_default),
+        animatedPageItem(key = "schedule") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_detail_schedule))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppListGroup {
+                        item {
+                            AppBasicComponent(
+                                title = ScheduledTaskScheduleCalculator.describeSchedule(task.schedule, zone, texts),
+                                summary = stringResource(
+                                    AiImplRes.string.ai_scheduled_ui_detail_zone,
+                                    task.schedule.timezoneId.takeIf { it.isNotBlank() }
+                                        ?: stringResource(AiImplRes.string.ai_scheduled_ui_zone_follow_device),
                                 ),
-                                stringResource(AiImplRes.string.ai_scheduled_ui_detail_timeout, task.timeoutSeconds),
-                            ).joinToString(" · "),
-                        )
-                    }
-                    item {
-                        AppBasicComponent(
-                            title = stringResource(
-                                AiImplRes.string.ai_scheduled_ui_detail_delivery,
-                                stringResource(deliveryLabel(task)),
-                            ),
-                            summary = stringResource(
-                                AiImplRes.string.ai_scheduled_ui_detail_session,
-                                stringResource(
-                                    when (task.sessionMode.wireValue) {
-                                        "dedicated" -> AiApiRes.string.ai_scheduled_session_mode_dedicated_label
-                                        else -> AiApiRes.string.ai_scheduled_session_mode_isolated_label
+                            )
+                        }
+                        item {
+                            AppBasicComponent(
+                                title = stringResource(
+                                    AiImplRes.string.ai_scheduled_ui_detail_misfire,
+                                    if (task.misfirePolicy == ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW) {
+                                        stringResource(AiImplRes.string.ai_scheduled_ui_misfire_catchup, task.misfireWindowMinutes)
+                                    } else {
+                                        stringResource(AiImplRes.string.ai_scheduled_ui_misfire_skip)
                                     },
                                 ),
-                            ) + " · " + stringResource(
-                                if (task.showRunningNotification) {
-                                    AiImplRes.string.ai_scheduled_ui_progress_on
+                                summary = if (task.quietHours.enabled) {
+                                    stringResource(
+                                        AiImplRes.string.ai_scheduled_ui_detail_quiet,
+                                        ScheduledTaskScheduleCalculator.formatHourMinute(task.quietHours.startHour, task.quietHours.startMinute) +
+                                            " – " + ScheduledTaskScheduleCalculator.formatHourMinute(task.quietHours.endHour, task.quietHours.endMinute),
+                                    )
                                 } else {
-                                    AiImplRes.string.ai_scheduled_ui_progress_off
+                                    stringResource(AiImplRes.string.ai_scheduled_ui_detail_quiet, stringResource(AiImplRes.string.ai_scheduled_ui_quiet_off))
                                 },
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-        item(key = "caps_heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_detail_capabilities)
-        }
-        item(key = "caps") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                AppColumn(
-                    modifier = Modifier.padding(SpacePaddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
-                ) {
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_browser, task.capabilities.browserTools)
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_device_read, task.capabilities.deviceReadTools)
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_device_action, task.capabilities.deviceActionTools)
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_terminal, task.capabilities.terminalTools)
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_mcp, task.capabilities.mcpTools)
-                    CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_gui, task.capabilities.guiTools)
-                }
-            }
-        }
-        item(key = "memo_heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_detail_memo)
-        }
-        item(key = "memo") {
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(SpacePaddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
-                ) {
-                    AppText(
-                        text = task.memo.ifBlank { stringResource(AiImplRes.string.ai_scheduled_ui_memo_empty) },
-                        level = AppTextLevel.SECONDARY,
-                        color = if (task.memo.isBlank()) AppColors.onSurfaceVariantSummary else AppColors.onSurface,
-                        maxLines = 12,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (task.memo.isNotBlank()) {
-                        AppRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            AppTextButton(
-                                text = stringResource(AiImplRes.string.ai_scheduled_ui_memo_clear),
-                                onClick = { confirmClearMemo = true },
+                            )
+                        }
+                        item {
+                            AppBasicComponent(
+                                title = stringResource(
+                                    AiImplRes.string.ai_scheduled_ui_detail_model,
+                                    task.modelId?.takeIf { it.isNotBlank() }
+                                        ?: stringResource(AiImplRes.string.ai_scheduled_ui_model_follow_default),
+                                ),
+                                summary = listOf(
+                                    stringResource(
+                                        AiImplRes.string.ai_scheduled_ui_detail_thinking,
+                                        task.reasoningEffort?.takeIf { it.isNotBlank() }
+                                            ?: stringResource(AiImplRes.string.ai_scheduled_ui_thinking_follow_default),
+                                    ),
+                                    stringResource(AiImplRes.string.ai_scheduled_ui_detail_timeout, task.timeoutSeconds),
+                                ).joinToString(" · "),
+                            )
+                        }
+                        item {
+                            AppBasicComponent(
+                                title = stringResource(
+                                    AiImplRes.string.ai_scheduled_ui_detail_delivery,
+                                    stringResource(deliveryLabel(task)),
+                                ),
+                                summary = stringResource(
+                                    AiImplRes.string.ai_scheduled_ui_detail_session,
+                                    stringResource(
+                                        when (task.sessionMode.wireValue) {
+                                            "dedicated" -> AiApiRes.string.ai_scheduled_session_mode_dedicated_label
+                                            else -> AiApiRes.string.ai_scheduled_session_mode_isolated_label
+                                        },
+                                    ),
+                                ) + " · " + stringResource(
+                                    if (task.showRunningNotification) {
+                                        AiImplRes.string.ai_scheduled_ui_progress_on
+                                    } else {
+                                        AiImplRes.string.ai_scheduled_ui_progress_off
+                                    },
+                                ),
                             )
                         }
                     }
                 }
             }
         }
-        item(key = "runs_heading") {
-            SectionHeading(titleResId = AiImplRes.string.ai_scheduled_ui_detail_runs)
+        animatedPageItem(key = "caps") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_detail_capabilities))
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    AppColumn(
+                        modifier = Modifier.padding(SpacePaddingMedium),
+                        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
+                    ) {
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_browser, task.capabilities.browserTools)
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_device_read, task.capabilities.deviceReadTools)
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_device_action, task.capabilities.deviceActionTools)
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_terminal, task.capabilities.terminalTools)
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_mcp, task.capabilities.mcpTools)
+                        CapabilityLine(AiImplRes.string.ai_scheduled_ui_cap_gui, task.capabilities.guiTools)
+                    }
+                }
+            }
+        }
+        animatedPageItem(key = "memo") {
+            AppColumn(modifier = Modifier.padding(bottom = SpaceVerticalXSmall)) {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_detail_memo)) {
+                    if (task.memo.isNotBlank()) {
+                        AppCategoryTextButton(
+                            text = stringResource(AiImplRes.string.ai_scheduled_ui_memo_clear),
+                            onClick = { confirmClearMemo = true },
+                        )
+                    }
+                }
+                AppCard(modifier = Modifier.fillMaxWidth(), insideMargin = AppBasicComponentDefaults.InsideMargin) {
+                    SelectionContainer {
+                        AppText(
+                            text = task.memo.ifBlank { stringResource(AiImplRes.string.ai_scheduled_ui_memo_empty) },
+                            level = AppTextLevel.SECONDARY,
+                            color = if (task.memo.isBlank()) AppColors.onSurfaceSecondary else AppColors.onSurface,
+                            modifier = Modifier.animateContentSize(),
+                        )
+                    }
+                }
+            }
         }
         if (runs.isEmpty()) {
-            item(key = "runs_empty") {
+            animatedPageItem(key = "runs_empty") {
+                AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_detail_runs))
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppText(
                         text = stringResource(AiImplRes.string.ai_scheduled_ui_runs_empty),
@@ -423,65 +408,57 @@ private fun ScheduledTaskDetailContent(
                 }
             }
         } else {
-            items(count = runs.size, key = { index -> runs[index].id }) { index ->
-                val run = runs[index]
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    AppBasicComponent(
-                        title = run.summary.ifBlank {
-                            stringResource(
-                                when (run.status) {
-                                    ScheduledTaskRunStatus.RUNNING -> AiApiRes.string.ai_scheduled_status_running
-                                    ScheduledTaskRunStatus.NO_CHANGE -> AiApiRes.string.ai_scheduled_run_no_change_summary
-                                    ScheduledTaskRunStatus.SKIPPED -> AiApiRes.string.ai_scheduled_status_skipped
-                                    ScheduledTaskRunStatus.CANCELLED -> AiApiRes.string.ai_scheduled_run_cancelled_summary
-                                    ScheduledTaskRunStatus.TIMEOUT -> AiApiRes.string.ai_scheduled_status_timeout
-                                    ScheduledTaskRunStatus.FAILED -> AiApiRes.string.ai_scheduled_status_failed
-                                    else -> AiApiRes.string.ai_scheduled_run_completed_summary
-                                },
-                            )
-                        },
-                        summary = runMeta(run, nowMs, zone),
-                        endActions = {
-                            RunStatusTag(run.status)
-                        },
-                        startAction = {
-                            // 状态点使用标签文字色占位，运行结果由右侧状态标签表达
-                        },
-                        bottomAction = if (!run.archiveConversationKey.isNullOrBlank()) {
-                            {
-                                AppRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    AppTextButton(
-                                        text = stringResource(
-                                            if (run.status == ScheduledTaskRunStatus.RUNNING) {
-                                                AiImplRes.string.ai_scheduled_ui_run_open_live
-                                            } else {
-                                                AiImplRes.string.ai_scheduled_ui_run_open
-                                            },
-                                        ),
-                                        onClick = { onOpenRun(run) },
-                                    )
-                                }
+            itemsIndexed(runs, key = { _, run -> run.id }) { index, run ->
+                AppColumn(modifier = Modifier.animateItem()) {
+                    if (index == 0) {
+                        AppPreferenceCategory(title = stringResource(AiImplRes.string.ai_scheduled_ui_detail_runs))
+                    }
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        AppBasicComponent(
+                            title = run.summary.ifBlank {
+                                stringResource(
+                                    when (run.status) {
+                                        ScheduledTaskRunStatus.RUNNING -> AiApiRes.string.ai_scheduled_status_running
+                                        ScheduledTaskRunStatus.NO_CHANGE -> AiApiRes.string.ai_scheduled_run_no_change_summary
+                                        ScheduledTaskRunStatus.SKIPPED -> AiApiRes.string.ai_scheduled_status_skipped
+                                        ScheduledTaskRunStatus.CANCELLED -> AiApiRes.string.ai_scheduled_run_cancelled_summary
+                                        ScheduledTaskRunStatus.TIMEOUT -> AiApiRes.string.ai_scheduled_status_timeout
+                                        ScheduledTaskRunStatus.FAILED -> AiApiRes.string.ai_scheduled_status_failed
+                                        else -> AiApiRes.string.ai_scheduled_run_completed_summary
+                                    },
+                                )
+                            },
+                            summary = runMeta(run, nowMs, zone),
+                            endActions = {
+                                RunStatusTag(run.status)
+                            },
+                        )
+                        if (!run.archiveConversationKey.isNullOrBlank()) {
+                            AppHorizontalDivider(modifier = Modifier.padding(horizontal = SpacePaddingLarge))
+                            AppRow(padding = SpacePaddingLarge, horizontalArrangement = Arrangement.End) {
+                                CardPillActionButton(
+                                    icon = painterResource(AiImplRes.drawable.ic_tabler_external_link),
+                                    text = stringResource(
+                                        if (run.status == ScheduledTaskRunStatus.RUNNING) {
+                                            AiImplRes.string.ai_scheduled_ui_run_open_live
+                                        } else {
+                                            AiImplRes.string.ai_scheduled_ui_run_open
+                                        },
+                                    ),
+                                    onClick = { onOpenRun(run) },
+                                )
                             }
-                        } else {
-                            null
-                        },
-                    )
+                        }
+                    }
                 }
             }
         }
-        item(key = "delete") {
-            AppRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                AppButton(
-                    text = stringResource(AiImplRes.string.ai_scheduled_ui_delete),
+        animatedPageItem(key = "delete") {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppBasicComponent(
+                    title = stringResource(AiImplRes.string.ai_scheduled_ui_delete),
+                    titleColor = AppColors.error,
                     onClick = { confirmDelete = true },
-                    style = AppButtonStyle.OUTLINED,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

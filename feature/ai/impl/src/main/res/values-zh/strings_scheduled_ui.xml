@@ -31,7 +31,7 @@
     <string name="ai_scheduled_ui_health_all_good">后台执行环境已就绪</string>
     <string name="ai_scheduled_ui_health_fix">去处理</string>
     <string name="ai_scheduled_ui_section_presets">快速开始</string>
-    <string name="ai_scheduled_ui_presets_hint">选择模板预填编辑器，保存前可再调整</string>
+    <string name="ai_scheduled_ui_presets_hint">选择模板预填编辑器，保存前可再调整。</string>
     <string name="ai_scheduled_ui_section_tasks">全部任务 · 已启用 %1$d / 共 %2$d</string>
     <string name="ai_scheduled_ui_empty_title">还没有定时任务</string>
     <string name="ai_scheduled_ui_empty_summary">在对话中让 AI 定时执行，或从上方模板开始。结果以通知送达并归档到独立会话，不刷屏主聊天。</string>

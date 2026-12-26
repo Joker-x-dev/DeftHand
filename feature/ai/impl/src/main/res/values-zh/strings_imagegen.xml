@@ -20,7 +20,7 @@
     <string name="imagegen_preset_custom_model">自定义模型 ID</string>
     <string name="imagegen_settings_title">AI 生图</string>
     <string name="imagegen_settings_entry">AI 生图</string>
-    <string name="imagegen_settings_summary">模型、密钥来源与已生成图片</string>
+    <string name="imagegen_settings_summary">模型、密钥来源与已生成图片。</string>
     <string name="imagegen_enable_title">启用 AI 生图</string>
     <string name="imagegen_enable_summary">开启后任何对话模型都能自动调用生图与改图工具，生成的图片直接显示在聊天流中</string>
     <string name="imagegen_section_service">生图服务</string>
