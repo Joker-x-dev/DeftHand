@@ -4,9 +4,8 @@
     <style name="Theme.AndroidProjectCompose" parent="android:Theme.Material.Light.NoActionBar">
         <!--启动页背景颜色-->
         <item name="android:windowSplashScreenBackground">@color/white</item>
-        <!--启动页动图：38 帧 × 20ms = 760ms，只循环一次-->
+        <!-- 系统启动页使用独立的矢量分组驱动挥爪和眨眼。 -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_screen_logo</item>
-        <!--动图时长，与 GIF 总时长一致-->
-        <item name="android:windowSplashScreenAnimationDuration">760</item>
+        <item name="android:windowSplashScreenAnimationDuration">@integer/splash_wave_duration_ms</item>
     </style>
 </resources>

@@ -3,6 +3,7 @@ package com.joker.defthand
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -67,11 +68,6 @@ import io.github.suqi8.coui.kmp.theme.ThemePaletteStyle
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private companion object {
-        /** 启动页动图总时长：38 帧 × 20ms，共 760ms。 */
-        const val SPLASH_ANIMATION_MILLIS = 760L
-    }
-
     @Inject
     lateinit var navigator: AppNavigator
 
@@ -84,9 +80,6 @@ class MainActivity : ComponentActivity() {
     /** 主界面 ViewModel，承载启动阶段的更新检查。 */
     private val viewModel: MainActivityViewModel by viewModels()
 
-    /** 启动页动图是否仍在播放，播放结束前保持系统启动页可见。 */
-    private var splashAnimationRunning = true
-
     /** 本 Activity 注册的归档会话入口，用于销毁时按引用身份清理。 */
     private var archivedConversationOpener: ((String) -> Unit)? = null
 
@@ -96,9 +89,30 @@ class MainActivity : ComponentActivity() {
      * @param savedInstanceState Activity 重建时保存的实例状态
      */
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 启动页
-        val splashScreen = installSplashScreen()
+        val createdAt = SystemClock.elapsedRealtime()
+        val launchSplash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val duration = resources.getInteger(R.integer.splash_wave_duration_ms).toLong()
+            launchSplash.setOnExitAnimationListener { splash ->
+                // 系统按 Unix 时间报告动画起点，缺失时用 Activity 创建后的单调时钟计时。
+                val start = splash.iconAnimationStartMillis
+                val elapsed = if (start > 0L) {
+                    System.currentTimeMillis() - start
+                } else {
+                    SystemClock.elapsedRealtime() - createdAt
+                }
+                val remaining = duration - elapsed.coerceIn(0L, duration)
+                lifecycleScope.launch {
+                    try {
+                        delay(remaining)
+                    } finally {
+                        // Activity 销毁导致等待取消时也要释放系统启动视图。
+                        splash.remove()
+                    }
+                }
+            }
+        }
         // 启用边缘到边缘的显示效果
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -218,16 +232,6 @@ class MainActivity : ComponentActivity() {
         AiNavigator.archivedConversationOpener = opener
         // 通知点击进入时按动作打开归档会话或任务详情
         handleScheduledIntent(intent)
-
-        // 启动页停留时长与动图总时长对齐，动画播完立即进入应用
-        splashScreen.setKeepOnScreenCondition {
-            splashAnimationRunning
-        }
-        lifecycleScope.launch {
-            delay(SPLASH_ANIMATION_MILLIS)
-            splashAnimationRunning = false
-        }
-
     }
 
     /**

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统启动图标完整挥手时长，含起始停顿，单位为毫秒。 -->
+    <integer name="splash_wave_duration_ms">840</integer>
+</resources>

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统启动图标：挥爪和眨眼独立运动，静止帧保持睁眼。 -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="960"
+            android:viewportHeight="960">
+            <!-- 轮廓居中并留出系统圆形遮罩的安全边距。 -->
+            <group
+                android:scaleX="0.05"
+                android:scaleY="-0.05"
+                android:translateX="182"
+                android:translateY="705">
+                <path
+                    android:fillColor="#CBC6C0"
+                    android:pathData="M8153 9006 c-411 -79 -819 -403 -1161 -924 -56 -84 -120 -191 -144 -238 l-43 -85 -40 8 c-66 13 -196 8 -260 -11 -93 -27 -230 -99 -335 -175 -52 -38 -96 -68 -97 -67 -1 1 -7 43 -13 93 -13 117 -42 209 -79 253 -27 33 -32 35 -87 34 -209 -4 -694 -367 -1088 -813 l-39 -44 -146 76 c-244 127 -435 197 -676 248 -148 32 -502 35 -630 6 -458 -104 -775 -381 -908 -792 -47 -148 -52 -182 -52 -375 0 -202 10 -266 65 -440 65 -203 251 -528 418 -730 l69 -84 -82 -166 c-145 -291 -256 -619 -281 -830 -6 -53 -5 -56 20 -68 l26 -12 -60 -81 c-92 -124 -170 -307 -170 -399 0 -34 5 -42 49 -74 27 -20 97 -59 156 -88 l108 -51 -24 -18 c-13 -10 -52 -38 -86 -61 -35 -24 -65 -50 -68 -59 -3 -9 -7 -72 -9 -140 -3 -113 -5 -124 -22 -127 C2600 1800 3420 500 4230 0 L10240 0 l0 1358 0 1359 -157 75 c-247 119 -441 177 -659 198 -60 5 -113 10 -118 10 -4 0 32 44 81 98 332 362 569 699 791 1126 l62 118 0 684 0 683 -50 7 c-27 4 -50 7 -50 8 0 0 16 39 35 86 80 196 17 323 -217 441 l-98 49 17 26 17 26 -175 172 c-96 94 -225 209 -286 256 -125 94 -121 85 -99 200 40 211 46 656 13 865 -114 703 -501 1148 -1017 1170 -66 3 -132 -1 -177 -9z" />
+                <path
+                    android:fillColor="#545455"
+                    android:pathData="M8203 8430 c-265 -56 -613 -368 -860 -772 -35 -56 -61 -104 -58 -106 2 -2 75 -15 162 -27 416 -61 757 -159 1191 -342 112 -47 205 -83 208 -81 14 15 36 234 37 368 2 546 -234 956 -558 966 -44 2 -99 -1 -122 -6z M3345 6835 c-219 -48 -374 -196 -432 -415 -23 -86 -23 -295 0 -397 49 -214 178 -475 316 -640 29 -35 56 -63 60 -63 4 0 46 57 92 127 239 362 489 671 796 984 95 96 173 179 173 183 0 27 -361 169 -527 207 -120 27 -379 35 -478 14z M8140 6354 c-712 -51 -1279 -427 -1411 -934 -28 -105 -31 -287 -6 -396 97 -441 517 -770 1107 -869 131 -22 430 -31 571 -16 463 48 931 252 1216 529 338 329 381 703 122 1053 -225 304 -675 545 -1149 613 -109 16 -354 27 -450 20z M4865 5239 c-460 -59 -975 -366 -1309 -781 -369 -459 -501 -1030 -321 -1393 120 -244 342 -375 684 -407 408 -37 873 107 1294 402 134 94 374 337 464 470 327 485 359 1022 84 1387 -193 256 -512 370 -896 322z M6678 4130 c-201 -32 -452 -166 -544 -291 -103 -140 -64 -254 104 -306 86 -27 273 -24 375 5 331 95 558 378 419 524 -54 58 -218 89 -354 68z M7315 3671 c-16 -10 -68 -47 -115 -82 -288 -218 -603 -320 -951 -306 -182 7 -224 -17 -205 -116 20 -109 259 -381 408 -465 159 -90 340 -124 491 -92 249 51 467 300 522 595 19 101 16 316 -5 392 -24 83 -82 113 -145 74z M9177 2888 c-127 -126 -164 -184 -198 -316 -23 -91 -24 -149 -3 -250 35 -169 109 -298 318 -551 373 -452 685 -927 868 -1322 39 -85 72 -156 74 -158 2 -2 4 542 4 1211 l0 1215 -157 75 c-247 119 -441 177 -659 198 -60 5 -114 10 -121 10 -6 0 -63 -51 -126 -112z" />
+                <!-- 固定肩部支点，挥爪全程保持同一轮廓和臂长。 -->
+                <group
+                    android:name="paw"
+                    android:pivotX="4560"
+                    android:pivotY="760">
+                    <path
+                        android:fillColor="#545455"
+                        android:pathData="M4250 0 C3260 240 1860 1390 1906 2080 C1880 2640 2410 2980 3070 2740 C3620 2540 4410 1850 5030 1535 C4700 1000 4490 490 4317 0 Z" />
+                </group>
+                <group
+                    android:name="left_eye"
+                    android:pivotY="3900">
+                    <path
+                        android:fillColor="#464647"
+                        android:pathData="M5074 4336 c-362 -82 -469 -568 -174 -788 263 -196 632 -48 701 280 61 296 -229 575 -527 508z" />
+                    <path
+                        android:fillColor="#FEFEFF"
+                        android:pathData="M5073 4180 c-46 -28 -67 -65 -67 -120 0 -61 23 -96 81 -122 130 -58 256 79 182 199 -39 63 -131 83 -196 43z" />
+                </group>
+                <group
+                    android:name="right_eye"
+                    android:pivotY="4880">
+                    <path
+                        android:fillColor="#464647"
+                        android:pathData="M7870 5326 c-312 -91 -434 -475 -234 -732 258 -333 786 -138 788 291 1 187 -115 362 -281 425 -72 27 -207 36 -273 16z" />
+                    <path
+                        android:fillColor="#FEFEFF"
+                        android:pathData="M7860 5162 c-37 -20 -80 -89 -80 -130 0 -46 37 -99 85 -122 75 -36 141 -15 193 60 79 117 -68 260 -198 192z" />
+                </group>
+                <!-- 闭眼弧线顺着眼罩倾角上扬。 -->
+                <path
+                    android:name="wink"
+                    android:pathData="M7510 4750 Q7890 5320 8460 5050"
+                    android:strokeAlpha="0"
+                    android:strokeColor="#252528"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="165" />
+                <!-- 挥手线位于爪尖上方，避开耳朵和系统圆形遮罩。 -->
+                <path
+                    android:name="wave_lines"
+                    android:pathData="M1740 3400 L1170 3700 M2060 3840 L1840 4470"
+                    android:strokeAlpha="0"
+                    android:strokeColor="#98938F"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="195" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="paw">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:startOffset="125"
+                    android:duration="195"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:valueFrom="0"
+                    android:valueTo="-19"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="135"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:valueFrom="-19"
+                    android:valueTo="7"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="150"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:valueFrom="7"
+                    android:valueTo="-19"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="235"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:valueFrom="-19"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target
+        android:name="right_eye"
+        android:animation="@animator/splash_blink" />
+    <target android:name="wink">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="@integer/splash_wave_duration_ms"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.42" android:value="0" />
+                    <keyframe android:fraction="0.47" android:value="1" />
+                    <keyframe android:fraction="0.57" android:value="1" />
+                    <keyframe android:fraction="0.63" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="wave_lines">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="@integer/splash_wave_duration_ms"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.27" android:value="0" />
+                    <keyframe android:fraction="0.39" android:value="1" />
+                    <keyframe android:fraction="0.57" android:value="1" />
+                    <keyframe android:fraction="0.75" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

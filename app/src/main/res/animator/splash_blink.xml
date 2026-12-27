@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 右眼在挥爪时短暂闭合，放下爪子前睁开。 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="sequentially">
+    <objectAnimator
+        android:duration="75"
+        android:interpolator="@android:interpolator/fast_out_linear_in"
+        android:propertyName="scaleY"
+        android:startOffset="320"
+        android:valueFrom="1"
+        android:valueTo="0.09"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:startOffset="80"
+        android:duration="135"
+        android:interpolator="@android:interpolator/linear_out_slow_in"
+        android:propertyName="scaleY"
+        android:valueFrom="0.09"
+        android:valueTo="1"
+        android:valueType="floatType" />
+</set>
