@@ -259,6 +259,7 @@ private fun RuleGroupItem(
         title = row.name,
         checked = row.checked,
         onCheckedChange = onToggle,
+        containerTransform = true,
         onClick = onClick,
         summary = row.desc ?: stringResource(RuleRes.string.rule_subs_detail_group_rules, row.ruleCount),
     )

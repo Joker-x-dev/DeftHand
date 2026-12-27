@@ -46,6 +46,7 @@ fun RuleSubsItem(
         title = subscription?.name ?: entry.subsItem.id.toString(),
         checked = entry.subsItem.enable,
         onCheckedChange = { checked -> onToggleEnable(entry.subsItem.id, checked) },
+        containerTransform = true,
         onClick = { onClick(entry.subsItem.id) },
         // 规则规模与启用状态共同决定该订阅是否参与匹配。
         summary = if (subscription == null) {

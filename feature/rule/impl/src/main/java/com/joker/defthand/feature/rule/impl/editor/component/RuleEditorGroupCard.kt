@@ -59,6 +59,7 @@ fun RuleEditorGroupCard(
                 )
             }
         },
+        containerTransform = true,
         onClick = onOpen,
         enabled = enabled,
         actions = {

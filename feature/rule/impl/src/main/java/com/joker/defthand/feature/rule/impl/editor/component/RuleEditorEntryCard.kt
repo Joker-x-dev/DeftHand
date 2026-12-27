@@ -31,6 +31,7 @@ import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPrefe
  *
  * @param title 条目标题
  * @param summary 条目摘要
+ * @param containerTransform 正文进入子页面时启用展开，编辑弹层保持关闭
  * @param onClick 整行点击回调；为空时行不可点击
  * @param leadingIcon 前置图标；为空时不展示图标
  * @param bottomAction 标题下方的附加内容，用于展示状态标记
@@ -47,6 +48,7 @@ fun RuleEditorEntryCard(
     bottomAction: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
     enabled: Boolean = true,
+    containerTransform: Boolean = false,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         when {
@@ -55,6 +57,7 @@ fun RuleEditorEntryCard(
                 AppActionWithDividerPreference(
                     title = title,
                     summary = summary,
+                    containerTransform = containerTransform,
                     onClick = onClick,
                     startAction = leadingIcon,
                     trailing = {
@@ -87,6 +90,7 @@ fun RuleEditorEntryCard(
                     summary = summary,
                     startAction = leadingIcon,
                     bottomAction = bottomAction,
+                    containerTransform = containerTransform,
                     onClick = onClick,
                     enabled = enabled,
                 )

@@ -24,4 +24,7 @@
     <string name="motion_sharedaxisz">纵深共享轴</string>
     <string name="motion_fadethrough">淡入穿透</string>
     <string name="motion_fade">淡入淡出</string>
+    <string name="motion_standard">容器变换 · 业务示例</string>
+    <string name="motion_switch_example">点击正文进入，右侧开关控制上方摘要</string>
+    <string name="motion_card_example">点击整张卡片进入</string>
 </resources>

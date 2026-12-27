@@ -898,6 +898,7 @@ private fun imageGenSettingsContent(
                     },
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
                     enabled = enabled,
+                    containerTransform = true,
                     onClick = {
                         onRefreshGallery()
                         AiNavigator.toImageGenGallery()

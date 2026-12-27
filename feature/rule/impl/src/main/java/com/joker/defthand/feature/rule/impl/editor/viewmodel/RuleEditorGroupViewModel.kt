@@ -5,6 +5,7 @@ import com.joker.defthand.core.base.form.FormActionKey
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.core.data.repository.AppInfoRepository
+import com.joker.defthand.core.navigation.preserveContainerSource
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.form.showFormFeedback
@@ -220,7 +221,7 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
     private var rulesDirty = false
 
     /** 待保存完成后执行的下级页面跳转。 */
-    private var pendingNavigation: PendingNavigation? = null
+    private var pendingNavigation: ((Int) -> Unit)? = null
 
     /** 组字段校验结果，输入组字段时只重算这一部分。 */
     private val groupFieldsValidation: Flow<RuleEditorValidation> = combine(
@@ -528,7 +529,7 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
             navigateTo(navigation, existingKey)
             return
         }
-        pendingNavigation = navigation
+        pendingNavigation = preserveContainerSource { key -> navigateTo(navigation, key) }
         val firstError = save()
         if (firstError != null) {
             pendingNavigation = null
@@ -826,7 +827,7 @@ internal open class RuleEditorGroupViewModel @AssistedInject constructor(
         result.onSuccess { saved ->
             val groupKey = saved.key?.trim()?.toIntOrNull() ?: _meta.value.originalKey
             if (navigation != null && groupKey != null) {
-                navigateTo(navigation, groupKey)
+                navigation(groupKey)
             } else if (navigation == null) {
                 onExit()
             }

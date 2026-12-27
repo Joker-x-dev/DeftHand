@@ -19,6 +19,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.containerNavigationOrNull
 import com.joker.defthand.core.ui.component.list.AppBasicComponentDefaults
 import com.joker.defthand.core.ui.component.list.withColor
 import com.joker.defthand.core.ui.component.text.AppText
@@ -36,6 +37,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * [com.joker.defthand.core.ui.component.list.AppBasicComponent] 的列表行一致。
  *
  * @param title 设置项标题
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 点击回调
  * @param modifier 修饰符
  * @param summary 设置项摘要，为空时不展示
@@ -63,10 +65,12 @@ fun AppArrowPreference(
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = AppBasicComponentDefaults.InsideMargin,
     holdDownState: Boolean = false,
+    containerTransform: Boolean = false,
 ) {
+    val navigation = containerNavigationOrNull(containerTransform, onClick)
     ArrowPreference(
         title = title,
-        modifier = modifier,
+        modifier = modifier.then(navigation?.modifier ?: Modifier),
         titleColor = BasicComponentDefaults.titleColor().withColor(titleColor),
         summary = summary,
         summaryColor = BasicComponentDefaults.summaryColor().withColor(summaryColor),
@@ -74,7 +78,7 @@ fun AppArrowPreference(
         endActions = endActions,
         bottomAction = bottomAction,
         insideMargin = insideMargin,
-        onClick = onClick,
+        onClick = navigation?.onClick ?: onClick,
         holdDownState = holdDownState,
         enabled = enabled,
     )

@@ -740,6 +740,7 @@ private fun SubscriptionAppPage(
                         } else {
                             stringResource(RuleRes.string.rule_editor_app_groups_count, app.groups.size)
                         },
+                        containerTransform = true,
                         onClick = { onOpenApp(app.appId) },
                         leadingIcon = {
                             AppIcon(

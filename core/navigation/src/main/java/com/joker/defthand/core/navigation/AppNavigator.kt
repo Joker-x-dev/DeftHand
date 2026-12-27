@@ -34,6 +34,10 @@ class AppNavigator @Inject constructor(
      */
     private var controller: NavigationController? = null
 
+    /** 仅访问当前已绑定宿主的来源，不在导航器中保存页面位置。 */
+    internal val containerTransitions: ContainerTransitions?
+        get() = synchronized(lock) { controller?.containerTransitions }
+
     /**
      * 控制器未注册时缓存的导航命令队列
      */
@@ -82,6 +86,8 @@ class AppNavigator @Inject constructor(
      */
     fun navigateTo(route: NavKey, navOptions: NavigationOptions? = null) {
         val targetRoute = resolveTargetRoute(route)
+        // 登录拦截改变了目的地，登录页仍按自己的默认方式打开。
+        if (targetRoute != route) containerTransitions?.discardSource()
         executeOrEnqueue(NavigationCommand.NavigateTo(targetRoute, navOptions))
     }
 

@@ -232,6 +232,7 @@ private fun IconSwitchRow(title: Int, subtitle: Int, initial: Boolean) {
         startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_calendar) },
         checked = enabled,
         onCheckedChange = { enabled = it },
+        containerTransform = true,
         onClick = DemoNavigator::toFormGuide,
     )
 }

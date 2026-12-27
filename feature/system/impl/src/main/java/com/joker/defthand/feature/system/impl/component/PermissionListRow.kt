@@ -23,6 +23,7 @@ import com.joker.defthand.core.ui.component.text.AppTextLevel
  * @param iconRes 行首图标
  * @param showArrow 可点击行是否显示箭头，权限中心开启，原地操作默认关闭
  * @param enabled 操作是否可用
+ * @param containerTransform 仅应用内跳转使用容器展开
  * @param onClick 整行点击事件，空值表示只读
  */
 @Composable
@@ -34,6 +35,7 @@ internal fun PermissionListRow(
     showArrow: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    containerTransform: Boolean = false,
 ) {
     val icon: (@Composable () -> Unit)? = iconRes?.let { id ->
         {
@@ -65,6 +67,7 @@ internal fun PermissionListRow(
                 summary = detail,
                 startAction = icon,
                 endActions = { trailing() },
+                containerTransform = containerTransform,
                 onClick = onClick,
             )
         } else {

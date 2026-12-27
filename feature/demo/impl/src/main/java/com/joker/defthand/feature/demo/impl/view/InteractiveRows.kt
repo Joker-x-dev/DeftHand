@@ -32,6 +32,7 @@ internal fun LazyListScope.interactiveRows() {
             AppArrowPreference(
                 title = stringResource(Label.list_guide_navigation),
                 summary = stringResource(Label.list_guide_navigation_summary),
+                containerTransform = true,
                 onClick = DemoNavigator::toFormGuide,
             )
         }
@@ -75,6 +76,7 @@ private fun AppListGroupScope.SeparateActions() {
             summary = stringResource(Label.guide_split_hint),
             checked = enabled,
             onCheckedChange = { enabled = it },
+            containerTransform = true,
             onClick = DemoNavigator::toFormGuide,
         )
     }
@@ -84,6 +86,7 @@ private fun AppListGroupScope.SeparateActions() {
         AppButtonPreference(
             title = stringResource(Label.list_guide_trailing_text),
             summary = stringResource(if (pinned) Label.list_guide_pinned else Label.list_guide_pin_hint),
+            containerTransform = true,
             onClick = DemoNavigator::toFormGuide,
             buttonText = stringResource(Label.list_guide_pin),
             onButtonClick = { pinned = !pinned },
@@ -94,6 +97,7 @@ private fun AppListGroupScope.SeparateActions() {
         AppActionWithDividerPreference(
             title = stringResource(Label.list_guide_trailing_icon),
             summary = stringResource(if (favorite) Label.list_guide_added else Label.list_guide_normal),
+            containerTransform = true,
             onClick = DemoNavigator::toFormGuide,
             trailing = {
                 AppIconButton(

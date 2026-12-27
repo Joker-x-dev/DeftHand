@@ -173,6 +173,7 @@ private fun ProfileContent(
                                     title = stringResource(UserRes.string.profile_email),
                                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_mail) },
                                     summary = stringResource(UserRes.string.profile_email_unbound),
+                                    containerTransform = true,
                                     onClick = onBindEmailClick,
                                 )
                             } else {
@@ -205,6 +206,7 @@ private fun ProfileContent(
                             AppArrowPreference(
                                 title = stringResource(UserRes.string.profile_update_password),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_lock) },
+                                containerTransform = true,
                                 onClick = onUpdatePasswordClick,
                             )
                         }

@@ -187,6 +187,7 @@ internal fun LazyListScope.speechRecognitionSection(
                         ?: settings.oss.bucket.ifBlank { stringResource(AiImplRes.string.ai_speech_oss_not_configured) },
                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cloud_upload) },
                     summaryColor = if (SpeechField.Oss in LocalSpeechForm.current.errors) AppColors.error else null,
+                    containerTransform = true,
                     onClick = onOpenOss,
                 )
             }

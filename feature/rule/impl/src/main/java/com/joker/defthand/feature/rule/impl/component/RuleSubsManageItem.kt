@@ -8,6 +8,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.rememberContainerNavigation
 import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.text.AppText
@@ -68,7 +69,9 @@ fun RuleSubsManageItem(
     val subscriptionId = entry.subsItem.id
     val hasActions = onEdit != null || onShare != null || onUpdate != null || onDelete != null
 
-    AppCard(modifier = modifier.fillMaxWidth()) {
+    // 以整卡作为来源，尾部操作不参与正文转场。
+    val navigation = rememberContainerNavigation(onClick = { onClick(subscriptionId) })
+    AppCard(modifier = modifier.fillMaxWidth().then(navigation.modifier)) {
         // 标题行与操作行由 COUI 列表分组绘制分隔线，分隔线起点与标题内边距对齐。
         AppListGroup {
             item(key = "subs-info") {
@@ -117,7 +120,7 @@ fun RuleSubsManageItem(
                             }
                         }
                     },
-                    onClick = { onClick(subscriptionId) },
+                    onClick = navigation.onClick,
                     endActions = {
                         // 更新标记位于竖分隔线之前的行尾槽位，与开关分属不同操作。
                         if (updateAvailable) {

@@ -146,6 +146,7 @@ private fun RuleGroupDetailScreenContent(
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_group_exclude_title),
+                        containerTransform = true,
                         onClick = onOpenExclude,
                     )
                 }

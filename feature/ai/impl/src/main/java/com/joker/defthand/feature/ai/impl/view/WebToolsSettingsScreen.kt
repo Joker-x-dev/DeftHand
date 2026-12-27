@@ -208,6 +208,7 @@ private fun LazyListScope.webToolsSettingsContent(
                     title = stringResource(AiImplRes.string.ai_web_tools_open_browser),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_external_link) },
                     enabled = !saving,
+                    containerTransform = true,
                     onClick = onOpenBrowser,
                 )
             }

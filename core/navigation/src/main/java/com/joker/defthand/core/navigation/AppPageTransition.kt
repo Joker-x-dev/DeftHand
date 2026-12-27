@@ -3,12 +3,10 @@ package com.joker.defthand.core.navigation
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiPageTransition
@@ -101,26 +99,5 @@ fun AppNavigationSlowMotion(enabled: Boolean) {
         val original = navigator.durationScale
         if (enabled) navigator.durationScale = original * 3f
         onDispose { navigator.durationScale = original }
-    }
-}
-
-/**
- * 等待页面反馈结束，并校验点击时的页面仍在栈顶。
- * @param durationMillis 反馈等待时长
- * @return 等待结束时栈顶仍为原页面且无转场时返回 true
- */
-@Composable
-fun rememberPageActionGuard(durationMillis: Long): suspend () -> Boolean {
-    val navigator = MochiNavigator.current
-    return remember(navigator, durationMillis) {
-        suspend {
-            val route = navigator?.backStack?.lastOrNull()
-            if (route == null || navigator.isTransitioning) {
-                false
-            } else {
-                delay(durationMillis)
-                !navigator.isTransitioning && navigator.backStack.lastOrNull() == route
-            }
-        }
     }
 }

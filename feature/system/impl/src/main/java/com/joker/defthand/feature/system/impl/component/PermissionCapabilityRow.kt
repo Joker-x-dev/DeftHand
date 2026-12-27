@@ -25,6 +25,7 @@ import com.joker.defthand.feature.system.impl.R as ImplRes
  * @param granted 是否已就绪
  * @param onTextResId 已就绪文案资源 ID
  * @param offTextResId 未就绪文案资源 ID
+ * @param containerTransform 仅应用内跳转使用容器展开
  * @param onClick 点击回调
  * @author Joker.X
  */
@@ -37,6 +38,7 @@ internal fun PermissionCapabilityRow(
     @StringRes onTextResId: Int,
     @StringRes offTextResId: Int,
     onClick: () -> Unit,
+    containerTransform: Boolean = false,
 ) {
     PermissionListRow(
         title = stringResource(nameResId),
@@ -45,6 +47,7 @@ internal fun PermissionCapabilityRow(
         value = stringResource(if (granted) onTextResId else offTextResId),
         showArrow = true,
         enabled = !granted,
+        containerTransform = containerTransform,
         onClick = onClick,
     )
 }

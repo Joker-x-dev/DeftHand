@@ -119,6 +119,7 @@ fun RuleSubsCategoryTabScreen(
                                 configEnable = categoryConfigs[category.key],
                             ),
                             onCheckedChange = { enable -> onToggleCategory(category.key, enable) },
+                            containerTransform = true,
                             onClick = { onOpenCategory(category.key) },
                             summary = stringResource(
                                 RuleRes.string.rule_subs_category_summary,

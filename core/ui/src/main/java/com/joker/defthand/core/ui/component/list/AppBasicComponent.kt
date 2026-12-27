@@ -19,6 +19,7 @@ import com.joker.defthand.core.designsystem.theme.SizeIconPage
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.containerNavigationOrNull
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import io.github.suqi8.coui.kmp.basic.BasicComponent
@@ -44,6 +45,7 @@ import com.joker.defthand.core.resource.R as CoreRes
  * @param endActions 行尾内容槽，可放置数值、开关或操作入口
  * @param bottomAction 行底部追加内容，位于标题区下方
  * @param insideMargin 行内边距，默认 [AppBasicComponentDefaults.InsideMargin]
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 整行点击回调，为空时整行不可点击
  * @param role 无障碍语义角色
  * @param enabled 整行是否可交互，默认可用
@@ -71,9 +73,11 @@ fun AppBasicComponent(
     startBadge: Boolean = false,
     endIcon: (@Composable () -> Unit)? = null,
     endBadgeCount: Int? = null,
+    containerTransform: Boolean = false,
 ) {
+    val navigation = containerNavigationOrNull(containerTransform, onClick)
     BasicComponent(
-        modifier = modifier,
+        modifier = modifier.then(navigation?.modifier ?: Modifier),
         title = title,
         titleColor = BasicComponentDefaults.titleColor().withColor(titleColor),
         summary = summary,
@@ -82,7 +86,7 @@ fun AppBasicComponent(
         endActions = endActions,
         bottomAction = bottomAction,
         insideMargin = insideMargin,
-        onClick = onClick,
+        onClick = navigation?.onClick ?: onClick,
         role = role,
         enabled = enabled,
         selected = selected,
@@ -103,6 +107,7 @@ fun AppBasicComponent(
  * @param endActions 行尾内容槽
  * @param bottomAction 行底部追加内容
  * @param insideMargin 行内边距，默认 [AppBasicComponentDefaults.InsideMargin]
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 整行点击回调，为空时整行不可点击
  * @param role 无障碍语义角色
  * @param enabled 整行是否可交互，默认可用
@@ -119,15 +124,17 @@ fun AppBasicComponent(
     onClick: (() -> Unit)? = null,
     role: Role? = null,
     enabled: Boolean = true,
+    containerTransform: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val navigation = containerNavigationOrNull(containerTransform, onClick)
     BasicComponent(
-        modifier = modifier,
+        modifier = modifier.then(navigation?.modifier ?: Modifier),
         startAction = startAction,
         endActions = endActions,
         bottomAction = bottomAction,
         insideMargin = insideMargin,
-        onClick = onClick,
+        onClick = navigation?.onClick ?: onClick,
         role = role,
         enabled = enabled,
         content = content,

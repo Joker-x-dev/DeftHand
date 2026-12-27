@@ -55,6 +55,7 @@ internal fun AiSettingsModelCard(
                         summary = modelSummary,
                         buttonText = stringResource(AiRes.string.ai_settings_switch_model),
                         onButtonClick = onSwitch,
+                        containerTransform = true,
                         onClick = onManage,
                     )
                     picker()
@@ -112,6 +113,7 @@ internal fun AiSettingsConversationCard(
                     title = stringResource(AiRes.string.ai_settings_conversation_title),
                     summary = stringResource(AiRes.string.ai_settings_conversation_title_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_typography) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toConversationTitleSettings() },
                 )
             }
@@ -141,6 +143,7 @@ internal fun AiSettingsConversationCard(
                     title = stringResource(AiRes.string.ai_settings_memory),
                     summary = stringResource(AiRes.string.ai_settings_memory_summary),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_database) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toMemory() },
                 )
             }
@@ -161,6 +164,7 @@ internal fun AiSettingsVoiceCard() {
                 AppArrowPreference(
                     title = stringResource(AiRes.string.ai_settings_speech_input),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_microphone) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toSpeechInputSettings() },
                 )
             }
@@ -168,6 +172,7 @@ internal fun AiSettingsVoiceCard() {
                 AppArrowPreference(
                     title = stringResource(AiRes.string.ai_settings_speech_output),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_volume) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toSpeechOutputSettings() },
                 )
             }
@@ -196,6 +201,7 @@ internal fun AiSettingsToolsCard(
                     title = stringResource(AiRes.string.ai_settings_tools_list),
                     summary = stringResource(AiRes.string.ai_settings_tools_list_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_tool) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toTools() },
                 )
             }
@@ -224,6 +230,7 @@ internal fun AiSettingsExtensionsCard() {
                     title = stringResource(AiImplRes.string.ai_settings_skills),
                     summary = stringResource(AiImplRes.string.ai_settings_skills_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_puzzle) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toSkills() },
                 )
             }
@@ -233,6 +240,7 @@ internal fun AiSettingsExtensionsCard() {
                     title = stringResource(AiImplRes.string.ai_mcp_settings_entry),
                     summary = stringResource(AiImplRes.string.ai_mcp_settings_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_server) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toMcpServers() },
                 )
             }
@@ -242,6 +250,7 @@ internal fun AiSettingsExtensionsCard() {
                     title = stringResource(AiImplRes.string.ai_subagent_settings_entry),
                     summary = stringResource(AiImplRes.string.ai_subagent_settings_summary),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_users) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toSubagents() },
                 )
             }
@@ -250,6 +259,7 @@ internal fun AiSettingsExtensionsCard() {
                 AppArrowPreference(
                     title = stringResource(AiImplRes.string.ai_web_tools_entry),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_world) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toWebTools() },
                 )
             }
@@ -259,6 +269,7 @@ internal fun AiSettingsExtensionsCard() {
                     title = stringResource(AiImplRes.string.imagegen_settings_entry),
                     summary = stringResource(AiImplRes.string.imagegen_settings_summary),
                     startAction = { AppPreferenceIcon(AiRes.drawable.ic_tabler_photo) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toImageGenSettings() },
                 )
             }
@@ -296,6 +307,7 @@ internal fun AiSettingsDisplayCard(
                 AppArrowPreference(
                     title = stringResource(AiRes.string.ai_island_settings),
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_bell) },
+                    containerTransform = true,
                     onClick = onIslandSettingsClick,
                 )
             }

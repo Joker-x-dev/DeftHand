@@ -103,6 +103,7 @@ private fun AiSidebarEntry(
         title = stringResource(label),
         startAction = { AppPreferenceIcon(iconRes) },
         insideMargin = SidebarPreferenceMargin,
+        containerTransform = true,
         onClick = onClick,
     )
 }

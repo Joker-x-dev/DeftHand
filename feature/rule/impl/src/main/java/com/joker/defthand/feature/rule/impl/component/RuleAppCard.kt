@@ -45,6 +45,7 @@ fun RuleAppCard(
             title = row.name,
             checked = row.checked,
             onCheckedChange = onToggle,
+            containerTransform = true,
             onClick = onClick,
             enabled = enabled,
             // 说明优先取行内文案，其次按规则组数量生成，最后回落到包名

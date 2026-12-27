@@ -13,6 +13,7 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.containerNavigationOrNull
 import com.joker.defthand.core.ui.component.list.AppBasicComponentDefaults
 import com.joker.defthand.core.ui.component.list.withColor
 import io.github.suqi8.coui.kmp.basic.BasicComponentDefaults
@@ -31,6 +32,7 @@ import io.github.suqi8.coui.kmp.preference.SwitchWithDividerPreference
  * @param checked 开关选中状态
  * @param onCheckedChange 开关状态变化回调
  * @param modifier 修饰符
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 左侧点击回调，为空时左侧不可点击
  * @param summary 设置项摘要，为空时不展示
  * @param enabled 是否可交互，默认可用；禁用时左侧与开关一起置灰
@@ -59,13 +61,15 @@ fun AppSwitchWithDividerPreference(
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = AppBasicComponentDefaults.InsideMargin,
     holdDownState: Boolean = false,
+    containerTransform: Boolean = false,
 ) {
+    val navigation = containerNavigationOrNull(containerTransform, onClick)
     SwitchWithDividerPreference(
         checked = checked,
         onCheckedChange = onCheckedChange,
         title = title,
-        modifier = modifier,
-        onClick = onClick,
+        modifier = modifier.then(navigation?.modifier ?: Modifier),
+        onClick = navigation?.onClick ?: onClick,
         titleColor = BasicComponentDefaults.titleColor().withColor(titleColor),
         summary = summary,
         summaryColor = BasicComponentDefaults.summaryColor().withColor(summaryColor),

@@ -210,6 +210,7 @@ private fun RuleSnapshotItem(
             append(TimeUtils.formatDateTime(row.ctime)).append(" · ")
             append(stringResource(RuleRes.string.rule_snapshot_item_summary, row.nodeCount))
         },
+        containerTransform = true,
         onClick = onClick,
         endActions = {
             AppTextButton(

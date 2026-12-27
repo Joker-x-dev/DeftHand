@@ -219,6 +219,7 @@ private fun PermissionCenterContent(
                             granted = uiState.privilegeConnected,
                             onTextResId = SystemRes.string.permission_center_privilege_on,
                             offTextResId = SystemRes.string.permission_center_privilege_off,
+                            containerTransform = true,
                             onClick = onOpenPrivilege,
                         )
                     }

@@ -596,6 +596,7 @@ private fun RuleGroupItem(
             } else {
                 null
             },
+            containerTransform = !selectedMode,
             onClick = onClick,
             onLongClick = onLongClick,
             trailing = {

@@ -49,6 +49,7 @@ import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.button.AppIconButton
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.rememberContainerNavigation
 import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.empty.EmptyError
@@ -353,6 +354,7 @@ private fun ScheduledTasksContent(
                                             tone = AppTagTone.PRIMARY,
                                         )
                                     },
+                                    containerTransform = true,
                                     onClick = { onPreset(preset) },
                                 )
                             }
@@ -392,7 +394,9 @@ private fun ScheduledTaskCard(
     onRunNow: () -> Unit,
     onStop: () -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    // 以整卡作为来源，尾部操作不参与正文转场。
+    val navigation = rememberContainerNavigation(onClick = onOpen)
+    AppCard(modifier = Modifier.fillMaxWidth().then(navigation.modifier)) {
         AppListGroup {
             item(key = "main") {
                 AppSwitchWithDividerPreference(
@@ -400,7 +404,7 @@ private fun ScheduledTaskCard(
                     summary = scheduleText,
                     startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_clock) },
                     checked = task.enabled,
-                    onClick = onOpen,
+                    onClick = navigation.onClick,
                     onCheckedChange = onToggle,
                 )
             }

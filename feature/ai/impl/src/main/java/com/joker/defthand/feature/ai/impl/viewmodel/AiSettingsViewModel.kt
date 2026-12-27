@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
+import com.joker.defthand.core.navigation.preserveContainerSource
 import com.joker.defthand.feature.ai.impl.state.AiAgentDefaultsState
 import com.joker.defthand.feature.ai.impl.state.AiFloatingBallState
 import com.joker.defthand.feature.ai.impl.state.AiReplySuggestionSettingsState
@@ -315,9 +316,10 @@ internal class AiSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onIslandSettingsClick() {
-        PermissionGate.ensure(PermissionMode.AI_ISLAND) { granted ->
+        val openIsland = preserveContainerSource<Boolean> { granted ->
             if (granted) AiNavigator.toIsland()
         }
+        PermissionGate.ensure(PermissionMode.AI_ISLAND) { granted -> openIsland(granted) }
     }
 
     /**

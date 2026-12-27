@@ -257,6 +257,7 @@ private fun RuleAppListItem(
                     size = AppIconSize.SMALL,
                 )
             },
+            containerTransform = !editWhiteListMode,
             onClick = onClick,
             endActions = {
                 if (editWhiteListMode) {

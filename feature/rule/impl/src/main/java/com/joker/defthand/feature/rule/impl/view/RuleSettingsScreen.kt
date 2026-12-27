@@ -351,6 +351,7 @@ private fun RuleSettingsContent(
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_apps_off) },
                         summary = stringResource(RuleRes.string.rule_settings_disable_apps_summary),
                         endActions = { SettingsValueText(value = uiState.blockMatchCount.toString()) },
+                        containerTransform = true,
                         onClick = onOpenDisableApps,
                     )
                 }
@@ -360,6 +361,7 @@ private fun RuleSettingsContent(
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_layout_off) },
                         summary = stringResource(RuleRes.string.rule_settings_disable_pages_summary),
                         endActions = { SettingsValueText(value = uiState.disabledPageCount.toString()) },
+                        containerTransform = true,
                         onClick = onOpenDisablePages,
                     )
                 }
@@ -380,6 +382,7 @@ private fun RuleSettingsContent(
                                 },
                             )
                         },
+                        containerTransform = true,
                         onClick = onOpenScopeApps,
                     )
                 }
@@ -426,6 +429,7 @@ private fun RuleSettingsContent(
                                     },
                                 )
                             },
+                            containerTransform = true,
                             onClick = onOpenBlockA11yApps,
                         )
                     }
@@ -441,6 +445,7 @@ private fun RuleSettingsContent(
                         title = stringResource(RuleRes.string.rule_settings_snapshot),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_camera) },
                         summary = stringResource(RuleRes.string.rule_settings_snapshot_summary),
+                        containerTransform = true,
                         onClick = onOpenSnapshot,
                     )
                 }
@@ -457,6 +462,7 @@ private fun RuleSettingsContent(
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_settings_snapshot_settings),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_adjustments) },
+                        containerTransform = true,
                         onClick = onOpenSnapshotSettings,
                     )
                 }
@@ -470,6 +476,7 @@ private fun RuleSettingsContent(
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_settings_activity_log),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_logs) },
+                        containerTransform = true,
                         onClick = onOpenActivityLogs,
                     )
                 }
@@ -477,6 +484,7 @@ private fun RuleSettingsContent(
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_settings_trigger_log),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_history) },
+                        containerTransform = true,
                         onClick = onOpenTriggerLogs,
                     )
                 }
@@ -484,6 +492,7 @@ private fun RuleSettingsContent(
                     AppArrowPreference(
                         title = stringResource(RuleRes.string.rule_a11y_event_log_title),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_accessible) },
+                        containerTransform = true,
                         onClick = onOpenA11yEventLogs,
                     )
                 }
@@ -531,6 +540,7 @@ private fun RuleSettingsContent(
                         title = stringResource(RuleRes.string.rule_settings_node_inspector),
                         startAction = { AppPreferenceIcon(RuleRes.drawable.ic_tabler_hierarchy) },
                         summary = stringResource(RuleRes.string.rule_settings_node_inspector_summary),
+                        containerTransform = true,
                         onClick = onOpenNodeInspector,
                     )
                 }

@@ -30,6 +30,7 @@ internal fun McpServerHostEntryCard(running: Boolean) {
                     title = stringResource(AiImplRes.string.mcp_host_title),
                     summary = stringResource(AiImplRes.string.mcp_host_entry_summary) + " · " + stateLabel,
                     startAction = { AppPreferenceIcon(AiImplRes.drawable.ic_tabler_server) },
+                    containerTransform = true,
                     onClick = { AiNavigator.toMcpServerHost() },
                 )
             }

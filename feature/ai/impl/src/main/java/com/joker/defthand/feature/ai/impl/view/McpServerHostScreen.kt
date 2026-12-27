@@ -455,6 +455,7 @@ private fun McpServerHostContent(
                             AppArrowPreference(
                                 title = stringResource(AiImplRes.string.mcp_host_calls),
                                 summary = stringResource(AiImplRes.string.mcp_host_calls_summary, recentCallCount),
+                                containerTransform = true,
                                 onClick = { AiNavigator.toMcpServerCalls() },
                             )
                         }

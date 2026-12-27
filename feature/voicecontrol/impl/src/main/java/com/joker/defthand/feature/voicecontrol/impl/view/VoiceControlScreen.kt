@@ -501,6 +501,7 @@ private fun VoiceControlContent(
                                     }
                                 },
                                 // 无障碍授权与连接入口复用项目权限中心。
+                                containerTransform = true,
                                 onClick = { SystemNavigator.toPermissionCenter() },
                             )
                         }
@@ -521,6 +522,7 @@ private fun VoiceControlContent(
                                     }
                                 },
                                 // 高级权限入口复用现有特权服务页，优先引导 Shizuku。
+                                containerTransform = true,
                                 onClick = { SystemNavigator.toPrivilegeService() },
                             )
                         }

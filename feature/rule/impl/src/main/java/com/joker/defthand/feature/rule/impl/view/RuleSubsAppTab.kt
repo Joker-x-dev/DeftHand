@@ -137,6 +137,7 @@ private fun RuleSubsAppItem(
         title = row.name,
         checked = row.checked,
         onCheckedChange = onToggle,
+        containerTransform = true,
         onClick = onClick,
         summary = stringResource(RuleRes.string.rule_subs_detail_app_groups, row.totalGroups),
         startAction = {

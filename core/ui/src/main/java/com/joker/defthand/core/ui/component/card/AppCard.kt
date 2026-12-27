@@ -28,6 +28,7 @@ import io.github.suqi8.coui.kmp.basic.Card
  * 需要点击反馈时传入 [onClick]，由 COUI 的按压着色负责反馈；不传时保持静态卡片。
  *
  * @param modifier 修饰符
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 卡片点击回调，为空时卡片不可点击
  * @param cornerRadius 卡片圆角，默认 [RadiusExtraLarge]（24dp，与 COUI 卡片默认圆角一致）
  * @param insideMargin 卡片内容内边距，默认 0dp 与 COUI Card 保持一致，内容贴边由调用方按需传入
@@ -40,8 +41,12 @@ fun AppCard(
     onClick: (() -> Unit)? = null,
     cornerRadius: Dp = RadiusExtraLarge,
     insideMargin: PaddingValues = PaddingValues(0.dp),
+    containerTransform: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val navigation = if (containerTransform && onClick != null) {
+        rememberContainerNavigation(onClick, cornerRadius)
+    } else null
     if (onClick == null) {
         Card(
             modifier = modifier,
@@ -51,10 +56,10 @@ fun AppCard(
         )
     } else {
         Card(
-            modifier = modifier,
+            modifier = modifier.then(navigation?.modifier ?: Modifier),
             cornerRadius = cornerRadius,
             insideMargin = insideMargin,
-            onClick = onClick,
+            onClick = navigation?.onClick ?: onClick,
             content = content,
         )
     }

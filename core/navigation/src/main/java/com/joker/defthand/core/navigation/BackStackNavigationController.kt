@@ -8,14 +8,16 @@ import androidx.navigation3.runtime.NavKey
  *
  * @param backStack 回退栈
  * @param navigator 导航管理器
+ * @param transitions 宿主的容器来源记录
  * @return BackStack 导航控制器
  * @author Joker.X
  */
 fun createBackStackNavigationController(
     backStack: NavBackStack<NavKey>,
     navigator: AppNavigator,
+    transitions: ContainerTransitions = ContainerTransitions(),
 ): NavigationController {
-    return BackStackNavigationController(backStack = backStack, navigator = navigator)
+    return BackStackNavigationController(backStack, navigator, transitions)
 }
 
 /**
@@ -32,6 +34,8 @@ private class BackStackNavigationController(
      * 导航管理器
      */
     private val navigator: AppNavigator,
+    /** 与回退栈同步的来源。 */
+    override val containerTransitions: ContainerTransitions,
 ) : NavigationController {
 
     /**
@@ -50,6 +54,7 @@ private class BackStackNavigationController(
                 allowPopToEmpty = navOptions.allowPopToEmpty,
             )
         }
+        containerTransitions.push(backStack.size, singlePush = popUpToRoute == null)
         backStack.add(route)
     }
 
@@ -61,6 +66,7 @@ private class BackStackNavigationController(
     override fun navigateBack() {
         if (backStack.size > 1) {
             backStack.removeLastOrNull()
+            containerTransitions.trim(backStack.size)
         }
     }
 
@@ -73,6 +79,7 @@ private class BackStackNavigationController(
      */
     override fun navigateBackTo(route: NavKey, inclusive: Boolean) {
         backStack.popUpTo(route = route, inclusive = inclusive)
+        containerTransitions.trim(backStack.size)
     }
 
     /**

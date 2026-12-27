@@ -10,6 +10,9 @@ import androidx.navigation3.runtime.NavKey
  * @author Joker.X
  */
 interface NavigationController {
+    /** 当前宿主的来源记录，无转场的控制器不需要提供。 */
+    val containerTransitions: ContainerTransitions? get() = null
+
     /**
      * 导航到目标路由
      *

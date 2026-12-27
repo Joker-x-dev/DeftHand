@@ -39,6 +39,7 @@ internal fun McpServerRow(
         summary = mcpServerSummary(card),
         checked = card.enabled,
         onCheckedChange = onEnabledChange,
+        containerTransform = true,
         onClick = onClick,
     )
 }

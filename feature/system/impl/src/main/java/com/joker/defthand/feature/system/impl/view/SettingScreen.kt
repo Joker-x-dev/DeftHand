@@ -310,6 +310,7 @@ private fun SettingContent(
                                 title = stringResource(DemoRes.string.guide_list),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_list_check) },
                                 summary = stringResource(DemoRes.string.guide_list_summary),
+                                containerTransform = true,
                                 onClick = DemoNavigator::toListGuide,
                             )
                         }
@@ -318,6 +319,7 @@ private fun SettingContent(
                                 title = stringResource(DemoRes.string.guide_form),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_pencil) },
                                 summary = stringResource(DemoRes.string.guide_form_summary),
+                                containerTransform = true,
                                 onClick = DemoNavigator::toFormGuide,
                             )
                         }
@@ -326,6 +328,7 @@ private fun SettingContent(
                                 title = stringResource(DemoRes.string.motion_title),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrows_maximize) },
                                 summary = stringResource(DemoRes.string.motion_summary),
+                                containerTransform = true,
                                 onClick = { DemoNavigator.toMotion() },
                             )
                         }
@@ -334,6 +337,7 @@ private fun SettingContent(
                                 title = stringResource(SystemRes.string.settings_composer_states),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_cursor_text) },
                                 summary = stringResource(SystemRes.string.settings_composer_states_summary),
+                                containerTransform = true,
                                 onClick = DemoNavigator::toComposerStates,
                             )
                         }
@@ -369,6 +373,7 @@ private fun SettingContent(
                                 title = stringResource(CoreRes.string.settings_about),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_info_circle) },
                                 summary = stringResource(SystemRes.string.settings_about_summary),
+                                containerTransform = true,
                                 onClick = onAboutClick,
                             )
                         }
@@ -377,6 +382,7 @@ private fun SettingContent(
                                 title = stringResource(SystemRes.string.settings_guide),
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
                                 summary = stringResource(SystemRes.string.settings_guide_summary),
+                                containerTransform = true,
                                 onClick = LaunchNavigator::toGuide,
                             )
                         }

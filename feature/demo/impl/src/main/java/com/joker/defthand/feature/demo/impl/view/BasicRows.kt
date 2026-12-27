@@ -188,6 +188,7 @@ internal fun LazyListScope.basicRows(active: Boolean, switching: Boolean, onSwit
                         showArrow = false,
                     )
                 },
+                containerTransform = true,
                 onClick = DemoNavigator::toFormGuide,
             )
         }

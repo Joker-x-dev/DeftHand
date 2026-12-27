@@ -152,6 +152,7 @@ private fun RuleTriggerContent(
                     title = record.groupName,
                     summary = listOfNotNull(record.appName, record.ruleName)
                         .joinToString(" · "),
+                    containerTransform = true,
                     onClick = { onOpenRecord(record) },
                     endActions = {
                         AppText(

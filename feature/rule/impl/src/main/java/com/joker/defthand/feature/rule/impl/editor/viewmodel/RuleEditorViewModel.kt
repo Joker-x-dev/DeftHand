@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseFormViewModel
 import com.joker.defthand.core.data.repository.AppInfoRepository
 import com.joker.defthand.core.navigation.navigateBack
+import com.joker.defthand.core.navigation.preserveContainerSource
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.core.ui.component.form.showFormFeedback
@@ -437,7 +438,7 @@ internal open class RuleEditorViewModel @AssistedInject constructor(
             destination(id)
             return
         }
-        pendingNavigation = destination
+        pendingNavigation = preserveContainerSource(destination)
         val error = save()
         if (error != null) {
             pendingNavigation = null

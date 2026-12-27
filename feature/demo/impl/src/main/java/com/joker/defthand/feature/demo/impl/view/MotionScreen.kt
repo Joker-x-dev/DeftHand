@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -19,8 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -40,13 +36,14 @@ import com.joker.defthand.core.navigation.AppPageTransition
 import com.joker.defthand.core.navigation.appNavSharedElement
 import com.joker.defthand.core.navigation.appNavSource
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.navigation.rememberPageActionGuard
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
+import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.ui.component.preference.AppArrowPreference
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.preference.AppSwitchPreference
+import com.joker.defthand.core.ui.component.preference.AppSwitchWithDividerPreference
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.text.AppText
@@ -56,11 +53,7 @@ import com.joker.defthand.feature.demo.api.navigation.DemoRoutes
 import com.joker.defthand.feature.demo.impl.navigation.demoSource
 import com.joker.defthand.feature.demo.impl.navigation.sourceKey
 import com.joker.defthand.feature.demo.impl.viewmodel.MotionViewModel
-import kotlinx.coroutines.launch
 import com.joker.defthand.core.resource.R as CoreRes
-
-/** 为列表触摸高亮留出淡出时间，避免转场快照截取深色按压层。 */
-private const val LIST_PRESS_FADE_MS = 150L
 
 /**
  * 注入转场演示的路由参数。
@@ -140,6 +133,15 @@ private fun MotionContent(
                         title = stringResource(R.string.motion_slow),
                         checked = slow,
                         onCheckedChange = onSlowChange,
+                    )
+                }
+            }
+            animatedPageItem(key = "standard-rows") { StandardNavigationRows() }
+            animatedPageItem(key = "standard-card") {
+                AppCard(containerTransform = true, onClick = DemoNavigator::toFormGuide) {
+                    AppBasicComponent(
+                        title = stringResource(R.string.guide_form),
+                        summary = stringResource(R.string.motion_card_example),
                     )
                 }
             }
@@ -228,14 +230,40 @@ private fun PresetGroup(title: String, vararg presets: AppPageTransition) {
     }
 }
 
+/** 业务列表的标准写法，正文负责导航，行尾开关只控制示例摘要。 */
+@Composable
+private fun StandardNavigationRows() {
+    var showSummary by rememberSaveable { mutableStateOf(true) }
+    AppColumn {
+        AppPreferenceCategory(title = stringResource(R.string.motion_standard))
+        AppCard {
+            AppListGroup {
+                item(key = "list-guide") {
+                    AppArrowPreference(
+                        title = stringResource(R.string.guide_list),
+                        summary = if (showSummary) stringResource(R.string.guide_list_summary) else null,
+                        containerTransform = true,
+                        onClick = DemoNavigator::toListGuide,
+                    )
+                }
+                item(key = "composer") {
+                    AppSwitchWithDividerPreference(
+                        title = stringResource(R.string.composer_states_title),
+                        summary = stringResource(R.string.motion_switch_example),
+                        checked = showSummary,
+                        onCheckedChange = { showSummary = it },
+                        containerTransform = true,
+                        onClick = DemoNavigator::toComposerStates,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** 分组内的每个跳转行独立提供容器边界。 */
 @Composable
 private fun MotionListItems() {
-    val scope = rememberCoroutineScope()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val awaitFeedback = rememberPageActionGuard(LIST_PRESS_FADE_MS)
-    // 同组各行共享等待状态，连续点击只响应首次选择。
-    var pending by remember { mutableStateOf(false) }
     AppColumn {
         AppPreferenceCategory(title = stringResource(R.string.motion_list))
         AppCard {
@@ -247,21 +275,7 @@ private fun MotionListItems() {
                         AppArrowPreference(
                             modifier = Modifier.appNavSource(source, RadiusExtraLarge, AppColors.surfaceContainer),
                             title = stringResource(preset.title()),
-                            onClick = {
-                                if (!pending) {
-                                    pending = true
-                                    scope.launch {
-                                        try {
-                                            // 返回、切页或应用退到后台时放弃过期跳转。
-                                            if (awaitFeedback() && lifecycle.currentState == Lifecycle.State.RESUMED) {
-                                                DemoNavigator.toMotion(preset, origin)
-                                            }
-                                        } finally {
-                                            pending = false
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { DemoNavigator.toMotion(preset, origin) },
                         )
                     }
                 }

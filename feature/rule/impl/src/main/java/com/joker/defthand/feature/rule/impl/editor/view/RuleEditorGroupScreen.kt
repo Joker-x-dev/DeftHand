@@ -41,6 +41,7 @@ import com.joker.defthand.core.designsystem.theme.SizeIconButton
 import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.ui.component.button.CardActionButton
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.rememberContainerNavigation
 import com.joker.defthand.core.ui.component.empty.EmptyCardHeight
 import com.joker.defthand.core.ui.component.empty.EmptyData
 import com.joker.defthand.core.ui.component.form.AppFormFieldError
@@ -1183,12 +1184,13 @@ private fun RuleEditorRuleCard(
         }
     }
     val selectorText = row.selectorPreview ?: stringResource(RuleRes.string.rule_editor_rule_no_selector)
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    val navigation = rememberContainerNavigation(onOpen)
+    AppCard(modifier = Modifier.fillMaxWidth().then(navigation.modifier)) {
         AppBasicComponent(
             title = title,
             summary = summary,
             enabled = enabled,
-            onClick = if (enabled) onOpen else null,
+            onClick = if (enabled) navigation.onClick else null,
             bottomAction = {
                 AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                     // 规则无法触发时在列表里直接说明原因，不必逐条点进去才发现

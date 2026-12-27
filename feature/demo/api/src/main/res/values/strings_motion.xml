@@ -24,4 +24,7 @@
     <string name="motion_sharedaxisz">Shared axis Z</string>
     <string name="motion_fadethrough">Fade through</string>
     <string name="motion_fade">Fade</string>
+    <string name="motion_standard">Container transitions</string>
+    <string name="motion_switch_example">Tap the row to open. The switch toggles the summary above.</string>
+    <string name="motion_card_example">Tap anywhere on the card to open.</string>
 </resources>

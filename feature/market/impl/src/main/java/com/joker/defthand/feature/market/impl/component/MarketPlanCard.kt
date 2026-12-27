@@ -64,6 +64,7 @@ fun MarketPlanCard(
     val favorited = plan.favorited
     AppCard(
         modifier = modifier.fillMaxWidth(),
+        containerTransform = true,
         onClick = onClick,
     ) {
         AppColumn(

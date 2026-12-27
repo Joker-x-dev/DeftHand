@@ -74,6 +74,7 @@ fun SidebarEntryCard(entries: List<SidebarEntry>) {
                         startAction = { AppPreferenceIcon(entry.iconResId) },
                         // 抽屉属于窄栏场景，行内边距保持抽屉统一的紧凑取值。
                         insideMargin = SidebarPreferenceMargin,
+                        containerTransform = true,
                         onClick = entry.onClick,
                     )
                 }

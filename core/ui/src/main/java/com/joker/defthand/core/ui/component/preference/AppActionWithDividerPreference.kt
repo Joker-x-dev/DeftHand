@@ -25,6 +25,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.button.AppTextButton
 import com.joker.defthand.core.ui.component.button.AppTextButtonTone
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.containerNavigationOrNull
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppBasicComponentDefaults
 import io.github.suqi8.coui.kmp.basic.DividerDefaults
@@ -44,6 +45,7 @@ import io.github.suqi8.coui.kmp.basic.VerticalDivider
  * @param modifier 修饰符
  * @param summary 设置项摘要，为空时不展示
  * @param enabled 左侧是否可点击，默认可用
+ * @param containerTransform 正文单击进入应用内页面时，从当前容器展开
  * @param onClick 左侧点击回调，为空时左侧不可点击
  * @param onLongClick 左侧长按回调，为空时不监听长按
  * @param titleColor 标题颜色覆盖，为空时使用 COUI 默认标题色
@@ -67,9 +69,11 @@ fun AppActionWithDividerPreference(
     startAction: @Composable (() -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = AppBasicComponentDefaults.InsideMargin,
+    containerTransform: Boolean = false,
 ) {
+    val navigation = containerNavigationOrNull(containerTransform, onClick)
     ActionWithDividerLayout(
-        modifier = modifier,
+        modifier = modifier.then(navigation?.modifier ?: Modifier),
         main = {
             AppBasicComponent(
                 title = title,
@@ -78,13 +82,13 @@ fun AppActionWithDividerPreference(
                 modifier = if (onLongClick != null) {
                     Modifier.combinedClickable(
                         enabled = enabled,
-                        onClick = { onClick?.invoke() },
+                        onClick = { (navigation?.onClick ?: onClick)?.invoke() },
                         onLongClick = onLongClick,
                     )
                 } else {
                     Modifier
                 },
-                onClick = if (onLongClick != null) null else onClick,
+                onClick = if (onLongClick != null) null else navigation?.onClick ?: onClick,
                 enabled = enabled,
                 titleColor = titleColor,
                 summaryColor = summaryColor,
