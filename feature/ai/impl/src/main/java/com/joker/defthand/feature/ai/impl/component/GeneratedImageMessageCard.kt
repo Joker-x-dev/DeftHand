@@ -50,6 +50,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.image.sharedElementImage
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
@@ -58,7 +59,7 @@ import com.joker.defthand.feature.ai.impl.model.AiToolActivity
 import com.joker.defthand.feature.ai.impl.model.AiToolState
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageActivityPayload
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenToolCatalog
-import com.joker.defthand.feature.common.api.navigation.CommonNavigator
+import com.joker.defthand.feature.common.api.image.ImagePreview
 import kotlinx.coroutines.delay
 
 /**
@@ -209,7 +210,7 @@ private fun GeneratedImagesCard(
 ) {
     var promptExpanded by rememberSaveable(messageKey) { mutableStateOf(false) }
     val imagePaths = remember(payload.images) { payload.images.map { it.filePath } }
-    val openPreview: (Int) -> Unit = { index -> CommonNavigator.toImageViewer(images = imagePaths, initialIndex = index) }
+    val previewPrefix = "generated:$messageKey"
     AppCard(
         modifier = Modifier.generatedImageCard(),
         cornerRadius = RadiusLarge,
@@ -272,10 +273,9 @@ private fun GeneratedImagesCard(
             // 缺失尺寸按方图占位，极端比例使用留边限制卡片高度。
             val ratio = if (image.width > 0 && image.height > 0) image.width.toFloat() / image.height else 1f
             GeneratedImageTile(
-                filePath = image.filePath,
+                preview = ImagePreview(imagePaths, previewPrefix),
                 modifier = Modifier.padding(top = SpaceVerticalSmall).fillMaxWidth(),
                 previewRatio = ratio,
-                onClick = { openPreview(0) },
             )
         }
         for (start in leadingCount until imagePaths.size step 2) {
@@ -285,9 +285,8 @@ private fun GeneratedImagesCard(
             ) {
                 for (index in start..start + 1) {
                     GeneratedImageTile(
-                        filePath = imagePaths[index],
+                        preview = ImagePreview(imagePaths, previewPrefix, index),
                         modifier = Modifier.weight(1f).aspectRatio(1f),
-                        onClick = { openPreview(index) },
                     )
                 }
             }
@@ -349,19 +348,18 @@ internal fun GeneratedImageActionChip(iconRes: Int, label: String, onClick: () -
  *
  * 负责图片解码展示、缺失占位与大图预览点击；尺寸与布局由调用方约束。
  *
- * @param filePath 图片路径
+ * @param preview 图片地址与转场来源
  * @param modifier 修饰符
  * @param previewRatio 主图解码前的宽高比，缩略图为空并按容器裁切
- * @param onClick 打开大图预览的回调
  * @author Joker.X
  */
 @Composable
 internal fun GeneratedImageTile(
-    filePath: String,
+    preview: ImagePreview,
     modifier: Modifier = Modifier,
     previewRatio: Float? = null,
-    onClick: () -> Unit,
 ) {
+    val filePath = preview.location
     val bitmap = rememberGeneratedImageBitmap(filePath, maxDimensionPx = 1200)
     val sourcePresent = isGeneratedImageSourcePresent(filePath)
     // 图片实际尺寸优先于生成请求中的期望比例，超长图保留完整内容。
@@ -373,9 +371,10 @@ internal fun GeneratedImageTile(
     }
     AppBox(
         modifier = tileModifier
+            .sharedElementImage(preview.key, RadiusLarge, preview.sourceKey)
             .clip(ShapeLarge)
             .background(AppColors.surfaceContainer)
-            .clickable(enabled = bitmap != null, onClick = onClick),
+            .clickable(enabled = bitmap != null, onClick = preview::open),
         contentAlignment = Alignment.Center,
     ) {
         when {

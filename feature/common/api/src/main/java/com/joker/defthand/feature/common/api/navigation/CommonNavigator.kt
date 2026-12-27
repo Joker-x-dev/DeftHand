@@ -43,6 +43,7 @@ object CommonNavigator {
      *
      * @param images 图片地址列表，支持网络地址、本地文件路径、content URI 与 data URL
      * @param initialIndex 初始显示的图片下标，越界时收敛到有效范围
+     * @param zoomFromThumbnail 紧凑缩略图使用图片缩放转场
      * @param sharedElementKeyPrefix 共享元素键前缀，缩略图用
      * [com.joker.defthand.feature.common.api.image.imagePreviewSharedElementKey] 生成同组键；
      * 为空时不做共享元素过渡
@@ -52,12 +53,14 @@ object CommonNavigator {
         images: List<String>,
         initialIndex: Int = 0,
         sharedElementKeyPrefix: String? = null,
+        zoomFromThumbnail: Boolean = false,
     ) {
         if (images.isEmpty()) return
         val token = ImageViewerPayloads.save(
             images = images,
             initialIndex = initialIndex,
             sharedElementKeyPrefix = sharedElementKeyPrefix,
+            zoomFromThumbnail = zoomFromThumbnail,
         )
         navigate(CommonRoutes.ImageViewer(token = token))
     }

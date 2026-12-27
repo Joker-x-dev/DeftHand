@@ -24,6 +24,7 @@ object ImageViewerPayloads {
      *
      * @param images 图片地址列表
      * @param initialIndex 初始显示的图片下标
+     * @param zoomFromThumbnail 紧凑缩略图使用图片缩放转场
      * @param sharedElementKeyPrefix 共享元素键前缀，为空时不做共享元素过渡
      * @return 预览令牌，可在 [find] 中换回请求
      * @author Joker.X
@@ -32,11 +33,13 @@ object ImageViewerPayloads {
         images: List<String>,
         initialIndex: Int = 0,
         sharedElementKeyPrefix: String? = null,
+        zoomFromThumbnail: Boolean = false,
     ): String {
         val request = ImageViewerRequest(
             images = images,
             initialIndex = initialIndex.coerceIn(0, images.lastIndex.coerceAtLeast(0)),
             sharedElementKeyPrefix = sharedElementKeyPrefix,
+            zoomFromThumbnail = zoomFromThumbnail,
         )
         val token = UUID.randomUUID().toString()
         synchronized(pendingRequests) {

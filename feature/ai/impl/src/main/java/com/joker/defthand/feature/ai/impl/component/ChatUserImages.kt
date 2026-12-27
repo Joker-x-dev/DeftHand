@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,11 +34,12 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.SpaceDivider
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
+import com.joker.defthand.core.ui.component.image.ImageViewerBackground
 import com.joker.defthand.core.ui.component.image.rememberDataUrlImage
 import com.joker.defthand.core.ui.component.image.sharedElementImage
 import com.joker.defthand.feature.ai.impl.R as ImplRes
-import com.joker.defthand.feature.common.api.image.imagePreviewSharedElementKey
-import com.joker.defthand.feature.common.api.navigation.CommonNavigator
+import com.joker.defthand.feature.common.api.image.ImagePreview
+import java.util.UUID
 
 /**
  * 用户消息的图片区域。
@@ -57,6 +59,7 @@ internal fun UserMessageImages(
     modifier: Modifier = Modifier,
 ) {
     if (images.isEmpty()) return
+    val prefix = sharedElementKeyPrefix ?: rememberSaveable { UUID.randomUUID().toString() }
     if (images.size == 1) {
         val bitmap = rememberDataUrlImage(images[0]) ?: return
         val rawRatio = bitmap.width.toFloat() / bitmap.height.toFloat().coerceAtLeast(1f)
@@ -72,9 +75,7 @@ internal fun UserMessageImages(
             width = width,
             height = height,
             radius = RadiusLarge,
-            images = images,
-            index = 0,
-            sharedElementKeyPrefix = sharedElementKeyPrefix,
+            preview = ImagePreview(images, prefix, zoomFromThumbnail = true),
             modifier = modifier,
         )
         return
@@ -100,9 +101,7 @@ internal fun UserMessageImages(
                 width = cardWidth,
                 height = cardHeight,
                 radius = RadiusMedium,
-                images = images,
-                index = index,
-                sharedElementKeyPrefix = sharedElementKeyPrefix,
+                preview = ImagePreview(images, prefix, index, zoomFromThumbnail = true),
             )
         }
     }
@@ -115,9 +114,7 @@ internal fun UserMessageImages(
  * @param width 卡片宽度
  * @param height 卡片高度
  * @param radius 圆角形状
- * @param images 同一消息的图片列表，供全屏预览切换
- * @param index 当前图片下标
- * @param sharedElementKeyPrefix 共享元素键前缀，与查看页按下标生成同一组键
+ * @param preview 消息图组中的预览来源
  * @param modifier 修饰符
  * @author Joker.X
  */
@@ -127,9 +124,7 @@ private fun UserMessageImageCard(
     width: Dp,
     height: Dp,
     radius: Dp,
-    images: List<String>,
-    index: Int,
-    sharedElementKeyPrefix: String? = null,
+    preview: ImagePreview,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -139,9 +134,10 @@ private fun UserMessageImageCard(
             // 与查看页使用同一份键，打开查看页时图片从缩略图位置展开。
             .sharedElementImage(
                 sourceRadius = radius,
-                key = sharedElementKeyPrefix?.let { prefix ->
-                    imagePreviewSharedElementKey(prefix = prefix, index = index)
-                },
+                key = preview.key,
+                sourceKey = preview.sourceKey,
+                // 窄图展开时容器先于图片铺开，露出的区域与查看页保持同色。
+                sourceColor = ImageViewerBackground,
             )
             .clip(shape)
             .background(AppColors.surfaceContainer)
@@ -150,14 +146,7 @@ private fun UserMessageImageCard(
                 color = AppColors.outline.copy(alpha = 0.55f),
                 shape = shape,
             )
-            .clickable {
-                // 公共图片查看页负责缩放、多图切换与下拉关闭。
-                CommonNavigator.toImageViewer(
-                    images = images,
-                    initialIndex = index,
-                    sharedElementKeyPrefix = sharedElementKeyPrefix,
-                )
-            },
+            .clickable(onClick = preview::open),
     ) {
         Image(
             bitmap = bitmap,

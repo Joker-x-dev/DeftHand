@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.runtime.CompositionLocalContext
 import com.joker.defthand.feature.ai.api.model.AiChatKind
 import com.joker.defthand.feature.ai.api.model.AiChatRole
 import com.joker.defthand.feature.ai.api.model.AiRunOutcome
@@ -27,12 +28,14 @@ internal object AiChatProcessAdapter {
      *
      * 没有工具记录时不打开弹层。
      *
+     * @param pageContext 消息页组合环境
      * @param entry 助手消息
      * @param resolveImage 相对路径到文件的解析器
      * @param onPreviewImage 查看大图回调
      * @author Joker.X
      */
     fun show(
+        pageContext: CompositionLocalContext,
         entry: AiChatEntry.Assistant,
         resolveImage: (String?) -> java.io.File? = { null },
         onPreviewImage: (java.io.File) -> Unit = {},
@@ -40,6 +43,7 @@ internal object AiChatProcessAdapter {
         val messages = entry.toProcessMessages()
         if (messages.isEmpty()) return
         AiProcessSheet.show(
+            pageContext = pageContext,
             messages = messages,
             run = AiRunSnapshot(
                 summary = entry.toRunSummary(),

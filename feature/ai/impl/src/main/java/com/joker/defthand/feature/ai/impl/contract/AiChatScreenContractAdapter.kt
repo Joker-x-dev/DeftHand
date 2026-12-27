@@ -3,7 +3,7 @@ package com.joker.defthand.feature.ai.impl.contract
 import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
-import com.joker.defthand.feature.common.api.navigation.CommonNavigator
+import com.joker.defthand.feature.ai.impl.component.stepImagePreview
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
@@ -132,9 +132,7 @@ internal class AiChatScreenContractAdapter(
     override fun resolveImage(path: String?): File? = viewModel.resolveImage(path)
 
     /** 预览步骤截图：交给公共图片查看页展示。 */
-    override fun onPreviewImage(file: File) = CommonNavigator.toImageViewer(
-        images = listOf(file.absolutePath),
-    )
+    override fun onPreviewImage(file: File) = stepImagePreview(file).open()
 
     /** 压缩当前上下文。 */
     override fun compactCurrentContext() = viewModel.compactCurrentContext()

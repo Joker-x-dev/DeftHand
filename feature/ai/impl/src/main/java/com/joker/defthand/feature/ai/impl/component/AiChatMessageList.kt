@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,7 +96,9 @@ internal fun AiChatMessageList(
     // 动作建议以固定提示词进入既有转存链路，文案本身仍由对话内运行时解释。
     val macroPrompt = stringResource(AiRes.string.ai_convert_to_macro_prompt)
     val rulePrompt = stringResource(AiRes.string.ai_convert_to_rule_prompt)
-    // 流式状态按消息标识与内容区域跨条目挂载保留：条目滚出视口后滑回时接用已有解析与显现进度。
+    // 全局弹层位于导航宿主外，截图缩略图沿用消息页的转场作用域。
+    val pageContext = currentCompositionLocalContext
+    // 流式状态按消息标识与内容区域跨条目挂载保留。
     val streamingStates = remember { StreamingMarkdownStateCache() }
     LaunchedEffect(entries) {
         // 正文与思考各自独立保留，任一仍在输出时都不能回收对应状态。
@@ -173,6 +176,7 @@ internal fun AiChatMessageList(
                             ),
                             onOpenDetails = { assistant ->
                                 AiChatProcessAdapter.show(
+                                    pageContext = pageContext,
                                     entry = assistant,
                                     resolveImage = actions.onResolveImage,
                                     onPreviewImage = actions.onPreviewImage,

@@ -57,7 +57,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.runtime.imagegen.GeneratedImageRecord
 import com.joker.defthand.feature.ai.impl.state.ImageGenGalleryUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ImageGenGalleryViewModel
-import com.joker.defthand.feature.common.api.navigation.CommonNavigator
+import com.joker.defthand.feature.common.api.image.ImagePreview
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -226,6 +226,7 @@ private fun ImageGenGalleryContent(
     onSave: (GeneratedImageRecord) -> Unit,
     onShare: (GeneratedImageRecord) -> Unit,
 ) {
+    val paths = remember(records) { records.map { it.filePath } }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = (maxWidth / 172.dp).toInt().coerceIn(2, 4)
         LazyVerticalGrid(
@@ -249,7 +250,7 @@ private fun ImageGenGalleryContent(
                 GalleryRecordCard(
                     modifier = Modifier.animateItem(),
                     record = record,
-                    onClick = { CommonNavigator.toImageViewer(records.map { it.filePath }, index) },
+                    preview = ImagePreview(paths, "generation-gallery", index),
                     onDelete = { onDelete(record) },
                     onSave = { onSave(record) },
                     onShare = { onShare(record) },
@@ -263,7 +264,7 @@ private fun ImageGenGalleryContent(
  * 图库单张记录卡片。
  * @param modifier 网格布局及进出动画
  * @param record 生图记录
- * @param onClick 查看原图
+ * @param preview 图库缩略图与查看页的绑定
  * @param onDelete 删除记录
  * @param onSave 保存到相册
  * @param onShare 分享图片
@@ -274,7 +275,7 @@ private fun ImageGenGalleryContent(
 private fun GalleryRecordCard(
     modifier: Modifier,
     record: GeneratedImageRecord,
-    onClick: () -> Unit,
+    preview: ImagePreview,
     onDelete: () -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit,
@@ -285,11 +286,10 @@ private fun GalleryRecordCard(
     AppCard(modifier = modifier.fillMaxWidth()) {
         AppBox {
             GeneratedImageTile(
-                filePath = record.filePath,
+                preview = preview,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f),
-                onClick = onClick,
             )
             AppIconButton(
                 modifier = Modifier.align(Alignment.TopEnd).padding(SpaceVerticalXSmall),

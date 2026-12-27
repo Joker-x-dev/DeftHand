@@ -79,7 +79,7 @@ import com.joker.defthand.feature.ai.impl.state.ImageGenSettingsUiState
 import com.joker.defthand.feature.ai.impl.viewmodel.ImageGenField
 import com.joker.defthand.feature.ai.impl.viewmodel.ImageGenGallerySummary
 import com.joker.defthand.feature.ai.impl.viewmodel.ImageGenSettingsViewModel
-import com.joker.defthand.feature.common.api.navigation.CommonNavigator
+import com.joker.defthand.feature.common.api.image.ImagePreview
 import java.util.Locale
 
 /**
@@ -988,18 +988,18 @@ internal fun linkedEndpointDisplay(
  */
 @Composable
 private fun TestPreviewCard(record: GeneratedImageRecord) {
+    val preview = ImagePreview(listOf(record.filePath), "generation-test:${record.id}")
     AppCard(
         modifier = Modifier.fillMaxWidth(),
-        onClick = { CommonNavigator.toImageViewer(images = listOf(record.filePath)) },
+        onClick = preview::open,
     ) {
         AppRow(
             padding = SpacePaddingLarge,
             horizontalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
         ) {
             GeneratedImageTile(
-                filePath = record.filePath,
+                preview = preview,
                 modifier = Modifier.fillMaxWidth(0.35f).aspectRatio(1f),
-                onClick = { CommonNavigator.toImageViewer(images = listOf(record.filePath)) },
             )
             AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalXSmall)) {
                 AppText(

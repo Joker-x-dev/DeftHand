@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -55,11 +57,13 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.theme.isInDarkTheme
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.appbar.BackButton
+import com.joker.defthand.core.ui.component.image.ImageViewerBackground
 import com.joker.defthand.core.ui.component.image.isDataUrlImage
 import com.joker.defthand.core.ui.component.image.sharedElementImage
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.feature.common.api.image.ImagePreview
 import com.joker.defthand.feature.common.api.image.imagePreviewSharedElementKey
 import com.joker.defthand.feature.common.api.navigation.CommonRoutes
 import com.joker.defthand.feature.common.impl.R
@@ -189,7 +193,7 @@ private fun ImageViewerContent(
     var dragStartX by remember { mutableFloatStateOf(0f) }
     // 容器高度：换算下拉缩放比例。
     var containerHeight by remember { mutableIntStateOf(0) }
-    // 是否正在跟随下拉：下拉期间停用共享元素，页面位移后不再与缩略图对齐。
+    // 仅在原始缩放比例下接管下拉关闭手势。
     var dragInProgress by remember { mutableStateOf(false) }
     // 松手后的回弹动画：再次下拉时先取消，避免两个动画同时改写位移。
     var settleJob by remember { mutableStateOf<Job?>(null) }
@@ -212,6 +216,17 @@ private fun ImageViewerContent(
                     ) { value, _ -> dragOffsetY = value }
                 }
             }
+        }
+    }
+    if (sharedElementKeyPrefix != null && images.size > 1) {
+        // 只在页码改变时移动来源，拖动和回弹的逐帧位移不触发列表重组。
+        LaunchedEffect(pagerState, sharedElementKeyPrefix, initialIndex) {
+            snapshotFlow { pagerState.currentPage }.collect { page ->
+                ImagePreview.updateReturnTarget(sharedElementKeyPrefix, initialIndex, page)
+            }
+        }
+        DisposableEffect(sharedElementKeyPrefix, initialIndex) {
+            onDispose { ImagePreview.updateReturnTarget(sharedElementKeyPrefix, initialIndex, initialIndex) }
         }
     }
     // 图片展示模型：位图或画笔统一交给查看页处理器绘制。
@@ -254,7 +269,7 @@ private fun ImageViewerContent(
                     },
                     onDragEnd = {
                         if (!dragInProgress) return@detectVerticalDragGestures
-                        // 缩小到阈值以内视为下拉关闭：图片留在松手位置，由页面淡出收尾。
+                        // 缩小到阈值以内视为下拉关闭：共享元素从松手位置回到来源。
                         if (dragScale(dragOffsetY, containerHeight) < CloseScaleThreshold) {
                             onClose()
                             return@detectVerticalDragGestures
@@ -292,14 +307,9 @@ private fun ImageViewerContent(
                 imageLoader = { page ->
                     previewImageModel(
                         location = images[page],
-                        // 下拉期间图片已偏离缩略图位置，退出时不再回接。
-                        sharedElementKey = if (dragInProgress) {
-                            null
-                        } else {
-                            sharedElementKeyPrefix?.let { prefix ->
-                                imagePreviewSharedElementKey(prefix = prefix, index = page)
-                            }
-                        },
+                        // 仅当前页参与配对，避免预加载的相邻图片同时飞回缩略图。
+                        sharedElementKey = sharedElementKeyPrefix?.takeIf { page == pagerState.currentPage }
+                            ?.let { imagePreviewSharedElementKey(it, page) },
                     )
                 },
             )
@@ -607,9 +617,6 @@ private fun dragScale(offsetY: Float, containerHeight: Int): Float =
     } else {
         1f
     }
-
-/** 图片查看页深色底，全屏查看以图片为主体。 */
-private val ImageViewerBackground = Color.Black
 
 /** 顶部遮罩起始颜色，保证悬浮控件在亮色图片上可读。 */
 private val OverlayScrimTop = Color.Black.copy(alpha = 0.45f)

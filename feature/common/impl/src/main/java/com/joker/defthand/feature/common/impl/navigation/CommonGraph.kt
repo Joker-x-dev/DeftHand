@@ -28,8 +28,11 @@ fun EntryProviderScope<NavKey>.commonGraph() {
             val source = request?.sharedElementKeyPrefix?.let { prefix ->
                 imagePreviewSharedElementKey(prefix, request.initialIndex)
             }
-            // 预览令牌失效或无缩略图时沿用默认侧推。
-            if (source == null) emptyMap() else AppPageTransition.Zoom.metadata(source)
+            when {
+                source == null -> AppPageTransition.Fade.metadata()
+                request.zoomFromThumbnail -> AppPageTransition.Zoom.metadata(source)
+                else -> AppPageTransition.ContainerTransform.metadata(source)
+            }
         },
     ) { navKey ->
         ImageViewerRoute(navKey = navKey)

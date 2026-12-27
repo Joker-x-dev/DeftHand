@@ -41,15 +41,18 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.RadiusSmall
 import com.joker.defthand.core.designsystem.theme.ShapeSmall
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXXLarge
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.ui.component.image.sharedElementImage
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.markdown.text
+import com.joker.defthand.feature.common.api.image.ImagePreview
 
 /** 截图缩略图宽度。 */
 private val ThumbnailWidth = SpaceHorizontalXXLarge * 3
@@ -188,6 +191,7 @@ private fun StepThumbnail(file: java.io.File, onClick: () -> Unit) {
         modifier = Modifier
             .width(ThumbnailWidth)
             .height(ThumbnailHeight)
+            .sharedElementImage(stepImagePreview(file).key, RadiusSmall)
             .clip(ShapeSmall)
             .background(AppColors.surfaceContainer)
             .clickable(onClick = onClick),
@@ -256,3 +260,11 @@ private fun ProcessStepChromePreview() {
         }
     }
 }
+
+/**
+ * 以截图文件标识同一执行步骤的预览来源。
+ * @param file 步骤截图
+ * @return 单张截图的预览绑定
+ */
+internal fun stepImagePreview(file: java.io.File): ImagePreview =
+    ImagePreview(listOf(file.absolutePath), "step:${file.absolutePath}")

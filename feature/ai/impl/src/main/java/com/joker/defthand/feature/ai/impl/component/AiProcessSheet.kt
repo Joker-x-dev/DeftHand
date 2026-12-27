@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,6 +86,7 @@ object AiProcessSheet {
     /**
      * 打开执行过程弹层。
      *
+     * @param pageContext 消息页组合环境，供截图与查看页配对
      * @param messages 本轮的过程消息（思考与步骤）
      * @param run 当前运行态，非空时使用其中的汇总与终态
      * @param resolveImage 相对路径到文件的解析器
@@ -91,6 +94,7 @@ object AiProcessSheet {
      * @author Joker.X
      */
     fun show(
+        pageContext: CompositionLocalContext,
         messages: List<AiMessage>,
         run: AiRunSnapshot? = null,
         resolveImage: (String?) -> java.io.File? = { null },
@@ -98,17 +102,19 @@ object AiProcessSheet {
     ) {
         AppBottomSheetState.showContent(
             content = {
-                AiProcessTimeline(
-                    messages = messages,
-                    summary = run?.summary,
-                    outcome = run?.outcome,
-                    resolveImage = resolveImage,
-                    onPreviewImage = { file ->
-                        // 全屏查看在页面栈中打开，先收起弹层避免遮挡查看页。
-                        AppBottomSheetState.hide()
-                        onPreviewImage(file)
-                    },
-                )
+                CompositionLocalProvider(pageContext) {
+                    AiProcessTimeline(
+                        messages = messages,
+                        summary = run?.summary,
+                        outcome = run?.outcome,
+                        resolveImage = resolveImage,
+                        onPreviewImage = { file ->
+                            // 全屏查看在页面栈中打开，先收起弹层避免遮挡查看页。
+                            AppBottomSheetState.hide()
+                            onPreviewImage(file)
+                        },
+                    )
+                }
             },
             title = AppBottomSheetState.resolveString(AiRes.string.ai_process_detail_title),
             onDismissRequest = { AppBottomSheetState.hide() },

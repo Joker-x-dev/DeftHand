@@ -21,6 +21,7 @@ class ImageViewerPayloadsTest {
         assertNotNull(request)
         assertEquals(images, request.images)
         assertEquals(1, request.initialIndex)
+        assertEquals(false, request.zoomFromThumbnail)
     }
 
     /** 初始下标越界时收敛到有效范围。 */
@@ -39,7 +40,9 @@ class ImageViewerPayloadsTest {
         val token = ImageViewerPayloads.save(
             images = listOf("data:image/png;base64,AAAA"),
             sharedElementKeyPrefix = "ai_chat_image_1",
+            zoomFromThumbnail = true,
         )
+        assertEquals(true, ImageViewerPayloads.find(token)?.zoomFromThumbnail)
         assertEquals(
             "ai_chat_image_1",
             ImageViewerPayloads.find(token)?.sharedElementKeyPrefix,
@@ -62,5 +65,27 @@ class ImageViewerPayloadsTest {
         }
         assertNull(ImageViewerPayloads.find(oldest))
         assertNotNull(ImageViewerPayloads.find(newest))
+    }
+
+    /** 翻页只转移来源容器，图片标识和其他图组保持独立。 */
+    @Test
+    fun returnTargetFollowsSelectedImage() {
+        val paths = listOf("same", "same", "last")
+        val first = ImagePreview(paths, "gallery", 0)
+        val second = ImagePreview(paths, "gallery", 1)
+        val other = ImagePreview(paths, "chat", 0)
+        try {
+            ImagePreview.updateReturnTarget("gallery", 1, 0)
+            assertEquals("gallery#0", first.key)
+            assertEquals(second.key, first.sourceKey)
+            assertNull(second.sourceKey)
+            assertEquals(other.key, other.sourceKey)
+            ImagePreview.updateReturnTarget("gallery", 1, 2)
+            assertEquals(first.key, first.sourceKey)
+            assertEquals(second.key, ImagePreview(paths, "gallery", 2).sourceKey)
+        } finally {
+            ImagePreview.updateReturnTarget("gallery", 1, 1)
+        }
+        assertEquals(second.key, second.sourceKey)
     }
 }
