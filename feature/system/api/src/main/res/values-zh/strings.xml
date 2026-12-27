@@ -68,6 +68,8 @@
 <string name="settings_background_resident">后台常驻</string>
 <string name="settings_background_resident_summary">被系统或最近任务结束后自动恢复服务；关闭后结束运行即彻底停止</string>
 <string name="settings_about_summary">应用信息、开发者与项目资源</string>
+<string name="settings_guide">使用引导</string>
+<string name="settings_guide_summary">重新查看妙手的主要功能</string>
     <string name="settings_composer_states">输入区形态</string>
     <string name="settings_composer_states_summary">调试：查看 AI 输入区的各种形态</string>
 <string name="update_check">检查更新</string>

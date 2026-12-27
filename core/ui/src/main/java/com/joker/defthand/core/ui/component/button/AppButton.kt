@@ -1,10 +1,13 @@
 package com.joker.defthand.core.ui.component.button
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,12 +69,7 @@ fun AppButton(
     style: AppButtonStyle = AppButtonStyle.FILLED,
     icon: Painter? = null,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        colors = style.colors(),
-    ) {
+    AppButton(onClick = onClick, modifier = modifier, enabled = enabled, style = style) {
         if (icon != null) {
             CommonIcon(
                 painter = icon,
@@ -89,6 +87,40 @@ fun AppButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * 为动态标签与组合内容保留统一按钮配色、按压反馈和材质。
+ * @param onClick 点击事件
+ * @param modifier 按钮布局
+ * @param enabled 是否可用
+ * @param style 按钮形态
+ * @param minWidth 最小宽度
+ * @param minHeight 最小高度
+ * @param insideMargin 内容内边距
+ * @param content 按钮内容
+ */
+@Composable
+fun AppButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    style: AppButtonStyle = AppButtonStyle.FILLED,
+    minWidth: Dp = ButtonDefaults.MinWidth,
+    minHeight: Dp = ButtonDefaults.MinHeight,
+    insideMargin: PaddingValues = ButtonDefaults.InsideMargin,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = style.colors(),
+        minWidth = minWidth,
+        minHeight = minHeight,
+        insideMargin = insideMargin,
+        content = content,
+    )
 }
 
 /**

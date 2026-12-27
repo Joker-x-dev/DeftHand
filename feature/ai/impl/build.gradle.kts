@@ -22,7 +22,6 @@ dependencies {
     implementation(projects.feature.common.api)
     // 工具列表页的「管理权限」入口打开权限中心与高级权限页
     implementation(projects.feature.system.api)
-    implementation(libs.lottie.compose)
     // 端侧 LLM 与文字识别
     implementation(libs.litertlm)
     implementation(libs.mlkit.text.recognition.chinese)

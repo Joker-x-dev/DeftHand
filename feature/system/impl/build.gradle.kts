@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.feature.common.api)
     // 设置页调试入口跳转输入区形态示例
     implementation(projects.feature.demo.api)
+    implementation(projects.feature.launch.api)
     // 权限检测使用 ContextCompat、NotificationManagerCompat 与 LocationManagerCompat
     implementation(libs.androidx.core.ktx)
     implementation(libs.coui.preference)

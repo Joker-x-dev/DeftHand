@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="guide_skip">跳过</string>
-    <string name="guide_start_experience">开始体验</string>
+    <string name="guide_close">关闭引导</string>
+    <string name="guide_welcome">欢迎使用妙手</string>
+    <string name="guide_intro">一起看看，哪些操作可以交给妙手。</string>
+    <string name="guide_hello">你好</string>
+    <string name="guide_start_experience">开始使用</string>
     <string name="guide_continue">继续</string>
-    <string name="guide_page_1_title">说一句，妙手替你点完</string>
-    <string name="guide_page_1_desc">想做什么说一句，看屏幕、拆步骤、替你点完。模型就在手机里跑，断网也能用，屏幕内容不上传。</string>
-    <string name="guide_page_2_title">界面一变，规则就接手</string>
-    <string name="guide_page_2_desc">弹窗、重复提醒，冒出来就自动处理。条件动作自己搭，也能直接套用别人写好的规则。</string>
-    <string name="guide_page_3_title">录一遍，以后不用再点</string>
-    <string name="guide_page_3_desc">任意 App 里录下点击和滑动，存好就能反复回放。快慢可调，每一步点在哪都看得见。</string>
-    <string name="guide_page_4_title">别人调好的，拿来就用</string>
-    <string name="guide_page_4_desc">市场里有别人调好的录制和规则，看中就直接加上。自己调顺手的，也能分享出去。</string>
+    <string name="guide_page_1_title">说一句，妙手来点</string>
+    <string name="guide_page_1_desc">说出想做的事，妙手会看懂屏幕，分步操作。选用本地模型，离线也能用。</string>
+    <string name="guide_page_2_title">按规则自动处理</string>
+    <string name="guide_page_2_desc">设好条件和动作，遇到弹窗或重复提醒，妙手就按规则处理。</string>
+    <string name="guide_page_3_title">录一次，随时回放</string>
+    <string name="guide_page_3_desc">录下点击和滑动，下次一键回放。每一步都看得见，快慢也能调。</string>
+    <string name="guide_page_4_title">去市场找灵感</string>
+    <string name="guide_page_4_desc">把别人分享的规则和录制加入妙手，也可以分享自己的用法。</string>
 </resources>

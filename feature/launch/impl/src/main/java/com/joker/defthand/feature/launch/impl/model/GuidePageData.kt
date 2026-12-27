@@ -1,59 +1,29 @@
 package com.joker.defthand.feature.launch.impl.model
 
-import android.content.Context
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import com.joker.defthand.feature.launch.impl.R
 import com.joker.defthand.core.resource.R as CoreRes
 
 /**
- * 引导页页面数据
- *
- * @param title 页面标题
- * @param description 页面描述
- * @param image 插画资源 ID
- * @author Joker.X
+ * 引导顺序与图文资源，在组合时按当前语言解析。
+ * @param title 标题
+ * @param description 功能简介
+ * @param image 主题插画
  */
-data class GuidePageData(
-    val title: String,
-    val description: String,
-    val image: Int
-)
-
-/**
- * 引导页数据提供者
- *
- * 引导页只在首次启动时展示，页面内容全部来自字符串资源，便于多语言维护。
- *
- * @author Joker.X
- */
-object GuidePageProvider {
-
-    /**
-     * 获取所有引导页数据
-     *
-     * @param context 上下文，用于解析字符串资源
-     * @return 引导页数据列表，按展示顺序排列
-     * @author Joker.X
-     */
-    fun getGuidePages(context: Context): List<GuidePageData> = listOf(
-        GuidePageData(
-            title = context.getString(R.string.guide_page_1_title),
-            description = context.getString(R.string.guide_page_1_desc),
-            image = CoreRes.drawable.img_guide_ai
-        ),
-        GuidePageData(
-            title = context.getString(R.string.guide_page_2_title),
-            description = context.getString(R.string.guide_page_2_desc),
-            image = CoreRes.drawable.img_guide_rule
-        ),
-        GuidePageData(
-            title = context.getString(R.string.guide_page_3_title),
-            description = context.getString(R.string.guide_page_3_desc),
-            image = CoreRes.drawable.img_guide_record
-        ),
-        GuidePageData(
-            title = context.getString(R.string.guide_page_4_title),
-            description = context.getString(R.string.guide_page_4_desc),
-            image = CoreRes.drawable.img_guide_market
-        )
-    )
+internal enum class GuidePageData(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    @DrawableRes val image: Int,
+) {
+    /** 手写问候。 */
+    Welcome(R.string.guide_welcome, R.string.guide_intro, CoreRes.drawable.ic_logo),
+    /** 智能操作。 */
+    Assistant(R.string.guide_page_1_title, R.string.guide_page_1_desc, CoreRes.drawable.img_guide_ai),
+    /** 条件规则。 */
+    Rules(R.string.guide_page_2_title, R.string.guide_page_2_desc, CoreRes.drawable.img_guide_rule),
+    /** 录制回放。 */
+    Record(R.string.guide_page_3_title, R.string.guide_page_3_desc, CoreRes.drawable.img_guide_record),
+    /** 分享与发现。 */
+    Market(R.string.guide_page_4_title, R.string.guide_page_4_desc, CoreRes.drawable.img_guide_market),
 }

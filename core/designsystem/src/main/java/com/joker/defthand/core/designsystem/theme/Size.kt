@@ -193,3 +193,27 @@ val SizeIconButton = 40.dp
  * 适用场景：页面级图标、全屏预览控件与顶栏强调图标
  */
 val SizeIconPage = 24.dp
+
+/** 引导页平板内容宽度上限。 */
+val SizeGuideContentMaxWidth = 520.dp
+
+/** 引导页主插画的尺寸上限。 */
+val SizeGuideArt = 256.dp
+
+/** 欢迎页标志尺寸。 */
+val SizeGuideLogo = 168.dp
+
+/** 手写问候的画布高度。 */
+val SizeGuideGreeting = 96.dp
+
+/** 引导页短胶囊最小高度。 */
+val SizeGuideActionHeight = 54.dp
+
+/** 引导页文字过渡的最大模糊半径。 */
+val SizeGuideBlur = 10.dp
+
+/** 引导页标志与问候之间的间隔。 */
+val SpaceGuideGreeting = 20.dp
+
+/** 引导页问候与标题之间的间隔。 */
+val SpaceGuideHeading = 18.dp

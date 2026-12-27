@@ -68,6 +68,8 @@
 <string name="settings_background_resident">Keep in background</string>
 <string name="settings_background_resident_summary">Restores services after the app is killed; when off, ending the app stops it for good</string>
 <string name="settings_about_summary">App information, developer and project resources</string>
+<string name="settings_guide">App tour</string>
+<string name="settings_guide_summary">Explore the main features again</string>
     <string name="settings_composer_states">Composer states</string>
     <string name="settings_composer_states_summary">Debug: preview every AI input composer state</string>
 <string name="update_check">Check for updates</string>

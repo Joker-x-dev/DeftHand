@@ -31,6 +31,7 @@ import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
 import com.joker.defthand.feature.demo.api.R as DemoRes
 import com.joker.defthand.feature.demo.api.navigation.DemoNavigator
+import com.joker.defthand.feature.launch.api.navigation.LaunchNavigator
 import com.joker.defthand.feature.system.impl.viewmodel.SettingViewModel
 import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
 import com.joker.defthand.core.resource.R as CoreRes
@@ -369,6 +370,14 @@ private fun SettingContent(
                                 startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_info_circle) },
                                 summary = stringResource(SystemRes.string.settings_about_summary),
                                 onClick = onAboutClick,
+                            )
+                        }
+                        item(key = "settings-guide") {
+                            AppArrowPreference(
+                                title = stringResource(SystemRes.string.settings_guide),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_sparkles) },
+                                summary = stringResource(SystemRes.string.settings_guide_summary),
+                                onClick = LaunchNavigator::toGuide,
                             )
                         }
                         item(key = "settings-update-check") {

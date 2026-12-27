@@ -6,8 +6,3 @@ plugins {
 android {
     namespace = "com.joker.defthand.feature.launch.impl"
 }
-
-dependencies {
-    // 引导页动画
-    implementation(libs.lottie.compose)
-}

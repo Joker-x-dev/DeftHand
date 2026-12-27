@@ -154,10 +154,6 @@ shizuku = "13.1.5"
 # https://github.com/valentinilk/compose-shimmer
 composeShimmer = "1.5.0"
 
-# Lottie 动画
-# https://github.com/airbnb/lottie
-lottie = "6.7.1"
-
 # 图片浏览与缩放: https://github.com/jvziyaoyao/scale
 # 用途: 公共图片查看页的双指缩放、拖动平移、双击放大与多图切换手势
 # 位置: feature/common/impl 图片查看页
@@ -310,7 +306,6 @@ xxpermissions = { module = "com.github.getActivity:XXPermissions", version.ref =
 
 # 骨架屏
 compose-shimmer = { module = "com.valentinilk.shimmer:compose-shimmer", version.ref = "composeShimmer" }
-lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 
 # 规则引擎执行通道
 # priv-kit 特权运行时（Shizuku/ADB/Root 拉起特权进程）
