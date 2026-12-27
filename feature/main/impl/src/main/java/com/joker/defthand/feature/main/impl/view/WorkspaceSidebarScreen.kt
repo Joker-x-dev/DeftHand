@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.main.impl.view
 
+import com.joker.defthand.core.navigation.appNavSource
+import com.joker.defthand.core.ui.component.image.USER_AVATAR_SHARED_KEY
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +45,6 @@ import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.feature.user.api.model.User
-import com.joker.defthand.core.navigation.LocalSharedTransitionScope
 import com.joker.defthand.feature.auth.api.navigation.AuthNavigator
 import com.joker.defthand.feature.system.api.navigation.SystemNavigator
 import com.joker.defthand.feature.user.api.navigation.UserNavigator
@@ -76,7 +77,6 @@ import com.joker.defthand.feature.main.api.preview.AiSidebarPreviewData
 import com.joker.defthand.feature.main.impl.component.SidebarPreferenceMargin
 import com.joker.defthand.feature.main.api.model.WorkspaceMode
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.feature.main.api.R as MainRes
@@ -406,9 +406,6 @@ private fun SidebarUserArea(userInfo: User?) {
     val loggedIn = userInfo != null
     val title = userInfo?.nickName?.takeIf { it.isNotBlank() }
         ?: stringResource(MainRes.string.me_not_logged_in)
-    // 共享元素转场所需的作用域，由 NavDisplay 在 NavEntry 内提供。
-    val sharedTransitionScope = LocalSharedTransitionScope.current
-    val animatedContentScope = LocalNavAnimatedContentScope.current
 
     Row(
         modifier = Modifier.clickable {
@@ -423,8 +420,7 @@ private fun SidebarUserArea(userInfo: User?) {
         SharedElementAvatar(
             avatarUrl = if (loggedIn) userInfo?.avatarUrl else null,
             size = SidebarAvatarSize,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedContentScope = animatedContentScope,
+            modifier = Modifier.appNavSource(USER_AVATAR_SHARED_KEY, SidebarAvatarSize / 2, AppColors.surface),
         )
         Spacer(modifier = Modifier.width(SpaceHorizontalMedium))
         AppText(

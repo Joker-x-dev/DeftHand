@@ -1,0 +1,27 @@
+<resources>
+    <string name="motion_title">Navigation animations</string>
+    <string name="motion_summary">Push, shared axes and predictive back</string>
+    <string name="motion_list">Expand a list item</string>
+    <string name="motion_grid">Grid transitions</string>
+    <string name="motion_detail">Navigation details</string>
+    <string name="motion_hint">Swipe slowly from the edge. Slide back to cancel or release to return.</string>
+    <string name="motion_slow">3× slow motion</string>
+    <string name="motion_desktop">Desktop</string>
+    <string name="motion_cards">Expand from card</string>
+    <string name="motion_default">Default</string>
+    <string name="motion_desktopvertical">Vertical shared axis</string>
+    <string name="motion_cardlift">Card lift</string>
+    <string name="motion_zoom">Card zoom</string>
+    <string name="motion_containertransform">Container transform</string>
+    <string name="motion_depthpush">Depth push</string>
+    <string name="motion_bottompush">Bottom push</string>
+    <string name="motion_blurfade">Blur crossfade</string>
+    <string name="motion_push">Horizontal push</string>
+    <string name="motion_modal">Modal sheet</string>
+    <string name="motion_cover">Full-screen cover</string>
+    <string name="motion_sharedaxisx">Shared axis X</string>
+    <string name="motion_sharedaxisy">Shared axis Y</string>
+    <string name="motion_sharedaxisz">Shared axis Z</string>
+    <string name="motion_fadethrough">Fade through</string>
+    <string name="motion_fade">Fade</string>
+</resources>

@@ -74,3 +74,9 @@
 -keep class org.jni_zero.** { *; }
 # JniZeroJni 为 JniZero 生成类且未随 WebRTC 打包，仅需消除缺失类告警。
 -dontwarn org.jni_zero.JniZeroJni
+
+# ==================== Mochi 主题 ====================
+# NavigationMotionTheme 提供宿主配色，未调用 Mochi 0.7.0 默认调色器。
+# COUI 使用 MaterialKolor 6.1.0，仅忽略旧调色器引用的两个 4.x 类型。
+-dontwarn com.materialkolor.scheme.DynamicScheme
+-dontwarn com.materialkolor.scheme.DynamicScheme$Platform

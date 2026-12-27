@@ -2,6 +2,9 @@ package com.joker.defthand.feature.common.impl.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.joker.defthand.core.navigation.AppPageTransition
+import com.joker.defthand.feature.common.api.image.ImageViewerPayloads
+import com.joker.defthand.feature.common.api.image.imagePreviewSharedElementKey
 import com.joker.defthand.feature.common.api.navigation.CommonRoutes
 import com.joker.defthand.feature.common.impl.view.AboutRoute
 import com.joker.defthand.feature.common.impl.view.ImageViewerRoute
@@ -19,7 +22,16 @@ fun EntryProviderScope<NavKey>.commonGraph() {
     entry<CommonRoutes.LegalDoc> { navKey ->
         LegalDocRoute(navKey = navKey)
     }
-    entry<CommonRoutes.ImageViewer> { navKey ->
+    entry<CommonRoutes.ImageViewer>(
+        metadata = { key ->
+            val request = ImageViewerPayloads.find(key.token)
+            val source = request?.sharedElementKeyPrefix?.let { prefix ->
+                imagePreviewSharedElementKey(prefix, request.initialIndex)
+            }
+            // 预览令牌失效或无缩略图时沿用默认侧推。
+            if (source == null) emptyMap() else AppPageTransition.Zoom.metadata(source)
+        },
+    ) { navKey ->
         ImageViewerRoute(navKey = navKey)
     }
 }

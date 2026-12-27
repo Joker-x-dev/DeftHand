@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.demo.api.navigation
 
+import com.joker.defthand.core.navigation.AppPageTransition
 import com.joker.defthand.core.navigation.navigate
 
 /**
@@ -11,6 +12,19 @@ import com.joker.defthand.core.navigation.navigate
  * @author Joker.X
  */
 object DemoNavigator {
+
+    /**
+     * 打开动画预设列表或指定预设的详情。
+     * @param transition 选中的转场
+     * @param origin 触发转场的入口
+     */
+    fun toMotion(
+        transition: AppPageTransition? = null,
+        origin: DemoRoutes.MotionOrigin = DemoRoutes.MotionOrigin.Preset,
+    ) {
+        navigate(DemoRoutes.Motion(transition, origin))
+    }
+
 
     /**
      * 跳转到网络状态示例页

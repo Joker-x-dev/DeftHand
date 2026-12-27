@@ -320,6 +320,14 @@ private fun SettingContent(
                                 onClick = DemoNavigator::toFormGuide,
                             )
                         }
+                        item(key = "settings-navigation-motion") {
+                            AppArrowPreference(
+                                title = stringResource(DemoRes.string.motion_title),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_arrows_maximize) },
+                                summary = stringResource(DemoRes.string.motion_summary),
+                                onClick = { DemoNavigator.toMotion() },
+                            )
+                        }
                         item(key = "settings-composer-states") {
                             AppArrowPreference(
                                 title = stringResource(SystemRes.string.settings_composer_states),

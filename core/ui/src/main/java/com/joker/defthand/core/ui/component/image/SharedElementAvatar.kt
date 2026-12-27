@@ -1,8 +1,5 @@
 package com.joker.defthand.core.ui.component.image
 
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,8 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.joker.defthand.core.navigation.appNavSharedElement
 import com.joker.defthand.core.ui.R
-import com.joker.defthand.core.navigation.LocalSharedTransitionScope
 import io.github.suqi8.coui.kmp.basic.Icon
 import com.joker.defthand.core.designsystem.theme.AppColors
 
@@ -40,25 +37,19 @@ const val USER_AVATAR_SHARED_KEY = "user_avatar"
  * @param avatarUrl 用户头像地址，为空时显示默认头像
  * @param size 头像大小
  * @param onClick 点击头像的回调
- * @param sharedTransitionScope 共享转换作用域，为空时回退到 CompositionLocal 提供的作用域
- * @param animatedContentScope 动画内容作用域
  * @param sharedElementKey 共享元素键，用于匹配两个页面的共享元素
  * @param modifier 修饰符
  * @author Joker.X
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedElementAvatar(
     avatarUrl: String? = null,
     size: Dp = 36.dp,
     onClick: (() -> Unit)? = null,
-    sharedTransitionScope: SharedTransitionScope? = null,
-    animatedContentScope: AnimatedContentScope? = null,
     sharedElementKey: String = USER_AVATAR_SHARED_KEY,
     modifier: Modifier = Modifier,
 ) {
     val hasAvatar = !avatarUrl.isNullOrEmpty()
-    val resolvedScope = sharedTransitionScope ?: LocalSharedTransitionScope.current
 
     Box(
         modifier = modifier
@@ -66,18 +57,7 @@ fun SharedElementAvatar(
             .let { mod ->
                 if (onClick != null) mod.clickable { onClick() } else mod
             }
-            .then(
-                if (resolvedScope != null && animatedContentScope != null) {
-                    with(resolvedScope) {
-                        Modifier.sharedElement(
-                            sharedContentState = rememberSharedContentState(key = sharedElementKey),
-                            animatedVisibilityScope = animatedContentScope,
-                        )
-                    }
-                } else {
-                    Modifier
-                },
-            ),
+            .appNavSharedElement(sharedElementKey, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (hasAvatar) {

@@ -4,8 +4,6 @@ import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import com.joker.defthand.core.ui.component.list.animatedPageItem
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
 import com.joker.defthand.core.designsystem.component.AppColumn
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
@@ -30,7 +27,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.feature.user.api.model.User
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.feature.user.api.navigation.UserNavigator
-import com.joker.defthand.core.navigation.LocalSharedTransitionScope
 import com.joker.defthand.core.ui.component.image.SharedElementAvatar
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
@@ -52,15 +48,10 @@ internal fun ProfileRoute(
 ) {
     // 收集用户信息
     val userInfo by viewModel.userInfo.collectAsState()
-    // 共享元素转场所需的作用域，由 NavDisplay 在 NavEntry 内提供
-    val sharedTransitionScope = LocalSharedTransitionScope.current
-    val animatedContentScope = LocalNavAnimatedContentScope.current
 
     ProfileScreen(
         userInfo = userInfo,
         avatarUrl = avatarUrl,
-        sharedTransitionScope = sharedTransitionScope,
-        animatedContentScope = animatedContentScope,
         onNicknameClick = viewModel::onNicknameClick,
         onUpdatePasswordClick = viewModel::onUpdatePasswordClick,
         onBindEmailClick = { UserNavigator.toBindEmail() },
@@ -74,8 +65,6 @@ internal fun ProfileRoute(
  *
  * @param userInfo 用户信息
  * @param avatarUrl 路由传入的头像地址，优先使用
- * @param sharedTransitionScope 共享元素转场作用域
- * @param animatedContentScope 共享元素动画内容作用域
  * @param onNicknameClick 昵称点击回调
  * @param onUpdatePasswordClick 修改密码点击回调
  * @param onBindEmailClick 绑定邮箱点击回调
@@ -87,8 +76,6 @@ internal fun ProfileRoute(
 internal fun ProfileScreen(
     userInfo: User? = null,
     avatarUrl: String = "",
-    sharedTransitionScope: SharedTransitionScope? = null,
-    animatedContentScope: AnimatedContentScope? = null,
     onNicknameClick: () -> Unit = {},
     onUpdatePasswordClick: () -> Unit = {},
     onBindEmailClick: () -> Unit = {},
@@ -104,8 +91,6 @@ internal fun ProfileScreen(
             contentPadding = paddingValues,
             userInfo = userInfo,
             avatarUrl = avatarUrl,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedContentScope = animatedContentScope,
             onNicknameClick = onNicknameClick,
             onUpdatePasswordClick = onUpdatePasswordClick,
             onBindEmailClick = onBindEmailClick,
@@ -121,8 +106,6 @@ internal fun ProfileScreen(
  * @param contentPadding Scaffold 内容边距
  * @param userInfo 用户信息
  * @param avatarUrl 路由传入的头像地址，优先于 userInfo 使用
- * @param sharedTransitionScope 共享元素转场作用域
- * @param animatedContentScope 共享元素动画内容作用域
  * @param onNicknameClick 昵称点击回调
  * @param onUpdatePasswordClick 修改密码点击回调
  * @param onBindEmailClick 绑定邮箱点击回调
@@ -135,8 +118,6 @@ private fun ProfileContent(
     contentPadding: PaddingValues,
     userInfo: User?,
     avatarUrl: String,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedContentScope: AnimatedContentScope?,
     onNicknameClick: () -> Unit,
     onUpdatePasswordClick: () -> Unit,
     onBindEmailClick: () -> Unit,
@@ -163,8 +144,6 @@ private fun ProfileContent(
                                 SharedElementAvatar(
                                     avatarUrl = displayAvatarUrl,
                                     size = 40.dp,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
                                 )
                             },
                         )

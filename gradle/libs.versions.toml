@@ -39,6 +39,9 @@ androidxComposeMaterial3Adaptive = "1.3.0"
 # AndroidX Navigation3: https://developer.android.com/jetpack/androidx/releases/navigation3
 navigation3 = "1.2.2"
 
+# Mochi Compose 页面转场与主题桥接: https://github.com/feice11/mochi-compose
+mochi = "0.7.0"
+
 # AndroidX NavigationEvent: https://developer.android.com/jetpack/androidx/releases/navigationevent
 navigationevent = "1.2.0"
 
@@ -230,6 +233,10 @@ androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigat
 androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 androidx-collection = { module = "androidx.collection:collection", version.ref = "collection" }
 androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewModelNavigation3" }
+
+# Mochi Compose 页面转场与主题桥接
+mochi-navigation3 = { module = "io.github.feice11:mochi-navigation3", version.ref = "mochi" }
+mochi-material3 = { module = "io.github.feice11:mochi-material3", version.ref = "mochi" }
 
 # build-logic 约定插件所需的构建插件构件
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }

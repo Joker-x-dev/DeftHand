@@ -9,6 +9,7 @@ import com.joker.defthand.feature.demo.impl.view.DialogDemoRoute
 import com.joker.defthand.feature.demo.impl.view.ListGuideRoute
 import com.joker.defthand.feature.demo.impl.view.FormGuideRoute
 import com.joker.defthand.feature.demo.impl.view.LocalStorageRoute
+import com.joker.defthand.feature.demo.impl.view.MotionRoute
 import com.joker.defthand.feature.demo.impl.view.NavigationResultRoute
 import com.joker.defthand.feature.demo.impl.view.NavigationWithArgsRoute
 import com.joker.defthand.feature.demo.impl.view.NetworkDemoRoute
@@ -25,6 +26,13 @@ import com.joker.defthand.feature.demo.impl.view.StateManagementRoute
  * @author Joker.X
  */
 fun EntryProviderScope<NavKey>.demoGraph() {
+    entry<DemoRoutes.Motion>(
+        metadata = { key ->
+            key.transition?.let { it.metadata(key.sourceKey) }.orEmpty()
+        },
+    ) { key ->
+        MotionRoute(key)
+    }
     entry<DemoRoutes.SmallWindow> {
         SmallWindowDemoRoute()
     }

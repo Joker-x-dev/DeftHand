@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.demo.api.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.joker.defthand.core.navigation.AppPageTransition
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,29 @@ import kotlinx.serialization.Serializable
  * @author Joker.X
  */
 object DemoRoutes {
+
+    /** 转场入口类型，用于区分同一预设的不同来源。 */
+    @Serializable
+    enum class MotionOrigin {
+        /** 默认预设。 */
+        Preset,
+        /** 分组列表行。 */
+        ListItem,
+        /** 网格卡片。 */
+        Grid,
+    }
+
+    /**
+     * 导航动画示例。
+     * @param origin 触发转场的入口
+     * @param transition 详情转场，空值表示预设列表
+     */
+    @Serializable
+    data class Motion(
+        val transition: AppPageTransition? = null,
+        val origin: MotionOrigin = MotionOrigin.Preset,
+    ) : NavKey
+
 
     /**
      * 小窗调试页路由

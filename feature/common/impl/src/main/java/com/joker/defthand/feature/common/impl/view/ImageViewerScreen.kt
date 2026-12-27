@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
@@ -519,7 +518,6 @@ private fun ViewerImageContent(model: ViewerImageModel) {
         .fillMaxSize()
         .sharedElementImage(
             key = model.sharedElementKey,
-            animatedContentScope = LocalNavAnimatedContentScope.current,
         )
     when (val content = model.content) {
         is ImageBitmap -> Image(

@@ -1,0 +1,27 @@
+<resources>
+    <string name="motion_title">导航动画</string>
+    <string name="motion_summary">侧推、共享轴与预测性返回</string>
+    <string name="motion_list">列表项展开</string>
+    <string name="motion_grid">网格展开</string>
+    <string name="motion_detail">导航详情</string>
+    <string name="motion_hint">从屏幕边缘缓慢内滑，滑回边缘取消，松手返回。</string>
+    <string name="motion_slow">放慢 3 倍</string>
+    <string name="motion_desktop">桌面</string>
+    <string name="motion_cards">从卡片展开</string>
+    <string name="motion_default">默认</string>
+    <string name="motion_desktopvertical">纵向共享轴</string>
+    <string name="motion_cardlift">卡片抬升</string>
+    <string name="motion_zoom">卡片缩放</string>
+    <string name="motion_containertransform">容器变换</string>
+    <string name="motion_depthpush">景深侧推</string>
+    <string name="motion_bottompush">底部上推</string>
+    <string name="motion_blurfade">柔焦交叉</string>
+    <string name="motion_push">横向侧推</string>
+    <string name="motion_modal">底部模态面板</string>
+    <string name="motion_cover">全屏覆盖</string>
+    <string name="motion_sharedaxisx">水平共享轴</string>
+    <string name="motion_sharedaxisy">垂直共享轴</string>
+    <string name="motion_sharedaxisz">纵深共享轴</string>
+    <string name="motion_fadethrough">淡入穿透</string>
+    <string name="motion_fade">淡入淡出</string>
+</resources>

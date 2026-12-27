@@ -14,8 +14,5 @@ dependencies {
     implementation(projects.core.network)
     implementation(projects.core.foundation)
     api(libs.androidx.navigation3.runtime)
-    // 内置 COUI 转场版 NavDisplay 所需：预测返回、集合、圆角裁剪与生命周期
-    implementation(libs.androidx.navigationevent.compose)
-    implementation(libs.androidx.collection)
-    implementation(libs.coui.squircle)
+    implementation(libs.mochi.navigation3)
 }

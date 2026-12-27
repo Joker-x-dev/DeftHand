@@ -14,23 +14,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.RadiusMedium
 import com.joker.defthand.core.designsystem.component.SpaceVerticalSmall as VS
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.ShapeLarge
-import com.joker.defthand.core.designsystem.theme.ShapeMedium
 import com.joker.defthand.core.designsystem.theme.SpaceDivider
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
@@ -72,7 +71,7 @@ internal fun UserMessageImages(
             bitmap = bitmap,
             width = width,
             height = height,
-            shape = ShapeLarge,
+            radius = RadiusLarge,
             images = images,
             index = 0,
             sharedElementKeyPrefix = sharedElementKeyPrefix,
@@ -100,7 +99,7 @@ internal fun UserMessageImages(
                 bitmap = bitmap,
                 width = cardWidth,
                 height = cardHeight,
-                shape = ShapeMedium,
+                radius = RadiusMedium,
                 images = images,
                 index = index,
                 sharedElementKeyPrefix = sharedElementKeyPrefix,
@@ -115,7 +114,7 @@ internal fun UserMessageImages(
  * @param bitmap 已解码位图
  * @param width 卡片宽度
  * @param height 卡片高度
- * @param shape 圆角形状
+ * @param radius 圆角形状
  * @param images 同一消息的图片列表，供全屏预览切换
  * @param index 当前图片下标
  * @param sharedElementKeyPrefix 共享元素键前缀，与查看页按下标生成同一组键
@@ -127,21 +126,22 @@ private fun UserMessageImageCard(
     bitmap: ImageBitmap,
     width: Dp,
     height: Dp,
-    shape: Shape,
+    radius: Dp,
     images: List<String>,
     index: Int,
     sharedElementKeyPrefix: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(radius)
     Box(
         modifier = modifier
             .size(width = width, height = height)
             // 与查看页使用同一份键，打开查看页时图片从缩略图位置展开。
             .sharedElementImage(
+                sourceRadius = radius,
                 key = sharedElementKeyPrefix?.let { prefix ->
                     imagePreviewSharedElementKey(prefix = prefix, index = index)
                 },
-                animatedContentScope = LocalNavAnimatedContentScope.current,
             )
             .clip(shape)
             .background(AppColors.surfaceContainer)

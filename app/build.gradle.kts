@@ -169,10 +169,13 @@ dependencies {
     // ── 导航 ──
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.mochi.navigation3)
 
     // ── 主题与页面录制 ──
     implementation(libs.coui.ui)
     implementation(libs.coui.blur)
+    // 使用宿主主题桥接，避免默认调色器与 COUI 的 MaterialKolor 版本冲突。
+    implementation(libs.mochi.material3)
 
     // ── 日志 ──
     implementation(libs.timber)
