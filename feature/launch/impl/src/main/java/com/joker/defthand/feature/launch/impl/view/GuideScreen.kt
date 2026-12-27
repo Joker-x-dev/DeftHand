@@ -233,11 +233,14 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
     val accent = AppColors.primary
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     val entry = remember { Animatable(if (preview) 1f else 0f) }
-    val lead = remember { if (welcome && active) 700L else 0L }
+    val entrance = remember(entry) { GuideEntrance(entry) }
     LaunchedEffect(Unit) {
         if (preview) return@LaunchedEffect
         entry.snapTo(0f)
-        entry.animateTo(1f, tween(1300, delayMillis = lead.toInt(), easing = LinearEasing))
+        val duration = if (welcome) GuideEntrance.DURATION else 1300
+        // 等待引导页滑入主要可视区域，避免标志显现时被屏幕边缘裁掉。
+        val delayMillis = if (welcome) 220 else 0
+        entry.animateTo(1f, tween(duration, delayMillis = delayMillis, easing = LinearEasing))
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().graphicsLayer {
@@ -259,11 +262,14 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (welcome) {
-                GuideLogo(data.image, lead, Modifier.size(logoSize))
+                Image(
+                    painter = painterResource(data.image),
+                    contentDescription = null,
+                    modifier = Modifier.size(logoSize).then(entrance.logo()),
+                )
                 GuideGreeting(
                     Modifier.padding(top = SpaceGuideGreeting).fillMaxWidth().height(SizeGuideGreeting),
                     active,
-                    lead,
                 )
             } else {
                 Image(
@@ -292,13 +298,19 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
                 style = AppTextStyles.title2,
                 color = AppColors.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = if (welcome) SpaceGuideHeading else SpaceVerticalXXLarge).rise(entry, 2, pager, index),
+                modifier = if (welcome) {
+                    Modifier.padding(top = SpaceGuideHeading).then(entrance.title(accent))
+                } else {
+                    Modifier.padding(top = SpaceVerticalXXLarge).rise(entry, 2, pager, index)
+                },
             )
             AppText(
                 text = stringResource(data.description),
                 color = AppColors.onSurfaceSecondary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = SpaceVerticalSmall).rise(entry, 3, pager, index),
+                modifier = Modifier.padding(top = SpaceVerticalSmall).then(
+                    if (welcome) entrance.description() else Modifier.rise(entry, 3, pager, index),
+                ),
             )
         }
     }

@@ -147,10 +147,9 @@ private fun wordBounce(t: Float): Float = if (t < 0f) 0f else 0.045f * exp(-t / 
  * 按笔顺交替书写中英文问候，页面不可见时不播放触感。
  * @param modifier 问候画布范围
  * @param active 欢迎页是否处于前台
- * @param startDelay 首次进入时等待宿主转场的时长
  */
 @Composable
-internal fun GuideGreeting(modifier: Modifier, active: Boolean, startDelay: Long) {
+internal fun GuideGreeting(modifier: Modifier, active: Boolean) {
     val color = AppColors.primary
     val greeting = stringResource(R.string.guide_hello)
     val haptics = LocalHapticFeedback.current
@@ -159,7 +158,7 @@ internal fun GuideGreeting(modifier: Modifier, active: Boolean, startDelay: Long
     var index by remember { mutableIntStateOf(0) }
     val clock = remember { Animatable(if (preview) Nihao.end else 0f) }
     val fade = remember { Animatable(1f) }
-    LaunchedEffect(active, owner, startDelay) {
+    LaunchedEffect(active, owner) {
         if (!active || preview) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // 系统关闭动效时固定问候，防止循环瞬间触发多次触感。
@@ -168,7 +167,7 @@ internal fun GuideGreeting(modifier: Modifier, active: Boolean, startDelay: Long
                 fade.snapTo(1f)
                 return@repeatOnLifecycle
             }
-            delay(650 + startDelay)
+            delay(650)
             while (true) {
                 for (i in Words.indices) {
                     val word = Words[i]
