@@ -71,7 +71,7 @@ fun AppNavHost(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
-            defaultTransition = MochiPageTransition.IosPush,
+            defaultTransition = MochiPageTransition.MochiDepthPush,
             spec = MochiNavDefaults.spec(pushBackdrop = AppColors.background),
             windowGlass = false,
             entryProvider = appEntryProvider(),

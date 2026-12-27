@@ -219,7 +219,7 @@ private fun PresetGroup(title: String, vararg presets: AppPageTransition) {
                 item(key = preset.name) {
                     AppArrowPreference(
                         title = stringResource(preset.title()),
-                        summary = if (preset == AppPageTransition.Push) stringResource(R.string.motion_default) else null,
+                        summary = if (preset == AppPageTransition.DepthPush) stringResource(R.string.motion_default) else null,
                         onClick = { DemoNavigator.toMotion(preset) },
                     )
                 }
