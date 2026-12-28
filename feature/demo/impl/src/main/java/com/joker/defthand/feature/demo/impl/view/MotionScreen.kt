@@ -37,6 +37,7 @@ import com.joker.defthand.core.navigation.appNavSharedElement
 import com.joker.defthand.core.navigation.appNavSource
 import com.joker.defthand.core.navigation.navigateBack
 import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.core.ui.component.card.rememberListNavigation
 import com.joker.defthand.core.ui.component.list.AppBasicComponent
 import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.list.animatedPageItem
@@ -272,10 +273,11 @@ private fun MotionListItems() {
                     item(key = preset.name) {
                         val origin = DemoRoutes.MotionOrigin.ListItem
                         val source = requireNotNull(DemoRoutes.Motion(preset, origin).sourceKey)
+                        val navigation = rememberListNavigation(source) { DemoNavigator.toMotion(preset, origin) }
                         AppArrowPreference(
-                            modifier = Modifier.appNavSource(source, RadiusExtraLarge, AppColors.surfaceContainer),
+                            modifier = navigation.modifier,
                             title = stringResource(preset.title()),
-                            onClick = { DemoNavigator.toMotion(preset, origin) },
+                            onClick = navigation.onClick,
                         )
                     }
                 }

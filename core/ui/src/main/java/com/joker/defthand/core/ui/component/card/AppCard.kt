@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -20,6 +22,9 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import io.github.suqi8.coui.kmp.basic.Card
+
+/** 最近一层卡片的实际圆角，供列表项转场与外侧轮廓对齐。 */
+internal val LocalAppCardRadius = compositionLocalOf { RadiusExtraLarge }
 
 /**
  * 应用统一卡片。
@@ -47,21 +52,23 @@ fun AppCard(
     val navigation = if (containerTransform && onClick != null) {
         rememberContainerNavigation(onClick, cornerRadius)
     } else null
-    if (onClick == null) {
-        Card(
-            modifier = modifier,
-            cornerRadius = cornerRadius,
-            insideMargin = insideMargin,
-            content = content,
-        )
-    } else {
-        Card(
-            modifier = modifier.then(navigation?.modifier ?: Modifier),
-            cornerRadius = cornerRadius,
-            insideMargin = insideMargin,
-            onClick = navigation?.onClick ?: onClick,
-            content = content,
-        )
+    CompositionLocalProvider(LocalAppCardRadius provides cornerRadius) {
+        if (onClick == null) {
+            Card(
+                modifier = modifier,
+                cornerRadius = cornerRadius,
+                insideMargin = insideMargin,
+                content = content,
+            )
+        } else {
+            Card(
+                modifier = modifier.then(navigation?.modifier ?: Modifier),
+                cornerRadius = cornerRadius,
+                insideMargin = insideMargin,
+                onClick = navigation?.onClick ?: onClick,
+                content = content,
+            )
+        }
     }
 }
 

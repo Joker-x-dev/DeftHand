@@ -34,6 +34,17 @@ class ContainerTransitions {
         }
     }
 
+    /**
+     * 仅在等待按压反馈期间导航栈未改变时执行点击。
+     * @param key 来源容器标识
+     * @param action 原始点击行为
+     * @return 绑定当前栈版本的导航回调
+     */
+    fun pendingDispatch(key: String, action: () -> Unit): () -> Unit {
+        val version = revision
+        return { if (version == revision) dispatch(key, action) }
+    }
+
     /** 目标被拦截时清除当前来源。 */
     internal fun discardSource() {
         activeSource = null

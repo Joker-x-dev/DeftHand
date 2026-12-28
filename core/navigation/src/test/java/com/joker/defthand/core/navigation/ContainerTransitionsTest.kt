@@ -126,4 +126,15 @@ class ContainerTransitionsTest {
         open(Page.Detail)
         assertNull(transitions.page(1, stack.last()).source)
     }
+
+    /** 多个行点击同时等待时，仅首个成功入栈的回调保留来源。 */
+    @Test
+    fun pendingClickExpiresAfterNavigation() {
+        val transitions = ContainerTransitions()
+        val first = transitions.pendingDispatch("head") { transitions.push(1, singlePush = true) }
+        val second = transitions.pendingDispatch("tail") { error("不应从旧页面重复跳转") }
+        first()
+        second()
+        assertEquals("head", transitions.page(1, Page.Detail).source)
+    }
 }
