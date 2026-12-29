@@ -33,9 +33,9 @@ android {
         // 最终安装包 ID
         applicationId = "com.joker.defthand"
         // 递增的内部版本号（YYMMDDNN）
-        versionCode = 26122401
+        versionCode = 26122901
         // 显示给用户的版本名称
-        versionName = "1.0.0-beta.3"
+        versionName = "1.0.0-beta.4"
 
         // 仅包括中文和英文必要的语言资源
         androidResources {
