@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
 import com.joker.defthand.core.designsystem.theme.SizeIconButton
-import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
 import com.joker.defthand.core.designsystem.theme.SquircleWeightCapsule
 import com.joker.defthand.core.designsystem.theme.SquircleWeightNormal
@@ -169,7 +168,7 @@ fun AppFloatingStage(
         )
         return
     }
-    BoxWithConstraints(modifier.padding(SpacePaddingMedium)) {
+    BoxWithConstraints(modifier.padding(FloatingEdgeMargin)) {
         val density = LocalDensity.current
         val width = with(density) { animatedWidth.roundToPx() }.coerceAtMost(constraints.maxWidth)
         val height = with(density) { animatedHeight.roundToPx() }.coerceAtMost(constraints.maxHeight)
@@ -181,7 +180,7 @@ fun AppFloatingStage(
             settling?.cancel()
         }
         val tuck = if (horizontal == 0f || horizontal == 1f) {
-            (width / 2f + with(density) { SpacePaddingMedium.toPx() }) * (horizontal * 2f - 1f) * tuckProgress
+            (width / 2f + with(density) { FloatingEdgeMargin.toPx() }) * (horizontal * 2f - 1f) * tuckProgress
         } else 0f
         val drag = if (anchorCenter != null || expanded || progress > 0f) Modifier else Modifier
             .then(pressGesture { settling?.cancel() })
@@ -228,7 +227,7 @@ fun AppFloatingStage(
             }
             .clickable(onClick = onExpand)
         // 外部触控代理与舞台共用紧凑态坐标，避免将舞台全屏范围登记为触摸区。
-        val inset = with(density) { SpacePaddingMedium.roundToPx() }
+        val inset = with(density) { FloatingEdgeMargin.roundToPx() }
         val external = anchorCenter?.let {
             Offset(it.x - inset - width / 2f, it.y - inset - height / 2f).boundedBy(limit)
         }
@@ -321,7 +320,7 @@ private fun FloatingSurface(
     )
     Box(
         // 独立窗口只分配实测大小，阴影需在窗口边界内留出透明绘制区域。
-        modifier.then(if (systemWindow) Modifier.padding(SpacePaddingMedium) else Modifier).then(frame)
+        modifier.then(if (systemWindow) Modifier.padding(FloatingEdgeMargin) else Modifier).then(frame)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

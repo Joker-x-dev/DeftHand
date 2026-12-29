@@ -46,6 +46,7 @@ import com.joker.defthand.core.ui.component.floating.AppFloatingPanel
 import com.joker.defthand.core.ui.component.floating.AppFloatingStage
 import com.joker.defthand.core.ui.component.floating.FloatingBallSize
 import com.joker.defthand.core.ui.component.floating.FloatingDock
+import com.joker.defthand.core.ui.component.floating.FloatingEdgeMargin
 import com.joker.defthand.feature.main.api.model.WorkspaceMode
 import com.joker.defthand.feature.record.api.R as RecordRes
 import com.joker.defthand.feature.record.api.model.RecordCategory
@@ -149,8 +150,9 @@ private fun RecordPanel(
 ) {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val maxWidth = configuration.screenWidthDp.toFloat()
-    var panelWidthDp by remember(maxWidth) { mutableFloatStateOf(minOf(maxWidth * 0.95f, 340f)) }
+    // 舞台两侧各有统一透明边距，面板宽度需扣除后仍保持可见边距。
+    val maxWidth = (configuration.screenWidthDp - 2 * FloatingEdgeMargin.value).coerceAtLeast(0f)
+    var panelWidthDp by remember(maxWidth) { mutableFloatStateOf(minOf(maxWidth, 340f)) }
     var panelHeightDp by remember { mutableFloatStateOf(PanelDefaultHeight.value) }
     var tab by remember { mutableIntStateOf(0) }
     var filterId by remember { mutableStateOf(RecordMacroState.ALL_CATEGORY_ID) }

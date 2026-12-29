@@ -2,6 +2,7 @@ package com.joker.defthand.feature.ai.impl.component
 
 import com.joker.defthand.feature.ai.api.model.AiFloatingBallPosition
 import com.joker.defthand.feature.ai.api.model.AiFloatingBallSide
+import com.joker.defthand.core.ui.component.floating.FloatingEdgeMargin
 import kotlin.math.roundToInt
 
 /**
@@ -39,8 +40,8 @@ internal data class AiFloatingBallBounds(
  */
 internal object AiFloatingBallLayout {
 
-    /** 左右边距（dp）。 */
-    const val HORIZONTAL_MARGIN_DP = 8f
+    /** 左右边距（dp），与悬浮窗统一边缘间距一致。 */
+    val HORIZONTAL_MARGIN_DP = FloatingEdgeMargin.value
 
     /** 顶部安全边距（dp），避开状态栏与挖孔区域。 */
     const val TOP_MARGIN_DP = 48f
@@ -144,9 +145,11 @@ internal object AiFloatingBallLayout {
         topInsetPx: Int = 0,
         bottomInsetPx: Int = 0,
     ): Pair<Int, Int> {
+        val horizontal = (HORIZONTAL_MARGIN_DP * density).roundToInt()
         val minTop = minTop(screenHeightPx, sizePx, density, topInsetPx)
         val maxTop = maxTop(screenHeightPx, sizePx, density, minTop, bottomInsetPx)
-        return left.coerceIn(0, (screenWidthPx - sizePx).coerceAtLeast(0)) to top.coerceIn(minTop, maxTop)
+        val maxLeft = (screenWidthPx - sizePx - horizontal).coerceAtLeast(horizontal)
+        return left.coerceIn(horizontal, maxLeft) to top.coerceIn(minTop, maxTop)
     }
 
     /** 最小可放置上边缘：优先取顶部安全边距，屏幕过矮时退化为 0。 */

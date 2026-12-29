@@ -2,6 +2,13 @@ package com.joker.defthand.core.ui.component.floating
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
+import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
+
+/** 悬浮窗可见内容到屏幕边缘的统一间距（dp）。 */
+val FLOATING_EDGE_MARGIN_DP = SpacePaddingMedium.value
+
+/** 悬浮窗可见内容到屏幕边缘的统一间距。 */
+val FloatingEdgeMargin = SpacePaddingMedium
 
 /**
  * 悬浮窗松手策略。坐标以可移动区域左上角为原点，速度单位为像素每秒。

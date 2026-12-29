@@ -215,6 +215,7 @@ fun AssistantStage(
         }
         AppFloatingStage(
             expanded, onExpand, Modifier.fillMaxSize().imePadding(),
+            dimWhenIdle = true,
             panelRadius = if ((busy || attached) && !confirming) RadiusLarge else RadiusExtraLarge,
             compactWidth = if (busy) 100.dp else FloatingBallSize,
             anchorCenter = anchorCenter,

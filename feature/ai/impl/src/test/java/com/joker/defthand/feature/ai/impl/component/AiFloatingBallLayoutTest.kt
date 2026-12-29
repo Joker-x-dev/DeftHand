@@ -62,8 +62,8 @@ class AiFloatingBallLayoutTest {
             sizePx = 192,
             density = 3f,
         )
-        // 8dp 水平边距 = 24px；48dp 顶部 = 144px；72dp 底部 = 216px。
-        assertEquals(1080 - 192 - 24, bounds.left)
+        // 12dp 水平边距 = 36px；48dp 顶部 = 144px；72dp 底部 = 216px。
+        assertEquals(1080 - 192 - 36, bounds.left)
         assertEquals(192, bounds.size)
         val minTop = 144
         val maxTop = 2400 - 192 - 216
@@ -80,7 +80,7 @@ class AiFloatingBallLayoutTest {
             sizePx = 192,
             density = 3f,
         )
-        assertEquals(24, top.left)
+        assertEquals(36, top.left)
         assertEquals(144, top.top)
         val bottom = AiFloatingBallLayout.bounds(
             position = AiFloatingBallPosition(AiFloatingBallSide.LEFT, 1f),
@@ -120,7 +120,7 @@ class AiFloatingBallLayoutTest {
             sizePx = 192,
             density = 3f,
         )
-        assertEquals(0, left)
+        assertEquals(36, left)
         assertEquals(2400 - 192 - 216, top)
         val (right, topTooSmall) = AiFloatingBallLayout.clamp(
             left = 2000,
@@ -130,7 +130,7 @@ class AiFloatingBallLayoutTest {
             sizePx = 192,
             density = 3f,
         )
-        assertEquals(1080 - 192, right)
+        assertEquals(1080 - 192 - 36, right)
         assertEquals(144, topTooSmall)
     }
 

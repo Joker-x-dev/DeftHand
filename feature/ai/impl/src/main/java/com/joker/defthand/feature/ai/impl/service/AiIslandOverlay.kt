@@ -43,6 +43,7 @@ import com.joker.defthand.core.service.window.WindowLifecycleOwner
 import com.joker.defthand.core.service.window.WindowRuntime
 import com.joker.defthand.core.service.window.allowBeyondSafeArea
 import com.joker.defthand.feature.ai.impl.component.AiOverlayWindow
+import com.joker.defthand.core.ui.component.floating.FLOATING_EDGE_MARGIN_DP
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
@@ -181,7 +182,7 @@ object AiIslandOverlay {
         val config = AiIslandConfigState.config.value
         islandHeightPx = dpToPx(config.heightDp)
         val params = WindowManager.LayoutParams(
-            screenWidthPx() - dpToPx(HORIZONTAL_INSET_DP),
+            screenWidthPx() - 2 * dpToPx(HORIZONTAL_INSET_DP),
             islandHeightPx,
             // 无障碍覆盖层：层级高于系统状态栏，可覆盖状态栏并接收触摸。
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -256,7 +257,7 @@ object AiIslandOverlay {
         val view = islandView ?: return
         val params = islandParams ?: return
         val config = AiIslandConfigState.config.value
-        params.width = screenWidthPx() - dpToPx(HORIZONTAL_INSET_DP)
+        params.width = screenWidthPx() - 2 * dpToPx(HORIZONTAL_INSET_DP)
         params.height = if (islandHeightPx > 0) islandHeightPx else dpToPx(config.heightDp)
         params.x = dpToPx(config.offsetXDp)
         params.y = dpToPx(config.offsetYDp)
@@ -286,7 +287,7 @@ object AiIslandOverlay {
     }
 
     /** 卡片宽度（dp）：屏幕宽减左右各 [HORIZONTAL_INSET_DP]。 */
-    private fun cardWidthDp(): Dp = (screenWidthPx() - dpToPx(HORIZONTAL_INSET_DP)).toFloat().div(density()).dp
+    private fun cardWidthDp(): Dp = (screenWidthPx() - 2 * dpToPx(HORIZONTAL_INSET_DP)).toFloat().div(density()).dp
 
     /** 屏幕宽度（像素）。 */
     private fun screenWidthPx(): Int = AppRuntimeContext.application.resources.displayMetrics.widthPixels
@@ -303,8 +304,8 @@ object AiIslandOverlay {
      */
     private fun dpToPx(dp: Int): Int = (dp * density()).roundToInt()
 
-    /** 卡片左右各留的中等边距（dp）。 */
-    private const val HORIZONTAL_INSET_DP = 12
+    /** 卡片左右各留的统一边缘间距（dp）。 */
+    private val HORIZONTAL_INSET_DP = FLOATING_EDGE_MARGIN_DP.toInt()
 }
 
 /**

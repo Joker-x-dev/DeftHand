@@ -56,6 +56,7 @@ import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.squircleShape
 import com.joker.defthand.core.resource.R as CoreRes
 import com.joker.defthand.core.service.window.LocalWindowGesture
+import com.joker.defthand.core.ui.component.floating.FloatingEdgeMargin
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R
@@ -221,12 +222,10 @@ private fun PipWindowContent(
     val expandedCardHeight = expandedCardWidth / aspect.coerceIn(0.3f, 2.2f)
     val cardWidth = lerp(expandedCardWidth, 52.dp, collapseProgress)
     val cardHeight = lerp(expandedCardHeight, 52.dp, collapseProgress)
-    // 展开态在卡片四周留透明边距，圆角挂耳画在边距里；收起过程中边距随进度同步收缩。
-    // 挂起态保留同样边距，圆角与挂耳不因状态切换而突然消失。
-    val marginShare = 1f - collapseProgress
-    val marginHorizontal = 10.dp * marginShare
-    val marginTop = 2.dp * marginShare
-    val marginBottom = 12.dp * marginShare
+    // 卡片四周固定留透明边距，展开、挂起与收起态统一与屏幕边缘保持同一间距。
+    val marginHorizontal = FloatingEdgeMargin
+    val marginTop = FloatingEdgeMargin
+    val marginBottom = FloatingEdgeMargin
     val width = cardWidth + marginHorizontal * 2
     val height = cardHeight + marginTop + marginBottom
     // 动作落点从目标屏坐标映射到卡片坐标：与画面绘制一致按 cover 缩放并居中。
@@ -297,8 +296,8 @@ private fun PipWindowContent(
                 if ((!resizing && !arcsVisible) || collapseProgress > 0.01f) return@drawWithContent
                 // 两段圆角挂耳画在卡片下方的透明边距里，位于窗口之外，与系统小窗观感一致。
                 val stroke = (if (resizing) 6.dp else 4.dp).toPx()
-                val marginH = 10.dp.toPx()
-                val cardBottom = size.height - 12.dp.toPx()
+                val marginH = FloatingEdgeMargin.toPx()
+                val cardBottom = size.height - FloatingEdgeMargin.toPx()
                 // 弧线与卡片圆角同心、半径外扩，贴着圆角绕过去，而不是吊在下方。
                 val arcCornerRadius = cornerRadius.toPx()
                 val radius = arcCornerRadius +

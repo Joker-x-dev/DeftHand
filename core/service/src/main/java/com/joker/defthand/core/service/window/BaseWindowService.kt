@@ -68,8 +68,8 @@ import kotlinx.coroutines.launch
 import io.github.suqi8.coui.kmp.basic.Text
 import com.joker.defthand.core.resource.R as CoreRes
 
-/** 悬浮窗与屏幕边缘的最小间距，单位 dp。 */
-private const val OVERLAY_MIN_MARGIN_DP = 10f
+/** 悬浮窗窗口与屏幕边缘的最小间距，单位 dp；可见内容边距由窗口内舞台统一留白。 */
+private const val OVERLAY_MIN_MARGIN_DP = 0f
 
 /** 悬浮窗位置持久化的去抖时长。 */
 private const val POSITION_PERSIST_DEBOUNCE_MILLIS = 300L
