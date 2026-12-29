@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.AppBox
 import com.joker.defthand.core.designsystem.component.AppColumn
@@ -36,7 +37,6 @@ import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.RadiusLarge
 import com.joker.defthand.core.designsystem.theme.ShapeCircle
 import com.joker.defthand.core.designsystem.theme.ShapeLarge
-import com.joker.defthand.core.designsystem.theme.SizeChatImageMaxWidth
 import com.joker.defthand.core.designsystem.theme.SizeIconAction
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
@@ -123,7 +123,7 @@ internal fun GeneratedImageMessageCard(
  *
  * @return 卡片修饰符
  */
-private fun Modifier.generatedImageCard(): Modifier = widthIn(max = SizeChatImageMaxWidth).fillMaxWidth()
+private fun Modifier.generatedImageCard(): Modifier = widthIn(max = 320.dp).fillMaxWidth()
 
 /**
  * 生图进行中的紧凑状态卡。

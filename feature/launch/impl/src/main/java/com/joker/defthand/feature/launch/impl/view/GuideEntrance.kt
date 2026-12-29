@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import com.joker.defthand.core.designsystem.theme.SpaceGuideGreeting
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import kotlin.math.PI
 import kotlin.math.cos

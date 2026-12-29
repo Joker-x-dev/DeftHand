@@ -111,46 +111,10 @@ val SpacePaddingXSmall = 4.dp
 val SpaceDivider = 0.5.dp // 分割线高度
 
 /**
- * 指示器高度：2dp
- * 适用场景：选中指示器、进度条等
- */
-val SpaceIndicator = 2.dp // 指示器高度
-
-/**
  * 顶栏控件高度：44dp
  * 适用场景：顶栏圆形图标按钮与模式胶囊，两者同高才能在同一行对齐
  */
 val SizeTopBarControl = 44.dp
-
-/**
- * 截图预览区高度：180dp
- * 适用场景：录制画面、节点检查等需要固定高度的画面占位区域
- */
-val SizePreviewHeight = 180.dp
-
-/**
- * 推荐标签高度：32dp
- * 适用场景：对话尾部横向排列的推荐标签，低于常规按钮高度以保持紧凑
- */
-val SizeChipHeight = 32.dp
-
-/**
- * 聊天图片预览宽度上限：320dp
- * 适用场景：对话流内生成图卡片与图片占位，宽屏下维持紧凑的媒体展示宽度
- */
-val SizeChatImageMaxWidth = 320.dp
-
-/**
- * 聊天单图预览高度：168dp
- * 适用场景：对话流内单张生成图，统一媒体高度，避免原图比例撑高消息气泡
- */
-val SizeChatImagePreviewHeight = 168.dp
-
-/**
- * 聊天多图缩略图高度：92dp
- * 适用场景：对话流内多张生成图的网格，每张缩略图采用固定高度与裁切填充
- */
-val SizeChatImageThumbnailHeight = 92.dp
 
 /**
  * 图标尺寸：12dp
@@ -193,27 +157,3 @@ val SizeIconButton = 40.dp
  * 适用场景：页面级图标、全屏预览控件与顶栏强调图标
  */
 val SizeIconPage = 24.dp
-
-/** 引导页平板内容宽度上限。 */
-val SizeGuideContentMaxWidth = 520.dp
-
-/** 引导页主插画的尺寸上限。 */
-val SizeGuideArt = 256.dp
-
-/** 欢迎页标志尺寸。 */
-val SizeGuideLogo = 168.dp
-
-/** 手写问候的画布高度。 */
-val SizeGuideGreeting = 96.dp
-
-/** 引导页短胶囊最小高度。 */
-val SizeGuideActionHeight = 54.dp
-
-/** 引导页文字过渡的最大模糊半径。 */
-val SizeGuideBlur = 10.dp
-
-/** 引导页标志与问候之间的间隔。 */
-val SpaceGuideGreeting = 20.dp
-
-/** 引导页问候与标题之间的间隔。 */
-val SpaceGuideHeading = 18.dp

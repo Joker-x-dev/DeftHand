@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -25,8 +26,6 @@ import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
 import com.joker.defthand.core.designsystem.theme.ShapeMedium
-import com.joker.defthand.core.designsystem.theme.SizeChatImageThumbnailHeight
-import com.joker.defthand.core.designsystem.theme.SizePreviewHeight
 import com.joker.defthand.core.designsystem.theme.SizeTopBarControl
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
@@ -162,7 +161,7 @@ private fun MotionContent(
                             title = stringResource(preset.title()),
                             startAction = {
                                 MotionCover(
-                                    Modifier.width(SizeChatImageThumbnailHeight).height(SizeTopBarControl),
+                                    Modifier.width(MotionCoverSize).height(SizeTopBarControl),
                                     preset,
                                     source,
                                 )
@@ -194,7 +193,7 @@ private fun MotionContent(
             item(key = "detail") {
                 AppCard {
                     MotionCover(
-                        modifier = Modifier.fillMaxWidth().height(SizePreviewHeight),
+                        modifier = Modifier.fillMaxWidth().height(180.dp),
                         preset = transition,
                         source = motion.sourceKey.takeUnless { motion.origin == DemoRoutes.MotionOrigin.ListItem },
                     )
@@ -317,7 +316,7 @@ private fun MotionGridRow(first: AppPageTransition, second: AppPageTransition) {
                 onClick = { DemoNavigator.toMotion(preset, origin) },
             ) {
                 AppColumn(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
-                    MotionCover(Modifier.fillMaxWidth().height(SizeChatImageThumbnailHeight), preset, source)
+                    MotionCover(Modifier.fillMaxWidth().height(MotionCoverSize), preset, source)
                     AppText(text = stringResource(preset.title()))
                 }
             }
@@ -358,3 +357,6 @@ private fun MotionListPreview() {
 private fun MotionDetailPreview() {
     AppTheme { MotionScreen(DemoRoutes.Motion(AppPageTransition.Zoom)) }
 }
+
+/** 列表与网格共用的封面短边。 */
+private val MotionCoverSize = 92.dp

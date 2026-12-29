@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
@@ -53,15 +54,7 @@ import com.joker.defthand.core.designsystem.component.FullScreenColumn
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SizeGuideActionHeight
-import com.joker.defthand.core.designsystem.theme.SizeGuideArt
-import com.joker.defthand.core.designsystem.theme.SizeGuideBlur
-import com.joker.defthand.core.designsystem.theme.SizeGuideContentMaxWidth
-import com.joker.defthand.core.designsystem.theme.SizeGuideGreeting
-import com.joker.defthand.core.designsystem.theme.SizeGuideLogo
 import com.joker.defthand.core.designsystem.theme.SizeTopBarControl
-import com.joker.defthand.core.designsystem.theme.SpaceGuideGreeting
-import com.joker.defthand.core.designsystem.theme.SpaceGuideHeading
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
@@ -254,8 +247,8 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
         },
         contentAlignment = Alignment.Center,
     ) {
-        val artSize = minOf(maxWidth * 0.68f, maxHeight * 0.48f, SizeGuideArt)
-        val logoSize = minOf(SizeGuideLogo, maxHeight * 0.4f)
+        val artSize = minOf(maxWidth * 0.68f, maxHeight * 0.48f, 256.dp)
+        val logoSize = minOf(168.dp, maxHeight * 0.4f)
         AppColumn(
             modifier = Modifier.widthIn(max = SizeGuideContentMaxWidth).verticalScroll(rememberScrollState())
                 .padding(horizontal = SpaceHorizontalXLarge, vertical = SpaceVerticalSmall),
@@ -268,7 +261,7 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
                     modifier = Modifier.size(logoSize).then(entrance.logo()),
                 )
                 GuideGreeting(
-                    Modifier.padding(top = SpaceGuideGreeting).fillMaxWidth().height(SizeGuideGreeting),
+                    Modifier.padding(top = SpaceGuideGreeting).fillMaxWidth().height(96.dp),
                     active,
                 )
             } else {
@@ -299,7 +292,7 @@ private fun GuidePage(data: GuidePageData, pager: PagerState, index: Int) {
                 color = AppColors.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = if (welcome) {
-                    Modifier.padding(top = SpaceGuideHeading).then(entrance.title(accent))
+                    Modifier.padding(top = 18.dp).then(entrance.title(accent))
                 } else {
                     Modifier.padding(top = SpaceVerticalXXLarge).rise(entry, 2, pager, index)
                 },
@@ -354,3 +347,15 @@ private fun WelcomePreview() {
 private fun GuidePreview() {
     AppTheme { GuideScreen(initialPage = 1) {} }
 }
+
+/** 平板上的引导内容最大宽度。 */
+private val SizeGuideContentMaxWidth = 520.dp
+
+/** 引导页圆形操作按钮的最小边长。 */
+private val SizeGuideActionHeight = 54.dp
+
+/** 插画和问候语进场时的模糊半径。 */
+internal val SizeGuideBlur = 10.dp
+
+/** 问候语与标志的间距。 */
+internal val SpaceGuideGreeting = 20.dp

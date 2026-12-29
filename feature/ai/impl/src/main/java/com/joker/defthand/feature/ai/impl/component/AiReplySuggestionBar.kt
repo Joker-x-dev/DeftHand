@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.component.HorizontalScroll
 import com.joker.defthand.core.designsystem.component.SpaceHorizontalXSmall as HXS
@@ -17,7 +18,6 @@ import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
-import com.joker.defthand.core.designsystem.theme.SizeChipHeight
 import com.joker.defthand.core.designsystem.theme.SizeIconInline
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
@@ -100,7 +100,7 @@ private fun AiReplySuggestionChip(
     Button(
         onClick = onClick,
         cornerRadius = RadiusExtraLarge,
-        minHeight = SizeChipHeight,
+        minHeight = 32.dp,
         insideMargin = PaddingValues(
             horizontal = SpaceHorizontalMedium,
             vertical = SpaceVerticalSmall,
