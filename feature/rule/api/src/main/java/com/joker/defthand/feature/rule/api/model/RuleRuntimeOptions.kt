@@ -21,14 +21,14 @@ data class RuleRuntimeOptions(
     val captureScreenshot: Boolean = false,
 )
 
-/** 规则关闭时停止附属服务与监听，开启时按各自的用户偏好恢复。 */
+/** 界面与事件调试窗口独立启停，规则附属服务和快照监听受总开关控制。 */
 val RuleSettings.runtimeOptions: RuleRuntimeOptions
-    get() = if (!enableAutomator) RuleRuntimeOptions() else RuleRuntimeOptions(
-        enableStatusService = enableStatusService,
-        enableSnapshotButton = enableSnapshotButton,
+    get() = RuleRuntimeOptions(
+        enableStatusService = enableAutomator && enableStatusService,
+        enableSnapshotButton = enableAutomator && enableSnapshotButton,
         enableActivityService = enableActivityService,
         enableEventService = enableEventService,
-        enableTrackService = enableTrackService,
-        captureVolumeChange = captureVolumeChange,
-        captureScreenshot = captureScreenshot,
+        enableTrackService = enableAutomator && enableTrackService,
+        captureVolumeChange = enableAutomator && captureVolumeChange,
+        captureScreenshot = enableAutomator && captureScreenshot,
     )

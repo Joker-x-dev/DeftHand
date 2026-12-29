@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,16 +100,95 @@ fun AiPipWindow(
         completion?.tone == AutomationCompletionTone.FAILURE -> AiGlowState.FAILURE
         else -> AiGlowState.NORMAL
     }
+    // 会话释放后窗口不应继续存在；仅在曾经激活过时判定失效，避免启动瞬间误关。
+    var sessionWasActive by remember { mutableStateOf(AiDisplaySession.active) }
+    LaunchedEffect(displayId) {
+        if (displayId != AiDisplaySession.INVALID_DISPLAY) {
+            sessionWasActive = true
+        } else if (sessionWasActive) {
+            onSessionLost()
+        }
+    }
+
+    PipWindowContent(
+        frame = frame,
+        operable = operable,
+        targetPackage = targetPackage,
+        barExpanded = barExpanded,
+        collapseBar = AiPipUiState::collapseBar,
+        glowState = glowState,
+        onClose = onClose,
+    )
+}
+
+/**
+ * 小窗交互预览，仅使用本地画面与手势，不绑定显示服务或持久化窗口尺寸。
+ * @param drag 窗口拖动手势
+ * @param onClose 关闭预览
+ * @param content 虚拟屏的替代画面
+ */
+@Composable
+fun AiPipWindowPreview(drag: Modifier, onClose: () -> Unit, content: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    PipWindowContent(
+        frame = null,
+        operable = false,
+        targetPackage = LocalContext.current.packageName,
+        barExpanded = expanded,
+        collapseBar = { expanded = false },
+        glowState = AiGlowState.NORMAL,
+        onClose = onClose,
+        drag = drag,
+        handle = drag.pointerInput(Unit) { detectTapGestures { expanded = !expanded } },
+        preview = content,
+    )
+}
+
+/**
+ * 正式窗口和预览共用的画面、控制胶囊、四角手柄与收放动画。
+ * @param frame 实时屏幕帧
+ * @param operable 是否允许向虚拟屏发送触摸
+ * @param targetPackage 收起时的应用图标来源
+ * @param barExpanded 顶部胶囊展开状态
+ * @param collapseBar 收起控制胶囊
+ * @param glowState 任务光效
+ * @param onClose 关闭窗口
+ * @param drag 挂起与收起态拖动手势
+ * @param handle 顶部胶囊手势
+ * @param preview 本地预览画面，空值表示真实会话
+ */
+@Composable
+private fun PipWindowContent(
+    frame: Bitmap?,
+    operable: Boolean,
+    targetPackage: String?,
+    barExpanded: Boolean,
+    collapseBar: () -> Unit,
+    glowState: AiGlowState,
+    onClose: () -> Unit,
+    drag: Modifier = LocalWindowGesture.current,
+    handle: Modifier = LocalWindowGesture.current,
+    preview: (@Composable () -> Unit)? = null,
+) {
     // 胶囊展开后一段时间没有操作就自动收回，避免长时间盖住画面。
     LaunchedEffect(barExpanded) {
         if (barExpanded) {
             delay(4000L)
-            AiPipUiState.collapseBar()
+            collapseBar()
         }
     }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val scale = remember { Animatable(AiPipSizeStore.read()) }
+    // 在预览舞台中保留拖动空间，最大高度限制在可见区域内。
+    val defaultScale = if (preview == null) AiPipSizeStore.DEFAULT_SCALE else 0.72f
+    val maxScale = if (preview == null) AiPipSizeStore.MAX_SCALE else 0.88f
+    val scale = remember { Animatable(if (preview == null) AiPipSizeStore.read() else defaultScale) }
+    // 小尺寸预览展开操作栏时，为四个操作键留出完整宽度。
+    LaunchedEffect(barExpanded) {
+        if (preview != null && barExpanded && scale.value < defaultScale) {
+            scale.animateTo(defaultScale, tween(200))
+        }
+    }
     var collapsed by remember { mutableStateOf(false) }
     // 收起进度：0 为展开卡片，1 为方形图标；尺寸、圆角、内边距与内容淡入淡出都由它驱动。
     val collapse = remember { Animatable(if (collapsed) 1f else 0f) }
@@ -128,16 +209,6 @@ fun AiPipWindow(
         delay(2500L)
         arcsVisible = false
     }
-    // 会话释放后窗口不应继续存在；仅在曾经激活过时判定失效，避免启动瞬间误关。
-    var sessionWasActive by remember { mutableStateOf(AiDisplaySession.active) }
-    LaunchedEffect(displayId) {
-        if (displayId != AiDisplaySession.INVALID_DISPLAY) {
-            sessionWasActive = true
-        } else if (sessionWasActive) {
-            onSessionLost()
-        }
-    }
-
     val aspect = remember(frame) {
         val bitmap = frame ?: return@remember 0.46f
         if (bitmap.height <= 0) 0.46f else bitmap.width.toFloat() / bitmap.height
@@ -159,8 +230,8 @@ fun AiPipWindow(
     val width = cardWidth + marginHorizontal * 2
     val height = cardHeight + marginTop + marginBottom
     // 动作落点从目标屏坐标映射到卡片坐标：与画面绘制一致按 cover 缩放并居中。
-    val displayWidthPx = AiDisplaySession.displayWidth.coerceAtLeast(1)
-    val displayHeightPx = AiDisplaySession.displayHeight.coerceAtLeast(1)
+    val displayWidthPx = if (preview != null) 1 else AiDisplaySession.displayWidth.coerceAtLeast(1)
+    val displayHeightPx = if (preview != null) 1 else AiDisplaySession.displayHeight.coerceAtLeast(1)
     val cardWidthPx = with(density) { cardWidth.toPx() }
     val cardHeightPx = with(density) { cardHeight.toPx() }
     val coverScale = maxOf(cardWidthPx / displayWidthPx, cardHeightPx / displayHeightPx)
@@ -183,26 +254,26 @@ fun AiPipWindow(
         scope.launch {
             scale.snapTo(
                 (scale.value + deltaDp / baseWidthDp)
-                    .coerceIn(AiPipSizeStore.MIN_SCALE, AiPipSizeStore.MAX_SCALE),
+                    .coerceIn(AiPipSizeStore.MIN_SCALE, maxScale),
             )
         }
     }
-    val persistScale: () -> Unit = { AiPipSizeStore.write(scale.value) }
+    val persistScale: () -> Unit = { if (preview == null) AiPipSizeStore.write(scale.value) }
     // 挂起是临时状态，不写入存储，避免下次打开停在小尺寸。
     val animateTo: (Float, Boolean) -> Unit = { target, persist ->
         scope.launch { scale.animateTo(target, tween(220)) }
-        if (persist) AiPipSizeStore.write(target)
+        if (persist && preview == null) AiPipSizeStore.write(target)
     }
     val expand: () -> Unit = {
         collapsed = false
-        animateTo(AiPipSizeStore.DEFAULT_SCALE, true)
+        animateTo(defaultScale, true)
     }
 
     Box(
         modifier = Modifier
             .width(width)
             .height(height)
-            .then(if (compact) LocalWindowGesture.current else Modifier)
+            .then(if (compact) drag else Modifier)
             // 只观察事件、不消费，用于驱动圆角弧线的显隐节流。
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -304,7 +375,11 @@ fun AiPipWindow(
             // 画面与图标叠放并交叉淡入淡出，避免收起瞬间内容整块跳变。
             if (collapseProgress < 0.995f) {
                 val bitmap = frame
-                if (bitmap != null) {
+                if (preview != null) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - collapseProgress }) {
+                        preview()
+                    }
+                } else if (bitmap != null) {
                     // 直接按画布尺寸计算目标矩形绘制：不依赖 Image 的测量与缩放路径，
                     // 窗口尺寸连续变化时画面始终铺满且不产生偏移。
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -338,7 +413,7 @@ fun AiPipWindow(
             }
             // 小窗炫光画在卡片内侧、贴着画面边缘，与全屏模式一样把内容框在光晕里。
             // 只在任务运行中或刚结束有通知时展示，空闲时不打扰画面。
-            if (collapseProgress < 0.01f) {
+            if (preview == null && collapseProgress < 0.01f) {
                 AiEdgeGlow(
                     state = glowState,
                     cornerRadius = cornerRadius,
@@ -346,7 +421,7 @@ fun AiPipWindow(
                 )
             }
             // 点击与滑动落点直接画在小窗画面之上，与全屏模式保持一致的手感。
-            if (collapseProgress < 0.01f) {
+            if (preview == null && collapseProgress < 0.01f) {
                 AiActionTrail(
                     transform = { point ->
                         Offset(
@@ -389,7 +464,7 @@ fun AiPipWindow(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .then(LocalWindowGesture.current),
+                        .then(handle),
                 )
                 if (barExpanded) {
                     Row(
@@ -402,21 +477,21 @@ fun AiPipWindow(
                             contentDescription = stringResource(R.string.ai_pip_dock),
                         ) {
                             collapsed = true
-                            AiPipUiState.collapseBar()
+                            collapseBar()
                         }
                         PanelIconButton(
                             painter = painterResource(AiPipRes.drawable.ic_tabler_arrows_diagonal_minimize),
                             contentDescription = stringResource(R.string.ai_pip_suspend),
                         ) {
                             animateTo(AiPipSizeStore.MIN_SCALE, false)
-                            AiPipUiState.collapseBar()
+                            collapseBar()
                         }
                         PanelIconButton(
                             painter = painterResource(AiPipRes.drawable.ic_tabler_refresh),
                             contentDescription = stringResource(R.string.ai_pip_reset_size),
                         ) {
-                            animateTo(AiPipSizeStore.DEFAULT_SCALE, true)
-                            AiPipUiState.collapseBar()
+                            animateTo(defaultScale, true)
+                            collapseBar()
                         }
                         PanelIconButton(
                             painter = painterResource(CoreRes.drawable.ic_tabler_x),
@@ -445,6 +520,8 @@ fun AiPipWindow(
                 Triple(Alignment.BottomStart, -1f, 1f),
                 Triple(Alignment.BottomEnd, 1f, 1f),
             ).forEach { (alignment, signX, signY) ->
+                // 缩小后的预览顶部手柄与操作栏重叠，展开时优先响应操作栏。
+                if (preview != null && barExpanded && signY < 0) return@forEach
                 ResizeHandle(
                     modifier = Modifier.align(alignment),
                     signX = signX,

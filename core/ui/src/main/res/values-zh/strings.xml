@@ -43,4 +43,5 @@
     <string name="system_permission_shizuku_summary">增强能力 · 通过系统 API 执行</string>
     <string name="record_service_title">录制服务</string>
     <string name="record_service_summary">开启后悬浮球常驻屏幕，可在其他应用上录制与回放宏。</string>
+    <string name="ui_floating_close">关闭窗口</string>
 </resources>

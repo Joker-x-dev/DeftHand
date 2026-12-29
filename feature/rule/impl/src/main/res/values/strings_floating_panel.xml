@@ -1,0 +1,11 @@
+<resources>
+    <string name="rule_window_clear">Clear events</string>
+    <string name="rule_window_empty">No entries</string>
+    <string name="rule_window_history">History</string>
+    <string name="rule_window_latest">New</string>
+    <string name="rule_window_need_permission">Connect an accessibility or automation service to see activity details.</string>
+    <string name="rule_window_no_permission">No access</string>
+    <string name="rule_window_package_name">Package</string>
+    <string name="rule_window_pause">Pause</string>
+    <string name="rule_window_resume">Resume</string>
+</resources>

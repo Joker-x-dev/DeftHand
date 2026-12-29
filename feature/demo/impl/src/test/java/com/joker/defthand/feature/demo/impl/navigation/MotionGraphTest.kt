@@ -14,7 +14,7 @@ class MotionGraphTest {
     /** 列表沿用全局侧推，各详情独立选择预设，三种卡片分别绑定独立来源。 */
     @Test
     fun restoredRoutesKeepTheirOwnTransitions() {
-        val provider = entryProvider<NavKey> { demoGraph() }
+        val provider = entryProvider<NavKey> { demoGraph { _ -> Unit } }
         val menu = provider(DemoRoutes.Motion())
         assertTrue(menu.metadata.isEmpty())
         val keys = AppPageTransition.entries.map { preset ->
@@ -38,7 +38,7 @@ class MotionGraphTest {
     /** 校验相同容器预设在卡片、列表和网格中分别返回原入口。 */
     @Test
     fun restoredOriginsBindDistinctSources() {
-        val provider = entryProvider<NavKey> { demoGraph() }
+        val provider = entryProvider<NavKey> { demoGraph { _ -> Unit } }
         val preset = AppPageTransition.ContainerTransform
         val sources = DemoRoutes.MotionOrigin.entries.map { origin ->
             val route = DemoRoutes.Motion(preset, origin)

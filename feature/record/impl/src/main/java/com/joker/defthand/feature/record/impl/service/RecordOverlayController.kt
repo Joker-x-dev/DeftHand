@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 /**
  * 录制悬浮窗服务控制器。
  *
- * 汇总录制服务开关、悬浮键总开关、宏列表与录制状态，按需启停悬浮球、宏按键、录制条与命名窗口；
+ * 汇总录制服务开关、悬浮键总开关、宏列表与录制状态，按需启停管理窗口、宏按键与采集服务；
  * 前台服务在后台启动会被系统限制，失败时由 [com.joker.defthand.MainActivity] 回到前台后再次同步。
  *
  * @author Joker.X
@@ -43,7 +43,7 @@ object RecordOverlayController {
                     // 悬浮键总开关只影响宏按键显隐，不改动悬浮球与各宏的启用状态；
                     // 面板展开时宏按键停用，避免按键窗口压在面板之上
                     buttons = enabled && keysVisible && macros.any { it.enabled } && !panelExpanded,
-                    bar = recording != null,
+                    capture = recording != null,
                 )
             }
                 .distinctUntilChanged()
@@ -64,7 +64,7 @@ object RecordOverlayController {
                     RecordMacroState.keysVisibleFlow.value &&
                     RecordMacroState.hasEnabledMacro &&
                     !RecordMacroState.panelExpandedFlow.value,
-                bar = RecordMacroState.recordingFlow.value != null,
+                capture = RecordMacroState.recordingFlow.value != null,
             ),
         )
     }
@@ -78,7 +78,7 @@ object RecordOverlayController {
     private fun apply(flags: RecordOverlayFlags) {
         WindowController.sync(flags.ball, RecordOverlayWindowService::class.java)
         WindowController.sync(flags.buttons, RecordMacroButtonWindowService::class.java)
-        WindowController.sync(flags.bar, RecordCaptureService::class.java)
+        WindowController.sync(flags.capture, RecordCaptureService::class.java)
     }
 }
 
@@ -89,11 +89,11 @@ object RecordOverlayController {
  *
  * @param ball 是否展示悬浮球与面板
  * @param buttons 是否展示宏悬浮按键
- * @param bar 是否展示录制条与保存面板
+ * @param capture 是否运行录制采集服务
  * @author Joker.X
  */
 private data class RecordOverlayFlags(
     val ball: Boolean,
     val buttons: Boolean,
-    val bar: Boolean,
+    val capture: Boolean,
 )

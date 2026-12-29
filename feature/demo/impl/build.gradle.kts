@@ -9,6 +9,8 @@ android {
 
 dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
+    // 悬浮窗示例与首页共享工作模式图标
+    implementation(projects.feature.main.api)
     implementation(projects.feature.user.api)
     // 小窗调试页直接调用特权显示能力
     implementation(projects.core.automation)

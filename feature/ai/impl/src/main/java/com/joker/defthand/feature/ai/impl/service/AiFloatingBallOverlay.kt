@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.service
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ComponentCallbacks
 import android.content.Intent
@@ -24,10 +25,12 @@ import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.IntRect
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.joker.defthand.core.accessibility.A11yRuntime
@@ -40,13 +43,15 @@ import com.joker.defthand.core.service.window.WindowBoundsRegistry
 import com.joker.defthand.core.service.window.WindowLifecycleOwner
 import com.joker.defthand.core.service.window.WindowRuntime
 import com.joker.defthand.core.service.window.allowBeyondSafeArea
+import com.joker.defthand.core.ui.component.floating.AppFloatingHost
+import com.joker.defthand.core.ui.component.floating.FloatingBallSize
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.api.runtime.AiFloatingBallRuntime
+import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallBounds
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallCardActions
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallLayout
 import com.joker.defthand.feature.ai.impl.component.AiFloatingBallWindow
-import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
 import com.joker.defthand.feature.ai.impl.state.AiFloatingBallState
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -60,8 +65,6 @@ import kotlinx.coroutines.launch
 /** 悬浮球在自绘区域登记表里的键。 */
 private const val OVERLAY_KEY = "ai_floating_ball"
 
-/** 悬浮球窗口边长（dp）。 */
-private const val BALL_SIZE_DP = 64f
 
 /** 长按进入说话的阈值（毫秒），避免误触普通点按。 */
 private const val HOLD_THRESHOLD_MS = 400L
@@ -114,7 +117,10 @@ object AiFloatingBallOverlay {
     private var pendingHold: Runnable? = null
     /** 等待语音设置水合的悬浮球识别启动任务。 */
     private var pendingListeningStart: Job? = null
-    private var touchActive = false
+
+    /** 同步更新球体和触摸代理的停靠动画。 */
+    private var settling: ValueAnimator? = null
+    private var touchActive by mutableStateOf(false)
     private var dragging = false
     private var holdStarted = false
     private var touchDownRawX = 0f
@@ -201,7 +207,7 @@ object AiFloatingBallOverlay {
         val metrics = AppRuntimeContext.application.resources.displayMetrics
         density = metrics.density
         readSafeInsets()
-        ballSizePx = (BALL_SIZE_DP * density).roundToInt()
+        ballSizePx = (FloatingBallSize.value * density).roundToInt()
         cancelDistancePx = CANCEL_DISTANCE_DP * density
         touchSlopPx = ViewConfiguration.get(service.context).scaledTouchSlop.toFloat()
 
@@ -244,18 +250,23 @@ object AiFloatingBallOverlay {
                         onApprove = { ballRuntime.approveConfirm() },
                         onReject = { ballRuntime.rejectConfirm() },
                     )
-                    AiFloatingBallWindow(
-                        bounds = boundsState.value,
-                        uiState = uiState,
-                        cancelArmed = cancelArmedState.value,
-                        running = snapshot.running || snapshot.pendingConfirm != null,
-                        cardState = cardState,
-                        runSnapshot = snapshot,
-                        actions = actions,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .drawWithContentSafely(hidden),
-                    )
+                    AppFloatingHost {
+                        AiFloatingBallWindow(
+                            bounds = boundsState.value,
+                            uiState = uiState,
+                            cancelArmed = cancelArmedState.value,
+                            proxyPressed = touchActive,
+                            onVoiceVisibilityChanged = ::setVoiceScrim,
+                            running = snapshot.running || snapshot.pendingConfirm != null,
+                            onCompactBounds = ::syncProxyBounds,
+                            cardState = cardState,
+                            runSnapshot = snapshot,
+                            actions = actions,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .drawWithContentSafely(hidden),
+                        )
+                    }
                 }
             }
         }
@@ -311,6 +322,7 @@ object AiFloatingBallOverlay {
      * @author Joker.X
      */
     private fun destroyOverlay() {
+        settling?.cancel()
         pendingHold?.let(handler::removeCallbacks)
         pendingHold = null
         // 取消等待水合的启动请求；尚未进入收音的请求不应在窗口移除后启动识别。
@@ -338,6 +350,7 @@ object AiFloatingBallOverlay {
         lifecycleOwner = null
         stageView = null
         proxyView = null
+        voiceScrim = false
         stageLayoutParams = null
         proxyParams = null
         WindowBoundsRegistry.clear(OVERLAY_KEY)
@@ -374,8 +387,24 @@ object AiFloatingBallOverlay {
         }
     }
 
+    /** 语音反馈独立于对话卡片，不接管输入焦点。 */
+    private var voiceScrim = false
+
     /**
-     * 计算舞台窗口标志：展开时移除不可触摸与不可获焦标记，其余时段保持纯绘制。
+     * 语音蒙版仅在可见期间接收外部点击，长按收音仍由球体代理处理。
+     * @param visible 语音反馈是否展开
+     */
+    private fun setVoiceScrim(visible: Boolean) {
+        if (visible == voiceScrim) return
+        voiceScrim = visible
+        val stage = stageView ?: return
+        val params = stageLayoutParams ?: return
+        syncStageFlags(params, runtime?.cardState?.value?.expanded == true)
+        host?.updateWindow(stage, params)
+    }
+
+    /**
+     * 仅对话卡片获取焦点，两种蒙版均接收触摸。
      *
      * @param params 舞台窗口参数
      * @param expanded 卡片是否展开
@@ -385,8 +414,8 @@ object AiFloatingBallOverlay {
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         if (!expanded) {
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            if (!voiceScrim) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
         params.flags = flags
     }
@@ -463,6 +492,7 @@ object AiFloatingBallOverlay {
      */
     private fun updateBoundsFromPosition(position: com.joker.defthand.feature.ai.api.model.AiFloatingBallPosition) {
         if (proxyView == null && stageView == null) return
+        settling?.cancel()
         val metrics = AppRuntimeContext.application.resources.displayMetrics
         val bounds = AiFloatingBallLayout.bounds(
             position = position,
@@ -484,10 +514,23 @@ object AiFloatingBallOverlay {
      */
     private fun applyBounds(bounds: AiFloatingBallBounds) {
         boundsState.value = bounds
+    }
+
+    /**
+     * 触摸区域跟随动画中的可见胶囊，拖动基准始终使用逻辑球心。
+     * @param area 舞台中可见的收起区域
+     */
+    private fun syncProxyBounds(area: IntRect) {
         val view = proxyView ?: return
         val params = proxyParams ?: return
-        params.x = bounds.left
-        params.y = bounds.top
+        if (area.width <= 0 || area.height <= 0) return
+        if (params.x == area.left && params.y == area.top &&
+            params.width == area.width && params.height == area.height
+        ) return
+        params.x = area.left
+        params.y = area.top
+        params.width = area.width
+        params.height = area.height
         host?.updateWindow(view, params)
         registerCurrentBounds()
     }
@@ -506,11 +549,10 @@ object AiFloatingBallOverlay {
             )
             return
         }
-        val bounds = boundsState.value
-        if (bounds.size <= 0) return
+        val bounds = proxyParams ?: return
         WindowBoundsRegistry.update(
             OVERLAY_KEY,
-            Rect(bounds.left, bounds.top, bounds.right, bounds.bottom),
+            Rect(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height),
         )
     }
 
@@ -525,15 +567,15 @@ object AiFloatingBallOverlay {
         val runtime = runtime ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                settling?.cancel()
                 touchActive = true
                 dragging = false
                 holdStarted = false
                 cancelArmedState.value = false
                 touchDownRawX = event.rawX
                 touchDownRawY = event.rawY
-                val params = proxyParams
-                touchStartLeft = params?.x ?: 0
-                touchStartTop = params?.y ?: 0
+                touchStartLeft = boundsState.value.left
+                touchStartTop = boundsState.value.top
                 val hold = Runnable {
                     if (!touchActive || dragging || holdStarted) return@Runnable
                     // 设置水合不阻塞触摸线程，识别真正开始后才进入按住说话形态。
@@ -632,18 +674,34 @@ object AiFloatingBallOverlay {
             topInsetPx = topInsetPx,
             bottomInsetPx = bottomInsetPx,
         )
-        state.updatePosition(position)
-        applyBounds(
-            AiFloatingBallLayout.bounds(
-                position = position,
-                screenWidthPx = metrics.widthPixels,
-                screenHeightPx = metrics.heightPixels,
-                sizePx = ballSizePx,
-                density = density,
-                topInsetPx = topInsetPx,
-                bottomInsetPx = bottomInsetPx,
-            ),
+        val start = boundsState.value
+        val target = AiFloatingBallLayout.bounds(
+            position = position,
+            screenWidthPx = metrics.widthPixels,
+            screenHeightPx = metrics.heightPixels,
+            sizePx = ballSizePx,
+            density = density,
+            topInsetPx = topInsetPx,
+            bottomInsetPx = bottomInsetPx,
         )
+        settling?.cancel()
+        settling = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { animator ->
+                val fraction = animator.animatedFraction
+                applyBounds(
+                    AiFloatingBallBounds(
+                        start.left + ((target.left - start.left) * fraction).roundToInt(),
+                        start.top + ((target.top - start.top) * fraction).roundToInt(),
+                        target.size,
+                    ),
+                )
+                // 仅保存实际停靠点，打断拖动时沿用当前可见位置。
+                if (fraction == 1f) state.updatePosition(position)
+            }
+            start()
+        }
     }
 
     /**

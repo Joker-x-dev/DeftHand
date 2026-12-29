@@ -2,10 +2,12 @@ package com.joker.defthand.feature.ai.impl.component
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -14,8 +16,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,19 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
-import androidx.compose.foundation.text.input.TextFieldDecorator
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -55,62 +47,51 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
 import com.joker.defthand.core.designsystem.theme.RadiusLarge
 import com.joker.defthand.core.designsystem.theme.RadiusMedium
 import com.joker.defthand.core.designsystem.theme.ShapeCircle
+import com.joker.defthand.core.designsystem.theme.SizeIconAction
 import com.joker.defthand.core.designsystem.theme.SizeIconBadge
 import com.joker.defthand.core.designsystem.theme.SizeIconCompact
-import com.joker.defthand.core.designsystem.theme.SizeIconAction
 import com.joker.defthand.core.designsystem.theme.SizeIconEntry
 import com.joker.defthand.core.designsystem.theme.SizeIconPage
 import com.joker.defthand.core.designsystem.theme.SizeTopBarControl
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalXXLarge
 import com.joker.defthand.core.designsystem.theme.squircleShape
-import com.joker.defthand.core.designsystem.theme.SquircleWeightCapsule
 import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.core.service.window.WindowPalette
 import com.joker.defthand.core.service.window.windowAccent
-import com.joker.defthand.core.service.window.windowOnAccent
+import com.joker.defthand.core.ui.component.floating.floatingShadow
+import com.joker.defthand.core.ui.component.floating.floatingSurfaceColor
 import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.api.model.AiRunOutcome
+import com.joker.defthand.feature.ai.api.model.AiRunSnapshot
+import com.joker.defthand.feature.ai.api.model.PendingConfirm
 import com.joker.defthand.feature.ai.api.runtime.AiFloatingBallCardState
 import com.joker.defthand.feature.ai.api.runtime.AiFloatingBallImage
 import com.joker.defthand.feature.ai.api.runtime.AiFloatingBallMode
 import com.joker.defthand.feature.ai.api.runtime.AiFloatingBallVoiceState
-import com.joker.defthand.feature.ai.api.model.AiRunOutcome
-import com.joker.defthand.feature.ai.api.model.AiRunSnapshot
-import com.joker.defthand.feature.ai.api.model.PendingConfirm
-import com.joker.defthand.feature.ai.impl.R as AiImplRes
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -132,7 +113,7 @@ import kotlinx.coroutines.withContext
  * @param onReject 拒绝当前待确认操作
  * @author Joker.X
  */
-internal data class AiFloatingBallCardActions(
+data class AiFloatingBallCardActions(
     val onCollapse: () -> Unit = {},
     val onSubmit: (String) -> Unit = {},
     val onCaptureScreen: () -> Unit = {},
@@ -152,6 +133,9 @@ internal data class AiFloatingBallCardActions(
  * 舞台铺满屏幕；收起时由独立的触控代理窗口处理手势，展开时舞台本身可触摸并显示输入卡片。
  * 球按像素坐标定位，语音面板贴近球体并在空间不足时自动换边，提示以气泡或卡片内提示显示。
  *
+ * @param onVoiceVisibilityChanged 同步语音蒙版的触摸状态
+ * @param proxyPressed 外部触摸代理的按压状态
+ * @param onCompactBounds 紧凑态触摸代理矩形
  * @param bounds 球的屏幕矩形
  * @param uiState 语音面板状态
  * @param cancelArmed 手指是否上滑到取消区
@@ -159,6 +143,7 @@ internal data class AiFloatingBallCardActions(
  * @param cardState 卡片展开状态
  * @param runSnapshot 当前任务快照
  * @param actions 卡片回调
+ * @param onCompactBounds 同步收起态触摸区域
  * @param modifier 修饰符
  * @author Joker.X
  */
@@ -171,150 +156,34 @@ internal fun AiFloatingBallWindow(
     cardState: AiFloatingBallCardState = AiFloatingBallCardState(),
     runSnapshot: AiRunSnapshot = AiRunSnapshot(),
     actions: AiFloatingBallCardActions = AiFloatingBallCardActions(),
+    onVoiceVisibilityChanged: (Boolean) -> Unit = {},
+    proxyPressed: Boolean = false,
+    onCompactBounds: ((IntRect) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val sizeDp = with(density) { bounds.size.toDp() }
     val cardExpanded = cardState.expanded
-    val showPanel = !cardExpanded && (
-        uiState.mode == AiFloatingBallMode.LISTENING ||
-            uiState.mode == AiFloatingBallMode.FINISHING
+    if (bounds.size <= 0) return
+    AssistantStage(
+        expanded = cardExpanded,
+        busy = running || runSnapshot.paused || runSnapshot.pendingConfirm != null,
+        paused = runSnapshot.paused,
+        confirming = runSnapshot.pendingConfirm != null,
+        attached = cardState.pendingImage != null,
+        cancelArmed = cancelArmed,
+        onExpand = {},
+        modifier = modifier.fillMaxSize(),
+        onCollapse = actions.onCollapse,
+        voice = uiState,
+        anchorCenter = Offset(bounds.centerX, bounds.centerY),
+        proxyPressed = proxyPressed,
+        onVoiceVisibilityChanged = onVoiceVisibilityChanged,
+        onCompactBounds = onCompactBounds,
+    ) {
+        FloatingBallCard(
+            cardState, runSnapshot,
+            uiState.message.takeIf { uiState.mode == AiFloatingBallMode.NOTICE },
+            actions, Modifier.fillMaxWidth(),
         )
-    val showNotice = !cardExpanded && uiState.mode == AiFloatingBallMode.NOTICE
-    Box(modifier.fillMaxSize()) {
-        if (showPanel || cardExpanded) {
-            // 收音与卡片展开期间轻微压暗背景，让注意力回到悬浮球界面。
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(WindowPalette.scrim),
-            )
-        }
-        if (cardExpanded) {
-            val backgroundInteraction = remember { MutableInteractionSource() }
-            // 点击卡片外部收起；卡片本身消费点击，避免事件穿透到背景。
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = backgroundInteraction,
-                        indication = null,
-                        onClick = actions.onCollapse,
-                    ),
-            )
-        }
-        if (bounds.size > 0 && !cardExpanded) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(bounds.left, bounds.top) }
-                    .size(sizeDp),
-                contentAlignment = Alignment.Center,
-            ) {
-                AiFloatingBallVisual(
-                    mode = uiState.mode,
-                    cancelArmed = cancelArmed,
-                    running = running,
-                    level = uiState.level,
-                )
-            }
-        }
-        when {
-            cardExpanded -> FloatingBallCardOverlay(
-                cardState = cardState,
-                runSnapshot = runSnapshot,
-                notice = uiState.message.takeIf { uiState.mode == AiFloatingBallMode.NOTICE },
-                actions = actions,
-            )
-            showPanel -> AnchoredOverlay(bounds = bounds, maxPanelWidthDp = 300f) {
-                VoicePanel(uiState = uiState, cancelArmed = cancelArmed)
-            }
-            showNotice && uiState.message.isNotBlank() -> AnchoredOverlay(bounds = bounds, maxPanelWidthDp = 240f) {
-                NoticePill(message = uiState.message)
-            }
-        }
-    }
-}
-
-/**
- * 悬浮球本体。
- *
- * 圆形球体在监听与任务运行期间显示呼吸光晕，取消区激活时整体转为错误色。
- *
- * @param mode 语音阶段
- * @param cancelArmed 是否处于取消区
- * @param running 是否有 Agent 任务运行中
- * @param level 归一化音量
- * @param modifier 修饰符
- * @author Joker.X
- */
-@Composable
-internal fun AiFloatingBallVisual(
-    mode: AiFloatingBallMode,
-    cancelArmed: Boolean,
-    running: Boolean,
-    level: Float,
-    modifier: Modifier = Modifier,
-) {
-    // 悬浮球是覆盖在其他应用之上的固定深色玻璃，不跟随应用浅色/深色主题。
-    val primary = windowAccent()
-    val error = WindowPalette.danger
-    val onPrimary = windowOnAccent()
-    val surface = WindowPalette.surface
-    val activeColor = if (cancelArmed) error else primary
-    val listening = mode == AiFloatingBallMode.LISTENING || mode == AiFloatingBallMode.FINISHING
-    // 光晕强度同样由真实感知音量驱动，静默时回到静止基线。
-    val voice = rememberVoiceWaveLevel(if (mode == AiFloatingBallMode.LISTENING) level else 0f)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            // 外圈光晕：任务运行保留状态呼吸；语音监听只随实际音量扩张，不设置常驻定时动画。
-            if (running && !listening) {
-                drawCircle(
-                    color = activeColor.copy(alpha = 0.30f),
-                    radius = radius * 0.88f,
-                )
-                drawCircle(
-                    color = activeColor.copy(alpha = 0.14f),
-                    radius = radius * 0.93f,
-                )
-            }
-            // 球体底色与描边。
-            drawCircle(color = surface, radius = radius * 0.84f)
-            drawCircle(
-                color = activeColor.copy(alpha = if (cancelArmed) 0.95f else 0.72f),
-                radius = radius * 0.84f,
-                style = Stroke(width = 2.dp.toPx()),
-            )
-            // 收音声波环的尺寸与透明度跟随实际输入音量，不叠加常驻位移动画。
-            if (mode == AiFloatingBallMode.LISTENING) {
-                drawCircle(
-                    color = activeColor.copy(alpha = 0.16f + 0.26f * voice),
-                    radius = radius * (0.86f + 0.10f * voice),
-                    style = Stroke(width = 1.5.dp.toPx()),
-                )
-            }
-        }
-        // 收起态使用通用助手图标，只有按住说话或识别中才切换为麦克风。
-        val iconRes = when {
-            cancelArmed -> CoreRes.drawable.ic_tabler_x
-            mode == AiFloatingBallMode.LISTENING || mode == AiFloatingBallMode.FINISHING ->
-                AiRes.drawable.ic_tabler_microphone
-            else -> AiImplRes.drawable.ic_tabler_ai_agent
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize(0.54f)
-                .clip(ShapeCircle)
-                .background(activeColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            CommonIcon(
-                resId = iconRes,
-                contentDescription = stringResource(AiRes.string.ai_floating_ball),
-                size = SizeIconPage,
-                tint = onPrimary,
-            )
-        }
     }
 }
 
@@ -329,8 +198,8 @@ internal fun AiFloatingBallVisual(
  * @author Joker.X
  */
 @Composable
-private fun AnchoredOverlay(
-    bounds: AiFloatingBallBounds,
+internal fun AnchoredOverlay(
+    bounds: IntRect,
     maxPanelWidthDp: Float,
     content: @Composable () -> Unit,
 ) {
@@ -345,10 +214,10 @@ private fun AnchoredOverlay(
         val placeable = measurables.first().measure(Constraints(maxWidth = maxWidth))
         val screenWidth = constraints.maxWidth
         val screenHeight = constraints.maxHeight
-        val x = (bounds.centerX - placeable.width / 2f).roundToInt()
+        val x = (bounds.center.x - placeable.width / 2f).roundToInt()
             .coerceIn(margin, (screenWidth - placeable.width - margin).coerceAtLeast(margin))
         val above = bounds.top - gap - placeable.height
-        val y = if (above >= margin) {
+        val y = if (bounds.center.y >= screenHeight / 2 && above >= margin) {
             above
         } else {
             (bounds.bottom + gap).coerceAtMost((screenHeight - placeable.height - margin).coerceAtLeast(margin))
@@ -369,20 +238,26 @@ private fun AnchoredOverlay(
  * @author Joker.X
  */
 @Composable
-private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) {
-    val error = WindowPalette.danger
-    val shape = squircleShape(RadiusExtraLarge)
+fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) {
+    val error = AppColors.error
+    val radius by animateDpAsState(
+        if (uiState.mode == AiFloatingBallMode.FINISHING) RadiusLarge else RadiusExtraLarge,
+        tween(240), label = "voiceRadius",
+    )
+    val shape = squircleShape(radius)
     val accent = if (cancelArmed) error else windowAccent()
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .floatingShadow(shape)
             .clip(shape)
-            .background(WindowPalette.surface)
+            .background(floatingSurfaceColor())
             .border(
                 width = 1.5.dp,
-                color = if (cancelArmed) error else WindowPalette.border,
+                color = if (cancelArmed) error else AppColors.outline,
                 shape = shape,
             )
+            .animateContentSize(tween(240))
             .padding(horizontal = SpacePaddingLarge, vertical = SpacePaddingMedium),
         verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
     ) {
@@ -403,7 +278,7 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
                     else -> stringResource(AiRes.string.ai_floating_ball_listening)
                 },
                 level = AppTextLevel.CAPTION,
-                color = if (cancelArmed) error else WindowPalette.onSurfaceSecondary,
+                color = if (cancelArmed) error else AppColors.onSurfaceSecondary,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -411,7 +286,7 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
             AppText(
                 text = uiState.partial.ifBlank { stringResource(AiRes.string.ai_floating_ball_finishing) },
                 level = AppTextLevel.BODY,
-                color = WindowPalette.onSurface,
+                color = AppColors.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -423,7 +298,7 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
                 AppText(
                     text = stringResource(AiRes.string.ai_floating_ball_finishing),
                     level = AppTextLevel.LABEL,
-                    color = WindowPalette.onSurfaceSecondary,
+                    color = AppColors.onSurfaceSecondary,
                 )
             }
         } else {
@@ -431,9 +306,9 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
                 text = uiState.partial.ifBlank { stringResource(AiRes.string.ai_floating_ball_speak_hint) },
                 level = AppTextLevel.BODY,
                 color = if (uiState.partial.isBlank() || cancelArmed) {
-                    WindowPalette.onSurfaceSecondary
+                    AppColors.onSurfaceSecondary
                 } else {
-                    WindowPalette.onSurface
+                    AppColors.onSurface
                 },
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
@@ -450,7 +325,7 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
                     if (cancelArmed) AiRes.string.ai_floating_ball_cancel_hint else AiRes.string.ai_floating_ball_send_hint,
                 ),
                 level = AppTextLevel.LABEL,
-                color = if (cancelArmed) error else WindowPalette.onSurfaceSecondary,
+                color = if (cancelArmed) error else AppColors.onSurfaceSecondary,
             )
         }
     }
@@ -463,19 +338,20 @@ private fun VoicePanel(uiState: AiFloatingBallVoiceState, cancelArmed: Boolean) 
  * @author Joker.X
  */
 @Composable
-private fun NoticePill(message: String) {
+internal fun NoticePill(message: String) {
     val shape = squircleShape(RadiusLarge)
     Box(
         modifier = Modifier
+            .floatingShadow(shape)
             .clip(shape)
-            .background(WindowPalette.surface)
-            .border(1.dp, WindowPalette.border, shape)
+            .background(floatingSurfaceColor())
+            .border(1.dp, AppColors.outline, shape)
             .padding(horizontal = SpacePaddingLarge, vertical = SpaceVerticalSmall),
     ) {
         AppText(
             text = message,
             level = AppTextLevel.CAPTION,
-            color = WindowPalette.onSurface,
+            color = AppColors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -555,42 +431,6 @@ private fun FloatingBallSpinner(modifier: Modifier = Modifier) {
 }
 
 /**
- * 点击展开的悬浮球卡片浮层。
- *
- * 卡片位于屏幕上方居中区域，避开常见输入法区域；点击外部收起。
- *
- * @param cardState 卡片状态
- * @param runSnapshot 当前任务快照
- * @param notice 卡片内提示文案
- * @param actions 卡片回调
- * @author Joker.X
- */
-@Composable
-private fun FloatingBallCardOverlay(
-    cardState: AiFloatingBallCardState,
-    runSnapshot: AiRunSnapshot,
-    notice: String?,
-    actions: AiFloatingBallCardActions,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = SpacePaddingMedium).padding(top = SpaceVerticalXXLarge * 2),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        FloatingBallCard(
-            cardState = cardState,
-            runSnapshot = runSnapshot,
-            notice = notice,
-            actions = actions,
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(),
-        )
-    }
-}
-
-/**
  * 悬浮球展开卡片。
  *
  * 展示任务状态、待确认动作、任务控制、快捷动作、截图预览与文本输入。
@@ -610,142 +450,53 @@ private fun FloatingBallCard(
     actions: AiFloatingBallCardActions,
     modifier: Modifier = Modifier,
 ) {
-    val accent = windowAccent()
     val pendingConfirm = runSnapshot.pendingConfirm
     val statusTitle: String
     val detail: String
-    val statusColor: Color
     when {
         pendingConfirm != null -> {
             statusTitle = stringResource(AiRes.string.ai_floating_ball_card_waiting)
             detail = runSnapshot.task
-            statusColor = WindowPalette.danger
         }
         runSnapshot.paused -> {
             statusTitle = stringResource(AiRes.string.ai_floating_ball_card_paused)
             detail = runSnapshot.task.ifBlank { runSnapshot.message.orEmpty() }
-            statusColor = WindowPalette.onSurfaceSecondary
         }
         runSnapshot.running -> {
             statusTitle = runSnapshot.message?.takeIf { it.isNotBlank() }
                 ?: stringResource(AiRes.string.ai_floating_ball_card_running)
             detail = runSnapshot.task.ifBlank { runSnapshot.lastToolSummary.orEmpty() }
-            statusColor = accent
         }
         runSnapshot.outcome == AiRunOutcome.SUCCESS -> {
             statusTitle = stringResource(AiRes.string.ai_floating_ball_card_done)
             detail = runSnapshot.task.ifBlank { runSnapshot.message.orEmpty() }
-            statusColor = WindowPalette.success
         }
         runSnapshot.outcome == AiRunOutcome.FAILURE -> {
             statusTitle = stringResource(AiRes.string.ai_floating_ball_card_failed)
             detail = runSnapshot.task.ifBlank { runSnapshot.message.orEmpty() }
-            statusColor = WindowPalette.danger
         }
         else -> {
             statusTitle = stringResource(AiRes.string.ai_floating_ball_card_title)
             detail = stringResource(AiRes.string.ai_floating_ball_card_idle_hint)
-            statusColor = accent
         }
     }
-    val shape = squircleShape(RadiusExtraLarge)
-    val cardInteraction = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(WindowPalette.surface)
-            .border(1.dp, WindowPalette.border, shape)
-            .clickable(interactionSource = cardInteraction, indication = null, onClick = {})
-            .padding(SpacePaddingLarge),
-        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(SizeIconBadge)
-                    .clip(ShapeCircle)
-                    .background(statusColor),
-            )
-            AppText(
-                text = statusTitle,
-                level = AppTextLevel.CAPTION,
-                color = WindowPalette.onSurfaceSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            CardIconButton(
-                iconRes = CoreRes.drawable.ic_tabler_x,
-                contentDescription = stringResource(AiRes.string.ai_floating_ball),
-                onClick = actions.onCollapse,
-            )
-        }
-        if (detail.isNotBlank()) {
-            AppText(
-                text = detail,
-                level = AppTextLevel.BODY,
-                color = WindowPalette.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (!notice.isNullOrBlank()) {
-            AppText(
-                text = notice,
-                level = AppTextLevel.LABEL,
-                color = WindowPalette.danger,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (pendingConfirm != null) {
-            ConfirmBox(description = pendingConfirm.description, onAllow = actions.onApprove, onReject = actions.onReject)
-        }
-        if (runSnapshot.running || runSnapshot.paused) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (runSnapshot.paused) {
-                    CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_resume), onClick = actions.onResume, accent = true)
-                } else {
-                    CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_pause), onClick = actions.onPause)
-                }
-                CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_stop), onClick = actions.onStop, danger = true)
-            }
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CardActionChip(
-                text = stringResource(
-                    if (cardState.capturing) {
-                        AiRes.string.ai_floating_ball_card_capturing
-                    } else {
-                        AiRes.string.ai_floating_ball_card_ask_screen
-                    },
-                ),
-                onClick = actions.onCaptureScreen,
-                enabled = !cardState.capturing && !cardState.submitting,
-            )
-            CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_open_app), onClick = actions.onOpenApp)
-            CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_hide), onClick = actions.onHide)
-        }
-        val image = cardState.pendingImage
-        if (image != null) {
-            ScreenshotPreview(image = image, onRemove = actions.onClearImage)
-        }
-        CardInputRow(
-            steer = runSnapshot.running || runSnapshot.paused || pendingConfirm != null,
-            submitting = cardState.submitting,
-            hasImage = image != null,
-            onSubmit = actions.onSubmit,
-        )
-    }
+    val image = cardState.pendingImage
+    AssistantPanel(
+        prompt = if (runSnapshot.task.isBlank()) "" else detail,
+        status = listOfNotNull(
+            pendingConfirm?.description ?: if (runSnapshot.task.isBlank()) detail.ifBlank { statusTitle } else statusTitle,
+            notice?.takeIf { it.isNotBlank() },
+        ).joinToString("\n"),
+        busy = runSnapshot.running || runSnapshot.paused || pendingConfirm != null,
+        paused = runSnapshot.paused,
+        confirming = pendingConfirm != null,
+        attached = image != null,
+        actions = actions,
+        modifier = modifier,
+        submitting = cardState.submitting,
+        capturing = cardState.capturing,
+        attachment = image,
+    )
 }
 
 /**
@@ -775,7 +526,7 @@ private fun CardIconButton(
                 scaleY = scale
             }
             .clip(ShapeCircle)
-            .background(if (pressed) WindowPalette.card.copy(alpha = 0.28f) else Color.Transparent)
+            .background(if (pressed) AppColors.onSurface.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -788,93 +539,7 @@ private fun CardIconButton(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             size = SizeIconAction,
-            tint = WindowPalette.onSurface,
-        )
-    }
-}
-
-/**
- * 敏感操作确认区。
- *
- * @param description 操作描述
- * @param onAllow 允许回调
- * @param onReject 拒绝回调
- * @author Joker.X
- */
-@Composable
-private fun ConfirmBox(description: String, onAllow: () -> Unit, onReject: () -> Unit) {
-    val shape = squircleShape(RadiusLarge)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(WindowPalette.danger.copy(alpha = 0.12f))
-            .border(1.dp, WindowPalette.danger.copy(alpha = 0.4f), shape)
-            .padding(SpacePaddingMedium),
-        verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
-    ) {
-        AppText(
-            text = description,
-            level = AppTextLevel.BODY,
-            color = WindowPalette.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
-            CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_reject), onClick = onReject, danger = true)
-            CardActionChip(text = stringResource(AiRes.string.ai_floating_ball_card_allow), onClick = onAllow, accent = true)
-        }
-    }
-}
-
-/**
- * 卡片操作按钮。
- *
- * @param text 按钮文案
- * @param onClick 点击回调
- * @param modifier 修饰符
- * @param accent 是否使用主题强调色
- * @param danger 是否使用危险色
- * @param enabled 是否可点击
- * @author Joker.X
- */
-@Composable
-private fun CardActionChip(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    accent: Boolean = false,
-    danger: Boolean = false,
-    enabled: Boolean = true,
-) {
-    val background = when {
-        danger -> WindowPalette.danger.copy(alpha = 0.18f)
-        accent -> windowAccent()
-        else -> WindowPalette.card
-    }
-    val foreground = when {
-        !enabled -> WindowPalette.onSurfaceSecondary
-        danger -> WindowPalette.danger
-        accent -> windowOnAccent()
-        else -> WindowPalette.onSurface
-    }
-    val interaction = remember { MutableInteractionSource() }
-    val shape = squircleShape(RadiusMedium)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(background)
-            .border(1.dp, if (danger) WindowPalette.danger.copy(alpha = 0.35f) else WindowPalette.border, shape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = SpacePaddingMedium, vertical = SpaceVerticalSmall),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppText(
-            text = text,
-            level = AppTextLevel.LABEL,
-            color = foreground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            tint = AppColors.onSurface,
         )
     }
 }
@@ -887,12 +552,12 @@ private fun CardActionChip(
  * @author Joker.X
  */
 @Composable
-private fun ScreenshotPreview(image: AiFloatingBallImage, onRemove: () -> Unit) {
+internal fun ScreenshotPreview(image: AiFloatingBallImage?, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(squircleShape(RadiusLarge))
-            .background(WindowPalette.card)
+            .background(AppColors.onSurface.copy(alpha = 0.08f))
             .padding(SpacePaddingSmall),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
@@ -908,12 +573,12 @@ private fun ScreenshotPreview(image: AiFloatingBallImage, onRemove: () -> Unit) 
             AppText(
                 text = stringResource(AiRes.string.ai_floating_ball_card_screenshot_ready),
                 level = AppTextLevel.LABEL,
-                color = WindowPalette.onSurface,
+                color = AppColors.onSurface,
             )
             AppText(
-                text = image.displayName,
+                text = image?.displayName ?: stringResource(com.joker.defthand.feature.ai.impl.R.string.ai_window_image),
                 level = AppTextLevel.LABEL,
-                color = WindowPalette.onSurfaceSecondary,
+                color = AppColors.onSurfaceSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -934,14 +599,15 @@ private fun ScreenshotPreview(image: AiFloatingBallImage, onRemove: () -> Unit) 
  * @author Joker.X
  */
 @Composable
-private fun ScreenshotThumbnail(image: AiFloatingBallImage, modifier: Modifier = Modifier) {
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, image.dataUrl) {
+private fun ScreenshotThumbnail(image: AiFloatingBallImage?, modifier: Modifier = Modifier) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, image?.dataUrl) {
+        if (image == null) return@produceState
         value = withContext(Dispatchers.Default) { decodeImageBitmap(image.dataUrl) }
     }
     Box(
         modifier = modifier
             .clip(squircleShape(RadiusMedium))
-            .background(WindowPalette.surfaceDeep),
+            .background(AppColors.surface),
         contentAlignment = Alignment.Center,
     ) {
         val current = bitmap
@@ -957,7 +623,7 @@ private fun ScreenshotThumbnail(image: AiFloatingBallImage, modifier: Modifier =
                 resId = AiRes.drawable.ic_tabler_photo,
                 contentDescription = null,
                 size = SizeIconEntry,
-                tint = WindowPalette.onSurfaceSecondary,
+                tint = AppColors.onSurfaceSecondary,
             )
         }
     }
@@ -976,105 +642,6 @@ private fun decodeImageBitmap(dataUrl: String): ImageBitmap? {
         val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
     }.getOrNull()
-}
-
-/**
- * 卡片输入行。
- *
- * 支持文本输入、输入法发送动作与发送按钮；提交后由运行时决定是否收起卡片。
- *
- * @param steer 是否作为补充指令输入
- * @param submitting 是否正在提交
- * @param hasImage 是否有待发送截图
- * @param onSubmit 提交回调
- * @author Joker.X
- */
-@Composable
-private fun CardInputRow(
-    steer: Boolean,
-    submitting: Boolean,
-    hasImage: Boolean,
-    onSubmit: (String) -> Unit,
-) {
-    val textState = rememberTextFieldState()
-    val text = textState.text.toString()
-    val focusManager = LocalFocusManager.current
-    val interaction = remember { MutableInteractionSource() }
-    val accent = windowAccent()
-    val textStyle = AppTextStyles.body2
-    val placeholder = stringResource(
-        if (steer) {
-            AiRes.string.ai_floating_ball_card_steer_placeholder
-        } else {
-            AiRes.string.ai_floating_ball_card_placeholder
-        },
-    )
-    val canSend = !submitting && (text.isNotBlank() || hasImage)
-    val send = {
-        if (canSend) {
-            val value = textState.text.toString().trim()
-            focusManager.clearFocus()
-            onSubmit(value)
-        }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
-    ) {
-        BasicTextField(
-            state = textState,
-            modifier = Modifier.weight(1f),
-            textStyle = textStyle.copy(color = WindowPalette.onSurface),
-            cursorBrush = SolidColor(accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            onKeyboardAction = KeyboardActionHandler { send() },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            decorator = TextFieldDecorator { innerTextField ->
-                val shape = squircleShape(RadiusLarge)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(WindowPalette.card)
-                        .border(1.dp, WindowPalette.border, shape)
-                        .padding(horizontal = SpacePaddingLarge, vertical = SpaceVerticalSmall),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (text.isEmpty()) {
-                        AppText(
-                            text = placeholder,
-                            level = AppTextLevel.BODY,
-                            color = WindowPalette.onSurfaceSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-        )
-        val sendShape = squircleShape(RadiusLarge, SquircleWeightCapsule)
-        Box(
-            modifier = Modifier
-                .height(SizeTopBarControl)
-                .clip(sendShape)
-                .background(if (canSend) accent else WindowPalette.switchTrackOff)
-                .clickable(interactionSource = interaction, indication = null, enabled = canSend, onClick = send)
-                .padding(horizontal = SpacePaddingLarge),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (submitting) {
-                FloatingBallSpinner(modifier = Modifier.size(SizeIconCompact))
-            } else {
-                AppText(
-                    text = stringResource(AiRes.string.ai_floating_ball_card_send),
-                    level = AppTextLevel.LABEL,
-                    color = if (canSend) windowOnAccent() else WindowPalette.onSurfaceSecondary,
-                )
-            }
-        }
-    }
 }
 
 /**
@@ -1109,7 +676,7 @@ private fun FloatingBallPreviewFrame(
         Box(
             modifier = Modifier
                 .size(width = 360.dp, height = height)
-                .background(WindowPalette.surfaceDeep),
+                .background(AppColors.surface),
         ) {
             AiFloatingBallWindow(
                 bounds = bounds,
@@ -1124,22 +691,22 @@ private fun FloatingBallPreviewFrame(
 }
 
 /**
- * 悬浮球空闲态深色预览。
+ * 悬浮球空闲态预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallIdlePreview() {
     FloatingBallPreviewFrame(uiState = AiFloatingBallVoiceState())
 }
 
 /**
- * 悬浮球监听态深色预览。
+ * 悬浮球监听态预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallListeningPreview() {
     FloatingBallPreviewFrame(
@@ -1152,11 +719,11 @@ private fun AiFloatingBallListeningPreview() {
 }
 
 /**
- * 悬浮球取消区深色预览。
+ * 悬浮球取消区预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallCancelPreview() {
     FloatingBallPreviewFrame(
@@ -1170,11 +737,11 @@ private fun AiFloatingBallCancelPreview() {
 }
 
 /**
- * 悬浮球识别中深色预览。
+ * 悬浮球识别中预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallFinishingPreview() {
     FloatingBallPreviewFrame(
@@ -1186,11 +753,11 @@ private fun AiFloatingBallFinishingPreview() {
 }
 
 /**
- * 悬浮球提示深色预览。
+ * 悬浮球提示预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallNoticePreview() {
     FloatingBallPreviewFrame(
@@ -1201,11 +768,11 @@ private fun AiFloatingBallNoticePreview() {
     )
 }
 /**
- * 悬浮球卡片空闲态深色预览。
+ * 悬浮球卡片空闲态预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallCardIdlePreview() {
     FloatingBallPreviewFrame(
@@ -1215,11 +782,11 @@ private fun AiFloatingBallCardIdlePreview() {
 }
 
 /**
- * 悬浮球卡片执行态深色预览。
+ * 悬浮球卡片执行态预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallCardRunningPreview() {
     FloatingBallPreviewFrame(
@@ -1237,11 +804,11 @@ private fun AiFloatingBallCardRunningPreview() {
 }
 
 /**
- * 悬浮球卡片确认态深色预览。
+ * 悬浮球卡片确认态预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
 private fun AiFloatingBallCardConfirmPreview() {
     FloatingBallPreviewFrame(
@@ -1255,4 +822,11 @@ private fun AiFloatingBallCardConfirmPreview() {
         ),
         height = 620.dp,
     )
+}
+
+/** 暂停任务时的收起胶囊。 */
+@ComponentPreviewLightAndDark
+@Composable
+private fun AiFloatingBallPausedPreview() {
+    FloatingBallPreviewFrame(runSnapshot = AiRunSnapshot(paused = true))
 }

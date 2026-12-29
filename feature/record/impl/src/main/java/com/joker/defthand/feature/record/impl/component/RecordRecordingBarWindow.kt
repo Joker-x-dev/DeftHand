@@ -1,13 +1,8 @@
 package com.joker.defthand.feature.record.impl.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,32 +12,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.feature.record.api.R
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalMedium
+import com.joker.defthand.core.designsystem.theme.SizeIconButton
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
-import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
-import com.joker.defthand.core.service.window.WindowPalette
-import com.joker.defthand.core.service.window.windowAccent
 import com.joker.defthand.feature.record.api.state.RecordMacroState
 import kotlinx.coroutines.delay
-import com.joker.defthand.feature.record.api.R as RecordRes
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
-import io.github.suqi8.coui.kmp.squircle.squircleBorder
-import io.github.suqi8.coui.kmp.squircle.squircleSurface
 
 /** 计时刷新间隔。 */
 private const val TIMER_TICK_MILLIS = 500L
 
-/** 录制状态指示点颜色。 */
-private val RecordingDotColor = Color(0xFFEF4444)
 
 /**
  * 录制条。
@@ -97,99 +76,27 @@ fun RecordRecordingBarWindow(
  * @author Joker.X
  */
 @Composable
-private fun RecordBarLayout(
+fun RecordBarLayout(
     elapsedSeconds: Long,
     onCancel: () -> Unit,
     onRestart: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = windowAccent()
-    Row(
-        modifier = modifier
-            .squircleSurface(
-                color = WindowPalette.surface,
-                cornerRadius = 12.dp,
-            )
-            .squircleBorder(
-                width = 1.dp,
-                color = WindowPalette.border,
-                cornerRadius = 12.dp,
-            )
-            .padding(horizontal = SpaceHorizontalMedium, vertical = SpaceVerticalSmall),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier.height(SizeIconButton)
+            .padding(horizontal = SpaceHorizontalSmall),
+        contentAlignment = Alignment.Center,
     ) {
-        // 录制状态指示点
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(RecordingDotColor),
-        )
-        Spacer(modifier = Modifier.width(SpaceHorizontalSmall))
-        AppText(
-            text = stringResource(RecordRes.string.record_bar_recording),
-            color = WindowPalette.onSurface,
-            style = AppTextStyles.body1.copy(fontSize = 13.sp),
-            maxLines = 1,
-            softWrap = false,
-        )
-        Spacer(modifier = Modifier.width(SpaceHorizontalSmall))
-        AppText(
-            text = formatDuration(elapsedSeconds),
-            color = accent,
-            style = AppTextStyles.body1.copy(fontSize = 13.sp),
-            maxLines = 1,
-            softWrap = false,
-        )
-        Spacer(modifier = Modifier.width(SpaceHorizontalMedium))
-        RecordActionButton(
-            label = stringResource(RecordRes.string.record_bar_cancel),
-            containerColor = WindowPalette.card,
-            contentColor = Color.White,
-            onClick = onCancel,
-        )
-        Spacer(modifier = Modifier.width(SpaceHorizontalSmall))
-        RecordActionButton(
-            label = stringResource(RecordRes.string.record_bar_restart),
-            containerColor = WindowPalette.card,
-            contentColor = Color.White,
-            onClick = onRestart,
-        )
-        Spacer(modifier = Modifier.width(SpaceHorizontalSmall))
-        RecordActionButton(
-            label = stringResource(RecordRes.string.record_bar_save),
-            containerColor = accent,
-            contentColor = Color.White,
-            onClick = onSave,
-        )
+        RecordingBar(elapsedSeconds.toInt(), onCancel, onRestart, onSave)
     }
 }
 
-/**
- * 把秒数格式化为分秒文本。
- *
- * @param seconds 总秒数
- * @return `mm:ss` 文本
- * @author Joker.X
- */
-private fun formatDuration(seconds: Long): String {
-    val minutes = seconds / 60
-    val remainSeconds = seconds % 60
-    return "%02d:%02d".format(minutes, remainSeconds)
-}
-
-/**
- * 录制条窗口深色预览。
- *
- * 悬浮窗外观固定为深色，只提供深色预览；渲染静态布局，不读取进程级录制状态。
- *
- * @author Joker.X
- */
-@ComponentPreviewDark
+/** 录制条静态预览。 */
+@ComponentPreviewLightAndDark
 @Composable
-private fun RecordRecordingBarWindowPreviewDark() {
-    AppTheme(darkTheme = true) {
+private fun RecordRecordingBarWindowPreview() {
+    AppTheme {
         RecordBarLayout(elapsedSeconds = 12L, onCancel = {}, onRestart = {}, onSave = {})
     }
 }

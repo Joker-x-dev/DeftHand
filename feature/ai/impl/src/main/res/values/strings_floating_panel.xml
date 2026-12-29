@@ -1,0 +1,20 @@
+<resources>
+    <string name="ai_window_ai">AI assistant</string>
+    <string name="ai_window_allow">Allow</string>
+    <string name="ai_window_append">Add an instruction</string>
+    <string name="ai_window_capture">Attach screen</string>
+    <string name="ai_window_collapse">Collapse</string>
+    <string name="ai_window_image">Sample screen · Settings</string>
+    <string name="ai_window_input">Type a request</string>
+    <string name="ai_window_open_app">Open DeftHand</string>
+    <string name="ai_window_pause">Pause</string>
+    <string name="ai_window_reject">Deny</string>
+    <string name="ai_window_remove">Remove image</string>
+    <string name="ai_window_resume">Resume</string>
+    <string name="ai_window_send">Send</string>
+    <string name="ai_window_stop">Stop</string>
+    <string name="ai_window_ball">Assistant ball</string>
+    <string name="ai_window_confirm">Confirm action</string>
+    <string name="ai_window_paused">Paused</string>
+    <string name="ai_window_running">Running</string>
+</resources>

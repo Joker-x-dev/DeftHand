@@ -1,91 +1,71 @@
 package com.joker.defthand.feature.record.impl.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.feature.record.api.R
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
+import com.joker.defthand.core.designsystem.theme.CommonIcon
+import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
+import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.RadiusMedium
 import com.joker.defthand.core.service.window.LocalWindowGesture
-import com.joker.defthand.core.service.window.WindowPalette
+import com.joker.defthand.core.service.window.WindowScrim
 import com.joker.defthand.core.service.window.windowAccent
-import com.joker.defthand.feature.record.api.preview.previewCategories
-import com.joker.defthand.feature.record.api.preview.previewMacros
+import com.joker.defthand.core.ui.component.floating.AppFloatingPanel
+import com.joker.defthand.core.ui.component.floating.AppFloatingStage
+import com.joker.defthand.core.ui.component.floating.FloatingBallSize
+import com.joker.defthand.core.ui.component.floating.FloatingDock
+import com.joker.defthand.feature.main.api.model.WorkspaceMode
+import com.joker.defthand.feature.record.api.R as RecordRes
 import com.joker.defthand.feature.record.api.model.RecordCategory
 import com.joker.defthand.feature.record.api.model.RecordMacro
+import com.joker.defthand.feature.record.api.preview.previewCategories
+import com.joker.defthand.feature.record.api.preview.previewMacros
 import com.joker.defthand.feature.record.api.state.RecordMacroState
-import com.joker.defthand.core.resource.R as CoreRes
-import com.joker.defthand.feature.record.api.R as RecordRes
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
-import io.github.suqi8.coui.kmp.squircle.squircleBorder
-import io.github.suqi8.coui.kmp.squircle.squircleSurface
-
-/** 悬浮球直径。 */
-private val BallSize = 56.dp
-
-/** 面板左栏宽度，与参考实现一致。 */
-private val PanelLeftWidth = 130.dp
+import com.joker.defthand.feature.record.impl.R
+import com.joker.defthand.feature.record.impl.service.RecordTrackOverlay
 
 /** 面板默认高度与最小尺寸，与参考实现一致。 */
 private val PanelDefaultHeight = 320.dp
 private val PanelMinWidth = 280.dp
 private val PanelMinHeight = 200.dp
 
-/** 悬浮球展开与收起的动画时长。 */
-private const val ANIM_DURATION_IN = 220
-private const val ANIM_DURATION_OUT = 160
-
 /**
  * 录制悬浮窗内容。
  *
- * 以悬浮球与宏管理面板两种形态共存于同一窗口，通过缩放淡入淡出互为切换：
- * 收起时为半透明圆形悬浮球；展开时顶部为导航栏，左侧为分类与宏列表，右侧为分栏内容。
+ * 以悬浮球与宏管理面板两种形态共存于同一窗口，共用连续的圆角和尺寸过渡：
+ * 收起时为圆形悬浮球；展开时显示宏列表，点击宏进入详情。
  *
  * 窗口由进程级服务直接持有，宏与分类状态在窗口根读取一次后向下传递，子组件只接收数据与回调。
  *
@@ -105,64 +85,34 @@ fun RecordOverlayWindow(
     val macros by RecordMacroState.macrosFlow.collectAsState()
     val selectedMacroId by RecordMacroState.selectedMacroIdFlow.collectAsState()
     val categories by RecordMacroState.categoriesFlow.collectAsState()
-    Box(contentAlignment = Alignment.TopStart) {
-        AnimatedVisibility(
-            visible = !expanded,
-            enter = fadeIn(tween(ANIM_DURATION_IN)) +
-                scaleIn(initialScale = 0.3f, animationSpec = tween(ANIM_DURATION_IN), transformOrigin = TransformOrigin(0f, 0f)),
-            exit = fadeOut(tween(ANIM_DURATION_OUT)) +
-                scaleOut(targetScale = 0.3f, animationSpec = tween(ANIM_DURATION_OUT), transformOrigin = TransformOrigin(0f, 0f)),
-        ) {
-            RecordBall(onExpand = { onMinimizeToggle(true) })
-        }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = fadeIn(tween(ANIM_DURATION_IN)) +
-                scaleIn(initialScale = 0.15f, animationSpec = tween(ANIM_DURATION_IN), transformOrigin = TransformOrigin(0f, 0f)),
-            exit = fadeOut(tween(ANIM_DURATION_OUT)) +
-                scaleOut(targetScale = 0.15f, animationSpec = tween(ANIM_DURATION_OUT), transformOrigin = TransformOrigin(0f, 0f)),
-        ) {
-            RecordPanel(
-                macros = macros,
-                selectedMacroId = selectedMacroId,
-                categories = categories,
-                onMinimize = { onMinimizeToggle(false) },
-                onRequestFocus = onRequestFocus,
-                onExit = onExit,
-            )
-        }
-    }
+    val recording by RecordMacroState.recordingFlow.collectAsState()
+    val naming by RecordMacroState.namingFlow.collectAsState()
+    RecordPanel(
+        macros, selectedMacroId, categories, onMinimize = { onMinimizeToggle(false) },
+        onRequestFocus = onRequestFocus, onExit = onExit, expanded = expanded,
+        onExpand = { onMinimizeToggle(true) },
+        recording = recording != null, suggestedName = naming?.suggestedName,
+    )
 }
 
 /**
  * 悬浮球。
  *
- * 半透明圆形应用图标，可拖动可点击；点击展开面板。
+ * 点击展开宏管理面板。
  *
- * @param onExpand 展开回调
+ * @param modifier 点击和拖动区域
  * @author Joker.X
  */
 @Composable
-private fun RecordBall(onExpand: () -> Unit) {
+fun RecordBall(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
-            .size(BallSize)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onExpand,
-            )
-            .then(LocalWindowGesture.current),
+        modifier = modifier.size(FloatingBallSize),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painter = painterResource(CoreRes.drawable.ic_logo),
+        CommonIcon(
+            resId = WorkspaceMode.RECORD.iconResId,
             contentDescription = stringResource(RecordRes.string.record_overlay_title),
-            modifier = Modifier
-                .size(BallSize)
-                .clip(CircleShape),
-            alpha = 0.5f,
+            tint = AppColors.primary,
         )
     }
 }
@@ -172,6 +122,10 @@ private fun RecordBall(onExpand: () -> Unit) {
  *
  * 只接收可渲染数据与回调，宏与分类由窗口根统一读取，便于以静态数据预览。
  *
+ * @param expanded 面板是否展开
+ * @param onExpand 展开事件
+ * @param recording 是否处于录制会话中
+ * @param suggestedName 保存阶段的建议名称
  * @param macros 全部宏
  * @param selectedMacroId 当前选中的宏标识
  * @param categories 用户自建分类
@@ -188,470 +142,184 @@ private fun RecordPanel(
     onMinimize: () -> Unit,
     onRequestFocus: (Boolean) -> Unit,
     onExit: () -> Unit,
+    expanded: Boolean = true,
+    onExpand: () -> Unit = {},
+    recording: Boolean = false,
+    suggestedName: String? = null,
 ) {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val maxWidth = configuration.screenWidthDp.toFloat()
-    var panelWidthDp by remember { mutableFloatStateOf(maxWidth * 0.95f) }
+    var panelWidthDp by remember(maxWidth) { mutableFloatStateOf(minOf(maxWidth * 0.95f, 340f)) }
     var panelHeightDp by remember { mutableFloatStateOf(PanelDefaultHeight.value) }
-    var tabIndex by remember { mutableIntStateOf(0) }
-    val selectedMacro = macros.firstOrNull { it.id == selectedMacroId }
-
-    Box(
-        modifier = Modifier
-            .size(width = panelWidthDp.dp, height = panelHeightDp.dp)
-            .squircleSurface(
-                color = WindowPalette.surface.copy(alpha = 0.95f),
-                cornerRadius = 12.dp,
-            )
-            .squircleBorder(
-                width = 1.dp,
-                color = WindowPalette.border,
-                cornerRadius = 12.dp,
-            ),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            RecordHeader(
-                brand = stringResource(RecordRes.string.record_overlay_brand),
-                brandSuffix = stringResource(RecordRes.string.record_overlay_brand_suffix),
-                minimalIcon = painterResource(RecordRes.drawable.ic_tabler_minus),
-                closeIcon = painterResource(CoreRes.drawable.ic_tabler_x),
-                dragModifier = LocalWindowGesture.current,
-                onMinimize = onMinimize,
-                onExit = onExit,
-            )
-            Row(modifier = Modifier.weight(1f)) {
-                RecordMacroSidebar(
-                    macros = macros,
-                    selectedMacroId = selectedMacroId,
-                    categories = categories,
-                    onMinimize = onMinimize,
-                )
-                RecordDetailColumn(
-                    macro = selectedMacro,
-                    categories = categories,
-                    tabIndex = tabIndex,
-                    onTabSelect = { tabIndex = it },
-                    onRequestFocus = onRequestFocus,
-                    onExit = onExit,
-                )
-            }
-        }
-        // 右下角缩放手柄，拖动改变面板尺寸（窗口按内容尺寸自适应）
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(24.dp)
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        with(density) {
-                            panelWidthDp = (panelWidthDp + dragAmount.x.toDp().value)
-                                .coerceIn(PanelMinWidth.value, maxWidth)
-                            panelHeightDp = (panelHeightDp + dragAmount.y.toDp().value)
-                                .coerceIn(PanelMinHeight.value, configuration.screenHeightDp.toFloat())
-                        }
-                    }
-                },
-        ) {
-            val accent = windowAccent()
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawPath(
-                    path = Path().apply {
-                        moveTo(size.width, size.height - 12.dp.toPx())
-                        lineTo(size.width, size.height)
-                        lineTo(size.width - 12.dp.toPx(), size.height)
-                        close()
-                    },
-                    color = accent.copy(alpha = 0.6f),
-                )
-            }
-        }
-    }
-}
-
-/**
- * 面板左栏：分类筛选、宏列表与新建入口。
- *
- * @param macros 全部宏
- * @param selectedMacroId 当前选中的宏标识
- * @param categories 用户自建分类
- * @param onMinimize 开始录制后收起面板
- * @author Joker.X
- */
-@Composable
-private fun RecordMacroSidebar(
-    macros: List<RecordMacro>,
-    selectedMacroId: String?,
-    categories: List<RecordCategory>,
-    onMinimize: () -> Unit,
-) {
-    var categoryFilter by remember { mutableStateOf(RecordMacroState.ALL_CATEGORY_ID) }
-    val allLabel = stringResource(RecordRes.string.record_category_all)
-    val visibleMacros = if (categoryFilter == RecordMacroState.ALL_CATEGORY_ID) {
-        macros
+    var tab by remember { mutableIntStateOf(0) }
+    var filterId by remember { mutableStateOf(RecordMacroState.ALL_CATEGORY_ID) }
+    var detail by remember { mutableStateOf(false) }
+    var resized by remember { mutableStateOf(false) }
+    val current = macros.firstOrNull { it.id == selectedMacroId }?.takeIf { detail }
+    val ids = listOf(RecordMacroState.ALL_CATEGORY_ID) + categories.map { it.id }
+    val labels = listOf(stringResource(R.string.record_window_ungrouped)) + categories.map { it.name }
+    val fields = macros.map { it.panelFields(ids) }
+    // 系统窗口仅在输入框持有焦点时接收键盘事件。
+    DisposableEffect(Unit) { onDispose { onRequestFocus(false) } }
+    val limit = configuration.screenHeightDp.dp * 0.8f
+    var measuredHeight by remember { mutableFloatStateOf(panelHeightDp) }
+    val sizing = if (resized) {
+        Modifier.height(panelHeightDp.dp.coerceAtMost(limit))
     } else {
-        macros.filter { it.categoryId == categoryFilter }
+        Modifier.heightIn(max = limit)
     }
-
-    Column(
-        modifier = Modifier
-            .width(PanelLeftWidth)
-            .fillMaxHeight()
-            .background(WindowPalette.surfaceDeep.copy(alpha = 0.8f)),
+    // 取消录制的反向过渡仍从操作条起步，手动最小化才切回管理球。
+    var showBar by remember { mutableStateOf(false) }
+    LaunchedEffect(recording, expanded) {
+        if (recording || !expanded) showBar = recording
+    }
+    val focusModifier = Modifier.onFocusChanged { onRequestFocus(it.hasFocus) }.focusGroup()
+    // 同一窗口内连续变换，取消录制和保存完成后返回原列表。
+    MacroStage(
+        expanded = expanded && (!recording || suggestedName != null),
+        onMinimize = onMinimize, saving = suggestedName != null,
+        onExpand = onExpand, detail = current != null, tab = tab,
+        systemWindow = true, animatePanelSize = !resized || recording,
+        recordingBar = if (!expanded || (!recording && !showBar)) null else {
+            {
+                val defaultName = stringResource(RecordRes.string.record_default_macro_name, RecordMacroState.nextMacroIndex())
+                RecordRecordingBarWindow(
+                    modifier = LocalWindowGesture.current,
+                    onCancel = RecordMacroState::cancelRecording,
+                    onRestart = {
+                        RecordTrackOverlay.clear()
+                        RecordMacroState.restartRecording()
+                    },
+                    onSave = { RecordMacroState.requestSave(defaultName) },
+                )
+            }
+        },
     ) {
-        RecordSegment(
-            options = listOf(allLabel) + categories.map { it.name },
-            selectedOption = if (categoryFilter == RecordMacroState.ALL_CATEGORY_ID) {
-                allLabel
-            } else {
-                categories.firstOrNull { it.id == categoryFilter }?.name ?: allLabel
-            },
-            onOptionSelect = { label ->
-                categoryFilter = if (label == allLabel) {
-                    RecordMacroState.ALL_CATEGORY_ID
-                } else {
-                    categories.firstOrNull { it.name == label }?.id ?: RecordMacroState.ALL_CATEGORY_ID
+        if (suggestedName != null) {
+            MacroSavePanel(
+                suggestedName = suggestedName,
+                categories = ids.zip(labels),
+                onAdd = { RecordMacroState.addCategory(it).id },
+                onCancel = RecordMacroState::cancelNaming,
+                onSave = RecordMacroState::confirmNaming,
+                modifier = Modifier.width(panelWidthDp.dp).heightIn(max = limit).then(focusModifier),
+                drag = LocalWindowGesture.current,
+            )
+            return@MacroStage
+        }
+        Box(
+            modifier = Modifier.width(panelWidthDp.dp)
+                .onSizeChanged { measuredHeight = with(density) { it.height.toDp().value } }
+                .then(sizing),
+        ) {
+            MacroManagementPanel(
+                fields, labels, ids.indexOf(filterId).coerceAtLeast(0), current?.panelFields(ids),
+                current?.id, tab, onTab = { tab = it }, onSelect = { filterId = ids[it] },
+                onAddGroup = { name ->
+                    val id = RecordMacroState.addCategory(name).id
+                    if (current == null) filterId = id else RecordMacroState.setMacroCategory(current.id, id)
+                },
+                onChange = { current?.applyFields(current.panelFields(ids), it, ids) },
+                onBack = { detail = false },
+                onDelete = { detail = false; current?.let { RecordMacroState.deleteMacro(it.id) } },
+                onOpen = { RecordMacroState.selectMacro(macros[it].id); detail = true },
+                onRecord = { if (!recording) RecordMacroState.startRecording() },
+                onMinimize = onMinimize, onExit = onExit,
+                modifier = focusModifier,
+                drag = LocalWindowGesture.current,
+            )
+            // 右下角缩放手柄，拖动改变面板尺寸（窗口按内容尺寸自适应）
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(24.dp)
+                    .pointerInput(configuration.screenHeightDp, maxWidth) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            if (!resized) {
+                                panelHeightDp = measuredHeight
+                                resized = true
+                            }
+                            with(density) {
+                                panelWidthDp = (panelWidthDp + dragAmount.x.toDp().value)
+                                    .coerceIn(minOf(PanelMinWidth.value, maxWidth), maxWidth)
+                                panelHeightDp = (panelHeightDp + dragAmount.y.toDp().value)
+                                    .coerceIn(minOf(PanelMinHeight.value, configuration.screenHeightDp.toFloat()), configuration.screenHeightDp.toFloat())
+                            }
+                        }
+                    },
+            ) {
+                val accent = windowAccent()
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawPath(
+                        path = Path().apply {
+                            moveTo(size.width, size.height - 12.dp.toPx())
+                            lineTo(size.width, size.height)
+                            lineTo(size.width - 12.dp.toPx(), size.height)
+                            close()
+                        },
+                        color = accent.copy(alpha = 0.6f),
+                    )
                 }
-            },
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            scrollable = true,
-            compact = true,
-            plain = true,
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            if (visibleMacros.isEmpty()) {
-                AppText(
-                    text = stringResource(RecordRes.string.record_empty_macros),
-                    color = WindowPalette.onSurfaceSecondary,
-                    style = AppTextStyles.body1.copy(fontSize = 11.sp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-            visibleMacros.forEach { macro ->
-                RecordSideRow(
-                    label = macro.name,
-                    active = macro.id == selectedMacroId,
-                    enabled = macro.enabled,
-                    onClick = { RecordMacroState.selectMacro(macro.id) },
-                )
-            }
-        }
-        RecordSideActionRow(
-            label = stringResource(RecordRes.string.record_panel_new_macro),
-            icon = painterResource(CoreRes.drawable.ic_tabler_plus),
-            onClick = {
-                // 开始录制后收起面板，让用户直接操作目标应用
-                RecordMacroState.startRecording()
-                onMinimize()
-            },
-        )
-    }
-}
-
-/**
- * 面板右栏：分栏页签与内容。
- *
- * @param macro 当前选中的宏，为空时提示先选择
- * @param categories 用户自建分类
- * @param tabIndex 当前分栏下标
- * @param onTabSelect 分栏切换回调
- * @param onRequestFocus 输入框焦点变化回调
- * @param onExit 关闭悬浮窗
- * @author Joker.X
- */
-@Composable
-private fun RecordDetailColumn(
-    macro: RecordMacro?,
-    categories: List<RecordCategory>,
-    tabIndex: Int,
-    onTabSelect: (Int) -> Unit,
-    onRequestFocus: (Boolean) -> Unit,
-    onExit: () -> Unit,
-) {
-    val tabs = listOf(
-        stringResource(RecordRes.string.record_tab_basic),
-        stringResource(RecordRes.string.record_tab_playback),
-        stringResource(RecordRes.string.record_tab_appearance),
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp),
-    ) {
-        RecordSegment(
-            options = tabs,
-            selectedOption = tabs.getOrElse(tabIndex) { tabs.first() },
-            onOptionSelect = { label -> onTabSelect(tabs.indexOf(label).coerceAtLeast(0)) },
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            when (tabIndex) {
-                0 -> RecordBasicTab(macro = macro, categories = categories, onRequestFocus = onRequestFocus)
-                1 -> RecordPlaybackTab(macro = macro, onRequestFocus = onRequestFocus)
-                else -> RecordAppearanceTab(macro = macro)
             }
         }
     }
 }
 
 /**
- * 信息分栏：名称、分类、启用与删除。
- *
- * @param macro 当前宏，为空时提示先选择
- * @param categories 用户自建分类
- * @param onRequestFocus 输入框焦点变化回调
- * @author Joker.X
+ * 转换宏字段，分类顺序以当前列表为准。
+ * @param ids 分类标识，首项为未分类
+ * @return 面板可编辑字段
  */
-@Composable
-private fun RecordBasicTab(macro: RecordMacro?, categories: List<RecordCategory>, onRequestFocus: (Boolean) -> Unit) {
-    if (macro == null) {
-        AppText(
-            text = stringResource(RecordRes.string.record_panel_select_hint),
-            color = WindowPalette.onSurfaceSecondary,
-            style = AppTextStyles.body1.copy(fontSize = 11.sp),
-        )
-        return
-    }
-    val allLabel = stringResource(RecordRes.string.record_category_all)
-    var name by remember(macro.id) { mutableStateOf(macro.name) }
-    val nameFocusRequester = remember { FocusRequester() }
+private fun RecordMacro.panelFields(ids: List<String>) = MacroFields(
+    name, ids.indexOf(categoryId).coerceAtLeast(0), enabled, playback.showTrack,
+    playback.speed, playback.repeatCount, playback.delaySeconds, appearance.size, appearance.alpha,
+)
 
-    RecordFieldLabel(stringResource(RecordRes.string.record_field_name))
-    Spacer(modifier = Modifier.height(6.dp))
-    RecordDarkTextField(
-        value = name,
-        onValueChange = { name = it },
-        onFocusChanged = { focused ->
-            onRequestFocus(focused)
-            if (!focused) {
-                RecordMacroState.renameMacro(macro.id, name.ifBlank { macro.name })
-            }
-        },
-        focusRequesterModifier = Modifier.focusRequester(nameFocusRequester),
-        textSizeSp = 14f,
+/**
+ * 按变更字段提交，避免覆盖同时更新的录制步骤。
+ * @param old 编辑前字段
+ * @param next 编辑后字段
+ * @param ids 与界面同一帧的分类标识
+ */
+private fun RecordMacro.applyFields(old: MacroFields, next: MacroFields, ids: List<String>) {
+    if (old.name != next.name) RecordMacroState.renameMacro(id, next.name)
+    if (old.category != next.category) RecordMacroState.setMacroCategory(id, ids[next.category])
+    if (old.enabled != next.enabled) RecordMacroState.setMacroEnabled(id, next.enabled)
+    val settings = playback.copy(
+        showTrack = next.track, speed = next.speed, repeatCount = next.repeat, delaySeconds = next.delay,
     )
-    Spacer(modifier = Modifier.height(16.dp))
-    RecordFieldLabel(stringResource(RecordRes.string.record_field_category))
-    Spacer(modifier = Modifier.height(6.dp))
-    RecordSegment(
-        options = listOf(allLabel) + categories.map { it.name },
-        selectedOption = if (macro.categoryId == RecordMacroState.ALL_CATEGORY_ID) {
-            allLabel
-        } else {
-            categories.firstOrNull { it.id == macro.categoryId }?.name ?: allLabel
-        },
-        onOptionSelect = { label ->
-            val targetId = if (label == allLabel) {
-                RecordMacroState.ALL_CATEGORY_ID
-            } else {
-                categories.firstOrNull { it.name == label }?.id ?: RecordMacroState.ALL_CATEGORY_ID
-            }
-            RecordMacroState.setMacroCategory(macro.id, targetId)
-        },
-        scrollable = true,
-        compact = true,
-        plain = true,
-    )
-    Spacer(modifier = Modifier.height(16.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppText(
-            text = stringResource(RecordRes.string.record_field_enabled_inline),
-            color = WindowPalette.onSurface,
-            style = AppTextStyles.body1.copy(fontSize = 13.sp),
-            maxLines = 2,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        RecordSwitch(
-            checked = macro.enabled,
-            onCheckedChange = { RecordMacroState.setMacroEnabled(macro.id, it) },
-        )
-    }
-    Spacer(modifier = Modifier.height(20.dp))
-    RecordOutlineButton(
-        label = stringResource(RecordRes.string.record_action_delete),
-        contentColor = WindowPalette.danger,
-        borderColor = WindowPalette.danger.copy(alpha = 0.5f),
-        onClick = { RecordMacroState.deleteMacro(macro.id) },
-    )
-    Spacer(modifier = Modifier.height(12.dp))
+    if (settings != playback) RecordMacroState.setPlayback(id, settings)
+    val style = appearance.copy(size = next.size, alpha = next.opacity)
+    if (style != appearance) RecordMacroState.setAppearance(id, style)
 }
 
 /**
- * 设置分栏：操作轨迹、执行速度、执行次数与执行延迟。
+ * 悬浮球窗口预览。
  *
- * 执行速度、次数与延迟使用参考实现的数字进步器加减，只作用于当前选中的宏。
  *
- * @param macro 当前宏，为空时提示先选择
- * @param onRequestFocus 数字输入框焦点变化回调
  * @author Joker.X
  */
+@ComponentPreviewLightAndDark
 @Composable
-private fun RecordPlaybackTab(macro: RecordMacro?, onRequestFocus: (Boolean) -> Unit) {
-    if (macro == null) {
-        AppText(
-            text = stringResource(RecordRes.string.record_panel_select_hint),
-            color = WindowPalette.onSurfaceSecondary,
-            style = AppTextStyles.body1.copy(fontSize = 11.sp),
-        )
-        return
-    }
-    val playback = macro.playback
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppText(
-            text = stringResource(RecordRes.string.record_field_show_track),
-            color = WindowPalette.onSurface,
-            style = AppTextStyles.body1.copy(fontSize = 13.sp),
-            maxLines = 2,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        RecordSwitch(
-            checked = playback.showTrack,
-            onCheckedChange = { RecordMacroState.setPlayback(macro.id, playback.copy(showTrack = it)) },
-        )
-    }
-    Spacer(modifier = Modifier.height(4.dp))
-    RecordStepperRow(
-        label = stringResource(RecordRes.string.record_field_speed),
-        value = playback.speed,
-        range = 1..10,
-        onValueChange = { RecordMacroState.setPlayback(macro.id, playback.copy(speed = it)) },
-        onRequestFocus = onRequestFocus,
-    )
-    RecordStepperRow(
-        label = stringResource(RecordRes.string.record_field_repeat),
-        value = playback.repeatCount,
-        range = 1..99,
-        onValueChange = { RecordMacroState.setPlayback(macro.id, playback.copy(repeatCount = it)) },
-        onRequestFocus = onRequestFocus,
-    )
-    RecordStepperRow(
-        label = stringResource(RecordRes.string.record_field_delay),
-        value = playback.delaySeconds,
-        range = 0..60,
-        onValueChange = { RecordMacroState.setPlayback(macro.id, playback.copy(delaySeconds = it)) },
-        onRequestFocus = onRequestFocus,
-    )
-}
-
-/**
- * 数字设置行：左侧名称，右侧进步器。
- *
- * @param label 设置项名称
- * @param value 当前值
- * @param range 取值范围
- * @param onValueChange 值变化回调
- * @param onRequestFocus 数字输入框焦点变化回调
- * @author Joker.X
- */
-@Composable
-private fun RecordStepperRow(
-    label: String,
-    value: Int,
-    range: IntRange,
-    onValueChange: (Int) -> Unit,
-    onRequestFocus: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppText(
-            text = label,
-            color = WindowPalette.onSurface,
-            style = AppTextStyles.body1.copy(fontSize = 13.sp),
-            maxLines = 2,
-            modifier = Modifier.weight(1f),
-        )
-        RecordNumberStepper(
-            value = value,
-            onValueChange = { onValueChange(it.coerceIn(range.first, range.last)) },
-            onFocusChanged = onRequestFocus,
-        )
+private fun RecordBallWindowPreview() {
+    AppTheme {
+        AppFloatingStage(false, {}, systemWindow = true, compact = { RecordBall() }) {}
     }
 }
 
 /**
- * 外观分栏：按键大小与按键透明度。
- *
- * @param macro 当前宏，为空时提示先选择
- * @author Joker.X
- */
-@Composable
-private fun RecordAppearanceTab(macro: RecordMacro?) {
-    if (macro == null) {
-        AppText(
-            text = stringResource(RecordRes.string.record_panel_select_hint),
-            color = WindowPalette.onSurfaceSecondary,
-            style = AppTextStyles.body1.copy(fontSize = 11.sp),
-        )
-        return
-    }
-    val appearance = macro.appearance
-    // 与设置页保持一致：普通行排布，不使用背景卡片
-    RecordSliderRow(
-        label = stringResource(RecordRes.string.record_field_button_size),
-        value = appearance.size,
-        range = 60..160,
-        valueText = "${appearance.size}%",
-        onValueChange = { RecordMacroState.setAppearance(macro.id, appearance.copy(size = it)) },
-    )
-    Spacer(modifier = Modifier.height(4.dp))
-    RecordSliderRow(
-        label = stringResource(RecordRes.string.record_field_button_alpha),
-        value = appearance.alpha,
-        range = 20..100,
-        valueText = "${appearance.alpha}%",
-        onValueChange = { RecordMacroState.setAppearance(macro.id, appearance.copy(alpha = it)) },
-    )
-}
-
-/**
- * 悬浮球窗口深色预览。
- *
- * 悬浮窗外观固定为深色，只提供深色预览。
- *
- * @author Joker.X
- */
-@ComponentPreviewDark
-@Composable
-private fun RecordBallWindowPreviewDark() {
-    AppTheme(darkTheme = true) {
-        RecordBall(onExpand = {})
-    }
-}
-
-/**
- * 面板窗口深色预览。
+ * 面板窗口预览。
  *
  * 以静态预览数据渲染，预览期间不读取进程级宏状态。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
-private fun RecordPanelWindowPreviewDark() {
-    AppTheme(darkTheme = true) {
+private fun RecordPanelWindowPreview() {
+    AppTheme {
         RecordPanel(
             macros = previewMacros,
             selectedMacroId = previewMacros.first().id,
@@ -661,4 +329,146 @@ private fun RecordPanelWindowPreviewDark() {
             onExit = {},
         )
     }
+}
+
+/**
+ * 宏列表、分类编辑与详情的统一面板。
+ * @param fields 宏列表
+ * @param labels 分类名称
+ * @param filter 列表筛选索引
+ * @param current 详情字段，空值表示列表
+ * @param selectedKey 详情身份标识
+ * @param tab 详情标签索引
+ * @param onTab 切换标签
+ * @param onSelect 筛选分类
+ * @param onAddGroup 新增分类
+ * @param onChange 更新宏字段
+ * @param onBack 返回列表
+ * @param onDelete 删除宏
+ * @param onOpen 打开宏详情
+ * @param onRecord 开始录制
+ * @param onMinimize 最小化
+ * @param onExit 关闭窗口
+ * @param modifier 面板焦点与尺寸约束
+ * @param drag 标题拖动区域
+ */
+@Composable
+fun MacroManagementPanel(
+    fields: List<MacroFields>,
+    labels: List<String>,
+    filter: Int,
+    current: MacroFields?,
+    selectedKey: String?,
+    tab: Int,
+    onTab: (Int) -> Unit,
+    onSelect: (Int) -> Unit,
+    onAddGroup: (String) -> Unit,
+    onChange: (MacroFields) -> Unit,
+    onBack: () -> Unit,
+    onDelete: () -> Unit,
+    onOpen: (Int) -> Unit,
+    onRecord: () -> Unit,
+    onMinimize: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    drag: Modifier = Modifier,
+) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var groupName by rememberSaveable { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val addGroup = {
+        focus.clearFocus()
+        groupName = ""
+        adding = true
+    }
+    AppFloatingPanel(
+        title = stringResource(when {
+            adding -> R.string.record_window_add_group
+            current != null -> R.string.record_window_detail
+            else -> R.string.record_window_macros
+        }),
+        icon = WorkspaceMode.RECORD.iconResId,
+        collapseLabel = stringResource(com.joker.defthand.core.service.R.string.rule_overlay_minimize),
+        onCollapse = { focus.clearFocus(); onMinimize() },
+        onClose = { focus.clearFocus(); onExit() },
+        headerModifier = drag,
+        contentKey = Triple(selectedKey, adding, tab),
+        modifier = modifier,
+    ) {
+        when {
+            adding -> MacroNaming(
+                groupName, { groupName = it }, true, labels,
+                onCancel = { adding = false },
+            ) { name ->
+                onAddGroup(name)
+                adding = false
+            }
+            current != null -> key(selectedKey) {
+                MacroEditor(
+                    current, tab, { focus.clearFocus(); onTab(it) }, labels, addGroup,
+                    onChange = onChange,
+                    onBack = { focus.clearFocus(); onBack() },
+                    onDelete = onDelete,
+                )
+            }
+            else -> MacroList(
+                fields, labels, filter, onSelect, addGroup,
+                onOpen = { onTab(0); onOpen(it) },
+                onRecord = onRecord,
+            )
+        }
+    }
+}
+
+/**
+ * 管理球、录制条和宏面板的形态切换。
+ * @param expanded 是否展开面板
+ * @param onExpand 点击管理球
+ * @param onMinimize 收起面板
+ * @param saving 是否处于录制保存阶段
+ * @param detail 是否进入详情
+ * @param tab 详情标签
+ * @param systemWindow 是否由系统定位
+ * @param animatePanelSize 自动测量时启用高度过渡
+ * @param recordingBar 录制期间替代管理球的操作条
+ * @param panel 展开内容
+ */
+@Composable
+fun MacroStage(
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onMinimize: () -> Unit,
+    saving: Boolean,
+    detail: Boolean = false,
+    tab: Int = 0,
+    systemWindow: Boolean = false,
+    animatePanelSize: Boolean = true,
+    recordingBar: (@Composable () -> Unit)? = null,
+    panel: @Composable () -> Unit,
+) {
+    val radius = when {
+        !detail -> RadiusExtraLarge
+        tab == 1 -> RadiusMedium
+        else -> RadiusLarge
+    }
+    // 最小化保留输入，管理和录制命名切换时隔离草稿。
+    val draft = key(saving) { rememberSaveableStateHolder() }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    WindowScrim(expanded) {
+        focus.clearFocus()
+        onMinimize()
+    }
+    AppFloatingStage(
+        expanded, onExpand, systemWindow = systemWindow, panelRadius = radius,
+        animatePanelSize = animatePanelSize,
+        dimWhenIdle = recordingBar == null, tuckWhenIdle = recordingBar == null,
+        dock = if (recordingBar != null) FloatingDock.Free else FloatingDock.Inertia,
+        compactWidth = if (recordingBar != null) RecordingBarWidth else FloatingBallSize,
+        compact = {
+            if (recordingBar != null) recordingBar() else RecordBall(LocalWindowGesture.current)
+        },
+        panel = {
+            draft.SaveableStateProvider("panel", panel)
+        },
+    )
 }

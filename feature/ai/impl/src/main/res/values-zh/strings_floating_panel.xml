@@ -1,0 +1,20 @@
+<resources>
+    <string name="ai_window_ai">AI 助手</string>
+    <string name="ai_window_allow">允许</string>
+    <string name="ai_window_append">追加指令</string>
+    <string name="ai_window_capture">截屏提问</string>
+    <string name="ai_window_collapse">收起面板</string>
+    <string name="ai_window_image">示例截图 · 设置</string>
+    <string name="ai_window_input">输入指令</string>
+    <string name="ai_window_open_app">打开妙手</string>
+    <string name="ai_window_pause">暂停</string>
+    <string name="ai_window_reject">拒绝</string>
+    <string name="ai_window_remove">移除截图</string>
+    <string name="ai_window_resume">继续</string>
+    <string name="ai_window_send">发送</string>
+    <string name="ai_window_stop">停止</string>
+    <string name="ai_window_ball">AI 悬浮球</string>
+    <string name="ai_window_confirm">操作确认</string>
+    <string name="ai_window_paused">已暂停</string>
+    <string name="ai_window_running">执行中</string>
+</resources>

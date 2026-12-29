@@ -1,5 +1,9 @@
 package com.joker.defthand.core.ui.component.preference
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +20,8 @@ import com.joker.defthand.core.designsystem.theme.SpacePaddingLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.core.ui.component.list.AppBasicComponentDefaults
+import com.joker.defthand.core.ui.component.list.AppBasicComponent
+import io.github.suqi8.coui.kmp.basic.Stepper
 import io.github.suqi8.coui.kmp.basic.StepperDefaults
 import io.github.suqi8.coui.kmp.preference.StepperPreference
 
@@ -35,6 +41,7 @@ import io.github.suqi8.coui.kmp.preference.StepperPreference
  * @param maxValue 可达到的最大值，默认与 COUI 一致
  * @param step 每次步进的增量，默认与 COUI 一致
  * @param enabled 整行与步进器是否可用
+ * @param onValueClick 可选的数字编辑入口，仅响应中间数字区域
  * @param insideMargin 行内边距，默认 [AppBasicComponentDefaults.InsideMargin]
  * @author Joker.X
  */
@@ -50,7 +57,31 @@ fun AppStepperPreference(
     step: Int = 1,
     enabled: Boolean = true,
     insideMargin: PaddingValues = AppBasicComponentDefaults.InsideMargin,
+    onValueClick: (() -> Unit)? = null,
 ) {
+    if (onValueClick != null) {
+        AppBasicComponent(
+            title = title,
+            summary = summary,
+            modifier = modifier,
+            enabled = enabled,
+            insideMargin = insideMargin,
+            endActions = {
+                Box(contentAlignment = Alignment.Center) {
+                    Stepper(
+                        value = value, onValueChange = onValueChange, minValue = minValue,
+                        maxValue = maxValue, step = step, enabled = enabled,
+                    )
+                    // 中间数值无点击槽，触控区限于 COUI 指示器宽度，避开两侧连续步进按键。
+                    Box(
+                        Modifier.size(StepperDefaults.IndicatorMinWidth, StepperDefaults.ButtonSize)
+                            .clickable(enabled = enabled, onClickLabel = title, onClick = onValueClick),
+                    )
+                }
+            },
+        )
+        return
+    }
     StepperPreference(
         value = value,
         onValueChange = onValueChange,

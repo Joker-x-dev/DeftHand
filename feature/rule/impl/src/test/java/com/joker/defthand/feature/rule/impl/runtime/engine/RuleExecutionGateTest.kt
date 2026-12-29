@@ -17,6 +17,16 @@ class RuleExecutionGateTest {
         assertNull(gate.ifMatching { error("空闲时不得读取节点") })
     }
 
+    /** 调试窗口独立运行期间不得查询节点或执行规则。 */
+    @Test
+    fun diagnosticWindowsDoNotEnableRules() {
+        val settings = RuleSettings(enableActivityService = true, enableEventService = true, enableMatch = true)
+        val gate = RuleExecutionGate({ settings }, { true }, { true })
+        assertFalse(gate.eventsEnabled)
+        assertFalse(gate.matchingEnabled)
+        assertNull(gate.ifMatching { error("只读调试不得执行规则") })
+    }
+
     /** 总开关允许记录窗口元数据，但空订阅或暂停匹配时不会发起节点请求。 */
     @Test
     fun metadataOnlyModeNeverReadsNodes() {

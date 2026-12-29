@@ -16,7 +16,7 @@ internal class RuleExecutionGate(
     private val hasRules: () -> Boolean,
     private val blocked: () -> Boolean = { false },
 ) {
-    /** 规则事件与诊断共用的总开关。 */
+    /** 仅允许规则运行时进入引擎队列。 */
     val eventsEnabled: Boolean get() = settings().enableAutomator && effective()
 
     /** 节点与动作使用同一门控；延迟任务不得复用调度时的判定结果。 */

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.rule.impl.service
 
+import com.joker.defthand.core.ui.component.floating.AppFloatingHost
 import androidx.compose.runtime.Composable
 import com.joker.defthand.feature.rule.api.R
 import com.joker.defthand.core.service.window.WindowRuntime
@@ -54,7 +55,7 @@ class SnapshotButtonWindowService : BaseWindowService(POSITION_KEY) {
      *
      * @author Joker.X
      */
-    override fun ComposeContent() {
+    override fun ComposeContent() = AppFloatingHost {
         SnapshotButtonWindow()
     }
 
@@ -64,7 +65,6 @@ class SnapshotButtonWindowService : BaseWindowService(POSITION_KEY) {
             RuleToast.show(getString(RuleRes.string.rule_snapshot_button_enabled_toast))
         }
     }
-
 
     override fun notificationChannelId(): String = CHANNEL_ID
 

@@ -11,7 +11,7 @@ import com.joker.defthand.feature.record.api.R as RecordRes
 /**
  * 宏悬浮按键窗口服务。
  *
- * 每个已启用的宏各渲染一个按键，纵向堆叠为一个窗口整体拖动；点击按键即回放对应宏。
+ * 每个已启用的宏各渲染一个按键，按宏标识独立拖动并保存位置；点击按键即回放对应宏。
  * 仅在存在已启用宏时运行。
  *
  * @author Joker.X
@@ -35,7 +35,7 @@ class RecordMacroButtonWindowService : BaseWindowService(POSITION_KEY) {
     override fun defaultPositionSlot(): Int = 2
 
     /**
-     * 绘制宏按键列。
+     * 管理宏快捷键窗口。
      *
      * @author Joker.X
      */

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.CoroutineScope
+import com.joker.defthand.feature.demo.api.R
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,14 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
 import com.joker.defthand.core.designsystem.theme.SpacePaddingMedium
 import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.navigation.navigateBack
-import com.joker.defthand.core.ui.component.button.AppButton
-import com.joker.defthand.core.ui.component.button.AppButtonStyle
+import com.joker.defthand.core.ui.component.floating.AppFloatingButton
+import com.joker.defthand.core.ui.component.floating.FloatingButtonTone
 import com.joker.defthand.core.ui.component.scaffold.AppScaffold
 import com.joker.defthand.core.ui.component.scaffold.MiuixPageLazyColumn
 import com.joker.defthand.core.ui.component.section.SectionHeading
@@ -58,35 +61,50 @@ fun SmallWindowDemoScreen() {
         onBackClick = { navigateBack() },
         contentShouldConsumePadding = true,
     ) { paddingValues ->
-        SmallWindowDebugContent(contentPadding = paddingValues)
+        SmallWindowDebugContent(contentPadding = paddingValues, scope = rememberCoroutineScope(), autoStart = true)
     }
 }
 
 /**
  * 小窗调试页内容。
  *
- * 进入页面即自动跑一次完整自检，随后展示每一步的原始结论；画面本身由悬浮小窗呈现。
+ * 自检画面由真实悬浮小窗呈现，画中画页签仅在点击自检按钮后建屏。
  *
  * @param contentPadding 页面安全区边距
+ * @param scope 自检任务所属页面的协程作用域
+ * @param autoStart 独立调试入口首次进入是否执行自检
+ * @param header 画中画页签
  * @author Joker.X
  */
 @Composable
-private fun SmallWindowDebugContent(contentPadding: PaddingValues) {
+internal fun SmallWindowDebugContent(
+    contentPadding: PaddingValues,
+    scope: CoroutineScope,
+    autoStart: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
+) {
+    // 最近的自检日志
     val logs by SmallWindowProbe.logs.collectAsState()
+    // 虚拟屏标识，未建屏时为 -1
     val displayId by SmallWindowProbe.displayId.collectAsState()
+    // 自检期间禁用重复启动与释放
     val running by SmallWindowProbe.running.collectAsState()
-    val scope = rememberCoroutineScope()
+    val preview = LocalInspectionMode.current
 
-    // 首次进入自动跑一次，便于直接看结果；之后由按钮手动触发。
+    // 预览及页签切换不创建虚拟屏。
     LaunchedEffect(Unit) {
-        if (SmallWindowProbe.displayId.value == -1 && !SmallWindowProbe.running.value) {
+        if (autoStart && !preview && SmallWindowProbe.displayId.value == -1 && !SmallWindowProbe.running.value) {
             SmallWindowProbe.runSelfTest(DEFAULT_TARGET_PACKAGE)
         }
     }
 
     MiuixPageLazyColumn(contentPadding = contentPadding) {
+        if (header != null) {
+            item { header() }
+            item { AppText(stringResource(R.string.fx_probe_hint), level = AppTextLevel.SECONDARY) }
+        }
         item {
-            SectionHeading(titleText = "自检", topSpacing = 0.dp)
+            SectionHeading(titleText = stringResource(R.string.fx_probe), topSpacing = 0.dp)
         }
         item {
             AppCard {
@@ -97,12 +115,17 @@ private fun SmallWindowDebugContent(contentPadding: PaddingValues) {
                     verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall),
                 ) {
                     AppText(
-                        text = "屏号：${if (displayId == -1) "未建屏" else displayId.toString()}",
+                        text = if (displayId == -1) stringResource(R.string.fx_no_display) else stringResource(R.string.fx_display_id, displayId),
                         level = AppTextLevel.SECONDARY,
                         color = AppColors.onSurfaceVariantSummary,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(SpacePaddingSmall)) {
-                        AppButton(text = if (running) "执行中…" else "重新自检",
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpacePaddingSmall)) {
+                        AppFloatingButton(
+                            text = stringResource(when {
+                                running -> R.string.fx_testing
+                                displayId == -1 -> R.string.fx_start_test
+                                else -> R.string.fx_retry_test
+                            }),
                             onClick = {
                                 scope.launch {
                                     SmallWindowProbe.release()
@@ -110,21 +133,29 @@ private fun SmallWindowDebugContent(contentPadding: PaddingValues) {
                                 }
                             },
                             enabled = !running,
-                            style = AppButtonStyle.OUTLINED
+                            modifier = Modifier.weight(1f),
                         )
-                        AppButton(text = "释放",
+                        AppFloatingButton(
+                            text = stringResource(R.string.fx_release),
+                            tone = FloatingButtonTone.Secondary,
                             onClick = { scope.launch { SmallWindowProbe.release() } },
-                            enabled = !running,
-                            style = AppButtonStyle.OUTLINED
+                            enabled = !running && displayId != -1,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     // 没有真实任务时用按钮补发落点，验证小窗内的点击反馈与坐标映射。
-                    Row(horizontalArrangement = Arrangement.spacedBy(SpacePaddingSmall)) {
-                        listOf("点击", "滑动", "输入").forEach { kind ->
-                            AppButton(text = "模拟$kind",
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpacePaddingSmall)) {
+                        listOf(
+                            "点击" to R.string.fx_mock_tap,
+                            "滑动" to R.string.fx_mock_swipe,
+                            "输入" to R.string.fx_mock_input,
+                        ).forEach { (kind, label) ->
+                            AppFloatingButton(
+                                text = stringResource(label),
+                                tone = FloatingButtonTone.Secondary,
                                 onClick = { SmallWindowProbe.emitMockMark(kind) },
                                 enabled = displayId != -1,
-                                style = AppButtonStyle.OUTLINED
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -132,7 +163,7 @@ private fun SmallWindowDebugContent(contentPadding: PaddingValues) {
             }
         }
         item {
-            SectionHeading(titleText = "日志")
+            SectionHeading(titleText = stringResource(R.string.fx_logs))
         }
         items(count = logs.size) { index ->
             AppText(

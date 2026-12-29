@@ -1,0 +1,31 @@
+<resources>
+    <string name="record_window_all">全部</string>
+    <string name="record_window_appearance">外观</string>
+    <string name="record_window_back">返回列表</string>
+    <string name="record_window_cancel">取消</string>
+    <string name="record_window_delay">延迟（秒）</string>
+    <string name="record_window_delete">删除宏</string>
+    <string name="record_window_disabled">未启用</string>
+    <string name="record_window_empty">暂无数据</string>
+    <string name="record_window_enabled">启用</string>
+    <string name="record_window_info">信息</string>
+    <string name="record_window_name">宏名称</string>
+    <string name="record_window_new_record">新建录制</string>
+    <string name="record_window_opacity">背景不透明度</string>
+    <string name="record_window_playback">回放</string>
+    <string name="record_window_recording">录制控制条</string>
+    <string name="record_window_repeat">重复次数</string>
+    <string name="record_window_restart">重录</string>
+    <string name="record_window_save">保存</string>
+    <string name="record_window_size">按键大小</string>
+    <string name="record_window_speed">倍速</string>
+    <string name="record_window_track">显示轨迹</string>
+    <string name="record_window_group">分类</string>
+    <string name="record_window_add_group">新增分类</string>
+    <string name="record_window_detail">宏详情</string>
+    <string name="record_window_macros">录制宏管理</string>
+    <string name="record_window_naming">保存录制</string>
+    <string name="record_window_ungrouped">未分类</string>
+    <string name="record_window_collapse">收起面板</string>
+    <string name="record_window_stop">停止</string>
+</resources>

@@ -10,7 +10,9 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -24,17 +26,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.animation.doOnEnd
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -42,10 +46,15 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.joker.defthand.core.service.R
 import com.joker.defthand.core.designsystem.theme.AppTextStyles
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
 import com.joker.defthand.core.designsystem.theme.ShapeXSmall
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalXSmall
+import com.joker.defthand.core.ui.component.floating.FloatingDock
+import com.joker.defthand.core.ui.component.floating.LocalFloatingWindowMotion
+import com.joker.defthand.core.ui.component.floating.destination
+import com.joker.defthand.core.ui.component.floating.tuckedWindowX
 import com.joker.defthand.core.service.BaseService
 import com.joker.defthand.core.service.startForegroundServiceNotification
 import com.joker.defthand.core.service.useStopReceiver
@@ -127,13 +136,31 @@ abstract class BaseWindowService(
 
     private var rootView: ComposeView? = null
 
+    /** 同一窗口同一时刻只允许一个位置动画。 */
+    private var positionAnimator: ValueAnimator? = null
+
     /**
      * 窗口目标可见性。
      *
      * 为 null 表示尚未同步过，首次同步需要播放入场动画；非空后只在目标状态真正变化时切换，
      * 避免重复在前台状态流每次发射时重启动画。
      */
-    private var windowVisible: Boolean? = null
+    private var windowVisible by mutableStateOf<Boolean?>(null)
+
+    /** 当前舞台收起态声明的停靠策略。 */
+    private var dockPolicy = FloatingDock.Free
+
+    /** 面板展开前的完整停靠坐标，面板避让屏幕边界时不覆盖悬浮球位置。 */
+    private var compactAnchor: Offset? = null
+
+    /** 半隐藏前的坐标，避免把屏幕外的绘制位置写入偏好。 */
+    private var tuckedOrigin: Int? = null
+
+    /** 使用屏幕绝对坐标，消除窗口跟手移动造成的局部坐标变化。 */
+    private val dragVelocity = VelocityTracker()
+
+    /** 拖动时不应用尚未结束的静置动画。 */
+    private var dragging = false
 
     /** 是否已进入销毁流程；为 true 时不再响应前台状态变化。 */
     private var detaching = false
@@ -324,24 +351,99 @@ abstract class BaseWindowService(
         onWindowBoundsChanged(bounds)
     }
 
+    /** 窗口暂时隐藏时保留业务期望的蒙版强度。 */
+    private var requestedDim = 0f
+
+    /** 当前面板的最小化操作。 */
+    private var dismissScrim: (() -> Unit)? = null
+
+    /** 输入框是否需要与输入法交互。 */
+    private var editing = false
+
     /**
-     * 动态切换悬浮窗的可获焦状态。
-     *
-     * 供携带输入框的悬浮窗在输入框获得/失去焦点时调用：获得焦点时允许窗口获取焦点以弹出输入法，
-     * 失去焦点后立即恢复不可获焦，避免遮挡下层应用的按键与触摸。
-     *
-     * @param focusable 是否需要获取焦点
-     * @author Joker.X
+     * 同步面板蒙版与收起操作。
+     * @param amount 调暗比例
+     * @param dismiss 蒙版点击回调
      */
-    protected fun setWindowFocusable(focusable: Boolean) {
+    private fun setWindowDim(amount: Float, dismiss: (() -> Unit)?) {
+        requestedDim = amount
+        dismissScrim = dismiss
+        updateWindowInteraction()
+    }
+
+    /** 仅在蒙版可见时启用触摸模态，收起时恢复下层应用交互。 */
+    private fun updateWindowInteraction() {
         val view = rootView ?: return
         val params = layoutParams ?: return
-        params.flags = if (focusable) {
-            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        val dim = if (windowVisible == true && !detaching && !WindowRuntime.contentHiddenFlow.value) requestedDim else 0f
+        val dimFlag = WindowManager.LayoutParams.FLAG_DIM_BEHIND
+        val noFocus = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        val aboveIme = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        // 不可获焦的窗口会隐式穿透外部触摸。展开时独立控制输入法层级。
+        var flags = params.flags and (dimFlag or noFocus or passThrough or aboveIme).inv()
+        if (dim > 0f) {
+            flags = flags or dimFlag
+            if (!editing) flags = flags or aboveIme
         } else {
-            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            flags = flags or passThrough
+            if (!editing) flags = flags or noFocus
         }
+        if (params.flags == flags && (dim == 0f || params.dimAmount == dim)) return
+        params.flags = flags
+        params.dimAmount = dim
         runCatching { windowManager().updateViewLayout(view, params) }
+            .onFailure { AppLogger.d("更新悬浮窗交互状态失败", it) }
+    }
+
+    /**
+     * 识别窗口外的单击，忽略滑动、多指和取消事件。
+     * @param view 管理面板的根视图
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindScrimTouch(view: View) {
+        val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var tracking = false
+        var moved = false
+        view.setOnTouchListener { _, event ->
+            if (dockPolicy != FloatingDock.Free) {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    positionAnimator?.cancel()
+                    dragVelocity.resetTracking()
+                }
+                dragVelocity.addPosition(event.eventTime, Offset(event.rawX, event.rawY))
+            }
+            val outside = event.x < 0 || event.y < 0 || event.x >= view.width || event.y >= view.height
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                tracking = outside && dismissScrim != null && windowVisible == true && !WindowRuntime.contentHiddenFlow.value
+                downX = event.rawX
+                downY = event.rawY
+                moved = false
+            }
+            if (!tracking) return@setOnTouchListener false
+            if (event.pointerCount > 1 || kotlin.math.hypot(event.rawX - downX, event.rawY - downY) > slop) moved = true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_CANCEL -> tracking = false
+                MotionEvent.ACTION_UP -> {
+                    tracking = false
+                    if (outside && !moved && windowVisible == true && !WindowRuntime.contentHiddenFlow.value) {
+                        dismissScrim?.invoke()
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    /**
+     * 切换输入法交互状态。
+     * @param focusable 是否正在编辑
+     */
+    protected fun setWindowFocusable(focusable: Boolean) {
+        editing = focusable
+        updateWindowInteraction()
     }
 
     /** 悬浮窗内容。 */
@@ -370,7 +472,7 @@ abstract class BaseWindowService(
                 painter = painterResource(R.drawable.ic_tabler_arrows_move),
                 contentDescription = null,
                 size = 16.dp,
-                tint = WindowPalette.onSurfaceSecondary,
+                tint = AppColors.onSurfaceSecondary,
             )
             Text(
                 text = title,
@@ -378,7 +480,7 @@ abstract class BaseWindowService(
                     .weight(1f)
                     .padding(horizontal = SpaceHorizontalXSmall),
                 style = AppTextStyles.footnote2,
-                color = WindowPalette.onSurface,
+                color = AppColors.onSurface,
             )
             if (onMinimizeRequest != null) {
                 CommonIcon(
@@ -388,7 +490,7 @@ abstract class BaseWindowService(
                         .clip(ShapeXSmall)
                         .clickable(onClick = onMinimizeRequest)
                         .size(18.dp),
-                    tint = WindowPalette.onSurfaceSecondary,
+                    tint = AppColors.onSurfaceSecondary,
                 )
             }
             CommonIcon(
@@ -398,7 +500,7 @@ abstract class BaseWindowService(
                     .clip(ShapeXSmall)
                     .clickable { stopSelf() }
                     .size(18.dp),
-                tint = WindowPalette.onSurfaceSecondary,
+                tint = AppColors.onSurfaceSecondary,
             )
         }
     }
@@ -426,6 +528,9 @@ abstract class BaseWindowService(
                 positionFlow.drop(1).debounce(POSITION_PERSIST_DEBOUNCE_MILLIS).collect { position ->
                     WindowPositionStore.write(positionKey, position[0], position[1])
                 }
+            }
+            serviceScope.launch {
+                WindowRuntime.contentHiddenFlow.collect { updateWindowInteraction() }
             }
             serviceScope.launch {
                 resizeFlow.debounce(RESIZE_DEBOUNCE_MILLIS).collect { clampIntoScreen() }
@@ -458,6 +563,7 @@ abstract class BaseWindowService(
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        restoreDockPosition()
         serviceScope.launch { resizeFlow.emit(Unit) }
     }
 
@@ -519,7 +625,8 @@ abstract class BaseWindowService(
      */
     private fun attachView() {
         // 需要输入法的悬浮窗不携带不可获焦标志，否则键盘无法弹出
-        val focusFlag = if (isWindowFocusable()) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        editing = isWindowFocusable()
+        val focusFlag = if (editing) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         val docked = isBottomDocked()
         val params = WindowManager.LayoutParams(
             if (docked) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
@@ -558,12 +665,18 @@ abstract class BaseWindowService(
                 val gestureModifier = Modifier
                     .pointerInput(Unit) {
                         detectDragGestures(
+                            onDragStart = {
+                                positionAnimator?.cancel()
+                                restoreDockPosition()
+                                compactAnchor = null
+                                dragging = true
+                            },
                             onDrag = { change, dragAmount ->
                                 change.consume()
                                 moveWindowBy(dragAmount.x, dragAmount.y)
                             },
                             onDragEnd = { settleWindow() },
-                            onDragCancel = { settleWindow() },
+                            onDragCancel = { settleWindow(cancelled = true) },
                         )
                     }
                     .pointerInput(Unit) {
@@ -572,7 +685,13 @@ abstract class BaseWindowService(
                             onLongPress = { onLongClickView() },
                         )
                     }
-                CompositionLocalProvider(LocalWindowGesture provides gestureModifier) {
+                val dimWindow = androidx.compose.runtime.remember { ::setWindowDim }
+                val motion = androidx.compose.runtime.remember { ::applyWindowMotion }
+                CompositionLocalProvider(
+                    LocalFloatingWindowMotion provides motion.takeIf { windowVisible == true },
+                    LocalWindowGesture provides gestureModifier,
+                    LocalWindowDim provides dimWindow,
+                ) {
                     AppTheme {
                         val contentHidden by WindowRuntime.contentHiddenFlow.collectAsState()
                         Box(
@@ -586,6 +705,7 @@ abstract class BaseWindowService(
                 }
             }
         }
+        bindScrimTouch(view)
         view.viewTreeObserver.addOnGlobalLayoutListener {
             serviceScope.launch { resizeFlow.emit(Unit) }
             publishWindowBounds()
@@ -621,6 +741,9 @@ abstract class BaseWindowService(
      * @author Joker.X
      */
     private fun detachView() {
+        setWindowDim(0f, null)
+        positionAnimator?.cancel()
+        positionAnimator = null
         val view = rootView ?: return
         // 立即置空：销毁流程中后续的前台状态回调与尺寸变化不再操作这个窗口。
         rootView = null
@@ -668,13 +791,15 @@ abstract class BaseWindowService(
      *
      * @author Joker.X
      */
-    private fun applyForegroundVisibility() {
+    protected fun applyForegroundVisibility() {
         if (detaching) return
         val view = rootView ?: return
         val visible = !shouldHideNow()
         if (windowVisible == visible) return
         val firstSync = windowVisible == null
         windowVisible = visible
+        if (!visible) restoreDockPosition()
+        updateWindowInteraction()
         view.animate().cancel()
         // 首次同步且应隐藏时不必播动画，直接以隐藏态挂载。
         if (!isWindowTransitionAnimated() || (firstSync && !visible)) {
@@ -805,48 +930,96 @@ abstract class BaseWindowService(
     }
 
     /**
-     * 手势结束后的收尾。
-     *
-     * 当前仅需触发一次位置持久化，位置收敛由视图尺寸变化回调统一处理。
-     *
-     * @author Joker.X
+     * 同步舞台动作。半隐藏只改变系统窗口的实际位置，触摸区随可见内容移动。
+     * @param dock 当前形态的停靠模式
+     * @param progress 半隐藏动画进度
      */
-    private fun settleWindow() {
+    private fun applyWindowMotion(dock: FloatingDock, progress: Float) {
+        if (dockPolicy != dock) {
+            if (dock == FloatingDock.Free) {
+                // 面板扩大前记录锚点，半隐藏状态取完全可见时的位置。
+                layoutParams?.let { params ->
+                    compactAnchor = Offset((tuckedOrigin ?: params.x).toFloat(), params.y.toFloat())
+                }
+            } else {
+                // 收起后的系统窗口宽高由下一轮布局确定。
+                serviceScope.launch { resizeFlow.emit(Unit) }
+            }
+            dockPolicy = dock
+        }
+        if (dragging || detaching || windowVisible != true) return
+        if (progress == 0f || dock == FloatingDock.Free) {
+            restoreDockPosition()
+            return
+        }
+        val view = rootView ?: return
         val params = layoutParams ?: return
-        positionFlow.value = listOf(params.x, params.y)
+        val origin = tuckedOrigin ?: params.x
+        val x = tuckedWindowX(origin, view.width, ScreenMetrics.getScreenWidth(), minMargin(), progress)
+        if (x != params.x) {
+            tuckedOrigin = origin
+            moveWindowTo(x, params.y)
+        }
+    }
+
+    /** 拖动、展开或屏幕变化时清除半隐藏偏移。 */
+    private fun restoreDockPosition() {
+        val origin = tuckedOrigin ?: return
+        tuckedOrigin = null
+        layoutParams?.let { moveWindowTo(origin, it.y) }
     }
 
     /**
-     * 把悬浮窗收敛回屏幕可视区域。
-     *
-     * 屏幕旋转或尺寸变化后原坐标可能越界，带动画平滑回位并更新持久化位置。
-     *
-     * @author Joker.X
+     * 按松手速度计算停靠位置，手势取消时忽略惯性。
+     * @param cancelled 是否由手势中断触发
      */
-    private fun clampIntoScreen() {
-        // 底部停靠或自行管理位置的窗口位置固定，不参与越界收敛。
-        if (isBottomDocked() || managesOwnPosition()) return
+    private fun settleWindow(cancelled: Boolean = false) {
+        dragging = false
+        val velocity = if (cancelled || dockPolicy != FloatingDock.Inertia) Offset.Zero else {
+            val release = dragVelocity.calculateVelocity()
+            Offset(release.x, release.y)
+        }
+        clampIntoScreen(dockPolicy, velocity)
+    }
+
+    /**
+     * 在扣除屏幕边距的区域内计算落点，窗口尺寸变化时仅修正越界。
+     * @param dock 停靠策略
+     * @param velocity 松手速度，单位为像素每秒
+     */
+    private fun clampIntoScreen(dock: FloatingDock = FloatingDock.Free, velocity: Offset = Offset.Zero) {
+        if (isBottomDocked() || managesOwnPosition() || dragging || tuckedOrigin != null) return
         val view = rootView ?: return
         val params = layoutParams ?: return
         if (view.width <= 0 || view.height <= 0) return
         val margin = minMargin()
-        val screenWidth = ScreenMetrics.getScreenWidth()
-        val screenHeight = ScreenMetrics.getScreenHeight()
-        val x = params.x.coerceIn(margin, (screenWidth - view.width - margin).coerceAtLeast(margin))
-        val y = params.y.coerceIn(margin, (screenHeight - view.height - margin).coerceAtLeast(margin))
+        val limit = Offset(
+            (ScreenMetrics.getScreenWidth() - view.width - 2 * margin).coerceAtLeast(0).toFloat(),
+            (ScreenMetrics.getScreenHeight() - view.height - 2 * margin).coerceAtLeast(0).toFloat(),
+        )
+        val anchor = compactAnchor.takeIf { dockPolicy != FloatingDock.Free }
+        if (anchor != null) compactAnchor = null
+        val origin = if (anchor != null) anchor - Offset(margin.toFloat(), margin.toFloat())
+        else Offset((params.x - margin).toFloat(), (params.y - margin).toFloat())
+        val target = dock.destination(origin, velocity, limit)
+        val x = margin + target.x.toInt()
+        val y = margin + target.y.toInt()
         if (x == params.x && y == params.y) return
+        positionAnimator?.cancel()
         val startX = params.x
         val startY = params.y
-        positionFlow.value = listOf(x, y)
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300L
+        positionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
             addUpdateListener { animator ->
                 val fraction = animator.animatedValue as Float
                 params.x = (startX + (x - startX) * fraction).toInt()
                 params.y = (startY + (y - startY) * fraction).toInt()
                 runCatching { windowManager().updateViewLayout(view, params) }
+                publishWindowBounds()
+                if (fraction == 1f && compactAnchor == null) positionFlow.value = listOf(x, y)
             }
-            doOnEnd { Unit }
-        }.start()
+            start()
+        }
     }
 }

@@ -332,6 +332,15 @@ private fun SettingContent(
                                 onClick = { DemoNavigator.toMotion() },
                             )
                         }
+                        item(key = "settings-floating") {
+                            AppArrowPreference(
+                                title = stringResource(DemoRes.string.floating_title),
+                                startAction = { AppPreferenceIcon(CoreRes.drawable.ic_tabler_device_desktop) },
+                                summary = stringResource(DemoRes.string.floating_summary),
+                                containerTransform = true,
+                                onClick = DemoNavigator::toFloating,
+                            )
+                        }
                         item(key = "settings-composer-states") {
                             AppArrowPreference(
                                 title = stringResource(SystemRes.string.settings_composer_states),

@@ -15,6 +15,8 @@ dependencies {
     implementation(projects.core.foundation)
     implementation(projects.core.resource)
     implementation(projects.core.state)
+    // 系统窗口与页面舞台共用停靠策略和静置过渡
+    implementation(projects.core.ui)
     implementation(libs.coui.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)

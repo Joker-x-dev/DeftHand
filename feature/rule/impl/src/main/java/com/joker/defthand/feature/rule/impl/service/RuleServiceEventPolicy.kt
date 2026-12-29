@@ -16,8 +16,10 @@ internal object RuleServiceEventPolicy {
      * @return 系统无障碍事件掩码
      */
     fun eventTypes(settings: RuleSettings, hasRules: Boolean): Int = when {
+        settings.enableEventService -> WINDOW_EVENTS
+        !settings.enableAutomator && settings.enableActivityService -> AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         !settings.enableAutomator -> 0
-        (settings.enableMatch && hasRules) || settings.enableA11yEventLog || settings.enableEventService -> WINDOW_EVENTS
+        (settings.enableMatch && hasRules) || settings.enableA11yEventLog -> WINDOW_EVENTS
         // 规则模式需要跟踪跨应用切换，即使当前页面没有匹配规则。
         else -> AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     }

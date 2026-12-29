@@ -14,7 +14,7 @@ class RuleServiceEventPolicyTest {
     @Test
     fun idleIgnoresDormantConsumers() {
         assertEquals(0, RuleServiceEventPolicy.eventTypes(RuleSettings(), false))
-        val dormant = RuleSettings(enableA11yEventLog = true, enableEventService = true)
+        val dormant = RuleSettings(enableA11yEventLog = true)
         assertEquals(0, RuleServiceEventPolicy.eventTypes(dormant, true))
     }
 
@@ -27,6 +27,15 @@ class RuleServiceEventPolicyTest {
         assertEquals(full, RuleServiceEventPolicy.eventTypes(settings, true))
         assertEquals(state, RuleServiceEventPolicy.eventTypes(settings.copy(enableMatch = false), true))
         assertEquals(0, RuleServiceEventPolicy.eventTypes(settings.copy(enableAutomator = false), true))
+    }
+
+    /** 独立界面窗口只接收切换事件，事件窗口额外接收内容变化。 */
+    @Test
+    fun independentInspectorsSubscribeOnlyToRequiredEvents() {
+        val activity = RuleSettings(enableActivityService = true)
+        assertEquals(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, RuleServiceEventPolicy.eventTypes(activity, true))
+        assertEquals(full, RuleServiceEventPolicy.eventTypes(RuleSettings(enableEventService = true), false))
+        assertEquals(full, RuleServiceEventPolicy.eventTypes(activity.copy(enableEventService = true), false))
     }
 
     /** 事件日志与实时事件窗口无需匹配规则也能接收窗口内容。 */

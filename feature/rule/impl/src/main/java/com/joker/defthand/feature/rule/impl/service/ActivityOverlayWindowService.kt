@@ -3,18 +3,23 @@ package com.joker.defthand.feature.rule.impl.service
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.feature.rule.impl.runtime.engine.currentTopActivity
-import com.joker.defthand.feature.rule.impl.runtime.engine.topActivityFlow
-import com.joker.defthand.feature.rule.impl.runtime.engine.uiAutomationFlow
-import com.joker.defthand.feature.rule.impl.service.RuleAccessibilityService
 import com.joker.defthand.core.service.usePresence
 import com.joker.defthand.core.service.window.BaseWindowService
-import com.joker.defthand.feature.rule.impl.component.ActivityOverlayWindow
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.joker.defthand.core.ui.component.floating.AppFloatingHost
 import com.joker.defthand.feature.rule.api.R as RuleRes
+import com.joker.defthand.feature.rule.api.model.TopActivity
+import com.joker.defthand.feature.rule.api.state.RuleSettingsState
+import com.joker.defthand.feature.rule.impl.component.ActivityOverlayWindow
+import com.joker.defthand.feature.rule.impl.runtime.engine.ActivityInspection
+import com.joker.defthand.feature.rule.impl.runtime.engine.topActivityFlow
+import com.joker.defthand.feature.rule.impl.runtime.engine.uiAutomationFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /**
  * 界面服务悬浮窗服务。
@@ -26,30 +31,49 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  */
 class ActivityOverlayWindowService : BaseWindowService(POSITION_KEY) {
 
-    @Composable
+    /** 按规则运行状态选择界面来源，断连时清除旧界面。 */
+    private val visibleActivities = ActivityInspection.observe(
+        RuleSettingsState.storeFlow.map { it.enableAutomator },
+        combine(RuleAccessibilityService.isRunning, uiAutomationFlow) { active, automation -> active || automation != null },
+        topActivityFlow,
+    )
+
+    /** 最小化时保留顶层界面监听。 */
+    private var minimized by mutableStateOf(false)
+
+    /** 仅胶囊接收整窗点击。 */
+    override fun isViewClickEnabled(): Boolean = minimized
+
+    /** 恢复界面详情。 */
+    override fun onClickView() {
+        minimized = false
+    }
+
     /**
      * 绘制当前顶层应用与界面名。
      *
      * @author Joker.X
      */
-    override fun ComposeContent() {
+    @Composable
+    override fun ComposeContent() = AppFloatingHost {
         val a11yRunning by RuleAccessibilityService.isRunning.collectAsState()
         val automation by uiAutomationFlow.collectAsState()
-        val top by topActivityFlow.collectAsState(initial = currentTopActivity)
+        val top by visibleActivities.collectAsState(initial = TopActivity())
         val hasAuth = a11yRunning || automation != null
         ActivityOverlayWindow(
+            minimized = minimized,
             hasAuth = hasAuth,
             appId = top.appId,
             shortActivityId = top.shortActivityId,
-            title = stringResource(
-                if (hasAuth) RuleRes.string.rule_activity_service else RuleRes.string.rule_activity_service_no_permission,
-            ),
-            titleSlot = { title -> ClosableTitle(title = title) },
+            onMinimize = { minimized = true },
+            onClose = {
+                RuleSettingsState.updateSettings { it.copy(enableActivityService = false) }
+            },
         )
     }
 
     init {
-        usePresence(isRunning)
+        usePresence(runningFlow)
     }
 
 
@@ -64,10 +88,10 @@ class ActivityOverlayWindowService : BaseWindowService(POSITION_KEY) {
         private const val CHANNEL_ID = "rule_activity_service"
         private const val NOTIFICATION_ID = 1011
 
+        /** 服务生命周期维护的运行标记。 */
         private val runningFlow = MutableStateFlow(false)
 
         /** 界面服务是否正在运行。 */
-        val isRunning: MutableStateFlow<Boolean>
-            get() = runningFlow
+        val isRunning: StateFlow<Boolean> = runningFlow.asStateFlow()
     }
 }

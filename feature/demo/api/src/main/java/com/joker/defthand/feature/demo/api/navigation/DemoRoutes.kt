@@ -11,6 +11,50 @@ import kotlinx.serialization.Serializable
  */
 object DemoRoutes {
 
+    /** 悬浮窗交互示例。 */
+    @Serializable
+    data object Floating : NavKey
+
+    /**
+     * 悬浮窗场景入口。
+     * @param scene 需要演示的交互
+     */
+    @Serializable
+    data class WindowSample(val scene: WindowScene) : NavKey
+
+    /** 可独立进入的悬浮窗示例。 */
+    @Serializable
+    enum class WindowScene {
+        /** 基本动效。 */
+        Motion,
+        /** 快照采集。 */
+        Snapshot,
+        /** 界面信息。 */
+        Activity,
+        /** 事件流。 */
+        Events,
+        /** 宏列表。 */
+        Macros,
+        /** 宏配置。 */
+        Detail,
+        /** 录制控制。 */
+        Recording,
+        /** 快捷回放。 */
+        Shortcut,
+        /** AI悬浮球。 */
+        Ball,
+        /** 语音交互。 */
+        Voice,
+        /** 对话卡片。 */
+        Chat,
+        /** 任务控制。 */
+        Task,
+        /** 操作确认。 */
+        Confirm,
+        /** 画中画。 */
+        Pip,
+    }
+
     /** 转场入口类型，用于区分同一预设的不同来源。 */
     @Serializable
     enum class MotionOrigin {

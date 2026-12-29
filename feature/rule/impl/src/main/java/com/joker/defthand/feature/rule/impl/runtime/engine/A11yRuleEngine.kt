@@ -10,6 +10,7 @@ import com.joker.defthand.feature.rule.api.model.ActionPerformer
 import com.joker.defthand.feature.rule.api.model.AppRule
 import com.joker.defthand.feature.rule.api.model.ResolvedRule
 import com.joker.defthand.feature.rule.api.model.RuleStatus
+import com.joker.defthand.feature.rule.api.model.TopActivity
 import com.joker.defthand.feature.rule.impl.runtime.privilege.RulePrivilegeHooks
 import com.joker.defthand.feature.rule.api.base.RuleToast
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
@@ -71,6 +72,10 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
         },
         blocked = { currentAppBlocked },
     )
+    /** 调试只读已连接的窗口宿主，自动化通道仅在无系统宿主时补位，避免双通道重复上报。 */
+    private val isInspectionSource: Boolean
+        get() = (A11yRuntime.windowHost ?: uiAutomationFlow.value) === service
+
     private val hasOthersService get() = A11yRuntime.hasOtherChannel(service)
 
     /** 服务刚连接时的处理。 */
@@ -117,9 +122,10 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
      * 事件日志只用于排查；「记录事件」开关关闭且没有实时订阅者时不产生任何开销。
      *
      * @param event 无障碍事件
+     * @param liveOnly 仅分发给实时窗口，禁止写入历史
      * @author Joker.X
      */
-    private fun recordA11yEventLog(event: AccessibilityEvent) {
+    private fun recordA11yEventLog(event: AccessibilityEvent, liveOnly: Boolean = false) {
         if (!RuleSettingsState.storeFlow.value.enableA11yEventLog &&
             !A11yEventLogBuffer.hasListeners
         ) {
@@ -131,6 +137,7 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
             className = event.className?.toString(),
             desc = event.contentDescription?.toString(),
             text = event.text?.map { it.toString() }.orEmpty(),
+            liveOnly = liveOnly,
         )
     }
 
@@ -141,7 +148,6 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
      * @author Joker.X
      */
     fun onA11yEvent(event: AccessibilityEvent?) {
-        if (!gate.eventsEnabled) return
         if (!event.isUseful()) return
         // getDisplayId 从 Android 13 起才可用，低版本只能接收默认屏幕事件
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -149,8 +155,30 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
         ) {
             return
         }
-        recordA11yEventLog(event)
         val eventAppId = event.packageName?.toString().orEmpty()
+        if (!gate.eventsEnabled) {
+            // 调试窗口只消费已连接通道的事件，禁止进入截图、查询与动作队列。
+            val settings = RuleSettingsState.storeFlow.value
+            if (settings.enableAutomator || !isInspectionSource) return
+            if (settings.enableEventService && A11yEventLogBuffer.hasListeners) recordA11yEventLog(event, liveOnly = true)
+            if (settings.enableActivityService && event.eventType == STATE_CHANGED &&
+                eventAppId != AppRuntimeContext.application.packageName
+            ) {
+                // 系统回调结束后事件会被回收，仅保留不可变的包名与类名。
+                val name = event.className.toString()
+                scope.launch(eventDispatcher) {
+                    if (!isActivity(eventAppId, name)) return@launch
+                    val current = RuleSettingsState.storeFlow.value
+                    if (!current.enableAutomator &&
+                        current.enableActivityService && isInspectionSource
+                    ) {
+                        ActivityInspection.publish(TopActivity(eventAppId, name))
+                    }
+                }
+            }
+            return
+        }
+        recordA11yEventLog(event)
         val eventBlocked = isAppBlocked(eventAppId)
         if (!eventBlocked) {
             onA11yFeatEvent(event)

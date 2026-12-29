@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** 验证规则主开关仅控制运行时副作用，不覆盖子功能偏好。 */
 class RuleRuntimeOptionsTest {
-    /** 总开关关闭时即使各选项均已勾选，也不能启动服务或自动采集。 */
+    /** 总开关关闭时仅保留两个只读调试窗口。 */
     @Test
     fun stoppedModeSuppressesAllSelectedFeatures() {
         val settings = RuleSettings(
@@ -18,7 +18,7 @@ class RuleRuntimeOptionsTest {
             captureVolumeChange = true,
             captureScreenshot = true,
         )
-        assertEquals(RuleRuntimeOptions(), settings.runtimeOptions)
+        assertEquals(RuleRuntimeOptions(enableActivityService = true, enableEventService = true), settings.runtimeOptions)
         val restored = settings.copy(enableAutomator = true).runtimeOptions
         assertTrue(restored.enableStatusService)
         assertTrue(restored.enableSnapshotButton)

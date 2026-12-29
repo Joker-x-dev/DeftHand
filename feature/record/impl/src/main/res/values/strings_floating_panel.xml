@@ -1,0 +1,31 @@
+<resources>
+    <string name="record_window_all">All</string>
+    <string name="record_window_appearance">Style</string>
+    <string name="record_window_back">Back to list</string>
+    <string name="record_window_cancel">Cancel</string>
+    <string name="record_window_delay">Delay (s)</string>
+    <string name="record_window_delete">Delete</string>
+    <string name="record_window_disabled">Disabled</string>
+    <string name="record_window_empty">No entries</string>
+    <string name="record_window_enabled">Enabled</string>
+    <string name="record_window_info">Info</string>
+    <string name="record_window_name">Macro name</string>
+    <string name="record_window_new_record">New recording</string>
+    <string name="record_window_opacity">Background opacity</string>
+    <string name="record_window_playback">Replay</string>
+    <string name="record_window_recording">Recording controls</string>
+    <string name="record_window_repeat">Repeats</string>
+    <string name="record_window_restart">Restart</string>
+    <string name="record_window_save">Save</string>
+    <string name="record_window_size">Key size</string>
+    <string name="record_window_speed">Speed (×)</string>
+    <string name="record_window_track">Show path</string>
+    <string name="record_window_group">Category</string>
+    <string name="record_window_add_group">New category</string>
+    <string name="record_window_detail">Macro details</string>
+    <string name="record_window_macros">Manage macros</string>
+    <string name="record_window_naming">Save recording</string>
+    <string name="record_window_ungrouped">Uncategorized</string>
+    <string name="record_window_collapse">Collapse</string>
+    <string name="record_window_stop">Stop</string>
+</resources>

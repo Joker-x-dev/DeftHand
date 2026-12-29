@@ -43,4 +43,5 @@
     <string name="system_permission_shizuku_summary">Enhanced capability · run through system APIs</string>
     <string name="record_service_title">Recording service</string>
     <string name="record_service_summary">Turns on the floating ball so you can record and replay macros over other apps.</string>
+    <string name="ui_floating_close">Close window</string>
 </resources>

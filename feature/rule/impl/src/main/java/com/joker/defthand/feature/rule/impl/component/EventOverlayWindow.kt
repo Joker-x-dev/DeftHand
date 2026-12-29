@@ -21,13 +21,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -35,148 +38,169 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.joker.defthand.core.ui.component.text.AppText
-import com.joker.defthand.core.ui.component.text.AppTextLevel
-import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.core.designsystem.annotation.ComponentPreviewDark
 import com.joker.defthand.core.data.repository.AppInfoRepository
-import com.joker.defthand.core.designsystem.theme.AppTextStyles
+import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
+import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.designsystem.theme.CommonIcon
-import com.joker.defthand.core.designsystem.theme.ShapeSmall
+import com.joker.defthand.core.designsystem.theme.RadiusExtraLarge
+import com.joker.defthand.core.designsystem.theme.RadiusLarge
+import com.joker.defthand.core.designsystem.theme.ShapeMedium
 import com.joker.defthand.core.designsystem.theme.ShapeXSmall
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
 import com.joker.defthand.core.designsystem.theme.SpacePaddingSmall
-import com.joker.defthand.feature.rule.api.model.RuleA11yEventLogEntry
-import com.joker.defthand.feature.rule.api.model.LiveEvent
-import com.joker.defthand.core.service.window.LocalWindowGesture
-import com.joker.defthand.core.service.window.WindowPalette
-import com.joker.defthand.core.service.window.windowAccent
-import io.github.suqi8.coui.kmp.basic.Card
-import io.github.suqi8.coui.kmp.basic.CardDefaults
 import com.joker.defthand.core.resource.R as CoreRes
+import com.joker.defthand.core.service.window.LocalWindowGesture
+import com.joker.defthand.core.service.window.WindowScrim
+import com.joker.defthand.core.service.window.windowAccent
+import com.joker.defthand.core.ui.component.floating.AppFloatingAction
+import com.joker.defthand.core.ui.component.floating.AppFloatingButton
+import com.joker.defthand.core.ui.component.floating.AppFloatingPanel
+import com.joker.defthand.core.ui.component.floating.AppFloatingStage
+import com.joker.defthand.core.ui.component.floating.FloatingButtonTone
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.rule.api.R as RuleRes
+import com.joker.defthand.feature.rule.api.model.LiveEvent
+import com.joker.defthand.feature.rule.api.model.RuleA11yEventLogEntry
+import com.joker.defthand.feature.rule.impl.R as WindowRes
+import kotlinx.coroutines.launch
 
 /** 事件服务悬浮窗列表高度。 */
-private val EVENT_LIST_HEIGHT = 300.dp
-
-/** 事件服务悬浮窗内容宽度。 */
-private val EVENT_WINDOW_WIDTH = 256.dp
+private val EVENT_LIST_HEIGHT = 240.dp
 
 /**
  * 事件服务悬浮窗内容。
  *
  * 展开态为可滚动的日志列表，并在用户暂停自动跟随时显示未读数量与回到底部按钮；
- * 最小化态渲染为方形图标，点击恢复。
+ * 最小化态渲染为事件计数胶囊，点击恢复。
  *
  * @param events 实时事件列表
  * @param minimized 是否处于最小化状态
- * @param title 标题文本
+ * @param hasAuth 是否已连接可用通道
  * @param onMinimize 最小化回调
- * @param titleSlot 标题栏内容槽，由服务提供以复用关闭标题栏
- * @author Joker.X
+ * @param onClose 关闭窗口
+ * @param onClear 清除窗口缓冲区
+ * @param onExpand 展开窗口
+ * @param systemWindow 是否使用系统定位
  */
 @Composable
 fun EventOverlayWindow(
     events: List<LiveEvent>,
     minimized: Boolean,
-    title: String,
+    hasAuth: Boolean,
     onMinimize: () -> Unit,
-    titleSlot: @Composable (String, (() -> Unit)?) -> Unit,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+    onExpand: () -> Unit = {},
+    systemWindow: Boolean = true,
 ) {
-    if (minimized) {
-        // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-        Card(
-            modifier = Modifier
-                .size(40.dp)
-                .then(LocalWindowGesture.current),
-            cornerRadius = 20.dp,
-            insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(
-                color = WindowPalette.card,
-                contentColor = WindowPalette.onSurface,
-            ),
-        ) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CommonIcon(
-                    painter = painterResource(RuleRes.drawable.ic_tabler_chevron_up),
-                    contentDescription = stringResource(RuleRes.string.rule_event_service_restore),
-                    modifier = Modifier.clip(ShapeSmall),
-                    size = 20.dp,
-                    tint = WindowPalette.onSurface,
-                )
-            }
-        }
-        // 最小化态不可点击内容，展开由服务层触摸回调触发
-        return
-    }
-    // Card 使用 colors 自定义视觉，保留 COUI Card 以保持现有观感。
-    Card(
-        cornerRadius = 12.dp,
-        insideMargin = PaddingValues(SpacePaddingSmall),
-        colors = CardDefaults.defaultColors(color = WindowPalette.surface),
+    var frozen by remember { mutableStateOf<List<LiveEvent>?>(null) }
+    val paused = frozen != null
+    val visible = frozen ?: events
+    val icon = CoreRes.drawable.ic_tabler_clock
+    val listState = rememberLazyListState()
+    var autoFollow by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val title = stringResource(
+        if (hasAuth) RuleRes.string.rule_event_service else RuleRes.string.rule_event_service_no_permission,
+    )
+    WindowScrim(!minimized, inspecting = true, onDismiss = onMinimize)
+    AppFloatingStage(
+        !minimized, onExpand, systemWindow = systemWindow, dimWhenIdle = true, compactWidth = 76.dp,
+        panelRadius = if (visible.isNotEmpty()) RadiusLarge else RadiusExtraLarge,
+        compact = {
+            RuleBadge(if (paused) CoreRes.drawable.ic_tabler_player_pause else icon, visible.size.toString())
+        },
     ) {
-        Column(modifier = Modifier.width(EVENT_WINDOW_WIDTH)) {
-            titleSlot(title, onMinimize)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(EVENT_LIST_HEIGHT),
-            ) {
-                val listState = rememberLazyListState()
-                var autoFollow by remember { mutableStateOf(true) }
-                var pendingCount by remember { mutableStateOf(0) }
-                // 用户手势滚动时暂停自动跟随并计未读；恢复跟随后滚到最新一条。
-                LaunchedEffect(listState, events.size, autoFollow) {
-                    if (autoFollow) {
-                        if (events.isNotEmpty()) listState.scrollToItem(events.lastIndex)
-                        pendingCount = 0
+        AppFloatingPanel(
+            title, icon, stringResource(com.joker.defthand.core.service.R.string.rule_overlay_minimize),
+            onCollapse = onMinimize, onClose = onClose, headerModifier = LocalWindowGesture.current,
+            modifier = Modifier.width(340.dp), contentKey = Triple(paused, autoFollow, visible.isEmpty()),
+        ) {
+            if (visible.isEmpty()) {
+                AppText(stringResource(WindowRes.string.rule_window_empty), color = AppColors.onSurfaceSecondary)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(EVENT_LIST_HEIGHT),
+                ) {
+                    val pendingCount by remember(listState) {
+                        derivedStateOf {
+                            val layout = listState.layoutInfo
+                            val last = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+                            (layout.totalItemsCount - last - 1).coerceAtLeast(0)
+                        }
                     }
-                }
-                LaunchedEffect(listState) {
-                    snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-                        if (scrolling) {
-                            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                            autoFollow = lastVisible >= events.lastIndex - 1
-                            pendingCount = (events.size - 1 - lastVisible).coerceAtLeast(0)
+                    // 环形缓冲区满后条数不再增加，使用事件标识跟随新记录。
+                    LaunchedEffect(listState, visible.lastOrNull()?.id, autoFollow) {
+                        if (autoFollow && visible.isNotEmpty()) listState.scrollToItem(visible.lastIndex)
+                    }
+                    LaunchedEffect(listState) {
+                        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+                            if (scrolling) autoFollow = false else if (!listState.canScrollForward) autoFollow = true
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(visible, key = { it.id }) { event ->
+                            Box(Modifier.fillMaxWidth().background(AppColors.surface, ShapeMedium).padding(SpacePaddingSmall)) {
+                                EventLogRow(event.log)
+                            }
+                        }
+                    }
+                    if (!autoFollow && pendingCount > 0) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .width(IntrinsicSize.Min),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AppText(
+                                text = stringResource(RuleRes.string.rule_event_service_pending, pendingCount),
+                                level = AppTextLevel.LABEL,
+                                color = AppColors.onSurfaceSecondary,
+                            )
+                            CommonIcon(
+                                painter = painterResource(CoreRes.drawable.ic_tabler_arrow_down),
+                                contentDescription = stringResource(RuleRes.string.rule_event_service_scroll_bottom),
+                                modifier = Modifier
+                                    .clip(ShapeXSmall)
+                                    .clickable {
+                                        autoFollow = true
+                                    }
+                                    .padding(2.dp),
+                                size = 18.dp,
+                                tint = AppColors.onSurfaceSecondary,
+                            )
                         }
                     }
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(events, key = { it.id }) { event ->
-                        EventLogRow(event.log)
-                    }
-                }
-                if (!autoFollow && pendingCount > 0) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .width(IntrinsicSize.Min),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        AppText(
-                            text = stringResource(RuleRes.string.rule_event_service_pending, pendingCount),
-                            level = AppTextLevel.LABEL,
-                            color = WindowPalette.onSurfaceSecondary,
-                        )
-                        CommonIcon(
-                            painter = painterResource(CoreRes.drawable.ic_tabler_arrow_down),
-                            contentDescription = stringResource(RuleRes.string.rule_event_service_scroll_bottom),
-                            modifier = Modifier
-                                .clip(ShapeXSmall)
-                                .clickable {
-                                    autoFollow = true
-                                    pendingCount = 0
-                                }
-                                .padding(2.dp),
-                            size = 18.dp,
-                            tint = WindowPalette.onSurfaceSecondary,
-                        )
-                    }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
+                AppFloatingButton(
+                    stringResource(if (paused) WindowRes.string.rule_window_resume else WindowRes.string.rule_window_pause),
+                    { frozen = if (paused) null else events.toList() }, Modifier.weight(1f),
+                )
+                AppFloatingButton(
+                    stringResource(if (autoFollow) WindowRes.string.rule_window_history else WindowRes.string.rule_window_latest),
+                    {
+                        if (autoFollow) {
+                            autoFollow = false
+                            scope.launch { listState.scrollToItem(0) }
+                        } else autoFollow = true
+                    },
+                    modifier = Modifier.weight(1.25f), enabled = visible.isNotEmpty(), tone = FloatingButtonTone.Secondary,
+                )
+                AppFloatingAction(CoreRes.drawable.ic_tabler_trash, stringResource(WindowRes.string.rule_window_clear)) {
+                    frozen = null
+                    autoFollow = true
+                    onClear()
                 }
             }
         }
@@ -204,7 +228,7 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
     ) {
         Box(
             modifier = Modifier
-                .background(WindowPalette.onSurfaceSecondary)
+                .background(AppColors.onSurfaceSecondary)
                 .width(2.dp)
                 .height(if (parentHeight > 0) (parentHeight / density / 2).dp else 0.dp),
         )
@@ -217,12 +241,12 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
                 AppText(
                     text = event.ctime.formatHmsMillis(),
                     level = AppTextLevel.LABEL,
-                    color = WindowPalette.onSurfaceSecondary,
+                    color = AppColors.onSurfaceSecondary,
                 )
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 8.dp)
-                        .background(WindowPalette.onSurfaceSecondary)
+                        .background(AppColors.onSurfaceSecondary)
                         .size(height = 8.dp, width = 1.dp),
                 )
                 EventAppName(appId = event.appId)
@@ -232,7 +256,7 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
                 AppText(
                     text = name,
                     level = AppTextLevel.LABEL,
-                    color = if (event.isStateChanged) windowAccent() else WindowPalette.onSurface,
+                    color = if (event.isStateChanged) windowAccent() else AppColors.onSurface,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.MiddleEllipsis,
@@ -247,18 +271,18 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
                         painter = painterResource(RuleRes.drawable.ic_tabler_info_circle),
                         contentDescription = null,
                         size = 14.dp,
-                        tint = WindowPalette.onSurfaceSecondary,
+                        tint = AppColors.onSurfaceSecondary,
                     )
                     AppText(
                         text = desc,
                         modifier = Modifier
                             .background(
-                                color = WindowPalette.card,
+                                color = AppColors.onSurface.copy(alpha = 0.08f),
                                 shape = ShapeXSmall,
                             )
                             .padding(horizontal = 2.dp),
                         level = AppTextLevel.LABEL,
-                        color = WindowPalette.onSurface,
+                        color = AppColors.onSurface,
                     )
                 }
             }
@@ -271,7 +295,7 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
                         painter = painterResource(RuleRes.drawable.ic_tabler_files),
                         contentDescription = null,
                         size = 14.dp,
-                        tint = WindowPalette.onSurfaceSecondary,
+                        tint = AppColors.onSurfaceSecondary,
                     )
                     FlowRow(
                         modifier = Modifier.weight(1f),
@@ -283,12 +307,12 @@ private fun EventLogRow(event: RuleA11yEventLogEntry) {
                                 text = subText,
                                 modifier = Modifier
                                     .background(
-                                        color = WindowPalette.card,
+                                        color = AppColors.onSurface.copy(alpha = 0.08f),
                                         shape = ShapeXSmall,
                                     )
                                     .padding(horizontal = 2.dp),
                                 level = AppTextLevel.LABEL,
-                                color = WindowPalette.onSurface,
+                                color = AppColors.onSurface,
                             )
                         }
                     }
@@ -313,7 +337,7 @@ private fun EventAppName(appId: String) {
     AppText(
         text = name,
         level = AppTextLevel.LABEL,
-        color = WindowPalette.onSurface,
+        color = AppColors.onSurface,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
@@ -348,20 +372,20 @@ private fun Long.formatHmsMillis(): String {
 private fun Int.pad2(): String = toString().padStart(2, '0')
 
 /**
- * 事件服务浅色预览。
+ * 事件服务预览。
  *
  * @author Joker.X
  */
-@ComponentPreviewDark
+@ComponentPreviewLightAndDark
 @Composable
-private fun EventServicePreviewDark() {
-    AppTheme(darkTheme = true) {
+private fun EventServicePreview() {
+    AppTheme {
         EventOverlayWindow(
             events = previewEvents(),
             minimized = false,
-            title = stringResource(RuleRes.string.rule_event_service),
+            hasAuth = true,
             onMinimize = {},
-            titleSlot = { title, _ -> AppText(text = title, level = AppTextLevel.LABEL) },
+            onClose = {}, onClear = {},
         )
     }
 }
@@ -372,7 +396,7 @@ private fun EventServicePreviewDark() {
  * @return 事件列表
  * @author Joker.X
  */
-private fun previewEvents(): List<LiveEvent> = listOf(
+fun previewEvents(): List<LiveEvent> = listOf(
     LiveEvent(
         id = 1L,
         log = RuleA11yEventLogEntry(

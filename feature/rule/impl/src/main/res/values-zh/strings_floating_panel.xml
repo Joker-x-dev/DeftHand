@@ -1,0 +1,11 @@
+<resources>
+    <string name="rule_window_clear">清空事件</string>
+    <string name="rule_window_empty">暂无数据</string>
+    <string name="rule_window_history">看历史</string>
+    <string name="rule_window_latest">最新</string>
+    <string name="rule_window_need_permission">连接无障碍或自动化服务后可查看界面信息</string>
+    <string name="rule_window_no_permission">缺少权限</string>
+    <string name="rule_window_package_name">应用包名</string>
+    <string name="rule_window_pause">暂停</string>
+    <string name="rule_window_resume">继续</string>
+</resources>

@@ -61,10 +61,11 @@ object A11yEventLogBuffer {
      * @param appId 事件来源应用包名
      * @param className 事件节点类名
      * @param desc 事件内容描述
+     * @param liveOnly 是否只向实时窗口分发
      * @param text 事件文本片段列表，每段超长会被截断
      * @author Joker.X
      */
-    fun add(eventType: Int, appId: String, className: String?, desc: String?, text: List<String>) {
+    fun add(eventType: Int, appId: String, className: String?, desc: String?, text: List<String>, liveOnly: Boolean) {
         if (appId == AppRuntimeContext.application.packageName) return
         val entry = RuleA11yEventLogEntry(
             eventType = eventType,
@@ -75,7 +76,9 @@ object A11yEventLogBuffer {
             ctime = System.currentTimeMillis(),
         )
         listeners.forEach { runCatching { it(entry) } }
-        if (!RuleSettingsState.storeFlow.value.enableA11yEventLog) return
+        // 独立事件浮窗只分发内存事件，不启动历史记录。
+        val settings = RuleSettingsState.storeFlow.value
+        if (liveOnly || !settings.enableAutomator || !settings.enableA11yEventLog) return
         synchronized(buffer) {
             buffer.add(entry)
             if (buffer.size < BATCH_SIZE) return

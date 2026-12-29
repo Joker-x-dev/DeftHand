@@ -16,6 +16,7 @@ import com.joker.defthand.feature.auth.impl.navigation.authGraph
 import com.joker.defthand.feature.ai.impl.navigation.aiGraph
 import com.joker.defthand.feature.common.impl.navigation.commonGraph
 import com.joker.defthand.feature.demo.impl.navigation.demoGraph
+import com.joker.defthand.ui.floating.FloatingSample
 import com.joker.defthand.feature.launch.impl.navigation.launchGraph
 import com.joker.defthand.feature.main.impl.navigation.mainGraph
 import com.joker.defthand.feature.market.impl.navigation.marketGraph
@@ -96,7 +97,7 @@ private fun appEntryProvider() = entryProvider<NavKey> {
     aiGraph()
     marketGraph()
     commonGraph()
-    demoGraph()
+    demoGraph { scene -> FloatingSample(scene) }
     authGraph()
     userGraph()
 }
