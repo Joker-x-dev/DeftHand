@@ -71,6 +71,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * [AiModelConfigCoordinator]（模型与配置）、[AiReplySuggestionCoordinator]（推荐回复）与
  * [AiRunControlCoordinator]（运行控制），本类只保留注入、状态暴露与启动编排。
  *
+ * @param mindSettings 后台感知与通知设置
  * @param chatController 对话运行接入层
  * @param settingsState AI 设置状态
  * @param localModelRepository 端侧模型仓库
@@ -87,6 +88,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  */
 @HiltViewModel
 internal class AiViewModel @Inject constructor(
+    private val mindSettings: com.joker.defthand.feature.ai.impl.runtime.chat.MindSettingsRepository,
     private val chatController: AiAgentChatController,
     private val settingsState: AiSettingsState,
     private val localModelRepository: LocalModelRepository,
@@ -306,7 +308,10 @@ internal class AiViewModel @Inject constructor(
         viewModelScope.launch {
             session.observeRuns(
                 onRunStarted = { suggestions.clear() },
-                onRunCompleted = { speech.speakLatestReply() },
+                onRunCompleted = {
+                    mindSettings.afterChat()
+                    speech.speakLatestReply()
+                },
                 onTerminal = { phase -> suggestions.refresh(phase) },
             )
         }

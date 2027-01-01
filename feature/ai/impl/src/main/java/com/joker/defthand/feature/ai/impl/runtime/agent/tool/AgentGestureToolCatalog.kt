@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -33,7 +34,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
         capabilities: AgentToolCapabilities,
     ): List<AgentToolDescriptor> = listOf(
         agentToolDescriptor(
-            name = "tap",
+            name = BuiltinTool.TAP,
             description = DESCRIPTION_TAP,
             properties = mapOf(
                 "x" to AgentToolSchema.integer("点击位置的水平坐标，取值含义由 coordinate_space 决定。"),
@@ -43,7 +44,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("x", "y", "coordinate_space"),
         ),
         agentToolDescriptor(
-            name = "tap_area",
+            name = BuiltinTool.TAP_AREA,
             description = DESCRIPTION_TAP_AREA,
             properties = mapOf(
                 "x1" to AgentToolSchema.integer("矩形左上角的水平坐标，取值含义由 coordinate_space 决定。"),
@@ -55,7 +56,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("x1", "y1", "x2", "y2", "coordinate_space"),
         ),
         agentToolDescriptor(
-            name = "tap_element",
+            name = BuiltinTool.TAP_ELEMENT,
             description = DESCRIPTION_TAP_ELEMENT,
             properties = mapOf(
                 "index" to AgentToolSchema.integer("同一次 observe_screen 返回的 UI 节点 index。"),
@@ -66,7 +67,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("index", "observation_id"),
         ),
         agentToolDescriptor(
-            name = "click_sequence",
+            name = BuiltinTool.CLICK_SEQUENCE,
             description = DESCRIPTION_CLICK_SEQUENCE,
             properties = mapOf(
                 "indices" to AgentToolSchema.integerArray(
@@ -84,7 +85,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("indices", "observation_id"),
         ),
         agentToolDescriptor(
-            name = "long_press",
+            name = BuiltinTool.LONG_PRESS,
             description = DESCRIPTION_LONG_PRESS,
             properties = mapOf(
                 "x" to AgentToolSchema.integer("长按位置的水平坐标，取值含义由 coordinate_space 决定。"),
@@ -95,7 +96,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("x", "y", "coordinate_space"),
         ),
         agentToolDescriptor(
-            name = "long_press_element",
+            name = BuiltinTool.LONG_PRESS_ELEMENT,
             description = DESCRIPTION_LONG_PRESS_ELEMENT,
             properties = mapOf(
                 "index" to AgentToolSchema.integer("同一次 observe_screen 返回的 UI 节点 index。"),
@@ -107,7 +108,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("index", "observation_id"),
         ),
         agentToolDescriptor(
-            name = "swipe",
+            name = BuiltinTool.SWIPE,
             description = DESCRIPTION_SWIPE,
             properties = mapOf(
                 "x1" to AgentToolSchema.integer("起点的水平坐标，取值含义由 coordinate_space 决定。"),
@@ -120,7 +121,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("x1", "y1", "x2", "y2", "coordinate_space"),
         ),
         agentToolDescriptor(
-            name = "scroll",
+            name = BuiltinTool.SCROLL,
             description = DESCRIPTION_SCROLL,
             properties = mapOf(
                 "direction" to AgentToolSchema.enumString(DESCRIPTION_DIRECTION, "up", "down", "left", "right"),
@@ -129,7 +130,7 @@ internal class AgentGestureToolCatalog : AgentToolCatalogSection {
             required = listOf("direction"),
         ),
         agentToolDescriptor(
-            name = "scroll_element",
+            name = BuiltinTool.SCROLL_ELEMENT,
             description = DESCRIPTION_SCROLL_ELEMENT,
             properties = mapOf(
                 "index" to AgentToolSchema.integer("同一次 observe_screen 返回的可滚动 UI 节点 index。"),

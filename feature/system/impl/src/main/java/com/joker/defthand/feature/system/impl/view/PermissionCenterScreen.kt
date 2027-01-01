@@ -43,10 +43,12 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.system.api.R as SystemRes
 import com.joker.defthand.feature.system.impl.R as ImplRes
+import com.joker.defthand.feature.system.impl.data.PermissionSettingsEntry
 import com.joker.defthand.feature.system.impl.component.PermissionCapabilityRow
 import com.joker.defthand.feature.system.impl.component.PermissionHealthRow
 import com.joker.defthand.feature.system.impl.component.permissionSection
 import com.joker.defthand.feature.system.impl.model.PermissionGroup
+import com.joker.defthand.feature.system.impl.model.deniedRuntimeItem
 import com.joker.defthand.feature.system.impl.model.PermissionHealthAction
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItem
 import com.joker.defthand.feature.system.impl.model.action
@@ -72,14 +74,17 @@ internal fun PermissionCenterRoute(
     val overlayGranted by viewModel.overlayGranted.collectAsState()
     // 通知是否已开启。
     val notifyGranted by viewModel.notifyGranted.collectAsState()
-    // 补充七项权限的就绪状态。
+    // 补充八项权限的就绪状态。
     val healthItems by viewModel.healthItems.collectAsState()
 
     // 日历、位置与本地网络只能通过系统授权弹窗授予。
+    val context = LocalContext.current
     val runtimePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        // 授权结果由权限中心的定时检测反映到页面，此处不需要额外处理。
+    ) { grants ->
+        deniedRuntimeItem(grants, Build.VERSION.SDK_INT)?.let { item ->
+            PermissionSettingsEntry.offerAppSettings(context, item)
+        }
     }
 
     // 权限项点击：运行时权限发起系统申请，特殊权限跳转对应系统设置页。
@@ -114,7 +119,7 @@ internal fun PermissionCenterRoute(
  * @param appListGranted 应用列表是否可用
  * @param overlayGranted 悬浮窗是否已授予
  * @param notifyGranted 通知是否已开启
- * @param healthItems 补充七项权限的就绪状态
+ * @param healthItems 补充八项权限的就绪状态
  * @param onOpenPrivilege 开启高级权限入口回调
  * @param onHealthItemClick 权限项点击回调
  * @author Joker.X
@@ -167,7 +172,7 @@ fun PermissionCenterScreen(
  * @param appListGranted 应用列表是否可用
  * @param overlayGranted 悬浮窗是否已授予
  * @param notifyGranted 通知是否已开启
- * @param healthItems 补充七项权限的就绪状态
+ * @param healthItems 补充八项权限的就绪状态
  * @param onOpenAppList 应用列表入口回调
  * @param onOpenA11y 辅助点击入口回调
  * @param onOpenPrivilege 高级权限入口回调
@@ -204,7 +209,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_accessible,
                             nameResId = CoreRes.string.capability_a11y_name,
-                            summaryResId = ImplRes.string.permission_a11y_summary,
+                            summaryResId = ImplRes.string.impl_permission_a11y_summary,
                             granted = uiState.a11yRunning,
                             onTextResId = SystemRes.string.permission_center_a11y_on,
                             offTextResId = SystemRes.string.permission_center_a11y_off,
@@ -215,8 +220,9 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_shield,
                             nameResId = CoreRes.string.capability_privilege_name,
-                            summaryResId = ImplRes.string.permission_privilege_summary,
-                            granted = uiState.privilegeConnected,
+                            summaryResId = ImplRes.string.impl_permission_privilege_summary,
+                            granted = uiState.privilegedExecution,
+                            connectedDetail = stringResource(ImplRes.string.impl_privilege_identity_detail, uiState.privilegeSource.name),
                             onTextResId = SystemRes.string.permission_center_privilege_on,
                             offTextResId = SystemRes.string.permission_center_privilege_off,
                             containerTransform = true,
@@ -227,7 +233,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_apps,
                             nameResId = CoreRes.string.capability_app_list_name,
-                            summaryResId = ImplRes.string.permission_app_list_summary,
+                            summaryResId = ImplRes.string.impl_permission_app_list_summary,
                             granted = appListGranted,
                             onTextResId = SystemRes.string.permission_center_app_list_on,
                             offTextResId = SystemRes.string.permission_center_app_list_off,
@@ -249,7 +255,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_picture_in_picture,
                             nameResId = CoreRes.string.capability_overlay_name,
-                            summaryResId = ImplRes.string.permission_overlay_summary,
+                            summaryResId = ImplRes.string.impl_permission_overlay_summary,
                             granted = overlayGranted,
                             onTextResId = SystemRes.string.permission_center_overlay_on,
                             offTextResId = SystemRes.string.permission_center_overlay_off,
@@ -260,7 +266,7 @@ private fun PermissionCenterContent(
                         PermissionCapabilityRow(
                             iconRes = CoreRes.drawable.ic_tabler_bell,
                             nameResId = CoreRes.string.capability_notify_name,
-                            summaryResId = ImplRes.string.permission_notify_summary,
+                            summaryResId = ImplRes.string.impl_permission_notify_summary,
                             granted = notifyGranted,
                             onTextResId = SystemRes.string.permission_center_notify_on,
                             offTextResId = SystemRes.string.permission_center_notify_off,

@@ -1,5 +1,10 @@
 package com.joker.defthand.feature.ai.impl.runtime.mcp.server
 
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentSuspendingToolExecutor
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentExecutionPolicy
+import com.joker.defthand.feature.ai.api.model.agent.ToolResult
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import kotlin.coroutines.coroutineContext
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
 import com.joker.defthand.feature.ai.api.model.agent.ToolCall
@@ -49,6 +54,32 @@ import org.junit.Test
  * @author Joker.X
  */
 class McpExternalSessionTest {
+
+    /** 外部调用只继承自身授权，调用中撤销后立即失效。 */
+    @Test
+    fun externalPrivilegeIsScopedToCall() {
+        var allowed = true
+        val executor = object : AgentSuspendingToolExecutor {
+            /** 检查当前调用携带的权限上限。 */
+            override suspend fun runTool(toolCall: ToolCall): ToolResult {
+                val policy = requireNotNull(coroutineContext[AgentExecutionPolicy])
+                assertFalse(policy.allows(PrivilegeSource.ROOT))
+                val before = policy.allows(PrivilegeSource.SHELL)
+                allowed = false
+                assertFalse(policy.allows(PrivilegeSource.SHELL))
+                return ToolResult(before.toString())
+            }
+        }
+        McpExternalSession(executor).use { session ->
+            val args = buildJsonObject { }
+            assertEquals("true", session.execute("network_info", args) { source ->
+                allowed && source == PrivilegeSource.SHELL
+            }.content)
+            allowed = true
+            assertEquals("false", session.execute("network_info", args).content)
+        }
+    }
+
 
     /** 可重复等待的测试信号，打开后所有等待方立即恢复且保持打开。 */
     private class Signal {

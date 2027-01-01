@@ -12,4 +12,23 @@
     <string name="permission_runtime_no_activity">无法获取 Activity 实例，权限申请失败</string>
     <string name="permission_runtime_denied">%1$s 获取失败</string>
     <string name="permission_runtime_denied_forever">%1$s 被永久拒绝，请在系统设置中手动授予</string>
+    <string name="permission_root">Root 执行身份</string>
+    <string name="permission_root_summary">当前策略要求通过 Root 身份运行的高级服务</string>
+    <string name="permission_usage">使用情况访问权</string>
+    <string name="permission_usage_summary">查询应用活动或使用时长</string>
+    <string name="permission_listener">通知使用权</string>
+    <string name="permission_listener_summary">读取设备通知内容</string>
+    <string name="permission_location">定位权限</string>
+    <string name="permission_location_summary">读取最近的位置样本</string>
+    <string name="permission_calendar_read">读取日历</string>
+    <string name="permission_calendar_write">写入日历</string>
+    <string name="permission_calendar_read_summary">查看已有的日程和提醒。</string>
+    <string name="permission_calendar_write_summary">创建或修改日程和提醒。</string>
+    <string name="permission_dnd">勿扰访问权</string>
+    <string name="permission_dnd_summary">允许调整受勿扰策略限制的声音设置</string>
+    <string name="permission_alternative_path">也可以选择此方案</string>
+    <string name="permission_rule_status">规则常驻通知</string>
+    <string name="permission_rule_status_summary">请允许应用通知并开启规则常驻通知渠道。关闭通知不影响规则执行。</string>
+    <string name="permission_microphone">麦克风</string>
+    <string name="permission_microphone_summary">语音操控会在会话期间发送麦克风音频。</string>
 </resources>

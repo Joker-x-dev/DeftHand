@@ -45,7 +45,7 @@ internal class StatFileToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: StatFileArguments): AgentToolOutcome {
-        AgentFileToolEnvironment.failureFor(arguments.environment)?.let { failure -> return failure }
+        AgentFileToolEnvironment.failureFor(arguments.environment, arguments.identity)?.let { failure -> return failure }
         return withContext(Dispatchers.IO) {
             AgentFileToolFailures.outcomeOf {
                 files.statFile(

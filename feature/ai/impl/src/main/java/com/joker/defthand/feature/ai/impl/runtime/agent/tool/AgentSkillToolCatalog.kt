@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -37,7 +38,7 @@ internal class AgentSkillToolCatalog : AgentToolCatalogSection {
     ): List<AgentToolDescriptor> {
         val tools = mutableListOf(
             agentToolDescriptor(
-                name = "skills_list",
+                name = BuiltinTool.SKILLS_LIST,
                 description = DESCRIPTION_SKILLS_LIST,
                 properties = linkedMapOf(
                     "query" to AgentToolSchema.text(
@@ -49,7 +50,7 @@ internal class AgentSkillToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "skills_read",
+                name = BuiltinTool.SKILLS_READ,
                 description = DESCRIPTION_SKILLS_READ,
                 properties = linkedMapOf(
                     "skillId" to AgentToolSchema.text(
@@ -62,7 +63,7 @@ internal class AgentSkillToolCatalog : AgentToolCatalogSection {
                 required = listOf("skillId"),
             ),
             agentToolDescriptor(
-                name = "skills_read_resource",
+                name = BuiltinTool.SKILLS_READ_RESOURCE,
                 description = DESCRIPTION_SKILLS_READ_RESOURCE,
                 properties = linkedMapOf(
                     "skillId" to AgentToolSchema.text(
@@ -84,11 +85,11 @@ internal class AgentSkillToolCatalog : AgentToolCatalogSection {
         )
         if (options.skillGitHubDiscovery) {
             tools += agentToolDescriptor(
-                name = "skills_list_curated",
+                name = BuiltinTool.SKILLS_LIST_CURATED,
                 description = DESCRIPTION_SKILLS_LIST_CURATED,
             )
             tools += agentToolDescriptor(
-                name = "skills_inspect_github",
+                name = BuiltinTool.SKILLS_INSPECT_GITHUB,
                 description = DESCRIPTION_SKILLS_INSPECT_GITHUB,
                 properties = linkedMapOf(
                     "repository" to AgentToolSchema.text(
@@ -109,7 +110,7 @@ internal class AgentSkillToolCatalog : AgentToolCatalogSection {
         }
         if (options.skillGitHubInstall) {
             tools += agentToolDescriptor(
-                name = "skills_install_from_github",
+                name = BuiltinTool.SKILLS_INSTALL_FROM_GITHUB,
                 description = DESCRIPTION_SKILLS_INSTALL_FROM_GITHUB,
                 properties = linkedMapOf(
                     "repository" to AgentToolSchema.text(

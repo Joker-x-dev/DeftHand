@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 规则引擎识别默认桌面与近期任务组件。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <application>
 
         <!-- 无障碍执行服务：读取页面节点并执行点击与手势 -->
@@ -14,7 +22,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
+                android:resource="@xml/impl_accessibility_service_config" />
         </service>
 
         <!-- 规则服务快捷开关磁贴：通知栏一键启停规则服务 -->
@@ -22,7 +30,7 @@
             android:name="com.joker.defthand.feature.rule.impl.service.RuleTileService"
             android:exported="true"
             android:icon="@drawable/ic_logo"
-            android:label="@string/app_name"
+            android:label="@string/impl_rule_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

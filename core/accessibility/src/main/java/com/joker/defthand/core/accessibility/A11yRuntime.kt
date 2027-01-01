@@ -320,8 +320,13 @@ object A11yRuntime {
      * @return 该显示上的窗口列表
      * @author Joker.X
      */
-    fun windowsOn(displayId: Int): List<AccessibilityWindowInfo> =
-        compatWindows().filter { it.displayId == displayId }
+    fun windowsOn(displayId: Int): List<AccessibilityWindowInfo> {
+        // Android 11 以下无法读取窗口所属屏幕，仅允许主屏请求使用默认窗口列表。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return if (displayId == Display.DEFAULT_DISPLAY) compatWindows() else emptyList()
+        }
+        return compatWindows().filter { it.displayId == displayId }
+    }
 
     /**
      * 分发无障碍事件到事件流。

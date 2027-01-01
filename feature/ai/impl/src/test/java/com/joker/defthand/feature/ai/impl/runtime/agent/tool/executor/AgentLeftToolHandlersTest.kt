@@ -267,17 +267,15 @@ class AgentLeftToolHandlersTest {
     fun `使用统计按前台时长排序`() = runBlocking {
         val now = System.currentTimeMillis()
         val base = now - 60 * 60_000L
-        runner.answerInOrder(
-            FakeAgentPrivilegeCommandRunner.success(
-                buildString {
-                    appendLine(eventLine(base, "ACTIVITY_RESUMED", "com.a"))
-                    appendLine(eventLine(base + 10 * 60_000L, "ACTIVITY_PAUSED", "com.a"))
-                    appendLine(eventLine(base + 10 * 60_000L, "ACTIVITY_RESUMED", "com.b"))
-                    appendLine(eventLine(base + 25 * 60_000L, "ACTIVITY_STOPPED", "com.b"))
-                },
-            ),
-        )
-        val outcome = AppUsageSummaryToolHandler(runner).execute(empty())
+        val source = AgentUsageSource {
+            AgentUsageRead.Granted(listOf(
+                AgentUsageEvent("com.a", base, "ACTIVITY_RESUMED"),
+                AgentUsageEvent("com.a", base + 10 * 60_000L, "ACTIVITY_PAUSED"),
+                AgentUsageEvent("com.b", base + 10 * 60_000L, "ACTIVITY_RESUMED"),
+                AgentUsageEvent("com.b", base + 25 * 60_000L, "ACTIVITY_STOPPED"),
+            ))
+        }
+        val outcome = AppUsageSummaryToolHandler(source).execute(empty())
         assertNull(outcome.code())
         assertTrue(outcome.sensitive)
         assertEquals(2, outcome.intOrNull("count"))
@@ -288,8 +286,8 @@ class AgentLeftToolHandlersTest {
     /** 没有可配对事件时返回状态不可用。 */
     @Test
     fun `使用统计无事件`() = runBlocking {
-        runner.answerInOrder(FakeAgentPrivilegeCommandRunner.success("no events"))
-        val outcome = AppUsageSummaryToolHandler(runner).execute(empty())
+        val source = AgentUsageSource { AgentUsageRead.Granted(emptyList()) }
+        val outcome = AppUsageSummaryToolHandler(source).execute(empty())
         assertEquals(AgentToolErrorCodes.STATE_UNAVAILABLE, outcome.code())
     }
 
@@ -297,16 +295,14 @@ class AgentLeftToolHandlersTest {
     @Test
     fun `最近应用活动返回最近时刻`() = runBlocking {
         val now = System.currentTimeMillis()
-        runner.answerInOrder(
-            FakeAgentPrivilegeCommandRunner.success(
-                buildString {
-                    appendLine(eventLine(now - 30 * 60_000L, "ACTIVITY_RESUMED", "com.a"))
-                    appendLine(eventLine(now - 20 * 60_000L, "ACTIVITY_RESUMED", "com.b"))
-                    appendLine(eventLine(now - 10 * 60_000L, "ACTIVITY_RESUMED", "com.a"))
-                },
-            ),
-        )
-        val outcome = RecentAppActivityToolHandler(runner).execute(
+        val source = AgentUsageSource {
+            AgentUsageRead.Granted(listOf(
+                AgentUsageEvent("com.a", now - 30 * 60_000L, "ACTIVITY_RESUMED"),
+                AgentUsageEvent("com.b", now - 20 * 60_000L, "ACTIVITY_RESUMED"),
+                AgentUsageEvent("com.a", now - 10 * 60_000L, "ACTIVITY_RESUMED"),
+            ))
+        }
+        val outcome = RecentAppActivityToolHandler(source).execute(
             buildJsonObject { put("package_name", "com.a") },
         )
         assertNull(outcome.code())
@@ -317,8 +313,8 @@ class AgentLeftToolHandlersTest {
     /** 最近应用活动可读参数名与目录 Schema 一致。 */
     @Test
     fun `最近应用活动参数名与 Schema 一致`() = runBlocking {
-        runner.answerInOrder(FakeAgentPrivilegeCommandRunner.success(""))
-        val outcome = RecentAppActivityToolHandler(runner).execute(
+        val source = AgentUsageSource { AgentUsageRead.Granted(emptyList()) }
+        val outcome = RecentAppActivityToolHandler(source).execute(
             buildJsonObject {
                 put("package_name", "com.a")
                 put("max_age_hours", 72)
@@ -329,16 +325,15 @@ class AgentLeftToolHandlersTest {
         assertEquals(AgentToolErrorCodes.STATE_UNAVAILABLE, outcome.code())
     }
 
-    /** 拼装事件行。 */
-    private fun eventLine(millis: Long, type: String, packageName: String): String {
-        val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .format(
-                java.time.Instant.ofEpochMilli(millis)
-                    .atZone(java.time.ZoneId.systemDefault())
-                    .toLocalDateTime(),
-            )
-        return "    time=\"$time\" type=$type package=$packageName flags=0x0 "
+    /** 未授权和系统不可用必须给出不同的下一步。 */
+    @Test
+    fun usageAccessErrorsAreDistinct() = runBlocking {
+        val denied = AgentUsageSource { AgentUsageRead.Denied }
+        val unavailable = AgentUsageSource { AgentUsageRead.Unavailable }
+        assertEquals(AgentToolErrorCodes.APP_USAGE_ACCESS_REQUIRED, AppUsageSummaryToolHandler(denied).execute(empty()).code())
+        assertEquals(AgentToolErrorCodes.STATE_UNAVAILABLE, RecentAppActivityToolHandler(unavailable).execute(empty()).code())
     }
+
 
     // ---------------------------------------------------------------- 健康摘要
 
@@ -367,32 +362,21 @@ class AgentLeftToolHandlersTest {
     /** 特权通道读取通知并解析标题正文。 */
     @Test
     fun `最近通知解析标题正文`() = runBlocking {
-        runner.answerInOrder(
-            FakeAgentPrivilegeCommandRunner.success(
-                """
-                NotificationRecord(0x01: pkg=com.demo user=0 id=1 tag=null importance=3 key=0|com.demo|1|null|10001: Notification(channel=c))
-                      when=1794979552290/1794979552290
-                      extras={
-                        android.title=String (构建完成)
-                        android.text=String (用时 12 秒)
-                      }
-                """.trimIndent(),
-            ),
-        )
-        val repository = PrivilegeAgentNotificationRepository(runner)
+        val repository = ListenerAgentNotificationRepository(granted = { true }) { _, _ ->
+            listOf(AgentNotificationEntry("com.demo", "构建完成", "用时 12 秒", 1794979552290L))
+        }
         val outcome = RecentNotificationsToolHandler(repository).execute(empty())
         assertNull(outcome.code())
         assertTrue(outcome.sensitive)
         assertEquals(1, outcome.intOrNull("count"))
         assertTrue(outcome.raw("notifications").contains("构建完成"))
-        assertEquals("dumpsys_notification", outcome.text("source"))
+        assertEquals("notification_listener", outcome.text("source"))
     }
 
-    /** 特权通道与通知使用权都不可用时返回授权引导。 */
+    /** 通知使用权不可用时返回授权引导。 */
     @Test
     fun `最近通知缺少访问权`() = runBlocking {
-        runner.answerInOrder(FakeAgentPrivilegeCommandRunner.channelUnavailable())
-        val repository = PrivilegeAgentNotificationRepository(runner)
+        val repository = ListenerAgentNotificationRepository(granted = { false }) { _, _ -> error("未授权不能读取") }
         val outcome = RecentNotificationsToolHandler(repository).execute(empty())
         assertEquals(AgentToolErrorCodes.NOTIFICATION_ACCESS_REQUIRED, outcome.code())
     }
@@ -596,57 +580,24 @@ class AgentLeftToolHandlersTest {
         assertEquals("null", outcome.text("interface"))
     }
 
-    /**
-     * 真机 `dumpsys notification --noredact` 片段可解析出包名、标题与正文。
-     *
-     * 片段取自 Xiaomi 24117RK2CC（Android 16）的输出，保留原始缩进与字段顺序。
-     */
+    /** 监听器断开不能解释为通知为空。 */
     @Test
-    fun `实机通知转储片段可解析`() = runBlocking {
-        val dump = listOf(
-            "  Notification List:",
-            "    NotificationRecord(0x075ab324: pkg=com.joker.defthand.debug user=UserHandle{0} id=536870911 " +
-                "tag=null importance=2 key=0|com.joker.defthand.debug|536870911|null|10001: " +
-                "Notification(channel=logcat shortcut=null))",
-            "      uid=10231 userId=0",
-            "      notification=",
-            "            when=1794979552290/1794979552290",
-            "            extras={",
-            "                android.title=String (Logcat)",
-            "                android.text=String (点击进入《 妙手 》日志调试界面)",
-            "            }",
-        ).joinToString("\n")
-        val parsed = AgentNotificationDumpParser.parse(dump, null, 10)
-        assertEquals(1, parsed.size)
-        val entry = parsed.first()
-        assertEquals("com.joker.defthand.debug", entry.packageName)
-        assertEquals("Logcat", entry.title)
-        assertEquals("点击进入《 妙手 》日志调试界面", entry.text)
-        assertEquals(1794979552290L, entry.postTimeMillis)
+    fun listenerDisconnectedIsNotEmpty() = runBlocking {
+        val repository = ListenerAgentNotificationRepository(granted = { true }) { _, _ -> null }
+        assertEquals(AgentToolErrorCodes.STATE_UNAVAILABLE, RecentNotificationsToolHandler(repository).execute(empty()).codeOrNull())
+        assertEquals(AgentToolErrorCodes.STATE_UNAVAILABLE, SearchNotificationHistoryToolHandler(repository).execute(empty()).codeOrNull())
     }
 
-    /**
-     * 真实通知转储按包名过滤时只保留目标应用。
-     */
+    /** 查询期间撤销权限必须舍弃已读取结果。 */
     @Test
-    fun `实机通知转储按包名过滤`() = runBlocking {
-        val dump = listOf(
-            "    NotificationRecord(0x01: pkg=com.a user=UserHandle{0} id=1 tag=null importance=2 key=k1: Notification(channel=c))",
-            "            extras={",
-            "                android.title=String (A 标题)",
-            "                android.text=String (A 正文)",
-            "            }",
-            "    NotificationRecord(0x02: pkg=com.b user=UserHandle{0} id=2 tag=null importance=2 key=k2: Notification(channel=c))",
-            "            extras={",
-            "                android.title=String (B 标题)",
-            "                android.text=String (B 正文)",
-            "            }",
-        ).joinToString("\n")
-        val parsed = AgentNotificationDumpParser.parse(dump, "com.b", 10)
-        assertEquals(1, parsed.size)
-        assertEquals("B 标题", parsed.first().title)
+    fun listenerRevokedDuringQuery() = runBlocking {
+        var allowed = true
+        val repository = ListenerAgentNotificationRepository(granted = { allowed }) { _, _ ->
+            allowed = false
+            emptyList()
+        }
+        assertEquals(AgentNotificationRead.Denied, repository.currentNotifications(null, 10))
     }
-
 
     /**
      * 真机 `dumpsys wifi` 片段（Xiaomi 24117RK2CC）解析出 SSID，密钥被系统遮蔽时为 null。
@@ -684,23 +635,15 @@ class AgentLeftToolHandlersTest {
     fun `实机使用情况事件行聚合`() {
         val base = System.currentTimeMillis() - 3_600_000L
         val dump = listOf(
-            "    time=\"" + stamp(base) + "\" type=ACTIVITY_RESUMED package=com.tencent.mm class=com.tencent.mm.ui.LauncherUI flags=0x0",
-            "    time=\"" + stamp(base + 120_000L) + "\" type=ACTIVITY_PAUSED package=com.tencent.mm class=com.tencent.mm.ui.LauncherUI flags=0x0",
-        ).joinToString("\n")
+            AgentUsageEvent("com.tencent.mm", base, "ACTIVITY_RESUMED"),
+            AgentUsageEvent("com.tencent.mm", base + 120_000L, "ACTIVITY_PAUSED"),
+        )
         val entries = AgentUsageEventParser.summarize(dump, base - 1_000L, 10)
         assertEquals(1, entries.size)
         assertEquals("com.tencent.mm", entries.first().packageName)
         assertEquals(120_000L, entries.first().foregroundMillis)
     }
 
-    /** 格式化为真机事件时间文本。 */
-    private fun stamp(millis: Long): String =
-        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .format(
-                java.time.Instant.ofEpochMilli(millis)
-                    .atZone(java.time.ZoneId.systemDefault())
-                    .toLocalDateTime(),
-            )
 }
 
 /** 测试用小窗会话假实现。 */

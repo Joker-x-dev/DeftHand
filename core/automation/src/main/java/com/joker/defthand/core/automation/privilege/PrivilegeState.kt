@@ -1,5 +1,8 @@
 package com.joker.defthand.core.automation.privilege
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import com.joker.defthand.core.automation.privilege.PrivilegeTransport
 import androidx.compose.runtime.Immutable
 import android.os.Build
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
@@ -40,13 +43,17 @@ import priv.kit.core.adb.PrivilegeAdbManager
  * 页面只读取本状态，不再各自探测 Shizuku 或特权服务。
  *
  * @param privilegeConnected 特权服务是否已连接
+ * @param transport 主动连接方式，无法确认时为 UNKNOWN
  * @param privilegeSource 特权服务来源身份
  * @param automationRunning 自动化通道实例是否已绑定
- * @param starting 是否正在拉起特权服务
+ * @param starting 是否正在执行连接或断开操作
+ * @param disconnecting 是否等待当前服务退出
+ * @param disconnectedByUser 最近一次断开是否由用户发起
+ * @param connectionLost 已连接的服务是否意外断开
  * @param shizuku Shizuku 安装、运行与授权状态
  * @param a11yRunning 无障碍服务实例是否已连接
  * @param a11yEnabled 无障碍服务是否已在系统中登记
- * @param rootAvailable 设备是否存在可用的 Root
+ * @param rootProviderDetected 是否发现 su 文件，不代表服务具有 Root 身份
  * @param rootProbing 是否正在探测 Root
  * @param writeSecureSettingsGranted 是否已获得「写入安全设置」权限
  * @author Joker.X
@@ -55,15 +62,28 @@ import priv.kit.core.adb.PrivilegeAdbManager
 data class PrivilegeUiState(
     val privilegeConnected: Boolean = false,
     val privilegeSource: PrivilegeSource = PrivilegeSource.NONE,
+    val transport: PrivilegeTransport = PrivilegeTransport.UNKNOWN,
     val automationRunning: Boolean = false,
     val starting: Boolean = false,
+    val disconnecting: Boolean = false,
+    val disconnectedByUser: Boolean = false,
+    val connectionLost: Boolean = false,
     val shizuku: ShizukuSnapshot = ShizukuSnapshot(),
     val a11yRunning: Boolean = false,
     val a11yEnabled: Boolean = false,
-    val rootAvailable: Boolean = false,
-    val rootProbing: Boolean = true,
+    val rootProviderDetected: Boolean = false,
+    val rootProbing: Boolean = false,
     val writeSecureSettingsGranted: Boolean = false,
-)
+) {
+    /** 仅已连接的 Root 服务可满足受限身份策略。 */
+    val rootExecution: Boolean get() = privilegeConnected && !disconnecting && privilegeSource == PrivilegeSource.ROOT
+
+    /** Shell 服务独立于设备是否具备 Root。 */
+    val shellExecution: Boolean get() = privilegeConnected && !disconnecting && privilegeSource == PrivilegeSource.SHELL
+
+    /** 已验证的高级执行身份，未知服务身份默认拒绝。 */
+    val privilegedExecution: Boolean get() = rootExecution || shellExecution
+}
 
 /**
  * 全局执行通道状态。
@@ -93,6 +113,9 @@ object PrivilegeState {
 
     /** 特权服务启动中状态源。 */
     private val starting = MutableStateFlow(false)
+
+    /** 等待启动器返回后特权上下文完成注册的时限。 */
+    private const val CONNECTION_TIMEOUT_MS = 10_000L
 
     /** 高级权限偏好仓库，由 Application 启动时绑定。 */
     private lateinit var privilegeStoreRepository: PrivilegeStoreRepository
@@ -162,23 +185,27 @@ object PrivilegeState {
     private fun restoreAutoConnect() {
         if (!privilegeStoreRepository.autoReconnect) return
         PrivilegeOwnerLifecycle.prepareAppRestart()
-        val source = privilegeStoreRepository.lastSource
-        if (source == PrivilegeSource.NONE) return
+        val transport = privilegeStoreRepository.lastTransport
         appScope.launch {
             delay(AUTO_RECONNECT_DELAY_MILLIS)
-            if (_uiState.value.privilegeConnected) return@launch
-            when (source) {
-                PrivilegeSource.SHELL -> {
+            if (PrivilegeConnection.flow.value != null || !privilegeStoreRepository.autoReconnect ||
+                privilegeStoreRepository.lastTransport != transport
+            ) return@launch
+            when (transport) {
+                PrivilegeTransport.SHIZUKU -> {
                     // 仅当 Shizuku 就绪时主动重连；ADB 无线调试依赖 mDNS 发现，
                     // 主动重连会在 Android 16+ 弹出系统本地网络授权弹层，
                     // 因此改为依赖特权服务的被动重连（已由 prepareAppRestart 通知）。
                     if (ShizukuSupport.snapshot().ready) startByShizuku()
                 }
 
-                PrivilegeSource.ROOT -> {
+                PrivilegeTransport.DIRECT_ROOT -> {
                     // Root 探测是异步的，等待探测结束后再按结果重连，避免误判。
-                    val available = _uiState.filter { !it.rootProbing }.first().rootAvailable
-                    if (available) startByRoot()
+                    val available = _uiState.filter { !it.rootProbing }.first().rootProviderDetected
+                    // 等待探测时用户可能已断开服务或切换启动方式。
+                    if (available && PrivilegeConnection.flow.value == null &&
+                        privilegeStoreRepository.autoReconnect && privilegeStoreRepository.lastTransport == transport
+                    ) startByRoot()
                 }
 
                 else -> Unit
@@ -207,18 +234,17 @@ object PrivilegeState {
     }
 
     /**
-     * 探测设备 Root 可用性。
-     *
-     * 探测在 IO 线程执行，无 Root 设备会在超时后返回不可用。
-     *
-     * @author Joker.X
+     * 合并并发探测请求，仅读取文件状态。
      */
     fun refreshRoot() {
-        if (_uiState.value.rootProbing && _uiState.value.rootAvailable) return
+        while (true) {
+            val current = _uiState.value
+            if (current.rootProbing) return
+            if (_uiState.compareAndSet(current, current.copy(rootProbing = true))) break
+        }
         appScope.launch {
-            _uiState.update { it.copy(rootProbing = true) }
-            val available = RootSupport.isAvailable()
-            _uiState.update { it.copy(rootAvailable = available, rootProbing = false) }
+            val available = RootSupport.detectProvider()
+            _uiState.update { it.copy(rootProviderDetected = available, rootProbing = false) }
         }
     }
 
@@ -229,9 +255,10 @@ object PrivilegeState {
      * @author Joker.X
      */
     suspend fun requestShizukuPermission(): Boolean = suspendCancellableCoroutine { continuation ->
-        ShizukuSupport.requestPermission { granted ->
+        val dispose = ShizukuSupport.requestPermission { granted ->
             if (continuation.isActive) continuation.resume(granted)
         }
+        continuation.invokeOnCancellation { dispose() }
     }
 
     /**
@@ -240,11 +267,46 @@ object PrivilegeState {
      * @return 启动结果，失败时携带异常
      * @author Joker.X
      */
-    suspend fun startByShizuku(): Result<Unit> = runStart {
+    suspend fun startByShizuku(): Result<Unit> = runStart(PrivilegeTransport.SHIZUKU) {
         val commandLine = withContext(Dispatchers.IO) { Privilege.nativeStarterCommand }
         withContext(Dispatchers.IO) {
             PrivilegeShizukuExternalStarter(AppRuntimeContext.application).use { starter ->
                 starter.start(commandLine)
+            }
+        }
+    }
+
+    /**
+     * 关闭确认时的服务，等待连接监听器释放旧通道。
+     *
+     * @param expected 打开确认框时的服务实例
+     * @param onFailure 服务退出失败或实例已被替换时的回调
+     */
+    fun disconnect(expected: PrivilegeContext, onFailure: () -> Unit) {
+        if (!starting.compareAndSet(false, true)) return onFailure()
+        _uiState.update { it.copy(disconnecting = true) }
+        // 页面退出不能中断断开流程，否则下次启动仍可能按旧方式重连。
+        appScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    check(PrivilegeConnection.flow.value === expected) { "服务连接已改变" }
+                    Privilege.shutdownServer()
+                }
+                val released = withTimeoutOrNull(CONNECTION_TIMEOUT_MS) {
+                    PrivilegeConnection.flow.first { it !== expected }
+                    true
+                }
+                check(released == true && PrivilegeConnection.flow.value == null) { "未确认服务断开" }
+                privilegeStoreRepository.clearReconnect()
+                _uiState.update { it.copy(disconnectedByUser = true, connectionLost = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLogger.d("断开高级服务失败", error)
+                onFailure()
+            } finally {
+                _uiState.update { it.copy(disconnecting = false) }
+                starting.value = false
             }
         }
     }
@@ -255,7 +317,7 @@ object PrivilegeState {
      * @return 启动结果，失败时携带异常
      * @author Joker.X
      */
-    suspend fun startByRoot(): Result<Unit> = runStart {
+    suspend fun startByRoot(): Result<Unit> = runStart(PrivilegeTransport.DIRECT_ROOT) {
         withContext(Dispatchers.IO) { Privilege.startRoot(ROOT_TIMEOUT_MILLIS) }
     }
 
@@ -286,7 +348,7 @@ object PrivilegeState {
      * @return 启动结果，失败时携带异常
      * @author Joker.X
      */
-    suspend fun startByAdb(connectPort: Int? = null): Result<Unit> = runStart {
+    suspend fun startByAdb(connectPort: Int? = null): Result<Unit> = runStart(PrivilegeTransport.WIRELESS) {
         withContext(Dispatchers.IO) {
             Privilege.startAdb(
                 options = PrivilegeAdbConnectionOptions(
@@ -320,13 +382,24 @@ object PrivilegeState {
                 starting,
             ) { connection, shizuku, a11yRunning, automation, isStarting ->
                 val source = connection.toPrivilegeSource()
-                // 首次连上某种来源时记录，供下次启动自动重连。
+                val secureSettings = A11yServiceController.isWriteSecureSettingsGranted()
+                // 相同 UID 的外部服务也可能替换原连接，不能沿用旧的直接 Root 重连方式。
+                if (connection != null && PrivilegeConnection.flow.value === connection &&
+                    connection.transport.invalidatesReconnect(isStarting, privilegeStoreRepository.lastTransport)
+                ) {
+                    privilegeStoreRepository.lastTransport = PrivilegeTransport.UNKNOWN
+                }
                 if (source != PrivilegeSource.NONE && source != _uiState.value.privilegeSource) {
                     privilegeStoreRepository.saveSource(source)
                 }
                 _uiState.update {
                     it.copy(
                         privilegeConnected = connection != null,
+                        writeSecureSettingsGranted = secureSettings,
+                        disconnectedByUser = connection == null && it.disconnectedByUser,
+                        connectionLost = connection == null && !it.disconnecting && !it.disconnectedByUser &&
+                            (it.privilegeConnected || it.connectionLost),
+                        transport = connection?.transport ?: PrivilegeTransport.UNKNOWN,
                         privilegeSource = source,
                         shizuku = shizuku,
                         a11yRunning = a11yRunning,
@@ -356,16 +429,32 @@ object PrivilegeState {
     /**
      * 以统一的启动中标记包裹特权服务启动动作。
      *
+     * @param transport 用户选择的连接方式
      * @param block 启动动作
      * @return 启动结果
      * @author Joker.X
      */
-    private suspend fun runStart(block: suspend () -> Unit): Result<Unit> {
-        if (starting.value) return Result.failure(IllegalStateException("特权服务正在启动"))
-        starting.value = true
+    private suspend fun runStart(transport: PrivilegeTransport, block: suspend () -> Unit): Result<Unit> {
+        if (!starting.compareAndSet(false, true)) return Result.failure(IllegalStateException("特权服务正在启动"))
         return try {
-            runCatching { block() }
-                .onFailure { AppLogger.d("启动特权服务失败", it) }
+            check(PrivilegeConnection.flow.value == null) { "请先断开当前高级服务" }
+            block()
+            // 启动器返回时服务可能尚未注册，旧实例不能作为本轮连接成功的依据。
+            val connected = withTimeoutOrNull(CONNECTION_TIMEOUT_MS) {
+                PrivilegeConnection.flow.first { it != null }
+            } ?: error("等待高级服务连接超时")
+            check(PrivilegeConnection.flow.value === connected) { "高级服务已断开" }
+            check(transport != PrivilegeTransport.DIRECT_ROOT || connected.toPrivilegeSource() == PrivilegeSource.ROOT) {
+                "服务未获得 Root 身份"
+            }
+            connected.transport = transport
+            privilegeStoreRepository.lastTransport = transport
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLogger.d("启动特权服务失败", error)
+            Result.failure(error)
         } finally {
             starting.value = false
         }

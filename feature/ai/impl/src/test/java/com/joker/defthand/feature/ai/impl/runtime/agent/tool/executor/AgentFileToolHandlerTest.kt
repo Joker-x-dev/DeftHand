@@ -66,6 +66,18 @@ class AgentFileToolHandlerTest {
         assertEquals(AgentToolErrorCodes.ENVIRONMENT_UNSUPPORTED, outcome.codeOrNull())
     }
 
+    /** 请求 Root 身份时明确拒绝，禁止按普通用户继续写入。 */
+    @Test
+    fun rootFileIdentityRejected() = runBlocking {
+        val outcome = writeHandler.execute(buildJsonObject {
+            put("path", "never.txt")
+            put("identity", "root")
+            put("content", "test")
+        })
+        assertEquals(AgentToolErrorCodes.ENVIRONMENT_UNSUPPORTED, outcome.codeOrNull())
+        kotlin.test.assertFalse(File(root, "never.txt").exists())
+    }
+
     /** 缺少必填参数返回参数错误。 */
     @Test
     fun `缺少必填参数返回参数错误`() = runBlocking {

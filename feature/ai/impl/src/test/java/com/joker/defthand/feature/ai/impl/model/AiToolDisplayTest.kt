@@ -31,7 +31,8 @@ class AiToolDisplayTest {
     /** 已发布工具都有中文名、无重复、无遗漏。 */
     @Test
     fun `已发布工具显示名全覆盖且无重复`() {
-        assertEquals(83, publishedTools.size)
+        assertTrue("scheduled_tasks" in publishedTools)
+        assertEquals(BuiltinTool.entries.size, BuiltinTool.byId.size)
         assertEquals(publishedTools, AiToolDisplay.nameToolIds())
         assertEquals(publishedTools.size, AiToolDisplay.nameToolIds().size)
 
@@ -60,10 +61,39 @@ class AiToolDisplayTest {
         assertEquals(AiImplRes.drawable.ic_tabler_tool, AiToolDisplay.icon(toolId))
     }
 
+    /** 中文回复中的工具引用使用显示名，保留代码与外部工具。 */
+    @Test
+    fun renderAnswerTools() {
+        assertEquals(
+            "通过「查找可用功能」和「查询显示状态」读取亮度",
+            ToolAnswerLabels.render("通过 `discover_capabilities` 和 get_display_state 读取亮度").replace(" ", ""),
+        )
+        val example = "示例\n```json\n{\"name\":\"set_alarm\"}\n```\n`external_id`"
+        assertEquals(example, ToolAnswerLabels.render(example))
+        val protocol = "工具 ID 为 `get_display_state`"
+        assertEquals(protocol, ToolAnswerLabels.render(protocol))
+        assertEquals("打开应用", AiToolDisplay.name("launch_app"))
+        assertEquals("管理定时任务", AiToolDisplay.name("scheduled_tasks"))
+    }
+
+    /** 全部内置动作、合并入口和辅助工具均能独立显示中文。 */
+    @Test
+    fun allToolLabels() {
+        assertTrue(BuiltinTool.entries.all { tool -> tool.summary.any { it in '一'..'龥' } && '_' !in tool.summary })
+        val ids = publishedTools + ModelToolGroup.byId.keys + setOf("list_tools", "load_tools", "discover_capabilities")
+        ids.forEach { id ->
+            val label = AiToolDisplay.name(id)
+            assertTrue(label.any { it in '一'..'龥' }, id)
+            assertEquals("「$label」", ToolAnswerLabels.render(id), id)
+            assertEquals("工具： 「$label」", ToolAnswerLabels.render("工具： $id"), id)
+        }
+    }
+
     private companion object {
 
         /** 全部分组开启时的目录开关。 */
         val ALL_OPTIONS = AgentToolCatalogOptions(
+            scheduledTaskManage = true,
             terminalTools = true,
             browserTools = true,
             deviceDirectTools = true,
@@ -76,5 +106,13 @@ class AiToolDisplayTest {
             localWebSearch = true,
             imageGenTools = true,
         )
+    }
+    /** 普通答复转换错误与权限名称，保留应用包名、链接及代码。 */
+    @Test
+    fun permissionLabels() {
+        val rendered = ToolAnswerLabels.render("缺少 LISTENER，返回 `NOTIFICATION_ACCESS_REQUIRED`，TOOL_NOT_AVAILABLE")
+        assertEquals("缺少 「通知使用权」，返回 「通知使用权」，「当前对话中工具不可用」", rendered)
+        val sample = "com.example.search_apps https://example.org/TOOL_NOT_AVAILABLE"
+        assertEquals(sample, ToolAnswerLabels.render(sample))
     }
 }

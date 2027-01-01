@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -40,7 +41,7 @@ internal class AgentWebToolCatalog : AgentToolCatalogSection {
         val tools = mutableListOf<AgentToolDescriptor>()
         if (options.localWebSearch) {
             tools += agentToolDescriptor(
-                name = "web_search",
+                name = BuiltinTool.WEB_SEARCH,
                 description = DESCRIPTION_WEB_SEARCH,
                 properties = linkedMapOf(
                     "query" to AgentToolSchemaExtensions.text(
@@ -83,7 +84,7 @@ internal class AgentWebToolCatalog : AgentToolCatalogSection {
             ),
         )
         tools += agentToolDescriptor(
-            name = "fetch_url",
+            name = BuiltinTool.FETCH_URL,
             description = DESCRIPTION_FETCH_URL,
             properties = fetchProperties,
             required = emptyList(),

@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.model.AiToolDisplay
+import com.joker.defthand.feature.ai.impl.model.ToolAnswerLabels
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -771,8 +774,8 @@ private fun SubagentStepRow(step: SubagentStepSnapshot) {
             )
             HS()
             AppText(
-                text = step.title.ifBlank {
-                    if (isTool) step.toolName.ifBlank { stringResource(ImplRes.string.ai_subagent_step_fallback) }
+                text = ToolAnswerLabels.render(step.title).ifBlank {
+                    if (isTool) AiToolDisplay.name(step.toolName).ifBlank { stringResource(ImplRes.string.ai_subagent_step_fallback) }
                     else stringResource(ImplRes.string.ai_subagent_step_fallback)
                 },
                 level = AppTextLevel.CAPTION,
@@ -789,7 +792,7 @@ private fun SubagentStepRow(step: SubagentStepSnapshot) {
                 insideMargin = PaddingValues(SpacePaddingMedium),
             ) {
                 AppText(
-                    text = step.detail,
+                    text = ToolAnswerLabels.render(step.detail),
                     level = AppTextLevel.LABEL,
                     color = AppColors.onSurfaceVariantSummary,
                     style = if (isTool) AppTextStyles.footnote2.copy(fontFamily = FontFamily.Monospace) else null,

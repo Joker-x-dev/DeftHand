@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.model.ToolAnswerLabels
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -61,7 +63,7 @@ internal fun FieldRow(field: TraceField) {
         )
         HS()
         AppText(
-            text = field.value,
+            text = ToolAnswerLabels.render(field.value),
             level = AppTextLevel.LABEL,
             color = AppColors.onSurface,
             modifier = Modifier.weight(1f),

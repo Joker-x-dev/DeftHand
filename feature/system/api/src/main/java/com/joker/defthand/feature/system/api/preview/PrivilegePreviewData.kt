@@ -29,7 +29,7 @@ val previewPrivilegeShizukuConnected: PrivilegeUiState = PrivilegeUiState(
 /** Root 可用、尚未连接特权服务的状态。 */
 val previewPrivilegeRootAvailable: PrivilegeUiState = PrivilegeUiState(
     shizuku = ShizukuSnapshot(installed = true, running = true, authorized = false, version = 13),
-    rootAvailable = true,
+    rootProviderDetected = true,
     rootProbing = false,
 )
 

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.scheduler
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolSchema
 import com.joker.defthand.feature.ai.api.model.scheduled.ScheduledTaskScheduleCalculator
@@ -29,10 +30,10 @@ internal object ScheduledTaskToolCatalog {
 
     /** 构建主对话使用的任务管理工具描述。 */
     fun manageDescriptor(): AgentToolDescriptor = AgentToolDescriptor(
-        name = TOOL_MANAGE,
+        name = BuiltinTool.SCHEDULED_TASKS.id,
         description = "管理本机的定时任务：列出、创建、修改、开关、删除或立即试跑定时任务。当用户要求定时、每天、每周、每隔一段时间或稍后自动执行某项工作，或者要求把刚才完成的工作转为定时任务时使用本工具。创建前若时间不明确再简短确认；创建或修改完成后，用通俗中文告知排期、通知方式和下一次执行时间。",
         schema = AgentToolSchema.function(
-            name = TOOL_MANAGE,
+            name = BuiltinTool.SCHEDULED_TASKS.id,
             description = "管理本机的定时任务：列出、创建、修改、开关、删除或立即试跑定时任务。当用户要求定时、每天、每周、每隔一段时间或稍后自动执行某项工作，或者要求把刚才完成的工作转为定时任务时使用本工具。创建前若时间不明确再简短确认；创建或修改完成后，用通俗中文告知排期、通知方式和下一次执行时间。",
             parameters = AgentToolSchema.parameters(
                 properties = linkedMapOf(

@@ -112,8 +112,9 @@ object ShizukuSupport {
      *
      * @param onResult 授权结果回调
      * @author Joker.X
+     * @return 移除监听器的清理动作
      */
-    fun requestPermission(onResult: (Boolean) -> Unit) {
+    fun requestPermission(onResult: (Boolean) -> Unit): () -> Unit {
         lateinit var listener: Shizuku.OnRequestPermissionResultListener
         listener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode != SHIZUKU_PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
@@ -123,14 +124,17 @@ object ShizukuSupport {
         runCatching {
             Shizuku.addRequestPermissionResultListener(listener)
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                Shizuku.removeRequestPermissionResultListener(listener)
                 onResult(true)
             } else {
                 Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
             }
         }.onFailure { error ->
             AppLogger.d("申请 Shizuku 授权失败", error)
+            runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
             onResult(false)
         }
+        return { runCatching { Shizuku.removeRequestPermissionResultListener(listener) } }
     }
 
     /** Shizuku 包名。 */

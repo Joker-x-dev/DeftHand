@@ -1,5 +1,12 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.ui.component.card.AppCard
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.feature.ai.impl.model.AiToolDisplay
+import com.joker.defthand.core.permission.PermissionGate
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -59,6 +66,44 @@ internal fun AiApprovalActionRow(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
+    val request = approval.authorization
+    if (request != null) {
+        // 只显示当前建议路径中尚未满足的必需项。
+        val grants by remember(request) { CapabilityState.observe(request.observed) }
+            .collectAsState(initial = remember(request) { CapabilityState.snapshot(request.observed) })
+        val missing = request.suggested(grants).filterNot { grants[it] }
+        AppCard(modifier = Modifier.fillMaxWidth().padding(horizontal = SpaceHorizontalLarge)) {
+            Column(modifier = Modifier.padding(SpaceHorizontalLarge), verticalArrangement = Arrangement.spacedBy(SpaceVerticalSmall)) {
+                AppText(text = AiToolDisplay.name(approval.toolName))
+                if (approval.enableTool) {
+                    AppText(text = stringResource(AiImplRes.string.impl_chat_enable_notice))
+                }
+                missing.forEach { capability ->
+                    AppText(
+                        text = stringResource(capability.nameResId) + " · " + stringResource(capability.summaryResId),
+                        level = AppTextLevel.CAPTION,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
+                    AiChatActionButton(stringResource(AiRes.string.ai_confirm_reject), false, onClick = onReject)
+                    AiChatActionButton(
+                        label = stringResource(
+                            if (approval.enableTool) AiImplRes.string.impl_chat_enable_continue
+                            else if (missing.isEmpty()) AiImplRes.string.impl_tools_continue
+                            else AiImplRes.string.ai_tools_manage_permissions,
+                        ),
+                        primary = true,
+                        onClick = {
+                            PermissionGate.ensure(request) { granted ->
+                                if (granted) onApprove() else onReject()
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -67,7 +112,7 @@ internal fun AiApprovalActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppText(
-            text = approval.toolName,
+            text = AiToolDisplay.name(approval.toolName),
             level = AppTextLevel.CAPTION,
             color = AppColors.onSurfaceVariantSummary,
             modifier = Modifier.weight(1f),

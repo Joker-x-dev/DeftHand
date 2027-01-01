@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -20,7 +21,7 @@ internal class AgentAutomationToolCatalog : AgentToolCatalogSection {
         capabilities: AgentToolCapabilities,
     ): List<AgentToolDescriptor> = listOf(
             agentToolDescriptor(
-                name = "manage_automation",
+                name = BuiltinTool.MANAGE_AUTOMATION,
                 description = "管理已有录制与规则：列出、改名、启停、保留步骤/规则、删除。用户明确要求管理录制或规则时调用。",
                 properties = linkedMapOf(
                     "op" to AgentToolSchema.enumString(

@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,13 +21,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joker.defthand.core.designsystem.annotation.ScreenPreview
 import com.joker.defthand.core.designsystem.annotation.ScreenPreviewDark
 import com.joker.defthand.core.designsystem.theme.AppColors
@@ -89,8 +83,6 @@ fun VoiceControlRoute(
 ) {
     // 语音操控页面 ViewModel，由 Hilt 注入。
     val viewModel: VoiceControlViewModel = hiltViewModel()
-    // 应用上下文，用于检查麦克风运行时权限。
-    val context = LocalContext.current
     // 页面阶段：加载中或就绪。
     val uiState by viewModel.uiState.collectAsState()
     // 账号状态：未授权、未登录、已登录、过期或无资格。
@@ -124,13 +116,6 @@ fun VoiceControlRoute(
     // 待展示的屏幕采集授权请求。
     val captureRequest by viewModel.captureRequest.collectAsState()
 
-    // 麦克风运行时权限请求，授权后继续启动语音会话。
-    val microphonePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) viewModel.onPrimaryActionClick()
-    }
-
     // 系统屏幕采集授权请求，结果交给 ViewModel 转交会话服务。
     val captureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -140,12 +125,8 @@ fun VoiceControlRoute(
     LaunchedEffect(captureRequest) {
         val intent = captureRequest ?: return@LaunchedEffect
         viewModel.onCaptureRequestConsumed()
-        captureLauncher.launch(intent)
-    }
-
-    // 页面回到前台时校验待处理的小窗授权意图。
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.onPageResumed()
+        runCatching { captureLauncher.launch(intent) }
+            .onFailure { viewModel.onScreenCaptureResult(android.app.Activity.RESULT_CANCELED, null) }
     }
 
     VoiceControlScreen(
@@ -165,18 +146,7 @@ fun VoiceControlRoute(
         accountMenuVisible = accountMenuVisible,
         sessionPhase = sessionPhase,
         sessionError = sessionError,
-        onPrimaryClick = {
-            // 开始操控前先确认麦克风权限，避免会话启动后收音失败。
-            val needsMicrophone = primaryAction == VoiceControlPrimaryAction.START &&
-                sessionPhase == VoiceControlSessionPhase.IDLE &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
-                PackageManager.PERMISSION_GRANTED
-            if (needsMicrophone) {
-                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } else {
-                viewModel.onPrimaryActionClick()
-            }
-        },
+        onPrimaryClick = viewModel::onPrimaryActionClick,
         onAccountClick = viewModel::onAccountClick,
         onPipEnabledChange = viewModel::onPipEnabledChange,
         onTargetAppClick = viewModel::onTargetAppRowClick,
@@ -680,6 +650,7 @@ private fun VoiceControlPrimaryAction.labelResId(): Int = when (this) {
 private fun VoiceControlSessionError.messageResId(): Int = when (this) {
     VoiceControlSessionError.SIGN_IN_REQUIRED, VoiceControlSessionError.SIGN_IN_EXPIRED ->
         R.string.voicecontrol_session_error_sign_in
+    VoiceControlSessionError.PERMISSION_UNAVAILABLE -> R.string.voicecontrol_session_error_permission
     VoiceControlSessionError.CAPTURE_DENIED -> R.string.voicecontrol_session_error_capture
     VoiceControlSessionError.PIP_UNAVAILABLE -> R.string.voicecontrol_session_error_pip_unavailable
     VoiceControlSessionError.CONNECTION_FAILED -> R.string.voicecontrol_session_error_connection

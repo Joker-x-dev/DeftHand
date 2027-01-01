@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.record.impl.component
 
+import com.joker.defthand.feature.rule.api.base.RuleToast
+import com.joker.defthand.core.foundation.context.AppRuntimeContext
+import com.joker.defthand.feature.record.impl.service.playbackPermissionError
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -56,6 +59,8 @@ import com.joker.defthand.feature.record.api.preview.previewMacros
 import com.joker.defthand.feature.record.api.state.RecordMacroState
 import com.joker.defthand.feature.record.impl.R
 import com.joker.defthand.feature.record.impl.service.RecordTrackOverlay
+import com.joker.defthand.feature.record.impl.service.RecordOverlayController
+import com.joker.defthand.core.ui.component.text.AppText
 
 /** 面板默认高度与最小尺寸，与参考实现一致。 */
 private val PanelDefaultHeight = 320.dp
@@ -160,7 +165,7 @@ private fun RecordPanel(
     var resized by remember { mutableStateOf(false) }
     val current = macros.firstOrNull { it.id == selectedMacroId }?.takeIf { detail }
     val ids = listOf(RecordMacroState.ALL_CATEGORY_ID) + categories.map { it.id }
-    val labels = listOf(stringResource(R.string.record_window_ungrouped)) + categories.map { it.name }
+    val labels = listOf(stringResource(R.string.impl_record_window_ungrouped)) + categories.map { it.name }
     val fields = macros.map { it.panelFields(ids) }
     // 系统窗口仅在输入框持有焦点时接收键盘事件。
     DisposableEffect(Unit) { onDispose { onRequestFocus(false) } }
@@ -226,7 +231,7 @@ private fun RecordPanel(
                 onBack = { detail = false },
                 onDelete = { detail = false; current?.let { RecordMacroState.deleteMacro(it.id) } },
                 onOpen = { RecordMacroState.selectMacro(macros[it].id); detail = true },
-                onRecord = { if (!recording) RecordMacroState.startRecording() },
+                onRecord = { if (!recording) RecordOverlayController.startCapture() },
                 onMinimize = onMinimize, onExit = onExit,
                 modifier = focusModifier,
                 drag = LocalWindowGesture.current,
@@ -288,7 +293,12 @@ private fun RecordMacro.panelFields(ids: List<String>) = MacroFields(
 private fun RecordMacro.applyFields(old: MacroFields, next: MacroFields, ids: List<String>) {
     if (old.name != next.name) RecordMacroState.renameMacro(id, next.name)
     if (old.category != next.category) RecordMacroState.setMacroCategory(id, ids[next.category])
-    if (old.enabled != next.enabled) RecordMacroState.setMacroEnabled(id, next.enabled)
+    if (old.enabled != next.enabled) {
+        // 系统悬浮窗没有页面弹层宿主，缺少能力时保留关闭状态并提示授权入口。
+        val missing = if (next.enabled) playbackPermissionError() else null
+        if (missing == null) RecordMacroState.setMacroEnabled(id, next.enabled)
+        else RuleToast.show(AppRuntimeContext.application.getString(missing))
+    }
     val settings = playback.copy(
         showTrack = next.track, speed = next.speed, repeatCount = next.repeat, delaySeconds = next.delay,
     )
@@ -385,12 +395,12 @@ fun MacroManagementPanel(
     }
     AppFloatingPanel(
         title = stringResource(when {
-            adding -> R.string.record_window_add_group
-            current != null -> R.string.record_window_detail
-            else -> R.string.record_window_macros
+            adding -> R.string.impl_record_window_add_group
+            current != null -> R.string.impl_record_window_detail
+            else -> R.string.impl_record_window_macros
         }),
         icon = WorkspaceMode.RECORD.iconResId,
-        collapseLabel = stringResource(com.joker.defthand.core.service.R.string.rule_overlay_minimize),
+        collapseLabel = stringResource(com.joker.defthand.core.service.R.string.service_rule_overlay_minimize),
         onCollapse = { focus.clearFocus(); onMinimize() },
         onClose = { focus.clearFocus(); onExit() },
         headerModifier = drag,
@@ -413,11 +423,16 @@ fun MacroManagementPanel(
                     onDelete = onDelete,
                 )
             }
-            else -> MacroList(
-                fields, labels, filter, onSelect, addGroup,
-                onOpen = { onTab(0); onOpen(it) },
-                onRecord = onRecord,
-            )
+            else -> {
+                // 管理面板展示最近一次窗口失败原因，避免后台提示被系统拦截。
+                val failureMessage by RecordOverlayController.failureMessage.collectAsState()
+                failureMessage?.let { AppText(stringResource(it)) }
+                MacroList(
+                    fields, labels, filter, onSelect, addGroup,
+                    onOpen = { onTab(0); onOpen(it) },
+                    onRecord = onRecord,
+                )
+            }
         }
     }
 }

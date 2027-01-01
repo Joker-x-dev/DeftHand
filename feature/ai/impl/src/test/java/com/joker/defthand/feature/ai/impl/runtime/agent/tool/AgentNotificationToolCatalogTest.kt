@@ -76,7 +76,7 @@ class AgentNotificationToolCatalogTest {
     fun `权限等级均为部分依赖`() {
         descriptors.forEach { descriptor ->
             val requirement = assertNotNull(registry.find(descriptor.name))
-            assertEquals(RootRequirement.PARTIAL, requirement.rootRequirement, descriptor.name)
+            assertEquals(RootRequirement.NONE, requirement.rootRequirement, descriptor.name)
             assertEquals(ToolSystemAccess.NOTIFICATIONS, requirement.systemAccess, descriptor.name)
         }
     }

@@ -1,5 +1,8 @@
 package com.joker.defthand.feature.record.impl.service
 
+import com.joker.defthand.feature.record.api.state.RecordMacroState
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.permission.PermissionMode
 import com.joker.defthand.core.service.window.WindowController
 import com.joker.defthand.feature.record.api.model.RecordStep
 
@@ -22,8 +25,9 @@ object RecordTrackOverlay {
      */
     fun ensure() {
         if (RecordTrackOverlayService.isRunning.value) return
-        startedByRecord = true
-        WindowController.sync(true, RecordTrackOverlayService::class.java)
+        if (!RecordMacroState.serviceEnabledFlow.value || !CapabilityState.isReady(PermissionMode.RECORD)) return
+        startedByRecord = WindowController.sync(true, RecordTrackOverlayService::class.java)
+        if (!startedByRecord) handleRecordWindowFailure(RecordWindowFailure.TRACK)
     }
 
     /**

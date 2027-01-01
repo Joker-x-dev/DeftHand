@@ -13,6 +13,7 @@ import com.joker.defthand.core.ui.component.card.AppCard
 import com.joker.defthand.feature.system.impl.model.PermissionHealthAction
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItem
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItemId
+import com.joker.defthand.feature.system.impl.model.settingsTitle
 import com.joker.defthand.feature.system.impl.model.PermissionStatus
 import com.joker.defthand.feature.system.impl.model.action
 
@@ -33,7 +34,7 @@ internal fun PermissionHealthRow(
 ) {
     val action = item.action(Build.VERSION.SDK_INT)
     PermissionListRow(
-        title = stringResource(item.id.titleResId),
+        title = stringResource(item.id.settingsTitle(Build.VERSION.SDK_INT)),
         summary = item.guidanceResId?.let { stringResource(it) },
         iconRes = permissionHealthIcon(item.id),
         value = stringResource(item.status.labelResId),
@@ -46,14 +47,14 @@ internal fun PermissionHealthRow(
 /**
  * 补充权限项预览参数提供者。
  *
- * 七项权限各自提供已授权与未授权两种输入，覆盖状态文案与点击可用性。
+ * 八项权限各自提供已授权与未授权两种输入，覆盖状态文案与点击可用性。
  *
  * @author Joker.X
  */
 internal class PermissionHealthItemPreviewParameterProvider :
     PreviewParameterProvider<PermissionHealthItem> {
 
-    /** 七项补充权限在已授权与未授权状态下的固定输入。 */
+    /** 八项补充权限在已授权与未授权状态下的固定输入。 */
     override val values: Sequence<PermissionHealthItem>
         get() = PermissionHealthItemId.entries.asSequence().flatMap { id ->
             sequenceOf(
@@ -72,7 +73,7 @@ internal class PermissionHealthItemPreviewParameterProvider :
 @ComponentPreviewLightAndDark
 @Composable
 private fun PermissionHealthRowPreview(
-    // 七项补充权限各自的已授权与未授权两种状态。
+    // 八项补充权限各自的已授权与未授权两种状态。
     @PreviewParameter(PermissionHealthItemPreviewParameterProvider::class)
     item: PermissionHealthItem,
 ) {
@@ -93,7 +94,7 @@ private fun PermissionHealthRowPreview(
  */
 @DrawableRes
 private fun permissionHealthIcon(id: PermissionHealthItemId): Int = when (id) {
-    PermissionHealthItemId.CALENDAR -> CoreRes.drawable.ic_tabler_calendar
+    PermissionHealthItemId.CALENDAR_READ, PermissionHealthItemId.CALENDAR_WRITE -> CoreRes.drawable.ic_tabler_calendar
     PermissionHealthItemId.DND -> CoreRes.drawable.ic_tabler_bell_off
     PermissionHealthItemId.LOCATION -> CoreRes.drawable.ic_tabler_map_pin
     PermissionHealthItemId.USAGE_ACCESS -> CoreRes.drawable.ic_tabler_chart_line

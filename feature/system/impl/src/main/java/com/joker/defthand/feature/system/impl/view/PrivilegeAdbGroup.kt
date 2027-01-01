@@ -33,7 +33,7 @@ internal fun PrivilegeAdbGroup(adbCommand: String, onCopy: () -> Unit) {
                 // 正文切换命令可见性，复制始终使用原始命令。
                 AppButtonPreference(
                     title = stringResource(
-                        if (expanded) ImplRes.string.privilege_hide_command else ImplRes.string.privilege_show_command,
+                        if (expanded) ImplRes.string.impl_privilege_hide_command else ImplRes.string.impl_privilege_show_command,
                     ),
                     summary = stringResource(SystemRes.string.privilege_adb_step_run_summary),
                     onClick = { expanded = !expanded },

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -59,24 +60,22 @@ internal fun ToolCategoryFilterStrip(
         selectionRequired = true,
     ) {
         chips.forEachIndexed { index, chip ->
-            val title = chip.category?.let { category -> stringResource(toolGroupTitle(category)) }
+            val title = chip.category?.let { category -> stringResource(
+                toolSectionTitle(category),
+            ) }
                 ?: stringResource(AiImplRes.string.ai_tools_filter_all)
             AppChip(
                 selected = isSelected(index),
                 onClick = { toggle(index) },
                 label = title,
-                count = stringResource(
-                    AiImplRes.string.ai_tools_filter_count,
-                    chip.enabledCount,
-                    chip.totalCount,
-                ),
+                count = chip.totalCount.toString(),
             )
         }
     }
 }
 
 /**
- * 分类筛选标签浅色与深色预览：选中手势分类。
+ * 分类筛选标签浅色与深色预览：选中应用操作。
  *
  * @author Joker.X
  */
@@ -92,9 +91,39 @@ private fun ToolCategoryFilterStripPreview() {
         ) {
             ToolCategoryFilterStrip(
                 chips = AgentToolsPreviewData.filterChips(groups),
-                selectedCategory = AgentToolCategory.GESTURE,
+                selectedCategory = AgentToolCategory.SCREEN,
                 onSelectCategory = {},
             )
         }
     }
+}
+
+
+/**
+ * 工具状态在筛选菜单及标题中的名称。
+ * @param filter 可用状态
+ * @return 对应的本地化文案资源
+ */
+internal fun statusLabel(filter: ToolAvailabilityFilter): Int = when (filter) {
+    ToolAvailabilityFilter.ALL -> AiImplRes.string.impl_tools_status_all
+    ToolAvailabilityFilter.READY -> AiImplRes.string.impl_tools_status_ready
+    ToolAvailabilityFilter.PENDING -> AiImplRes.string.impl_tools_status_pending
+    ToolAvailabilityFilter.LIMITED -> AiImplRes.string.impl_tools_status_limited
+    ToolAvailabilityFilter.DISABLED -> AiImplRes.string.impl_tools_status_disabled
+}
+
+/**
+ * 工具列表标题与筛选项共用同一用途文案。
+ * @param category 展示分类
+ * @return 分类名称资源
+ */
+internal fun toolSectionTitle(category: AgentToolCategory): Int = when (category) {
+    AgentToolCategory.SCREEN -> AiImplRes.string.tools_screen_actions
+    AgentToolCategory.NOTIFICATION -> AiImplRes.string.tools_personal_data
+    AgentToolCategory.DEVICE_DIRECT -> AiImplRes.string.tools_device
+    AgentToolCategory.WEB -> AiImplRes.string.tools_web
+    AgentToolCategory.AUTOMATION -> AiImplRes.string.tools_automation
+    AgentToolCategory.SKILL -> AiImplRes.string.tools_assistant
+    AgentToolCategory.FILE -> AiImplRes.string.tools_files
+    else -> toolGroupTitle(category)
 }

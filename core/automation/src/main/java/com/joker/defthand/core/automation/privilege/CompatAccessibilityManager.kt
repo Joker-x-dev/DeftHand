@@ -1,11 +1,11 @@
 package com.joker.defthand.core.automation.privilege
 
+import android.os.Build
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.IAccessibilityServiceClient
 import android.content.Context
 import android.os.IBinder
 import android.view.accessibility.IAccessibilityManager
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import priv.kit.core.binder.PrivilegeBinderWrapper
 
 /**
@@ -43,7 +43,7 @@ class CompatAccessibilityManager {
         info: AccessibilityServiceInfo,
         userId: Int,
         flags: Int,
-    ): Unit = if (AndroidTargetCompat.UPSIDE_DOWN_CAKE) {
+    ): Unit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         value.registerUiTestAutomationService(owner, client, info, userId, flags)
     } else {
         value.registerUiTestAutomationService(owner, client, info, flags)

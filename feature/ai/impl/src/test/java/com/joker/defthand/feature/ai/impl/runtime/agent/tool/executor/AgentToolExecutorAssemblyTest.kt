@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettings
 import com.joker.defthand.feature.ai.api.datastore.AiWebToolSettingsStoreDataSource
 import com.joker.defthand.feature.ai.api.model.AiBrowserSessionKeys
@@ -58,8 +59,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 import org.junit.Test
 import com.joker.defthand.feature.ai.impl.runtime.skill.SkillArchiveDownloader
 
@@ -72,6 +71,23 @@ import com.joker.defthand.feature.ai.impl.runtime.skill.SkillArchiveDownloader
  * @author Joker.X
  */
 class AgentToolExecutorAssemblyTest {
+
+    /** 不支持的子操作、越界值及错误类型必须在弹出授权前被拒绝。 */
+    @Test
+    fun validateBeforeAuthorization() {
+        val dispatcher = dispatcher(DefaultAgentToolRequirementRegistry(), newSandbox())
+        val invalid = listOf(
+            ToolCall("read", "get_device_state", """{"target":"nfc"}"""),
+            ToolCall("write", "set_device_state", """{"target":"nfc","enabled":true}"""),
+            ToolCall("range", "set_brightness", """{"percent":101}"""),
+            ToolCall("timeout", "set_screen_timeout", """{"seconds":-1}"""),
+            ToolCall("type", "set_device_state", """{"target":"wifi","enabled":{}}"""),
+            ToolCall("missing", "set_setting", "{}"),
+        )
+        invalid.forEach { call -> kotlin.test.assertNotNull(dispatcher.authorizationFailure(call), call.name) }
+        kotlin.test.assertNull(dispatcher.authorizationFailure(ToolCall("ok", "get_device_state", """{"target":"wifi"}""")))
+    }
+
 
     /** 已接入执行层的工具名集合。 */
     private val expected = setOf(
@@ -104,7 +120,7 @@ class AgentToolExecutorAssemblyTest {
         "grep_files",
         "read_image",
         "memory_get",
-        "memory_write",
+        "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget",
         "get_setting",
         "set_setting",
         "get_device_state",
@@ -187,6 +203,7 @@ class AgentToolExecutorAssemblyTest {
         val webSettings = AiWebToolSettingsRepository(FakeWebToolSettingsStore)
         val webRuntime = AgentWebRuntime()
         return AgentToolExecutorModule.provideAgentToolDispatcher(
+        capabilitySource = AgentCapabilitySource { AgentToolCapabilities(rootAvailable = true) },
         registry = registry,
         gateway = FakeAgentToolActionGateway(),
         verifier = AgentToolTargetVerifier { _, _ -> AgentToolTargetVerdict.Proceed },
@@ -197,6 +214,7 @@ class AgentToolExecutorAssemblyTest {
         fileSandbox = sandbox,
         imageAttachment = FakeAgentImageAttachmentSource(),
         memory = AgentMemoryRepository(FakeAgentMemoryStore()),
+        catalogState = javax.inject.Provider { error("装配测试不访问真实偏好") },
         appController = FakeAgentAppController(),
         clock = FakeAgentClockController(),
         skills = FakeAgentSkillSource(),
@@ -213,7 +231,8 @@ class AgentToolExecutorAssemblyTest {
         // 外部工具由 MCP 服务器在运行期登记，装配测试使用空注册表。
         dynamicTools = AgentDynamicToolRegistry(registry),
         // 通知与技能安装只核对装配结果，网络与文件系统在装配测试中不会被访问。
-        notificationRepository = PrivilegeAgentNotificationRepository(FakeAgentPrivilegeCommandRunner()),
+        notificationRepository = ListenerAgentNotificationRepository(granted = { false }),
+        usageSource = AgentUsageSource { AgentUsageRead.Denied },
         skillDiscovery = SkillGitHubDiscovery(FakeSkillGitHubTransport()),
         skillDownloader = FakeSkillGitHubTransport(),
         skillInstaller = SkillPackageInstaller(
@@ -298,11 +317,12 @@ class AgentToolExecutorAssemblyTest {
         assertEquals(expected, dispatcher.supportedToolNames)
     }
 
-    /** 每个已接入工具都已在需求注册表登记。 */
+    /** 注册表只允许四个历史文本名称缺少独立执行器。 */
     @Test
     fun `已接入工具全部完成登记`() {
         val registry = DefaultAgentToolRequirementRegistry()
-        expected.forEach { name -> assertNotNull(registry.find(name), name) }
+        val legacyNames = setOf("input_text", "replace_text", "clear_text", "paste_text")
+        assertEquals(expected + legacyNames, registry.toolNames.toSet())
     }
 
     /** 已接入工具全部进入模型工具目录。 */
@@ -327,9 +347,14 @@ class AgentToolExecutorAssemblyTest {
                 capabilities = AgentToolCapabilities(rootAvailable = true),
                 options = options,
             )
-            .filter { descriptor -> descriptor.enabled }
             .mapTo(mutableSetOf()) { descriptor -> descriptor.name }
-        assertTrue(published.containsAll(expected), published.toString())
+        val personal = setOf("mind_read", "mind_update", "mind_write_brief", "mind_forget")
+        assertEquals(expected - personal, published)
+        val chat = catalog.descriptors(
+            capabilities = AgentToolCapabilities(rootAvailable = true),
+            options = options.copy(scheduledTaskSelfRun = false),
+        ).map { it.name }.toSet()
+        assertEquals(expected, published + chat)
     }
 
     /** 没有小窗会话时 present_to_user 返回虚拟屏不可用，而不是假装成功。 */

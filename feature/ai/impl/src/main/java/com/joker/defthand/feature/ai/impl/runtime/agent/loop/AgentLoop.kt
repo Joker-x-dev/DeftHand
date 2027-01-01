@@ -155,21 +155,23 @@ internal class AgentLoop(
             emit = emit,
             runId = operationId,
         )
-        applyToolExposure(
-            state = state,
-            descriptors = toolCatalog.descriptors(request.capabilities, request.catalogOptions) + request.runDynamicTools,
-            schemas = combineSchemas(
-                request.capabilities,
-                request.catalogOptions,
-                request.runDynamicTools,
-            ),
-        )
+        if (request.toolsAllowed) {
+            applyToolExposure(
+                state = state,
+                descriptors = toolCatalog.descriptors(request.capabilities, request.catalogOptions) + request.runDynamicTools,
+                schemas = combineSchemas(
+                    request.capabilities,
+                    request.catalogOptions,
+                    request.runDynamicTools,
+                ),
+            )
+        }
         state.session.begin(
             operationId = operationId,
             systemMessages = promptBuilder.systemMessages(
                 config = request.config,
                 capabilities = request.capabilities,
-                tools = state.descriptors,
+                tools = state.projection.descriptors,
                 extensions = request.extensions,
                 compact = state.compactMode,
             ),
@@ -207,6 +209,14 @@ internal class AgentLoop(
         var emptyResponseCount = 0
         var invalidResponseCount = 0
         try {
+            if (request.toolsAllowed) {
+                val blocked = request.prepareTool?.invoke()
+                AgentRunCheckpoints.awaitCheckpoint(control)
+                if (blocked != null) {
+                    emit(AgentEvent.RunFailed(state.round, "tool_enable_cancelled", blocked, retryable = false))
+                    return
+                }
+            }
             while (true) {
                 AgentRunCheckpoints.awaitCheckpoint(control)
                 if (request.maxRounds > 0 && state.round > request.maxRounds) {
@@ -233,7 +243,7 @@ internal class AgentLoop(
                     request = ProviderRequest(
                         config = request.config,
                         messages = state.session.providerMessages(),
-                        tools = state.tools,
+                        tools = if (state.brightnessAnswered) JsonArray(emptyList()) else state.tools,
                         sessionId = sessionId,
                     ),
                     debugRunId = operationId,
@@ -286,7 +296,7 @@ internal class AgentLoop(
                     }
                 }
                 // 按工具 Schema 统一归一化模型参数，云端与端侧共用同一修复规则。
-                val normalized = normalizeToolCalls(assistant, toolCalls, schemasForNormalization(state))
+                val normalized = normalizeToolCalls(assistant, toolCalls, schemasForNormalization(state), state.projection)
                 if (normalized.first !== assistant) {
                     assistant = normalized.first
                     toolCalls = normalized.second
@@ -319,6 +329,13 @@ internal class AgentLoop(
                     ),
                 )
                 if (toolCalls.isNotEmpty()) {
+                    if (!request.toolsAllowed) {
+                        throw AgentModelFailure(
+                            "tool_preferences_unavailable",
+                            false,
+                            "工具设置读取失败，本轮仅支持对话。请在工具列表重试加载。",
+                        )
+                    }
                     usedTools = true
                     emptyResponseCount = 0
                     val outcomes = toolRunner.executeToolBatch(state, toolCalls, response.stopReason)
@@ -600,9 +617,11 @@ internal class AgentLoop(
         descriptors: List<com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor>,
         schemas: JsonArray,
     ) {
-        val compact = state.request.catalogOptions.compactMode
+        val compact = state.catalog.compactMode
+        val discovery = state.request.discovery?.let { AgentMetaTools.discovery(state.request.discoveryHint) }
         val metaDescriptors = if (compact) AgentMetaTools.descriptors() else emptyList()
-        state.descriptors = descriptors + metaDescriptors
+        state.descriptors = if (discovery == null) descriptors + metaDescriptors else
+            descriptors.filterNot { it.name == discovery.name } + metaDescriptors + discovery
         state.compactMode = compact
         state.allToolSchemas = buildMap {
             schemas.forEach { schema ->
@@ -610,6 +629,7 @@ internal class AgentLoop(
                 val name = (function["name"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
                 put(name, schema.jsonObject)
             }
+            discovery?.schema?.let { put(AgentMetaTools.DISCOVER, it) }
             if (compact) {
                 AgentMetaTools.schemas().forEach { schema ->
                     val function = schema.jsonObject["function"]?.jsonObject ?: return@forEach
@@ -620,7 +640,7 @@ internal class AgentLoop(
         }
         state.loadedToolNames.clear()
         if (compact) {
-            state.loadedToolNames += AgentMetaTools.names
+            state.loadedToolNames += state.metaToolNames
         } else {
             state.loadedToolNames += state.descriptors
                 .filter { descriptor -> descriptor.enabled }
@@ -663,13 +683,16 @@ internal class AgentLoop(
         state: AgentRunState,
         operationId: String,
     ) {
+        if (!state.request.toolsAllowed) return
         val refreshed = state.request.capabilitiesProvider?.invoke() ?: return
-        if (refreshed == state.capabilities) return
+        val options = state.request.currentCatalog?.invoke() ?: state.catalog
+        if (refreshed == state.capabilities && state.catalog == options) return
+        state.catalog = options
         state.capabilities = refreshed
         applyToolExposure(
             state = state,
-            descriptors = toolCatalog.descriptors(refreshed, state.request.catalogOptions) + state.request.runDynamicTools,
-            schemas = combineSchemas(refreshed, state.request.catalogOptions, state.request.runDynamicTools),
+            descriptors = toolCatalog.descriptors(refreshed, options) + state.request.runDynamicTools,
+            schemas = combineSchemas(refreshed, options, state.request.runDynamicTools),
         )
         val snapshot = state.session.checkpoint()
         state.session.begin(
@@ -677,7 +700,7 @@ internal class AgentLoop(
             systemMessages = promptBuilder.systemMessages(
                 config = state.request.config,
                 capabilities = refreshed,
-                tools = state.descriptors,
+                tools = state.projection.descriptors,
                 extensions = state.request.extensions,
                 compact = state.compactMode,
             ),
@@ -692,6 +715,7 @@ internal class AgentLoop(
      *
      * @param assistant 助手消息
      * @param toolCalls 解析出的工具调用
+     * @param projection 模型入口对应的动作集合
      * @param schemas 工具名到完整 Schema 的映射
      * @return 归一化后的助手消息与工具调用列表
      * @author Joker.X
@@ -700,10 +724,14 @@ internal class AgentLoop(
         assistant: JsonObject,
         toolCalls: List<com.joker.defthand.feature.ai.api.model.agent.ToolCall>,
         schemas: Map<String, JsonObject>,
+        projection: ModelToolProjection,
     ): Pair<JsonObject, List<com.joker.defthand.feature.ai.api.model.agent.ToolCall>> {
         if (toolCalls.isEmpty()) return assistant to toolCalls
         var changed = false
-        val normalizedCalls = toolCalls.map { call ->
+        val normalizedCalls = toolCalls.map { original ->
+            // 执行策略、历史记录和审批均以具体动作为准。
+            val call = projection.resolve(original)
+            if (call !== original) changed = true
             val schema = schemas[call.name]
             val argumentsJson = schema?.let { AgentToolArgumentNormalizer.normalize(call.argumentsJson, it) }
                 ?: call.argumentsJson
@@ -732,6 +760,7 @@ internal class AgentLoop(
                                 "function",
                                 buildJsonObject {
                                     function?.forEach { (key, value) -> put(key, value) }
+                                    put("name", JsonPrimitive(replacement.name))
                                     put("arguments", JsonPrimitive(replacement.argumentsJson))
                                 },
                             )
@@ -789,6 +818,8 @@ internal class AgentLoop(
     private fun appendSteering(state: AgentRunState): Boolean {
         val supplement = state.request.steering?.pollSteering()?.trim().orEmpty()
         if (supplement.isEmpty()) return false
+        state.brightnessOnly = false
+        state.brightnessAnswered = false
         val message = ConversationMessage(
             role = AgentMessageRoles.USER,
             content = "用户补充指令：" + supplement +

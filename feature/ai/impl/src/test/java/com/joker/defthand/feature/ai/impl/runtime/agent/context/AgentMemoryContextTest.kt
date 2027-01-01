@@ -43,7 +43,7 @@ class AgentMemoryContextTest {
         assertTrue(context.coreContent.contains("偏好：先给结论再给依据"))
         assertFalse(context.coreTruncated)
         assertTrue(context.headingIndex.contains("# 核心记忆"))
-        assertTrue(context.headingIndex.contains("## 项目约定"))
+        assertTrue(context.headingIndex.contains("4: ## 项目约定"))
     }
 
     /** 核心正文超出预算时截断并标记。 */
@@ -58,7 +58,7 @@ class AgentMemoryContextTest {
             lineCount = 2,
         )
         val budget = AgentMemoryContextBuilder.coreBudgetChars(contextWindow = 16)
-        assertEquals(4_000, budget)
+        assertEquals(256, budget)
         val context = AgentMemoryContextBuilder.build(snapshot, 16)
         assertTrue(context.coreTruncated)
         assertEquals(budget, context.coreContent.length)
@@ -87,7 +87,7 @@ class AgentMemoryContextTest {
         val budget128k = AgentMemoryContextBuilder.coreBudgetChars(128_000)
         val budget256k = AgentMemoryContextBuilder.coreBudgetChars(256_000)
         val budgetSmall = AgentMemoryContextBuilder.coreBudgetChars(100)
-        assertEquals(4_000, budgetSmall)
+        assertEquals(256, budgetSmall)
         assertEquals(16_000, budget256k)
         assertTrue(budget128k in 4_000..32_000)
     }

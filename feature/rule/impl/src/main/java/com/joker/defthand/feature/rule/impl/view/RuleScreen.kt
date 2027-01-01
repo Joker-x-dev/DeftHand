@@ -1,5 +1,13 @@
 package com.joker.defthand.feature.rule.impl.view
 
+import com.joker.defthand.feature.rule.impl.R as RuleImplRes
+import com.joker.defthand.core.ui.component.button.AppTextButtonTone
+import com.joker.defthand.core.ui.component.button.AppTextButton
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalSmall
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.collectAsState
@@ -59,6 +67,8 @@ fun RuleRoute(
         subscriptions = subscriptions,
         updatableVersions = updatableVersions,
         serviceEnabled = runtime.enabled,
+        serviceBlocked = runtime.blockedWhileEnabled,
+        onReconnect = viewModel::onReconnect,
         onRetry = viewModel::retryRequest,
         onOpenSubsDetail = viewModel::onOpenSubsDetail,
         onEditSubs = viewModel::onEditSubs,
@@ -80,6 +90,8 @@ fun RuleRoute(
  * @param subscriptions 订阅条目
  * @param updatableVersions 可更新订阅及目标版本
  * @param serviceEnabled 规则服务是否已启用
+ * @param serviceBlocked 已启用但当前执行通道不可用
+ * @param onReconnect 重新检查所选模式并恢复通道
  * @param onRetry 重试回调
  * @param onOpenSubsDetail 订阅详情入口回调
  * @param onEditSubs 编辑订阅回调
@@ -97,6 +109,8 @@ fun RuleScreen(
     subscriptions: List<RuleSubsViewEntry> = emptyList(),
     updatableVersions: Map<Long, Int> = emptyMap(),
     serviceEnabled: Boolean = false,
+    serviceBlocked: Boolean = false,
+    onReconnect: () -> Unit = {},
     onRetry: () -> Unit = {},
     onOpenSubsDetail: (Long) -> Unit = {},
     onEditSubs: (Long) -> Unit = {},
@@ -115,12 +129,25 @@ fun RuleScreen(
         contentShouldConsumePadding = true,
         // 右下角悬浮按钮承载规则服务启停，开关状态只在这里表达。
         floatingActionButton = {
-            ServiceToggleFab(
-                running = serviceEnabled,
-                startLabelResId = CoreRes.string.rule_home_service_start,
-                stopLabelResId = CoreRes.string.rule_home_service_stop,
-                onClick = onServiceFabClick,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall),
+            ) {
+                // 保留关闭入口，避免断连时只能等待自动恢复。
+                if (serviceBlocked) {
+                    AppTextButton(
+                        text = stringResource(RuleImplRes.string.impl_rule_channel_retry),
+                        onClick = onReconnect,
+                        tone = AppTextButtonTone.FILLED,
+                    )
+                }
+                ServiceToggleFab(
+                    running = serviceEnabled,
+                    startLabelResId = CoreRes.string.rule_home_service_start,
+                    stopLabelResId = CoreRes.string.rule_home_service_stop,
+                    onClick = onServiceFabClick,
+                )
+            }
         },
     ) { paddingValues ->
         BaseDbListView(
@@ -212,7 +239,7 @@ private fun RuleContent(
 @Composable
 private fun RuleScreenPreview() {
     AppTheme {
-        RuleScreen()
+        RuleScreen(serviceEnabled = true, serviceBlocked = true)
     }
 }
 
@@ -225,6 +252,6 @@ private fun RuleScreenPreview() {
 @Composable
 private fun RuleScreenPreviewDark() {
     AppTheme(darkTheme = true) {
-        RuleScreen()
+        RuleScreen(serviceEnabled = true, serviceBlocked = true)
     }
 }

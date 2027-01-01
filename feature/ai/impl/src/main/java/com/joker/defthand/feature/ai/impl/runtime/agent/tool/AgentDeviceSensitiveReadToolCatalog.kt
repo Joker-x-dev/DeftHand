@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -18,7 +19,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * 条目全部由 [AgentSensitiveToolPolicy] 标记为敏感，原始参数与结果不写入持久会话。分组开关
  * [AgentToolCatalogOptions.deviceSensitiveReadTools] 关闭时整个分区不参与发布。
  *
- * 执行侧依赖受控 Root 命令通道、系统设置读取、日志采集、使用情况访问与定位权限；
+ * 执行侧依赖高级服务命令通道、系统设置读取、日志采集、使用情况访问与定位权限；
  * 这些能力未随本分区交付时仍然发布定义。
  *
  * @author Joker.X
@@ -43,7 +44,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
         if (!options.deviceSensitiveReadTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "wifi_credentials",
+                name = BuiltinTool.WIFI_CREDENTIALS,
                 description = "读取手机保存的 Wi‑Fi 名称与密码。原始结果不会持久化。",
                 properties = linkedMapOf(
                     "ssid" to AgentToolSchema.text(
@@ -58,7 +59,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "list_alarms",
+                name = BuiltinTool.LIST_ALARMS,
                 description = "读取时钟中的原始闹钟 ID、时间、重复规则和开关；可筛选并分页。",
                 properties = linkedMapOf(
                     "enabled_only" to AgentToolSchema.boolean("是否只返回已启用闹钟，默认 true"),
@@ -74,7 +75,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "list_active_timers",
+                name = BuiltinTool.LIST_ACTIVE_TIMERS,
                 description = "读取 ColorOS 时钟中正在运行或暂停的计时器。",
                 properties = linkedMapOf(
                     "limit" to AgentToolSchema.integer(
@@ -85,7 +86,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "read_sms_code",
+                name = BuiltinTool.READ_SMS_CODE,
                 description = "从最近短信中只提取 4 到 8 位验证码、发送方和时间，不返回完整短信正文。",
                 properties = linkedMapOf(
                     "max_age_minutes" to AgentToolSchema.integer(
@@ -96,7 +97,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "get_setting",
+                name = BuiltinTool.GET_SETTING,
                 description = "读取一个 Android Settings 值。结果可能包含设备标识等敏感信息，原始结果不会持久化。",
                 properties = linkedMapOf(
                     "namespace" to AgentToolSchema.enumString(
@@ -111,7 +112,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 required = listOf("namespace", "key"),
             ),
             agentToolDescriptor(
-                name = "recent_app_activity",
+                name = BuiltinTool.RECENT_APP_ACTIVITY,
                 description = "读取最近打开应用的时间顺序，需要系统使用情况访问权。",
                 properties = linkedMapOf(
                     "package_name" to AgentToolSchema.text("可选精确包名", maxLength = 255),
@@ -128,7 +129,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "app_usage_summary",
+                name = BuiltinTool.APP_USAGE_SUMMARY,
                 description = "按前台时长汇总最近应用使用情况，需要系统使用情况访问权。",
                 properties = linkedMapOf(
                     "max_age_hours" to AgentToolSchema.integer(
@@ -144,15 +145,15 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "get_current_location",
+                name = BuiltinTool.GET_CURRENT_LOCATION,
                 description = "读取系统已有的最近位置，不持续监听或主动唤醒 GPS。",
             ),
             agentToolDescriptor(
-                name = "get_device_environment",
+                name = BuiltinTool.GET_DEVICE_ENVIRONMENT,
                 description = "读取锁屏、勿扰、铃声、音频输出和外接显示器状态。",
             ),
             agentToolDescriptor(
-                name = "get_health_summary",
+                name = BuiltinTool.GET_HEALTH_SUMMARY,
                 description = "汇总系统健康数据中的步数、睡眠、运动、心率、体重和血氧；不返回原始测量序列。",
                 properties = linkedMapOf(
                     "days" to AgentToolSchema.integer(
@@ -163,7 +164,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "get_logcat",
+                name = BuiltinTool.GET_LOGCAT,
                 description = DESCRIPTION_GET_LOGCAT,
                 properties = linkedMapOf(
                     "query" to AgentToolSchema.text("可选过滤文本", maxLength = 200),
@@ -221,7 +222,7 @@ internal class AgentDeviceSensitiveReadToolCatalog : AgentToolCatalogSection {
 
         /** 读取设备日志。 */
         const val DESCRIPTION_GET_LOGCAT =
-            "读取设备日志环形缓冲区的有界样本，仍需 Root。先按 PID/tag/level/buffer 采集最近 scan_lines 条，" +
+            "读取设备日志环形缓冲区的有界样本，需要已连接的 Shell 或 Root 服务。先按 PID/tag/level/buffer 采集最近 scan_lines 条，" +
                 "再按 since/query 过滤并返回最近 max_lines 条。无匹配不代表更早记录不存在；" +
                 "查看 scan_start/end、scan_limited、has_more 和 complete_within_scan。日志不是按 Android 用户隔离的。"
     }

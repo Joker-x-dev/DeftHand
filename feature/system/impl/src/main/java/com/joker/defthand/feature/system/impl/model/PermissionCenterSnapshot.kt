@@ -53,7 +53,8 @@ enum class LocationAccess {
  * @param notifyGranted 通知是否已开启
  * @param backgroundRunningGranted 是否已忽略电池优化，允许后台持续运行
  * @param localNetwork 本地网络访问状态
- * @param calendarGranted 日历读写权限是否已全部授予
+ * @param calendarReadGranted 是否允许读取日历
+ * @param calendarWriteGranted 是否允许写入日历
  * @param dndGranted 勿扰访问是否已授权
  * @param location 位置权限与系统定位服务的组合状态
  * @param notificationListenerGranted 通知使用权是否已授权
@@ -67,7 +68,8 @@ data class PermissionCenterSnapshot(
     val notifyGranted: Boolean = false,
     val backgroundRunningGranted: Boolean = false,
     val localNetwork: LocalNetworkAccess = LocalNetworkAccess.DENIED,
-    val calendarGranted: Boolean = false,
+    val calendarReadGranted: Boolean = false,
+    val calendarWriteGranted: Boolean = false,
     val dndGranted: Boolean = false,
     val location: LocationAccess = LocationAccess.DENIED,
     val notificationListenerGranted: Boolean = false,
@@ -79,13 +81,17 @@ data class PermissionCenterSnapshot(
      *
      * 列表顺序与 [PermissionHealthItemId] 的声明顺序一致，页面按分组过滤后渲染。
      *
-     * @return 七项补充权限的就绪状态列表
+     * @return 八项补充权限的就绪状态列表
      * @author Joker.X
      */
     fun healthItems(): List<PermissionHealthItem> = listOf(
         PermissionHealthItem(
-            id = PermissionHealthItemId.CALENDAR,
-            status = if (calendarGranted) PermissionStatus.AVAILABLE else PermissionStatus.MISSING,
+            id = PermissionHealthItemId.CALENDAR_READ,
+            status = if (calendarReadGranted) PermissionStatus.AVAILABLE else PermissionStatus.MISSING,
+        ),
+        PermissionHealthItem(
+            id = PermissionHealthItemId.CALENDAR_WRITE,
+            status = if (calendarWriteGranted) PermissionStatus.AVAILABLE else PermissionStatus.MISSING,
         ),
         PermissionHealthItem(
             id = PermissionHealthItemId.DND,

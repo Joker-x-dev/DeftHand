@@ -67,6 +67,9 @@ internal class SetTimerToolHandler(
                 put("request", REQUEST_SET_TIMER)
                 put("duration_seconds", spec.durationSeconds)
                 put("label", spec.label)
+                // 系统接收 Intent 不代表时钟应用已经保存记录。
+                put("submitted", true)
+                put("verified", false)
                 put("note", NOTE_ACCEPTED)
             }
 

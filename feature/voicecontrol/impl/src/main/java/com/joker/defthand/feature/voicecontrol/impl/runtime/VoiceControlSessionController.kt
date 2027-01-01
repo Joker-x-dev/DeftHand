@@ -10,6 +10,8 @@ import android.os.Looper
 import android.util.Log
 import com.joker.defthand.core.accessibility.A11yRuntime
 import com.joker.defthand.core.automation.privilege.privilegeContextFlow
+import com.joker.defthand.core.permission.Capability
+import com.joker.defthand.core.permission.CapabilityState
 import com.joker.defthand.feature.ai.api.model.AiRunSnapshot
 import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayControls
 import com.joker.defthand.feature.ai.api.runtime.AutomationOverlayGateway
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 语音操控会话阶段。
@@ -105,7 +110,14 @@ internal class VoiceControlSessionController @Inject constructor(
     private var pendingCaptureResult: Pair<Int, Intent?>? = null
 
     /** 一次性启动请求标识，授权结果只匹配最近一次请求。 */
+    @Volatile
     private var startRequestId = 0L
+
+    /** 仅由当前语音会话持有的虚拟屏需要在退出时释放。 */
+    private var ownsWindow = false
+
+    /** 串行化语音窗口申请和释放，旧会话的清理不得释放新的目标。 */
+    private val windowMutex = Mutex()
 
     /** 当前启动流程的提供者，避免按钮重复触发。 */
     private var starting = false
@@ -137,7 +149,26 @@ internal class VoiceControlSessionController @Inject constructor(
         pendingCaptureResult = resultCode to data
     }
 
-    /** 启动一次主屏语音会话，未在准备阶段时拒绝重复启动。 */
+    /**
+     * 复核前台服务收到的通道与当前偏好，防止投屏结果跨模式使用。
+     * @param pip 请求是否使用小窗
+     * @return 通道匹配且所有必需权限可用时为真
+     */
+    fun canStart(pip: Boolean): Boolean =
+        preferencesRepository.preferences.value.pipEnabled == pip && VoiceControlPermissions.ready(pip)
+
+    /**
+     * 记录尚未进入媒体连接阶段的启动失败。
+     * @param error 页面可展示的失败原因
+     */
+    fun rejectStart(error: VoiceControlSessionError) {
+        if (_phase.value == VoiceControlSessionPhase.IDLE) {
+            pendingCaptureResult = null
+            _error.value = error
+        }
+    }
+
+    /** 启动语音会话，准备期间拒绝重复启动。 */
     fun begin() {
         if (starting || _phase.value != VoiceControlSessionPhase.IDLE) return
         // 普通 AI 任务正在执行时拒绝抢占设备输入，等待用户主动结束原任务。
@@ -153,10 +184,12 @@ internal class VoiceControlSessionController @Inject constructor(
         _phase.value = VoiceControlSessionPhase.PREPARING
         publishOverlayStarting()
         val request = ++startRequestId
-        scope.launch {
+        val selected = preferencesRepository.preferences.value
+        scope.launch(Dispatchers.Main.immediate) {
             // 校验账号令牌后再消费一次性授权结果。
             runCatching { authRepository.accessToken() }
                 .onFailure { failure ->
+                    if (request != startRequestId) return@onFailure
                     _error.value = when (failure) {
                         VoiceControlAuthException.NotLoggedIn -> VoiceControlSessionError.SIGN_IN_REQUIRED
                         else -> VoiceControlSessionError.SIGN_IN_EXPIRED
@@ -167,7 +200,13 @@ internal class VoiceControlSessionController @Inject constructor(
                     clearOverlay()
                 }
                 .onSuccess {
-                    main.post { scope.launch { consumeCaptureResult(request) } }
+                    if (request != startRequestId) return@onSuccess
+                    if (selected != preferencesRepository.preferences.value) {
+                        stop()
+                        rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+                        return@onSuccess
+                    }
+                    consumeCaptureResult(request)
                 }
         }
     }
@@ -180,6 +219,11 @@ internal class VoiceControlSessionController @Inject constructor(
         // 小窗模式只上传虚拟屏与麦克风，不需要主屏投屏授权。
         val captureResult = pendingCaptureResult
         pendingCaptureResult = null
+        if (!canStart(captureResult == null)) {
+            stop()
+            rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+            return
+        }
         val targetPackage = if (preferences.pipEnabled) {
             val packageName = preferences.targetAppPackage
             if (packageName.isBlank()) {
@@ -188,9 +232,20 @@ internal class VoiceControlSessionController @Inject constructor(
                 clearOverlay()
                 return
             }
-            val prepared = runCatching {
-                targetGateway.acquireForApp(packageName, preferences.manualOperateEnabled)
-            }.getOrDefault(false)
+            val prepared = windowMutex.withLock {
+                if (request != startRequestId) return
+                val acquired = runCatching {
+                    withContext(Dispatchers.Default) {
+                        targetGateway.acquireForApp(packageName, preferences.manualOperateEnabled)
+                    }
+                }.getOrDefault(false)
+                if (request != startRequestId) {
+                    if (acquired) withContext(Dispatchers.Default) { targetGateway.release() }
+                    return
+                }
+                ownsWindow = acquired
+                acquired
+            }
             if (!prepared) {
                 _error.value = VoiceControlSessionError.PIP_UNAVAILABLE
                 _phase.value = VoiceControlSessionPhase.IDLE
@@ -223,6 +278,14 @@ internal class VoiceControlSessionController @Inject constructor(
             goHome()
             kotlinx.coroutines.delay(300L)
         }
+        if (request != startRequestId) return
+        if (!canStart(preferences.pipEnabled) ||
+            (targetPackage != null && preferencesRepository.preferences.value.targetAppPackage != targetPackage)
+        ) {
+            stop()
+            rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+            return
+        }
         closePeer()
         val media = VoiceControlWebRtcPeer(
             context = context,
@@ -233,8 +296,8 @@ internal class VoiceControlSessionController @Inject constructor(
             targetGateway = if (targetPackage != null) targetGateway else null,
             targetPackage = targetPackage,
             authRepository = authRepository,
-            onConnected = { onConnected() },
-            onEnd = { reason, denied -> finish(reason, denied) },
+            onConnected = { if (request == startRequestId) onConnected() },
+            onEnd = { reason, denied -> finish(request, reason, denied) },
         )
         peer = media
         media.start()
@@ -243,7 +306,9 @@ internal class VoiceControlSessionController @Inject constructor(
     private fun goHome() {
         runCatching {
             if (A11yRuntime.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)) return
-            privilegeContextFlow.value?.keyevent(KeyEvent.KEYCODE_HOME)
+            if (CapabilityState.isGranted(Capability.PRIVILEGE)) {
+                privilegeContextFlow.value?.keyevent(KeyEvent.KEYCODE_HOME)
+            }
         }
     }
 
@@ -322,6 +387,7 @@ internal class VoiceControlSessionController @Inject constructor(
      * @param reason 结束原因，正常结束为 null
      */
     fun stop(reason: String? = null) {
+        startRequestId++
         if (_phase.value == VoiceControlSessionPhase.IDLE) {
             starting = false
             pendingCaptureResult = null
@@ -331,13 +397,27 @@ internal class VoiceControlSessionController @Inject constructor(
         pendingCaptureResult = null
         _phase.value = VoiceControlSessionPhase.STOPPING
         closePeer()
+        if (ownsWindow) {
+            ownsWindow = false
+            scope.launch(Dispatchers.Main.immediate) {
+                windowMutex.withLock {
+                    withContext(Dispatchers.Default) { targetGateway.release() }
+                }
+            }
+        }
         clearOverlay()
         _phase.value = VoiceControlSessionPhase.IDLE
     }
 
-    /** 远端或媒体异常结束时的统一收尾。 */
-    private fun finish(reason: String?, accessDenied: Boolean = false) {
+    /**
+     * 远端或媒体异常结束时仅清理原请求。
+     * @param request 启动请求标识
+     * @param reason 结束原因
+     * @param accessDenied 远端是否拒绝访问
+     */
+    private fun finish(request: Long, reason: String?, accessDenied: Boolean = false) {
         main.post {
+            if (request != startRequestId) return@post
             stop(reason)
             if (reason != null) {
                 _error.value = when {

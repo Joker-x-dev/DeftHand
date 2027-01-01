@@ -1,5 +1,6 @@
 package com.joker.defthand.core.automation.privilege
 
+import com.joker.defthand.core.automation.privilege.PrivilegeTransport
 import com.joker.defthand.core.automation.privilege.PrivilegeStoreDataSource
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,4 +50,14 @@ class PrivilegeStoreRepository @Inject constructor(
     suspend fun saveSource(source: PrivilegeSource) {
         privilegeStoreDataSource.saveSource(source)
     }
+
+    /** 记录主动启动方式，仅用于重连与展示。 */
+    var lastTransport: PrivilegeTransport
+        get() = privilegeStoreDataSource.lastTransport
+        set(value) {
+            privilegeStoreDataSource.lastTransport = value
+        }
+
+    /** 主动断开后清除自动重连依据，保留后台常驻偏好。 */
+    fun clearReconnect() = privilegeStoreDataSource.clearReconnect()
 }

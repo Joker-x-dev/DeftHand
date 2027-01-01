@@ -1,5 +1,10 @@
 package com.joker.defthand.core.automation.input
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import android.content.Context
 import android.view.Surface
 import android.view.WindowManager
@@ -17,6 +22,27 @@ import priv.kit.core.command.PrivilegeCommandProcess
 
 /** getevent 可执行文件路径。 */
 private const val GETEVENT_BINARY = "/system/bin/getevent"
+
+/**
+ * 采集进程继承启动器 PID。Binder 宿主异常退出时无法再通过远端句柄取消，
+ * 因此由同一身份的监视进程检查父进程变化，仅终止本次孤立的采集进程。
+ */
+private val captureCommand = """
+    owner=${'$'}PPID
+    reader=${'$'}${'$'}
+    [ "${'$'}owner" -gt 1 ] || exit 1
+    (
+        cd /proc/${'$'}reader || exit 1
+        while read -r pid name state parent rest < stat; do
+            if [ "${'$'}parent" != "${'$'}owner" ]; then
+                [ "${'$'}name" = "(getevent)" ] && kill "${'$'}reader"
+                break
+            fi
+            sleep 1
+        done
+    ) </dev/null >/dev/null 2>&1 &
+    exec $GETEVENT_BINARY -t
+""".trimIndent()
 
 /** 查询触摸设备能力的超时时间。 */
 private const val DEVICE_QUERY_TIMEOUT_MILLIS = 5_000L
@@ -61,12 +87,17 @@ class PrivilegedTouchSource {
      * 启动触摸事件流。
      *
      * @param scope 承载读取任务的协程作用域
+     * @param onFailure 采集异常结束时在调用方作用域通知服务
      * @param onPoints 每批触摸采样回调，在 IO 线程执行
      * @author Joker.X
      */
-    fun start(scope: CoroutineScope, onPoints: (List<TouchPoint>) -> Unit) {
+    fun start(scope: CoroutineScope, onFailure: () -> Unit, onPoints: (List<TouchPoint>) -> Unit) {
         stop()
-        job = scope.launch(Dispatchers.IO) { run(onPoints) }
+        job = scope.launch {
+            withContext(Dispatchers.IO) { run(onPoints) }
+            // 采集只允许由 stop 主动取消，流自行结束表示输入不可用。
+            if (isActive) onFailure()
+        }
     }
 
     /**
@@ -102,11 +133,15 @@ class PrivilegedTouchSource {
             AppLogger.d("未发现可用触摸设备")
             return
         }
+        // 设备枚举期间可能已经取消录制，禁止再拉起采集进程。
+        currentCoroutineContext().ensureActive()
         val running = try {
             Privilege.startCommand(
-                PrivilegeCommand(listOf(GETEVENT_BINARY, "-t")),
+                PrivilegeCommand(listOf("/system/bin/sh", "-c", captureCommand)),
                 timeoutMillis = null,
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.d("启动触摸事件流失败", e)
             return
@@ -114,6 +149,7 @@ class PrivilegedTouchSource {
         AppLogger.d("触摸事件流已启动，候选设备数=${deviceByPath.size}")
         process = running
         try {
+            currentCoroutineContext().ensureActive()
             running.stream().collect { event ->
                 when (event) {
                     is PrivilegeCommandEvent.Stdout -> feed(event.bytes, onPoints)
@@ -125,6 +161,8 @@ class PrivilegedTouchSource {
                     is PrivilegeCommandEvent.Exited -> AppLogger.d("触摸事件流已退出: ${event.exitCode}")
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.d("读取触摸事件流失败", e)
         } finally {

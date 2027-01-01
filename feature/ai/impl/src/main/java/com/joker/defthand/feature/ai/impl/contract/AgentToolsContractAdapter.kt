@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.contract
 
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.state.AgentToolsUiState
 import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
@@ -21,6 +22,19 @@ internal class AgentToolsContractAdapter(
 
     /** 页面阶段。 */
     override val uiState: StateFlow<AgentToolsUiState> = viewModel.uiState
+
+    /** 是否展示全部能力。 */
+    /** 工具运行状态筛选。 */
+    override val availability = viewModel.availability
+
+    /** 当前开关未持久化。 */
+    override val saveFailed = viewModel.saveFailed
+
+    /** 重试保存工具设置。 */
+    override fun retrySave() = viewModel.retrySave()
+
+    /** 转发运行状态选择。 */
+    override fun onAvailabilityChange(filter: ToolAvailabilityFilter) = viewModel.onAvailabilityChange(filter)
 
     /** 是否展示全部能力。 */
     override val showAll: StateFlow<Boolean> = viewModel.showAll

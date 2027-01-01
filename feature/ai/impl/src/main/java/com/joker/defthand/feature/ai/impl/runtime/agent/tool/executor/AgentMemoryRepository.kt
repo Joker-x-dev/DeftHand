@@ -122,6 +122,7 @@ internal sealed interface AgentMemoryMutation {
      * @param revision 版本前置条件
      * @param startLine 闭区间首行
      * @param endLine 闭区间末行
+     * @param section 限制可修改的区段
      * @param content 替换内容，空内容表示删除
      * @author Joker.X
      */
@@ -130,18 +131,21 @@ internal sealed interface AgentMemoryMutation {
         val startLine: Int,
         val endLine: Int,
         val content: String,
+        val section: MemorySection? = null,
     ) : AgentMemoryMutation
 
     /**
      * 追加独立段落。
      *
      * @param revision 版本前置条件
+     * @param section 追加目标分区
      * @param content 追加内容
      * @author Joker.X
      */
     data class Append(
         override val revision: String,
         val content: String,
+        val section: MemorySection? = null,
     ) : AgentMemoryMutation
 
     /**
@@ -175,7 +179,57 @@ internal class AgentMemoryRepository(
 ) {
 
     /** 读写互斥锁，保证版本校验与写入原子。 */
-    private val lock = Any()
+    private val lock: Any = store
+
+    /**
+     * 绑定同一存储实例，使页面与工具对同一文档的版本检查共享锁。
+     * @param scope 目标文档
+     * @return 独立作用域仓库
+     */
+    fun scoped(scope: AgentMemoryScope): AgentMemoryRepository =
+        AgentMemoryRepository(store, AgentMemoryScopeSource { scope })
+
+    /**
+     * 仅读取笔记标识，不加载正文或枚举私人会话内容。
+     * @return 已保存的笔记标识
+     */
+    fun briefNames(): List<String> = synchronized(lock) {
+        store.keys().filter { it.startsWith(STORAGE_KEY_PREFIX + AgentMemoryScope.BRIEF_PREFIX) }
+            .mapNotNull { AgentMemoryScope.personal(it.removePrefix(STORAGE_KEY_PREFIX))?.label }
+            .sorted()
+    }
+
+    /**
+     * 整篇提交，先校验版本与容量，避免逐块保存失败只留下文档前半段。
+     * @param revision 编辑时读取的版本
+     * @param content 目标文档全文
+     * @param forget 遗忘时清除历史副本
+     * @return 最新快照或冲突及错误信息
+     */
+    fun saveDocument(revision: String, content: String, forget: Boolean = false): AgentMemoryWriteResult = synchronized(lock) {
+        val scope = scopeSource.current()
+        val current = try {
+            snapshotOf(load(scope))
+        } catch (_: Exception) {
+            return AgentMemoryWriteResult.Failure(AgentToolErrorCodes.MEMORY_READ_FAILED, "记忆读取失败，未保存。")
+        }
+        if (current.revision != revision) return AgentMemoryWriteResult.Conflict(current)
+        commit(scope, content, forget)
+    }
+
+    /** @return 当前主文档最近十个本地版本，按时间倒序排列。 */
+    fun history(): List<String> = synchronized(lock) {
+        val key = historyKey(scopeSource.current()) ?: return emptyList()
+        store.read(key)?.let { kotlinx.serialization.json.Json.decodeFromString<List<String>>(it) }.orEmpty()
+    }
+
+    /** @param scope 目标文档
+     * @return 主文档专用历史键，不参与记忆工具检索或配额统计
+     */
+    private fun historyKey(scope: AgentMemoryScope): String? = when (scope) {
+        AgentMemoryScope.Global, AgentMemoryScope.Focus, AgentMemoryScope.Rapport -> "mind-history/" + scope.storageKey
+        else -> null
+    }
 
     /**
      * 返回当前作用域。
@@ -203,13 +257,14 @@ internal class AgentMemoryRepository(
     /**
      * 读取记忆。
      *
+     * @param section 可选记忆区段，省略时读取整份文档
      * @param query 检索文本，空值表示按行分页
      * @param startLine 起始行号
      * @param maxChars 返回字符上限
      * @return 读取结果
      * @author Joker.X
      */
-    fun read(query: String?, startLine: Int, maxChars: Int): AgentMemoryReadResult {
+    fun read(query: String?, startLine: Int, maxChars: Int, section: MemorySection? = null): AgentMemoryReadResult {
         val scope = scopeSource.current()
         val content = try {
             synchronized(lock) { load(scope) }
@@ -218,10 +273,10 @@ internal class AgentMemoryRepository(
         }
         val snapshot = snapshotOf(content)
         val boundedChars = maxChars.coerceIn(MIN_READ_CHARS, MAX_READ_CHARS)
-        val page = if (query.isNullOrBlank()) {
+        val page = if (query.isNullOrBlank() && section == null) {
             page(snapshot, startLine, boundedChars)
         } else {
-            search(snapshot, query.trim(), boundedChars)
+            search(snapshot, query.orEmpty().trim(), startLine, boundedChars, section)
         }
         return AgentMemoryReadResult.Success(page)
     }
@@ -263,7 +318,7 @@ internal class AgentMemoryRepository(
      * @return 写入结果
      * @author Joker.X
      */
-    private fun commit(scope: AgentMemoryScope, content: String): AgentMemoryWriteResult {
+    private fun commit(scope: AgentMemoryScope, content: String, forget: Boolean = false): AgentMemoryWriteResult {
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_CONTENT_BYTES) {
             return AgentMemoryWriteResult.Failure(
@@ -281,6 +336,7 @@ internal class AgentMemoryRepository(
         if (content.isEmpty()) {
             // 空内容不保留存储键：清空后的作用域释放名额，读取结果与从未写入一致。
             try {
+                historyKey(scope)?.let(store::remove)
                 store.remove(key)
             } catch (_: Exception) {
                 return AgentMemoryWriteResult.Failure(AgentToolErrorCodes.MEMORY_WRITE_FAILED, "记忆写入失败，稍后重试。")
@@ -295,7 +351,10 @@ internal class AgentMemoryRepository(
             }
             if (!existed) {
                 val used = try {
-                    store.keys().count { candidate -> candidate.startsWith(STORAGE_KEY_PREFIX) }
+                    store.keys().count { candidate ->
+                        candidate.startsWith(STORAGE_KEY_PREFIX) &&
+                            candidate.removePrefix(STORAGE_KEY_PREFIX).startsWith("mind/") == scope.storageKey.startsWith("mind/")
+                    }
                 } catch (_: Exception) {
                     return AgentMemoryWriteResult.Failure(AgentToolErrorCodes.MEMORY_SCOPE_LIMIT, "无法确认记忆作用域数量，本次未写入。")
                 }
@@ -307,6 +366,15 @@ internal class AgentMemoryRepository(
                 }
             }
             try {
+                historyKey(scope)?.let { historyKey ->
+                    val old = load(scope)
+                    if (forget) {
+                        store.remove(historyKey)
+                    } else if (old.isNotBlank() && old != content) {
+                        val snapshots = (listOf(old) + history()).distinct().take(10)
+                        store.write(historyKey, kotlinx.serialization.json.Json.encodeToString(snapshots))
+                    }
+                }
                 store.write(key, content)
             } catch (_: Exception) {
                 return AgentMemoryWriteResult.Failure(AgentToolErrorCodes.MEMORY_WRITE_FAILED, "记忆写入失败，稍后重试。")
@@ -331,6 +399,21 @@ internal class AgentMemoryRepository(
             )
         }
         if (mutation.content.isEmpty()) return Applied.Content(current)
+        mutation.section?.let { section ->
+            if (mutation.content.lineSequence().any { it.trimStart().startsWith("# ") }) {
+                return Applied.Invalid(AgentToolErrorCodes.INVALID_ARGUMENTS, "指定分区时只传正文，子标题使用二级标题。")
+            }
+            val lines = memoryLines(current).toMutableList()
+            val heading = lines.indexOfFirst { it.trimEnd() == section.heading }
+            if (heading < 0) {
+                lines.add(section.heading)
+                lines.add(mutation.content)
+            } else {
+                val end = (heading + 1 until lines.size).firstOrNull { lines[it].startsWith("# ") } ?: lines.size
+                lines.add(end, mutation.content)
+            }
+            return Applied.Content(lines.joinToString("\n"))
+        }
         val updated = if (current.isEmpty()) mutation.content else current.trimEnd('\n') + "\n" + mutation.content
         return Applied.Content(updated)
     }
@@ -356,6 +439,15 @@ internal class AgentMemoryRepository(
                 AgentToolErrorCodes.MEMORY_RANGE_INVALID,
                 "替换行范围无效；重新读取记忆后按当前行号写入。",
             )
+        }
+        mutation.section?.let { section ->
+            val belongs = section.membership(lines)
+            // 保留一级标题，防止删除边界导致相邻分区合并。
+            if ((mutation.startLine - 1 until mutation.endLine).any { !belongs[it] || lines[it].startsWith("# ") } ||
+                mutation.content.lineSequence().any { it.trimStart().startsWith("# ") }
+            ) {
+                return Applied.Invalid(AgentToolErrorCodes.MEMORY_RANGE_INVALID, "仅允许修改目标分区内的正文。")
+            }
         }
         val replacement = memoryLines(mutation.content)
         lines.subList(mutation.startLine - 1, mutation.endLine).clear()
@@ -408,18 +500,25 @@ internal class AgentMemoryRepository(
      * 按检索词返回命中行及其上下文。
      *
      * @param snapshot 记忆快照
+     * @param section 检索和上下文共同遵守的分区限制
      * @param query 检索词
+     * @param startLine 首个允许返回的行号，按原文从 1 开始
      * @param maxChars 返回字符上限
      * @return 检索结果
      * @author Joker.X
      */
-    private fun search(snapshot: AgentMemorySnapshot, query: String, maxChars: Int): AgentMemoryPage {
+    private fun search(snapshot: AgentMemorySnapshot, query: String, startLine: Int, maxChars: Int, section: MemorySection?): AgentMemoryPage {
         val lines = memoryLines(snapshot.content)
-        val matched = lines.indices.filter { index -> lines[index].contains(query, ignoreCase = true) }
+        // 上一页可能在命中行之前的上下文处截断，按原文行号跳过已返回内容。
+        val first = startLine.coerceAtLeast(1) - 1
+        val membership = section?.membership(lines)
+        val matched = lines.indices.filter { index ->
+            membership?.get(index) != false && lines[index].contains(query, ignoreCase = true)
+        }
         val included = linkedSetOf<Int>()
         matched.forEach { index ->
             for (candidate in (index - SEARCH_CONTEXT_LINES)..(index + SEARCH_CONTEXT_LINES)) {
-                if (candidate in lines.indices) included += candidate
+                if (candidate >= first && candidate in lines.indices && membership?.get(candidate) != false) included += candidate
             }
         }
         val output = StringBuilder()

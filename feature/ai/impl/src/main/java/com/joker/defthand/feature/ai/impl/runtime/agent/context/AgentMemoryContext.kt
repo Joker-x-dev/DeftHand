@@ -10,7 +10,7 @@ internal const val EMPTY_SHA256 =
  * 记忆上下文快照。
  *
  * 由 [AgentMemoryContextBuilder] 从 [AgentMemorySnapshot] 构建，承载注入系统提示所需的完整信息：
- * 是否启用、版本摘要、字节体积、核心正文（截断标记）、标题索引与预算字符数。
+ * 是否启用、版本摘要、字符体积、核心正文（截断标记）、标题索引与预算字符数。
  *
  * 调用方用 [revision] 感知外部变更：记忆被其他会话或记忆页写入后 revision 不同，
  * 应丢弃旧缓存并重新构建。
@@ -20,8 +20,8 @@ internal const val EMPTY_SHA256 =
  * @param byteSize UTF-8 字节数
  * @param coreContent 核心正文，按 [coreBudgetChars] 截断时为部分
  * @param coreTruncated 核心正文是否被截断
- * @param headingIndex 全文标题行索引，不超过 [MAX_HEADING_INDEX_CHARS] 字节
- * @param coreBudgetChars 核心正文字节预算
+ * @param headingIndex 全文标题行索引，不超过 [MAX_HEADING_INDEX_CHARS] 字符
+ * @param coreBudgetChars 核心正文字符预算
  * @author Joker.X
  */
 internal data class AgentMemoryContext(
@@ -87,9 +87,12 @@ internal object AgentMemoryContextBuilder {
         val coreBudget = coreBudgetChars(contextWindow)
         val core = extractCore(snapshot.content)
         val headings = snapshot.content.lineSequence()
-            .filter { line -> HEADING.matches(line.trimEnd()) }
+            .mapIndexedNotNull { index, line ->
+                // 行号与 memory_get 的分页起点一致，便于定向读取长文档。
+                if (HEADING.matches(line.trimEnd())) "${index + 1}: $line" else null
+            }
             .joinToString("\n")
-            .take(MAX_HEADING_INDEX_CHARS)
+            .take(minOf(MAX_HEADING_INDEX_CHARS, coreBudget / 2))
         return AgentMemoryContext(
             enabled = true,
             revision = snapshot.revision,
@@ -102,7 +105,7 @@ internal object AgentMemoryContextBuilder {
     }
 
     /**
-     * 计算核心正文的字节预算。
+     * 计算核心正文的字符预算。
      *
      * 按窗口等比分配，最小不低于 [MIN_CORE_CHARS]，最大不超过 [MAX_CORE_CHARS]。
      *
@@ -119,7 +122,7 @@ internal object AgentMemoryContextBuilder {
     /**
      * 从记忆正文中提取核心段。
      *
-     * 查找 `# 核心记忆` 行，取其到下一个二级标题之间的所有内容；找不到时返回空。
+     * 查找 `# 核心记忆` 行，取其到下一个一级标题之间的所有内容；找不到时返回空。
      *
      * @param content 完整记忆文本
      * @return 核心段正文
@@ -148,12 +151,12 @@ internal object AgentMemoryContextBuilder {
     /** 记忆预算除数：窗口除以该值决定记忆预算 Token 数，再换算为字符。 */
     private const val CONTEXT_WINDOW_DIVISOR = 16
 
-    /** 核心正文最小字节数。 */
-    private const val MIN_CORE_CHARS = 4_000
+    /** 核心正文最小字符数。 */
+    private const val MIN_CORE_CHARS = 256
 
-    /** 核心正文最大字节数。 */
+    /** 核心正文最大字符数。 */
     private const val MAX_CORE_CHARS = 32_000
 
-    /** 标题索引最大字节数。 */
+    /** 标题索引最大字符数。 */
     private const val MAX_HEADING_INDEX_CHARS = 4_000
 }

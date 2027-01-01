@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
+import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
+import javax.inject.Provider
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import android.content.Context
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
 import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
@@ -204,6 +208,7 @@ internal object AgentToolExecutorModule {
      * @param fileSandbox 文件访问沙箱
      * @param imageAttachment 图片附件通道
      * @param memory 记忆仓库
+     * @param catalogState 执行时的记忆访问开关
      * @param appController 应用检索与启动能力
      * @param clock 系统时钟应用读写能力
      * @param skills 技能数据来源
@@ -220,18 +225,22 @@ internal object AgentToolExecutorModule {
     /**
      * 提供通知仓库的生产实现。
      *
-     * 通知监听器服务尚未随本分区交付，此处注入占位实现；
-     * 目录开关 [AgentToolCatalogOptions.deviceSensitiveReadTools] 已控制工具的可见性。
-     *
+     * 只读取当前通知，不保留历史。
      * @return 通知仓库实现
-     * @author Joker.X
      */
     @Provides
     @Singleton
-    fun provideAgentNotificationRepository(
-        privilegeRunner: AgentPrivilegeCommandRunner,
-    ): AgentNotificationRepository = PrivilegeAgentNotificationRepository(privilegeRunner)
+    fun provideAgentNotificationRepository(): AgentNotificationRepository = ListenerAgentNotificationRepository()
 
+    /**
+     * 提供应用使用事件来源。
+     * @param context 应用上下文
+     * @return 系统使用事件来源
+     */
+    @Provides
+    @Singleton
+    fun provideAgentUsageSource(@ApplicationContext context: Context): AgentUsageSource =
+        AndroidAgentUsageSource(context)
 
     /**
      * 提供技能压缩包下载通道。
@@ -300,6 +309,7 @@ internal object AgentToolExecutorModule {
     @Provides
     @Singleton
     fun provideAgentToolDispatcher(
+        capabilitySource: AgentCapabilitySource,
         registry: AgentToolRequirementRegistry,
         gateway: AgentToolActionGateway,
         verifier: AgentToolTargetVerifier,
@@ -310,6 +320,7 @@ internal object AgentToolExecutorModule {
         fileSandbox: AgentFileSandbox,
         imageAttachment: AgentImageAttachmentSource,
         memory: AgentMemoryRepository,
+        catalogState: Provider<AiToolCatalogState>,
         appController: AgentAppController,
         clock: AgentClockController,
         skills: AgentSkillSource,
@@ -319,6 +330,7 @@ internal object AgentToolExecutorModule {
         browserUse: BrowserUseToolHandler,
         dynamicTools: AgentDynamicToolRegistry,
         notificationRepository: AgentNotificationRepository,
+        usageSource: AgentUsageSource,
         skillDiscovery: SkillGitHubDiscovery,
         skillDownloader: SkillArchiveDownloader,
         skillInstaller: SkillPackageInstaller,
@@ -367,6 +379,10 @@ internal object AgentToolExecutorModule {
                 ReadImageToolHandler(fileSandbox, imageAttachment),
                 MemoryGetToolHandler(memory),
                 MemoryWriteToolHandler(memory),
+                MindToolHandler(BuiltinTool.MIND_READ, memory) { catalogState.get().isEnabled(it) },
+                MindToolHandler(BuiltinTool.MIND_UPDATE, memory) { catalogState.get().isEnabled(it) },
+                MindToolHandler(BuiltinTool.MIND_WRITE_BRIEF, memory) { catalogState.get().isEnabled(it) },
+                MindToolHandler(BuiltinTool.MIND_FORGET, memory) { catalogState.get().isEnabled(it) },
                 GetSettingToolHandler(privilegeRunner, deviceFacts),
                 SetSettingToolHandler(privilegeRunner, deviceFacts),
                 GetDeviceStateToolHandler(privilegeRunner, deviceFacts),
@@ -378,7 +394,7 @@ internal object AgentToolExecutorModule {
                 SetScreenTimeoutToolHandler(privilegeRunner, deviceFacts),
                 SetDoNotDisturbToolHandler(privilegeRunner, deviceFacts),
                 SetVolumeToolHandler(deviceFacts),
-                SetSoundModeToolHandler(privilegeRunner, deviceFacts),
+                SetSoundModeToolHandler(deviceFacts),
                 GetSoundStateToolHandler(deviceFacts),
                 GetLogcatToolHandler(privilegeRunner),
                 DeviceStatusToolHandler(deviceFacts),
@@ -417,8 +433,8 @@ internal object AgentToolExecutorModule {
                 // 设备环境
                 GetDeviceEnvironmentToolHandler(deviceFacts),
                 // 应用使用统计
-                AppUsageSummaryToolHandler(privilegeRunner),
-                RecentAppActivityToolHandler(privilegeRunner),
+                AppUsageSummaryToolHandler(usageSource),
+                RecentAppActivityToolHandler(usageSource),
                 // 健康摘要
                 GetHealthSummaryToolHandler(),
                 // 通知
@@ -444,6 +460,7 @@ internal object AgentToolExecutorModule {
             gateway = gateway,
             dynamicTools = dynamicTools,
             exclusiveGate = exclusiveGate,
+            capabilitySource = capabilitySource,
         )
     }
 

@@ -14,10 +14,12 @@ import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryMutation
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryScope
-import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryScopeSource
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryStore
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryWriteResult
 import com.joker.defthand.feature.ai.impl.state.AiMemoryUiState
+import com.joker.defthand.feature.ai.impl.runtime.chat.MindSettingsRepository
+import com.joker.defthand.feature.ai.impl.runtime.chat.MindPulse
+import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -42,12 +44,18 @@ import kotlinx.coroutines.withContext
  * 页面阶段由 [uiState] 承载；条目列表、选中条目、编辑草稿、保存状态与操作提示都是独立业务状态。
  * 保存与删除在写入前重新读取当前内容，草稿基于旧内容时放弃写入并重新加载，避免覆盖其他写入方。
  *
+ * @param mindSettings 后台感知与通知设置
+ * @param organizer 手动整理服务
+ * @param tools 对话工具开关与持久化状态
  * @param memoryStore 记忆存储后端，用于枚举已写入的作用域
  * @param globalMemory 全局作用域记忆仓库，与工具执行层共享同一实例
  * @author Joker.X
  */
 @HiltViewModel
 internal class AiMemoryViewModel @Inject constructor(
+    private val mindSettings: MindSettingsRepository,
+    private val organizer: MindPulse,
+    private val tools: AiToolCatalogState,
     private val memoryStore: AgentMemoryStore,
     private val globalMemory: AgentMemoryRepository,
 ) : BaseViewModel() {
@@ -133,7 +141,49 @@ internal class AiMemoryViewModel @Inject constructor(
             initialValue = false,
         )
 
+    /** 手动整理运行标记及最近一次结果。 */
+    private val _pulse = MutableStateFlow<Pair<Boolean, String?>>(false to null)
+
+    /** 页面状态条。 */
+    val pulse = _pulse.asStateFlow()
+
+    /** 防止重复触发，完成后保留当前页面和编辑草稿。 */
+    fun organize() {
+        if (_pulse.value.first || _isSaving.value) return
+        _pulse.value = true to string(R.string.studio_running)
+        viewModelScope.launch {
+            try {
+                val count = withContext(Dispatchers.IO) {
+                    organizer.organize {
+                        _pulse.value = true to string(R.string.studio_retry)
+                        kotlinx.coroutines.delay(15_000)
+                        withContext(Dispatchers.Main) {
+                            while (_isSaving.value || form.isDirty.value) kotlinx.coroutines.delay(1000)
+                        }
+                        _pulse.value = true to string(R.string.studio_running)
+                    }
+                }
+                _pulse.value = false to if (count == 0) string(R.string.studio_quiet) else string(R.string.studio_updated, count)
+                if (count > 0) {
+                    while (_isSaving.value) kotlinx.coroutines.delay(100)
+                    load(keepDraft = true)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                _pulse.value = false to string(if (organizer.allowed()) R.string.studio_failed else R.string.studio_denied)
+            }
+        }
+    }
+
+    /** 感知偏好与工具开关使用同一编辑会话。 */
+    private val settingsEditor = MindSettingsEditor(viewModelScope, mindSettings, tools)
+
+    /** @param show 显示感知与通知表单 */
+    fun openSettings(show: MindSettingsPresenter) = settingsEditor.open(show)
+
     init {
+        viewModelScope.launch { tools.load() }
         refresh()
     }
 
@@ -226,7 +276,7 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onRequestClearAll() {
-        if (_isSaving.value || _scopeEntries.value.isEmpty()) return
+        if (_isSaving.value || _scopeEntries.value.none { it.content.isNotEmpty() }) return
         _confirmation.value = AiMemoryConfirmation.ClearAll
     }
 
@@ -281,8 +331,7 @@ internal class AiMemoryViewModel @Inject constructor(
     /**
      * 保存当前草稿。
      *
-     * 写入前先校验单作用域的字节与行数上限，以及单行长度是否超过单次写入上限；校验通过后按行分块
-     * 写入，块之间的拼接结果与草稿一致。
+     * 写入前先校验单作用域的字节与行数上限，以及单行长度是否超过单次写入上限；校验通过后整篇提交。
      *
      * @author Joker.X
      */
@@ -360,11 +409,11 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun readScopeEntries(): List<AiMemoryScopeEntry> =
-        memoryStore.keys()
-            .mapNotNull { key -> scopeOfKey(key) }
-            .mapNotNull { scope -> readEntry(scope) }
-            .filter { entry -> entry.content.isNotEmpty() }
-            .sortedWith(compareBy({ it.kind.ordinal }, { it.label }))
+        (listOf(AgentMemoryScope.Global, AgentMemoryScope.Focus, AgentMemoryScope.Rapport) +
+            memoryStore.keys().mapNotNull(::scopeOfKey))
+            .distinctBy { it.storageKey }
+            .map { scope -> checkNotNull(readEntry(scope)) }
+            .sortedBy { it.kind.ordinal }
 
     /**
      * 读取单个作用域的记忆条目。
@@ -380,6 +429,7 @@ internal class AiMemoryViewModel @Inject constructor(
             kind = kindOf(scope),
             label = scope.label,
             content = snapshot.content,
+            history = repositoryOf(scope).history(),
             byteSize = snapshot.byteSize,
             lineCount = snapshot.lineCount,
         )
@@ -405,30 +455,7 @@ internal class AiMemoryViewModel @Inject constructor(
         }
         // 草稿基于页面读取时的内容：内容已变化时交由页面重新加载，不覆盖其他写入方。
         if (current.content != entry.content) return MemoryWriteOutcome.Conflict
-        val chunks = AiMemoryContentChunker.chunk(content)
-        if (chunks.isEmpty()) {
-            return outcomeOf(repository.write(AgentMemoryMutation.Clear(current.revision)))
-        }
-        var revision = current.revision
-        // 已有内容时用首块整体替换旧行范围，空作用域直接追加首块。
-        val first = if (current.lineCount == 0) {
-            AgentMemoryMutation.Append(revision, chunks.first())
-        } else {
-            AgentMemoryMutation.ReplaceRange(revision, 1, current.lineCount, chunks.first())
-        }
-        when (val result = repository.write(first)) {
-            is AgentMemoryWriteResult.Success -> revision = result.snapshot.revision
-            is AgentMemoryWriteResult.Conflict -> return MemoryWriteOutcome.Conflict
-            is AgentMemoryWriteResult.Failure -> return MemoryWriteOutcome.Failure(result.message)
-        }
-        chunks.drop(1).forEach { chunk ->
-            when (val result = repository.write(AgentMemoryMutation.Append(revision, chunk))) {
-                is AgentMemoryWriteResult.Success -> revision = result.snapshot.revision
-                is AgentMemoryWriteResult.Conflict -> return MemoryWriteOutcome.Conflict
-                is AgentMemoryWriteResult.Failure -> return MemoryWriteOutcome.Failure(result.message)
-            }
-        }
-        return MemoryWriteOutcome.Success
+        return outcomeOf(repository.saveDocument(current.revision, content))
     }
 
     /**
@@ -454,7 +481,7 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun clearAllScopes() {
-        val entries = _scopeEntries.value
+        val entries = _scopeEntries.value.filter { it.content.isNotEmpty() }
         if (entries.isEmpty() || _isSaving.value) return
         _isSaving.value = true
         viewModelScope.launch {
@@ -516,13 +543,13 @@ internal class AiMemoryViewModel @Inject constructor(
     ) {
         when (outcome) {
             MemoryWriteOutcome.Success -> {
-                _notice.value = string(successMessageResId)
+                _notice.value = if (successMessageResId == R.string.ai_memory_saved) null else string(successMessageResId)
                 load(keepDraft = preserveOtherScope)
             }
 
             MemoryWriteOutcome.Conflict -> {
                 _notice.value = string(R.string.ai_memory_conflict)
-                load(keepDraft = preserveOtherScope)
+                load(keepDraft = true)
             }
 
             is MemoryWriteOutcome.Failure -> {
@@ -547,7 +574,7 @@ internal class AiMemoryViewModel @Inject constructor(
         if (scope == AgentMemoryScope.Global) {
             globalMemory
         } else {
-            AgentMemoryRepository(memoryStore, AgentMemoryScopeSource { scope })
+            globalMemory.scoped(scope)
         }
 
     /**
@@ -579,7 +606,7 @@ internal class AiMemoryViewModel @Inject constructor(
             AgentMemoryScope.Namespace(storageKey.removePrefix(NAMESPACE_STORAGE_PREFIX))
         }.getOrNull()
 
-        else -> null
+        else -> AgentMemoryScope.personal(storageKey)
     }
 
     /**
@@ -590,6 +617,8 @@ internal class AiMemoryViewModel @Inject constructor(
      * @author Joker.X
      */
     private fun kindOf(scope: AgentMemoryScope): AiMemoryScopeKind = when (scope) {
+        AgentMemoryScope.Focus, AgentMemoryScope.Rapport -> AiMemoryScopeKind.PERSONAL
+        is AgentMemoryScope.Brief -> AiMemoryScopeKind.BRIEF
         is AgentMemoryScope.Global -> AiMemoryScopeKind.GLOBAL
         is AgentMemoryScope.Session -> AiMemoryScopeKind.SESSION
         is AgentMemoryScope.Namespace -> AiMemoryScopeKind.NAMESPACE

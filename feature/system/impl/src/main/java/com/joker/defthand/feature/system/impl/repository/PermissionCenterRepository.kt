@@ -1,15 +1,10 @@
 package com.joker.defthand.feature.system.impl.repository
 
-import android.app.AppOpsManager
-import android.app.NotificationManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
-import android.os.Process
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.joker.defthand.core.data.repository.AppInfoRepository
@@ -18,14 +13,9 @@ import com.joker.defthand.core.permission.CapabilityState
 import com.joker.defthand.feature.system.impl.model.LocalNetworkAccess
 import com.joker.defthand.feature.system.impl.model.LocationAccess
 import com.joker.defthand.feature.system.impl.model.PERMISSION_BACKGROUND_LOCATION
-import com.joker.defthand.feature.system.impl.model.PERMISSION_COARSE_LOCATION
-import com.joker.defthand.feature.system.impl.model.PERMISSION_FINE_LOCATION
-import com.joker.defthand.feature.system.impl.model.PERMISSION_READ_CALENDAR
-import com.joker.defthand.feature.system.impl.model.PERMISSION_WRITE_CALENDAR
 import com.joker.defthand.feature.system.impl.model.PermissionCenterSnapshot
 import com.joker.defthand.feature.system.impl.model.PermissionHealthItemId
 import com.joker.defthand.feature.system.impl.model.runtimePermissions
-import com.joker.defthand.feature.system.impl.service.NotificationAccessService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,8 +31,7 @@ private const val PERMISSION_POLL_INTERVAL_MILLIS = 700L
 /**
  * 权限中心检测仓库。
  *
- * 应用列表、悬浮窗与通知复用 [CapabilityState] 的既有判定，其余七项在本仓库内按
- * 各自系统接口检测，保证权限中心的展示与真实授权状态一致。
+ * 授权检查复用 [CapabilityState]，本仓库补充后台运行、局域网及系统定位服务状态。
  * 悬浮窗、通知与系统设置类权限都没有可订阅的变化通知，观察流以固定间隔轮询兜底。
  *
  * @param context 应用上下文
@@ -65,12 +54,12 @@ internal class PermissionCenterRepository @Inject constructor(
         notifyGranted = CapabilityState.isGranted(Capability.NOTIFY),
         backgroundRunningGranted = isIgnoringBatteryOptimizations(),
         localNetwork = localNetworkAccess(),
-        calendarGranted = hasPermission(PERMISSION_READ_CALENDAR) &&
-                hasPermission(PERMISSION_WRITE_CALENDAR),
-        dndGranted = isNotificationPolicyAccessGranted(),
+        calendarReadGranted = CapabilityState.systemGranted(context, Capability.CALENDAR_READ),
+        calendarWriteGranted = CapabilityState.systemGranted(context, Capability.CALENDAR_WRITE),
+        dndGranted = CapabilityState.systemGranted(context, Capability.DND),
         location = locationAccess(),
-        notificationListenerGranted = isNotificationListenerGranted(),
-        usageAccessGranted = hasUsageAccess(),
+        notificationListenerGranted = CapabilityState.systemGranted(context, Capability.LISTENER),
+        usageAccessGranted = CapabilityState.systemGranted(context, Capability.USAGE),
     )
 
     /**
@@ -138,16 +127,6 @@ internal class PermissionCenterRepository @Inject constructor(
     }
 
     /**
-     * 查询勿扰访问授权结果。
-     *
-     * @return 已授权时返回 true
-     * @author Joker.X
-     */
-    private fun isNotificationPolicyAccessGranted(): Boolean =
-        context.getSystemService(NotificationManager::class.java)
-            ?.isNotificationPolicyAccessGranted == true
-
-    /**
      * 检测位置权限与系统定位服务的组合状态。
      *
      * @return 位置访问状态
@@ -155,8 +134,7 @@ internal class PermissionCenterRepository @Inject constructor(
      */
     private fun locationAccess(): LocationAccess {
         // 粗略与精确定位任一授予即可读取最近一次位置。
-        val foregroundGranted = hasPermission(PERMISSION_COARSE_LOCATION) ||
-                hasPermission(PERMISSION_FINE_LOCATION)
+        val foregroundGranted = CapabilityState.systemGranted(context, Capability.LOCATION)
         if (!foregroundGranted) return LocationAccess.DENIED
         if (!hasPermission(PERMISSION_BACKGROUND_LOCATION)) {
             return LocationAccess.FOREGROUND_ONLY
@@ -167,50 +145,5 @@ internal class PermissionCenterRepository @Inject constructor(
         } else {
             LocationAccess.DISABLED
         }
-    }
-
-    /**
-     * 查询通知使用权授权结果。
-     *
-     * @return 已授权时返回 true
-     * @author Joker.X
-     */
-    private fun isNotificationListenerGranted(): Boolean {
-        // Android 8.1 之前没有按组件查询的接口，退回已启用监听器包名集合判定。
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
-            return NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-        }
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        return manager.isNotificationListenerAccessGranted(
-            ComponentName(context, NotificationAccessService::class.java),
-        )
-    }
-
-    /**
-     * 查询使用情况访问授权结果。
-     *
-     * 该权限没有权限位可查询，只能按 AppOps 记录判定；Android 10 起提供不带记录副作用的检查接口，
-     * 更低版本只有旧接口，两条分支都不带归属标签，因此统一使用三参数形式。
-     *
-     * @return 已授权时返回 true
-     * @author Joker.X
-     */
-    @Suppress("DEPRECATION")
-    private fun hasUsageAccess(): Boolean {
-        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appOps.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                context.packageName,
-            )
-        } else {
-            appOps.checkOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                context.packageName,
-            )
-        }
-        return mode == AppOpsManager.MODE_ALLOWED
     }
 }

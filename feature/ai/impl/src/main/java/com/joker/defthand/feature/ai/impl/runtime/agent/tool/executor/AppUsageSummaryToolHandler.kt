@@ -27,15 +27,15 @@ internal data class AppUsageSummaryArguments(
  *
  * 读取使用情况事件流，按「前台恢复 → 前台暂停/停止」配对累加每个应用的前台时长。
  * 事件流只记录状态变化，因此结果是近似值：结果显式标注 `approximate=true` 与
- * `source=dumpsys_events`，不把它当成系统精确统计。
+ * `source=usage_events`，不把它当成系统精确统计。
  *
  * 结果属于个人使用数据，标记为敏感。
  *
- * @param runner 特权命令执行接口
+ * @param source 使用事件来源
  * @author Joker.X
  */
 internal class AppUsageSummaryToolHandler(
-    private val runner: AgentPrivilegeCommandRunner,
+    private val source: AgentUsageSource,
 ) : AgentToolHandler<AppUsageSummaryArguments>(
     name = NAME,
     argumentsSerializer = AppUsageSummaryArguments.serializer(),
@@ -53,14 +53,22 @@ internal class AppUsageSummaryToolHandler(
             .coerceIn(MIN_MAX_AGE_HOURS, MAX_MAX_AGE_HOURS)
         val limit = (arguments.limit ?: DEFAULT_LIMIT).coerceIn(1, MAX_LIMIT)
         val sinceMillis = System.currentTimeMillis() - maxAgeHours * MILLIS_PER_HOUR
-        val run = runner.execute(DUMP_USAGE_STATS, "读取使用情况")
-        if (run is AgentCommandRun.Rejected) return run.outcome
-        val output = (run as AgentCommandRun.Accepted).output
-        val entries = AgentUsageEventParser.summarize(output.stdout, sinceMillis, limit)
+        val records = when (val read = source.read(sinceMillis)) {
+            AgentUsageRead.Denied -> return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.APP_USAGE_ACCESS_REQUIRED,
+                message = "请在系统设置中为 DeftHand 开启使用情况访问权。",
+            ) { put("required_capability", "usage_access") }
+            AgentUsageRead.Unavailable -> return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.STATE_UNAVAILABLE,
+                message = "系统暂时无法提供使用记录，请解锁设备后重试。",
+            )
+            is AgentUsageRead.Granted -> read.events
+        }
+        val entries = AgentUsageEventParser.summarize(records, sinceMillis, limit)
         if (entries.isEmpty()) {
             return AgentToolOutcome.failure(
                 code = AgentToolErrorCodes.STATE_UNAVAILABLE,
-                message = "使用情况事件流中没有可用记录；确认特权通道已连接后重试。",
+                message = "使用情况事件流中没有可用记录；请放宽统计范围。",
             ) { put("count", 0) }
         }
         return AgentToolOutcome.success(sensitive = true) {
@@ -83,7 +91,7 @@ internal class AppUsageSummaryToolHandler(
         }
     }
 
-    /** 工具名与命令。 */
+    /** 工具名与查询范围。 */
     companion object {
 
         /** 工具名，与工具目录声明一致。 */
@@ -107,12 +115,6 @@ internal class AppUsageSummaryToolHandler(
         /** 每小时毫秒数。 */
         internal const val MILLIS_PER_HOUR = 3_600_000L
 
-        /** 使用情况转储命令。 */
-        private val DUMP_USAGE_STATS: AgentPrivilegeCommand.Program = AgentPrivilegeCommand.program(
-            executable = "/system/bin/dumpsys",
-            arguments = listOf("usagestats"),
-            maxOutputBytes = 4 * 1024 * 1024,
-        )
     }
 }
 
@@ -131,24 +133,14 @@ internal data class AgentUsageEntry(
 /**
  * 使用情况事件流解析。
  *
- * 事件行形如 `time="2026-11-18 08:20:43" type=ACTIVITY_RESUMED package=com.x`；
- * 解析只关心前台恢复与前台离开两类事件，其它类型直接忽略。
+ * 使用系统前后台事件配对统计，不持久化原始记录。
  *
  * @author Joker.X
  */
 internal object AgentUsageEventParser {
 
     /** 数据来源标记。 */
-    const val SOURCE = "dumpsys_events"
-
-    /** 事件时间字段。 */
-    private val TIME_FIELD = Regex("\\btime=\"(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\"")
-
-    /** 事件类型字段。 */
-    private val TYPE_FIELD = Regex("\\btype=(\\w+)")
-
-    /** 包名字段。 */
-    private val PACKAGE_FIELD = Regex("\\bpackage=(\\S+)")
+    const val SOURCE = "usage_events"
 
     /** 记录一次前台恢复的重叠保护上限，超过视为缺少配对事件。 */
     private const val MAX_OPEN_SESSION_MILLIS = 4 * 3_600_000L
@@ -156,16 +148,16 @@ internal object AgentUsageEventParser {
     /**
      * 按前台恢复与离开事件累加应用前台时长。
      *
-     * @param output 转储输出
+     * @param output 按时间排列的使用事件
      * @param sinceMillis 统计起点
      * @param limit 最多返回数量
      * @return 按前台时长倒序的应用列表
      * @author Joker.X
      */
-    fun summarize(output: String, sinceMillis: Long, limit: Int): List<AgentUsageEntry> {
+    fun summarize(output: List<AgentUsageEvent>, sinceMillis: Long, limit: Int): List<AgentUsageEntry> {
         val started = mutableMapOf<String, Long>()
         val totals = mutableMapOf<String, Long>()
-        events(output).forEach { event ->
+        output.forEach { event ->
             if (event.timeMillis < sinceMillis) return@forEach
             when (event.type) {
                 "ACTIVITY_RESUMED" -> started[event.packageName] = event.timeMillis
@@ -186,7 +178,7 @@ internal object AgentUsageEventParser {
     /**
      * 读取最近一次前台恢复时间。
      *
-     * @param output 转储输出
+     * @param output 按时间排列的使用事件
      * @param sinceMillis 统计起点
      * @param packageFilter 可选包名过滤
      * @param limit 最多返回数量
@@ -194,11 +186,11 @@ internal object AgentUsageEventParser {
      * @author Joker.X
      */
     fun latestResumes(
-        output: String,
+        output: List<AgentUsageEvent>,
         sinceMillis: Long,
         packageFilter: String?,
         limit: Int,
-    ): List<AgentUsageEvent> = events(output)
+    ): List<AgentUsageEvent> = output
         .filter { event -> event.type == "ACTIVITY_RESUMED" }
         .filter { event -> event.timeMillis >= sinceMillis }
         .filter { event -> packageFilter == null || event.packageName == packageFilter }
@@ -207,36 +199,6 @@ internal object AgentUsageEventParser {
         .sortedByDescending { event -> event.timeMillis }
         .take(limit)
 
-    /**
-     * 解析事件行。
-     *
-     * @param output 转储输出
-     * @return 事件列表，无法解析的行被跳过
-     * @author Joker.X
-     */
-    private fun events(output: String): List<AgentUsageEvent> = output.lineSequence()
-        .mapNotNull { line -> parseEvent(line.trim()) }
-        .toList()
-
-    /**
-     * 解析单行事件。
-     *
-     * @param line 事件行
-     * @return 事件，字段不全时返回 null
-     * @author Joker.X
-     */
-    private fun parseEvent(line: String): AgentUsageEvent? {
-        val time = TIME_FIELD.find(line)?.groupValues?.get(1) ?: return null
-        val type = TYPE_FIELD.find(line)?.groupValues?.get(1) ?: return null
-        val packageName = PACKAGE_FIELD.find(line)?.groupValues?.get(1) ?: return null
-        val millis = runCatching {
-            java.time.LocalDateTime.parse(
-                time,
-                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
-            ).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        }.getOrNull() ?: return null
-        return AgentUsageEvent(packageName = packageName, timeMillis = millis, type = type)
-    }
 }
 
 /**

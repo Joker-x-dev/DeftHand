@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.rule.impl.runtime.privilege
 
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import com.joker.defthand.core.automation.privilege.toPrivilegeSource
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.permission.Capability
 import android.annotation.SuppressLint
 import android.app.UiAutomation
 import android.app.UiAutomationHidden
@@ -174,7 +178,9 @@ class AutomationService private constructor(
 
         /** 仅在规则服务启用且选择特权通道时建立规则专用自动化会话。 */
         private fun isRuleAutomationEnabled(): Boolean =
-            RuleSettingsState.storeFlow.value.let { it.enableAutomator && it.useAutomation }
+            RuleSettingsState.storeFlow.value.let { it.enableAutomator && it.useAutomation } &&
+                CapabilityState.isGranted(Capability.APP_LIST) &&
+                privilegeContextFlow.value.toPrivilegeSource().let { it == PrivilegeSource.SHELL || it == PrivilegeSource.ROOT }
 
         /**
          * 判断 UiAutomation 是否被其他应用占用。

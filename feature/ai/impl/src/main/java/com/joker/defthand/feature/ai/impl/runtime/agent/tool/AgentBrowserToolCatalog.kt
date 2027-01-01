@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -37,7 +38,7 @@ internal class AgentBrowserToolCatalog : AgentToolCatalogSection {
         if (!options.browserTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "browser_use",
+                name = BuiltinTool.BROWSER_USE,
                 description = DESCRIPTION_BROWSER_USE,
                 properties = linkedMapOf(
                     "action" to AgentToolSchema.enumString(

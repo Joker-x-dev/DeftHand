@@ -56,6 +56,14 @@ private val trackAutoId = AtomicLong(0L)
  * @author Joker.X
  */
 class TrackOverlayService : BaseOverlayService() {
+    /**
+     * 处理当前窗口启动失败。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常并停止服务
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        RuleOverlayController.onWindowFailure(RuleWindow.TRACK, error)
+
 
     private val strokeWidth = 2f
 

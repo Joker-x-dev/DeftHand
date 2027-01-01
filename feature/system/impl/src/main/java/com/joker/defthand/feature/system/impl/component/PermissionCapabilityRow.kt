@@ -25,6 +25,7 @@ import com.joker.defthand.feature.system.impl.R as ImplRes
  * @param granted 是否已就绪
  * @param onTextResId 已就绪文案资源 ID
  * @param offTextResId 未就绪文案资源 ID
+ * @param connectedDetail 已连接时可查看的执行身份
  * @param containerTransform 仅应用内跳转使用容器展开
  * @param onClick 点击回调
  * @author Joker.X
@@ -39,14 +40,18 @@ internal fun PermissionCapabilityRow(
     @StringRes offTextResId: Int,
     onClick: () -> Unit,
     containerTransform: Boolean = false,
+    connectedDetail: String? = null,
 ) {
     PermissionListRow(
         title = stringResource(nameResId),
-        summary = if (granted) null else stringResource(summaryResId),
+        summary = listOfNotNull(
+            stringResource(summaryResId),
+            connectedDetail.takeIf { granted },
+        ).joinToString("\n"),
         iconRes = iconRes,
         value = stringResource(if (granted) onTextResId else offTextResId),
         showArrow = true,
-        enabled = !granted,
+        enabled = !granted || connectedDetail != null,
         containerTransform = containerTransform,
         onClick = onClick,
     )
@@ -86,31 +91,31 @@ internal class PermissionCapabilityRowPreviewParameterProvider :
         get() = listOf(
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_a11y_name,
-                summaryResId = ImplRes.string.permission_a11y_summary,
+                summaryResId = ImplRes.string.impl_permission_a11y_summary,
                 onTextResId = SystemRes.string.permission_center_a11y_on,
                 offTextResId = SystemRes.string.permission_center_a11y_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_privilege_name,
-                summaryResId = ImplRes.string.permission_privilege_summary,
+                summaryResId = ImplRes.string.impl_permission_privilege_summary,
                 onTextResId = SystemRes.string.permission_center_privilege_on,
                 offTextResId = SystemRes.string.permission_center_privilege_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_app_list_name,
-                summaryResId = ImplRes.string.permission_app_list_summary,
+                summaryResId = ImplRes.string.impl_permission_app_list_summary,
                 onTextResId = SystemRes.string.permission_center_app_list_on,
                 offTextResId = SystemRes.string.permission_center_app_list_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_overlay_name,
-                summaryResId = ImplRes.string.permission_overlay_summary,
+                summaryResId = ImplRes.string.impl_permission_overlay_summary,
                 onTextResId = SystemRes.string.permission_center_overlay_on,
                 offTextResId = SystemRes.string.permission_center_overlay_off,
             ),
             capabilityRowCase(
                 nameResId = CoreRes.string.capability_notify_name,
-                summaryResId = ImplRes.string.permission_notify_summary,
+                summaryResId = ImplRes.string.impl_permission_notify_summary,
                 onTextResId = SystemRes.string.permission_center_notify_on,
                 offTextResId = SystemRes.string.permission_center_notify_off,
             ),

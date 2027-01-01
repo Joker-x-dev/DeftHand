@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.MemorySection
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -13,8 +15,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * 模型侧调用契约保持一致。
  *
  * 分组开关 [AgentToolCatalogOptions.memoryTools] 关闭时整个分区不参与发布；
- * [AgentToolCatalogOptions.memoryWritable] 关闭时只保留读取工具。执行侧依赖记忆存储仓库，
- * 该仓库尚未随本分区交付，目录只声明调用契约。
+ * [AgentToolCatalogOptions.memoryWritable] 关闭时只保留读取工具。执行侧由记忆仓库校验版本和作用域。
  *
  * @author Joker.X
  */
@@ -36,17 +37,22 @@ internal class AgentMemoryToolCatalog : AgentToolCatalogSection {
         capabilities: AgentToolCapabilities,
     ): List<AgentToolDescriptor> {
         if (!options.memoryTools) return emptyList()
+        val section = AgentToolSchema.enumString(
+            "可选分区，追加时仅传正文，分区不支持 clear。" + MemorySection.entries.joinToString { it.id + "=" + it.heading.removePrefix("# ") },
+            *MemorySection.entries.map { it.id }.toTypedArray(),
+        )
         val tools = mutableListOf(
             agentToolDescriptor(
-                name = "memory_get",
+                name = BuiltinTool.MEMORY_GET,
                 description = DESCRIPTION_MEMORY_GET,
                 properties = linkedMapOf(
+                    "section" to section,
                     "query" to AgentToolSchema.text(
                         "可选，在完整记忆文件中进行不区分大小写的文本检索。",
                         maxLength = 500,
                     ),
                     "start_line" to AgentToolSchemaExtensions.integer(
-                        "省略 query 时分页读取的 1 起始行号，默认 1。",
+                        "原文起始行号，默认 1。检索或分页续读时传上一页 end_line 加 1。",
                         minimum = 1,
                     ),
                     "max_chars" to AgentToolSchemaExtensions.integer(
@@ -57,11 +63,15 @@ internal class AgentMemoryToolCatalog : AgentToolCatalogSection {
                 ),
             ),
         )
+        if (!options.scheduledTaskSelfRun) {
+            tools += AgentMindToolCatalog.descriptors(options.memoryWritable)
+        }
         if (!options.memoryWritable) return tools
         tools += agentToolDescriptor(
-            name = "memory_write",
+            name = BuiltinTool.MEMORY_WRITE,
             description = DESCRIPTION_MEMORY_WRITE,
             properties = linkedMapOf(
+                "section" to section,
                 "mode" to AgentToolSchema.enumString(
                     "写入方式：replace_range 替换闭区间行，append 追加独立段落，clear 清空全部记忆。",
                     "replace_range",

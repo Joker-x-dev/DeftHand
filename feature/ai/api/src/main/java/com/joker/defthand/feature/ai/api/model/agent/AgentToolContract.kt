@@ -74,6 +74,7 @@ enum class ToolSystemAccess {
  * @param systemAccess 需要的系统能力
  * @param colorOs 是否仅 ColorOS 系设备可用
  * @param gui 是否占用 GUI 控制权
+ * @param execution 工具实际使用的执行路径
  * @param freshObservation 执行前是否必须取得新的屏幕观察
  * @author Joker.X
  */
@@ -85,6 +86,7 @@ data class LocalToolRequirement(
     val colorOs: Boolean = false,
     val gui: Boolean = false,
     val freshObservation: Boolean = false,
+    val execution: ToolExecutionAccess = ToolExecutionAccess.APPLICATION,
 )
 
 /**
@@ -202,4 +204,20 @@ interface AgentToolRequirementRegistry {
      * @author Joker.X
      */
     fun requiresFreshObservation(name: String): Boolean
+}
+
+
+/** 本地工具的执行通道及接入状态。 */
+enum class ToolExecutionAccess {
+    /** 应用进程执行，系统权限另行校验。 */
+    APPLICATION,
+
+    /** 使用已连接的 Shell 或 Root 服务，具体操作仍需验证系统返回值。 */
+    PRIVILEGED,
+
+    /** 应用进程可执行基础功能，高级通道仅补充结果。 */
+    OPTIONAL_PRIVILEGE,
+
+    /** 当前执行层没有可完成请求的后端。 */
+    UNIMPLEMENTED,
 }

@@ -101,4 +101,5 @@
     <string name="ai_scheduled_duration_under_1s">&lt;1 秒</string>
     <string name="ai_scheduled_duration_seconds">%1$d 秒</string>
     <string name="ai_scheduled_duration_minutes_seconds">%1$d 分 %2$d 秒</string>
+    <string name="api_tool_settings_unavailable">无法读取工具设置，未执行任务。</string>
 </resources>

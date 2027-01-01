@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.record.impl.viewmodel
 
+import com.joker.defthand.feature.record.impl.service.playbackPermissionError
+import com.joker.defthand.feature.record.impl.service.playbackPermissions
+import com.joker.defthand.feature.record.impl.service.RecordOverlayWindowService
+import com.joker.defthand.feature.record.impl.service.RecordOverlayController
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.feature.record.api.R
 import com.joker.defthand.core.base.viewmodel.BaseDbListViewModel
@@ -67,8 +71,8 @@ class RecordViewModel @Inject constructor(
     private val userState: UserState,
 ) : BaseDbListViewModel<RecordMacroRow>() {
 
-    /** 宏服务总开关状态。 */
-    val serviceEnabled: StateFlow<Boolean> = RecordMacroState.serviceEnabledFlow
+    /** 管理窗口的实际运行状态，连接中断时允许从启动按钮重新授权。 */
+    val serviceEnabled: StateFlow<Boolean> = RecordOverlayWindowService.isRunning
 
     /** 用户自建分类列表（不含内置「全部」）。 */
     val categories: StateFlow<List<RecordCategory>> = RecordMacroState.categoriesFlow
@@ -158,7 +162,11 @@ class RecordViewModel @Inject constructor(
             return
         }
         PermissionGate.ensure(PermissionMode.RECORD) { granted ->
-            if (granted) RecordMacroState.setServiceEnabled(true)
+            if (granted) {
+                RecordMacroState.setServiceEnabled(true)
+                // 断连后保留的开关值可能未变化，主动同步被系统拦截的窗口。
+                RecordOverlayController.syncNow()
+            }
         }
     }
 
@@ -179,7 +187,19 @@ class RecordViewModel @Inject constructor(
      * @param enabled 是否启用
      */
     fun setMacroEnabled(macroId: String, enabled: Boolean) {
-        RecordMacroState.setMacroEnabled(macroId, enabled)
+        if (!enabled) {
+            RecordMacroState.setMacroEnabled(macroId, false)
+            return
+        }
+        val macro = macros.value.firstOrNull { it.id == macroId } ?: return
+        PermissionGate.ensure(macro.playbackPermissions()) { granted ->
+            if (!granted) return@ensure
+            // 授权期间宏可能被编辑或删除，节点服务也可能断开。
+            val current = macros.value.firstOrNull { it.id == macroId } ?: return@ensure
+            val missing = current.playbackPermissionError()
+            if (missing == null) RecordMacroState.setMacroEnabled(macroId, true)
+            else AppSnackbar.show(missing)
+        }
     }
 
     /**

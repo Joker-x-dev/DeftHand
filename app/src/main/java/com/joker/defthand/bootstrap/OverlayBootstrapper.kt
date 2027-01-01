@@ -1,18 +1,9 @@
 package com.joker.defthand.bootstrap
 
+import com.joker.defthand.feature.rule.impl.service.RuleOverlayController
 import android.app.Application
 import com.joker.defthand.core.foundation.scope.appScope
-import com.joker.defthand.core.service.window.WindowController
-import com.joker.defthand.feature.rule.impl.service.ActivityOverlayWindowService
-import com.joker.defthand.feature.rule.impl.service.EventOverlayWindowService
-import com.joker.defthand.feature.rule.impl.service.RuleStatusService
-import com.joker.defthand.feature.rule.impl.service.SnapshotButtonWindowService
-import com.joker.defthand.feature.rule.impl.service.TrackOverlayService
-import com.joker.defthand.feature.rule.api.model.runtimeOptions
-import com.joker.defthand.feature.rule.api.state.RuleSettingsState
 import javax.inject.Inject
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -33,16 +24,7 @@ class OverlayBootstrapper @Inject constructor() : AppBootstrapper {
      */
     override fun boot(application: Application) {
         appScope.launch {
-            RuleSettingsState.storeFlow
-                .map { it.runtimeOptions }
-                .distinctUntilChanged()
-                .collect { flags ->
-                    RuleStatusService.sync(flags.enableStatusService)
-                    WindowController.sync(flags.enableSnapshotButton, SnapshotButtonWindowService::class.java)
-                    WindowController.sync(flags.enableActivityService, ActivityOverlayWindowService::class.java)
-                    WindowController.sync(flags.enableEventService, EventOverlayWindowService::class.java)
-                    WindowController.sync(flags.enableTrackService, TrackOverlayService::class.java)
-                }
+            RuleOverlayController.observe()
         }
     }
 }

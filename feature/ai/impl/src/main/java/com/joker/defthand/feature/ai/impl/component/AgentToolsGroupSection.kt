@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.state.authorizationRequest
+import com.joker.defthand.core.permission.PermissionGate
 import com.joker.defthand.core.ui.component.preference.AppCategoryTextButton
 import com.joker.defthand.core.ui.component.preference.AppPreferenceCategory
 import androidx.compose.foundation.background
@@ -36,13 +38,13 @@ internal fun AgentToolsGroupHeader(
     AppPreferenceCategory(
         title = stringResource(
             AiImplRes.string.ai_tools_group_title,
-            stringResource(toolGroupTitle(group.category)),
+            stringResource(toolSectionTitle(group.category)),
             group.enabledCount,
             group.tools.size,
         ),
         // 整组开关：整组启用时提示可全部禁用，反之提示可全部启用。
         endWidget = {
-            AppCategoryTextButton(
+            if (group.switchable.isNotEmpty()) AppCategoryTextButton(
                 text = stringResource(
                     if (group.allEnabled) AiImplRes.string.ai_tools_disable_all else AiImplRes.string.ai_tools_enable_all,
                 ),
@@ -77,7 +79,10 @@ internal fun AgentToolsGroupCard(
                         onCheckedChange = { enabled -> onToolEnabledChange(tool.name, enabled) },
                         onInfoClick = { onToolInfoClick(tool) },
                         onManagePermissions = { target ->
-                            when (target) {
+                            val request = tool.requirement.authorizationRequest()
+                            if (request.observed.isNotEmpty()) {
+                                PermissionGate.ensure(request) {}
+                            } else when (target) {
                                 AiToolAuthTarget.PRIVILEGE_SERVICE -> SystemNavigator.toPrivilegeService()
                                 AiToolAuthTarget.PERMISSION_CENTER -> SystemNavigator.toPermissionCenter()
                             }

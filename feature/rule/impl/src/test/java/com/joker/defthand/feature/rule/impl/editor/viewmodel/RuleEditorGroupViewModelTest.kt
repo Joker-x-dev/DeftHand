@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.rule.impl.editor.viewmodel
 
+import kotlinx.coroutines.job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.core.ui.component.form.AppFormItems
@@ -60,6 +64,9 @@ import kotlinx.coroutines.withTimeout
 @OptIn(ExperimentalCoroutinesApi::class)
 class RuleEditorGroupViewModelTest {
 
+    /** 本用例创建的页面任务，测试调度器释放前需全部结束。 */
+    private val pageJobs = mutableListOf<Job>()
+
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -67,7 +74,12 @@ class RuleEditorGroupViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        Dispatchers.resetMain()
+        try {
+            // 等待异步保存和事件收集退出，避免恢复主调度器时仍有并发访问。
+            runBlocking { pageJobs.forEach { it.cancelAndJoin() } }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
@@ -514,7 +526,7 @@ class RuleEditorGroupViewModelTest {
             snapshotGateway = FakeSnapshotGateway,
             aiEngineProvider = FakeAiEngineProvider,
             formState = RuleEditorGroupFormState(),
-        )
+        ).also { pageJobs.add(it.viewModelScope.coroutineContext.job) }
 
         fun subscription(): RawSubscription = checkNotNull(file.read(1L))
     }

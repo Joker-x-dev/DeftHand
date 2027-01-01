@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -38,7 +39,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
         if (!options.terminalTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "read_file",
+                name = BuiltinTool.READ_FILE,
                 description = DESCRIPTION_READ_FILE,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -65,7 +66,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 required = listOf("path"),
             ),
             agentToolDescriptor(
-                name = "write_file",
+                name = BuiltinTool.WRITE_FILE,
                 description = DESCRIPTION_WRITE_FILE,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -82,7 +83,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 required = listOf("path", "content"),
             ),
             agentToolDescriptor(
-                name = "edit_file",
+                name = BuiltinTool.EDIT_FILE,
                 description = DESCRIPTION_EDIT_FILE,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -104,7 +105,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 required = listOf("path", "old_text", "new_text"),
             ),
             agentToolDescriptor(
-                name = "stat_file",
+                name = BuiltinTool.STAT_FILE,
                 description = "查询已知文件或目录的规范路径、类型、大小及版本，不读取正文。",
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -112,7 +113,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 required = listOf("path"),
             ),
             agentToolDescriptor(
-                name = "list_directory",
+                name = BuiltinTool.LIST_DIRECTORY,
                 description = DESCRIPTION_LIST_DIRECTORY,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -133,7 +134,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "glob_files",
+                name = BuiltinTool.GLOB_FILES,
                 description = DESCRIPTION_GLOB_FILES,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -159,7 +160,7 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
                 required = listOf("pattern"),
             ),
             agentToolDescriptor(
-                name = "grep_files",
+                name = BuiltinTool.GREP_FILES,
                 description = DESCRIPTION_GREP_FILES,
                 properties = environmentProperties() + linkedMapOf(
                     "path" to AgentToolSchema.path(),
@@ -203,19 +204,15 @@ internal class AgentFileToolCatalog : AgentToolCatalogSection {
      */
     private fun environmentProperties(): Map<String, JsonObject> = linkedMapOf(
         "environment" to AgentToolSchema.enumString(
-            "文件路径所属环境（默认 android）：读写或搜索 Linux 环境内的路径（如 /workspace、/workspace/mounts/<name>、/root）时必须显式传 linux；" +
-                "使用 Android 宿主路径时传 android。不能使用宿主 rootfs 路径代替 guest 路径。",
+            "仅支持 Android 应用工作区，省略时使用 android。",
             "android",
-            "linux",
         ),
         "identity" to AgentToolSchema.enumString(
-            "可选的宿主执行身份；Android 已确认 Root 授权时默认 root，否则 user，与终端一致。" +
-                "Linux 按所选后端解析，PRoot 使用 user，chroot 使用 root。",
+            "文件操作始终使用应用身份 user，连接高级服务不会扩大文件访问范围。",
             "user",
-            "root",
         ),
         "cwd" to AgentToolSchemaExtensions.text(
-            "可选的工作目录；省略时与终端共用当前环境的默认工作区，实际路径见本次执行上下文。",
+            "可选的工作目录，必须位于应用允许访问的工作区内。",
             maxLength = 4_096,
         ),
     )

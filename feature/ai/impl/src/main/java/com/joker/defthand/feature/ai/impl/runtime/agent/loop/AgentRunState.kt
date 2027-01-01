@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.loop
 
+import java.util.concurrent.ConcurrentHashMap
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
@@ -49,6 +50,27 @@ internal class AgentRunState(
     /** 本次运行内已获准始终执行的工具名。 */
     val approvedTools: MutableSet<String> = linkedSetOf()
 
+    /** 已提交的时钟调用标识，仅在本次运行中保留。 */
+    private val clockSubmissions = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * 时钟请求提交后即使无法回读也不重放同一调用。
+     * @param call 已通过操作审批的调用
+     * @return 是否允许首次提交或执行非时钟操作
+     */
+    fun claimSubmission(call: ToolCall): Boolean {
+        if (call.name != "set_alarm" && call.name != "set_timer") return true
+        return clockSubmissions.add(call.name + "/" + call.id)
+    }
+
+    /** 单项亮度查询完成后仅生成回复，补充指令到来时解除限制。 */
+    var brightnessAnswered = false
+
+    /** 仅匹配明确的亮度数值查询，不影响调节亮度或包含其他任务的请求。 */
+    var brightnessOnly = Regex(
+        """(?i)(?:(?:请|帮我|请帮我)?(?:查询|查看|读取|查一下|看看|看一下)?(?:当前|现在)?(?:的)?(?:屏幕)?亮度(?:是多少|多少)?|(?:read |check |what is )?(?:the )?(?:current )?(?:screen )?brightness(?: only)?)[？?。.!！]*""",
+    ).matches(request.prompt.trim()) && request.images.isEmpty()
+
     /** 当前轮次序号。 */
     var round: Int = 1
 
@@ -57,6 +79,9 @@ internal class AgentRunState(
 
     /** 当前工具条目。 */
     var descriptors: List<AgentToolDescriptor> = emptyList()
+
+    /** 模型入口与实际执行动作的映射，按本轮授权范围生成。 */
+    var projection = ModelToolProjection(emptyList())
 
     /** 当前发布给模型的工具声明。 */
     var tools: JsonArray = JsonArray(emptyList())
@@ -74,7 +99,10 @@ internal class AgentRunState(
     val loadedToolNames: MutableSet<String> = linkedSetOf()
 
     /** 精简模式下始终可用的工具名。 */
-    val metaToolNames: Set<String> = AgentMetaTools.names
+    val metaToolNames: Set<String> = if (request.discovery == null) AgentMetaTools.names else AgentMetaTools.names + AgentMetaTools.DISCOVER
+
+    /** 当前轮次实际采用的开关快照。 */
+    var catalog = request.catalogOptions
 
     /**
      * 当前允许执行的工具名：精简模式只允许已加载工具，完整模式允许全部启用工具。
@@ -83,7 +111,8 @@ internal class AgentRunState(
      * @author Joker.X
      */
     fun availableToolNames(): Set<String> {
-        if (compactMode) return loadedToolNames.toSet()
+        if (compactMode) return descriptors.filter { it.enabled && projection.entryFor(it.name) in loadedToolNames }
+            .mapTo(linkedSetOf()) { it.name }
         return descriptors.filter { it.enabled }.mapTo(linkedSetOf()) { it.name }
     }
 
@@ -93,10 +122,12 @@ internal class AgentRunState(
      * @author Joker.X
      */
     fun refreshPublishedTools() {
+        // 完整与按需加载使用相同入口，仅发布当前可用的动作。
+        projection = ModelToolProjection(descriptors.map { it.copy(schema = allToolSchemas[it.name]) })
         tools = buildJsonArray {
-            descriptors.forEach { descriptor ->
-                if (!descriptor.enabled || descriptor.name !in loadedToolNames) return@forEach
-                allToolSchemas[descriptor.name]?.let { schema -> add(schema) }
+            projection.descriptors.forEach { descriptor ->
+                if (!descriptor.enabled || (compactMode && descriptor.name !in loadedToolNames)) return@forEach
+                descriptor.schema?.let { schema -> add(schema) }
             }
         }
     }
@@ -116,11 +147,13 @@ internal class AgentRunState(
  *
  * @param call 工具调用
  * @param result 工具结果
+ * @property stopBatch 授权中断时取消同批后续操作
  * @author Joker.X
  */
 internal data class AgentToolOutcome(
-val call: ToolCall,
-val result: ToolResult,
+    val call: ToolCall,
+    val result: ToolResult,
+    val stopBatch: Boolean = false,
 )
 
 /** 工具参数预览最大字符数。 */

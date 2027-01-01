@@ -23,4 +23,5 @@ dependencies {
     // 运行时权限申请
     implementation(libs.xxpermissions)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 }

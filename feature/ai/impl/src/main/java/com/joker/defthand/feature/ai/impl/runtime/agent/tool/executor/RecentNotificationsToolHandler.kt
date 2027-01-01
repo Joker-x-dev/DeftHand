@@ -62,10 +62,13 @@ internal class RecentNotificationsToolHandler(
                 if (read.notifications.isEmpty()) put("note", NOTE_EMPTY)
             }
 
-            is AgentNotificationRead.Denied -> AgentToolOutcome.failure(
+            AgentNotificationRead.Disconnected -> AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.STATE_UNAVAILABLE,
+                message = "已获通知使用权，通知监听服务尚未连接。请稍后重试。",
+            )
+            AgentNotificationRead.Denied -> AgentToolOutcome.failure(
                 code = AgentToolErrorCodes.NOTIFICATION_ACCESS_REQUIRED,
-                message = "当前无法读取通知栏：系统未授予通知使用权，特权通道也不可用。" +
-                    "请引导用户在系统设置 → 通知 → 设备与应用通知 → DeftHand 中开启通知使用权，或连接 Root/Shizuku。",
+                message = "请在系统设置中为 DeftHand 开启通知使用权。",
             ) {
                 put("required_capability", "notification_listener")
             }
@@ -124,15 +127,18 @@ internal sealed interface AgentNotificationRead {
         val source: String,
     ) : AgentNotificationRead
 
-    /** 缺少通知访问权与特权通道。 */
+    /** 缺少通知访问权。 */
     data object Denied : AgentNotificationRead
+
+    /** 已获授权，系统尚未绑定监听器。 */
+    data object Disconnected : AgentNotificationRead
 }
 
 /**
  * 通知来源契约。
  *
  * 执行器只依赖本接口，单元测试使用假实现；生产实现见
- * [PrivilegeAgentNotificationRepository]。
+ * [ListenerAgentNotificationRepository]。
  *
  * @author Joker.X
  */

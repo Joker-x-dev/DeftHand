@@ -104,8 +104,8 @@
 <string name="privilege_root_status">Status: %1$s</string>
 <string name="privilege_root_desc">If the device is rooted, tap the button below to start the privileged service with Root.</string>
 <string name="privilege_action_start_root">Privileged service</string>
-<string name="privilege_root_detected">The service will start using Root.</string>
-<string name="privilege_root_not_detected">Root was not detected. Use wireless debugging or ADB.</string>
+<string name="privilege_root_detected">Found su. Enable to request Root access. The service identity is verified after connection.</string>
+<string name="privilege_root_not_detected">No executable su was found. You can still try enabling this on a rooted device.</string>
 <string name="privilege_adb_step_connect_title">Connect to computer</string>
 <string name="privilege_adb_step_connect_summary">Connect your phone to a computer and enable USB debugging.</string>
 <string name="privilege_adb_step_run_title">Run the command</string>

@@ -65,7 +65,7 @@ internal class GlobFilesToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: GlobFilesArguments): AgentToolOutcome {
-        AgentFileToolEnvironment.failureFor(arguments.environment)?.let { failure -> return failure }
+        AgentFileToolEnvironment.failureFor(arguments.environment, arguments.identity)?.let { failure -> return failure }
         return withContext(Dispatchers.IO) {
             AgentFileToolFailures.outcomeOf {
                 search.globFiles(

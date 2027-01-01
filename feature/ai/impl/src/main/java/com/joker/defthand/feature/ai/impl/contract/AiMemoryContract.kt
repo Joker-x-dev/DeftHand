@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
  * 只声明页面读取的记忆条目、草稿与保存状态，以及编辑与删除动作；
  * 由 [AiMemoryContractAdapter] 从记忆 ViewModel 转发。
  */
-internal interface AiMemoryContract {
+internal interface AiMemoryContract : AiMemoryActions {
 
     /** 页面阶段：加载中、有内容、空内容或读取失败。 */
     val uiState: StateFlow<AiMemoryUiState>
@@ -38,18 +38,6 @@ internal interface AiMemoryContract {
     /** 当前草稿是否允许保存。 */
     val canSave: StateFlow<Boolean>
 
-    /** 关闭表单确认。 */
-    fun dismissFormConfirmation()
-
-    /** 请求重置草稿。 */
-    fun requestReset()
-
-    /** @return 放弃草稿后是否退出 */
-    fun confirmExit(): Boolean
-
-    /** @return 是否允许直接返回 */
-    fun requestExit(): Boolean
-
     /** 当前文档错误。 */
     val formErrors: StateFlow<Map<Unit, String>>
 
@@ -64,6 +52,21 @@ internal interface AiMemoryContract {
 
     /** 写入结果提示，为空表示不展示提示。 */
     val notice: StateFlow<String?>
+}
+
+/** 记忆页面的操作接口，渲染层不直接读取状态流。 */
+internal interface AiMemoryActions {
+    /** 关闭表单确认。 */
+    fun dismissFormConfirmation()
+
+    /** 请求重置草稿。 */
+    fun requestReset()
+
+    /** @return 放弃草稿后是否退出 */
+    fun confirmExit(): Boolean
+
+    /** @return 是否允许直接返回 */
+    fun requestExit(): Boolean
 
     /** 重新读取记忆。 */
     fun refresh()

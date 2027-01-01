@@ -31,6 +31,14 @@ private const val MAX_LIVE_EVENTS = 200
  * @author Joker.X
  */
 class EventOverlayWindowService : BaseWindowService(POSITION_KEY) {
+    /**
+     * 处理当前窗口启动失败。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常并停止服务
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        RuleOverlayController.onWindowFailure(RuleWindow.EVENT, error)
+
 
     /** 收起后仍保留实时事件订阅。 */
     private var minimized by mutableStateOf(false)

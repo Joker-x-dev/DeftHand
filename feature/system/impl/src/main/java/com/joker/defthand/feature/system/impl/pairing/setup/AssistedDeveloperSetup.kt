@@ -158,17 +158,9 @@ internal object AssistedDeveloperSetup {
      * @author Joker.X
      */
     private suspend fun openPage(context: Context, intents: List<Intent>): Boolean {
-        for (intent in intents) {
-            val trusted = DeveloperOptionsNavigator.trustedSettingsIntent(context, intent) ?: continue
-            val launched = runCatching {
-                context.startActivity(Intent(trusted).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess
-            if (launched) {
-                delay(500L)
-                return true
-            }
-        }
-        return false
+        if (!PairingSettingsLauncher.openTrustedPage(context, intents)) return false
+        delay(500L)
+        return true
     }
 
     /**

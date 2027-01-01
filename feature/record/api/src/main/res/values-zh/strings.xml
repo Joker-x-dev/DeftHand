@@ -74,4 +74,14 @@
 <string name="record_category_delete_title">删除分类</string>
 <string name="record_category_delete_summary">确定删除「%1$s」？该分类下的宏会回退到「全部」。删除后无法恢复。</string>
 <string name="record_update_fallback_name">市场录制</string>
+<string name="record_interrupted_name">中断的录制</string>
+<string name="record_capture_unavailable">无法继续读取触摸事件，录制已停止。请检查高级服务和设备支持情况。</string>
+<string name="record_text_channel_required">此宏包含文字输入。请在权限中心开启无障碍服务，或连接高级自动化节点服务。</string>
+<string name="record_playback_failed">宏回放已停止，请检查高级服务、悬浮窗权限和目标界面。</string>
+<string name="record_key_accessibility">请开无障碍</string>
+<string name="record_key_permissions">检查权限</string>
+<string name="record_control_failed">无法显示控制窗口，录制已停止。请重试。</string>
+<string name="record_buttons_failed">无法显示宏按键，返回应用后将重试。</string>
+<string name="record_key_failed">此宏按键未能显示，请在宏列表中重新开启。</string>
+<string name="record_track_failed">未显示操作轨迹，录制和回放可继续。</string>
 </resources>

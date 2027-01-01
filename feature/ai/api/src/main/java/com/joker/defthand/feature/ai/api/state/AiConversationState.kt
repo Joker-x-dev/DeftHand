@@ -34,6 +34,23 @@ object AiConversationState {
 
     private val _currentConversationId = MutableStateFlow<String?>(null)
 
+    /** 每次切换都会替换标记，返回原对话也不能复用旧授权。 */
+    @Volatile
+    private var selectionToken = Any()
+
+    /**
+     * 绑定发起操作时的会话，供异步审批结束时复检。
+     * @param id 操作所属会话
+     * @return 仅在会话未发生过切换时有效的检查函数
+     */
+    @Synchronized
+    fun bindSelection(id: String?): () -> Boolean {
+        val token = selectionToken
+        val selected = _currentConversationId.value
+        val matches = selected == null || id.isNullOrBlank() || selected == id
+        return { matches && token === selectionToken }
+    }
+
     /** 当前会话标识，为空表示尚无会话。 */
     val currentConversationId: StateFlow<String?> = _currentConversationId
 
@@ -56,7 +73,9 @@ object AiConversationState {
         appScope.launch {
             val ensured = repository.ensureConversation()
             // 启动恢复期间已指向指定会话时保留该选择，避免恢复值覆盖外部跳转目标
-            if (_currentConversationId.value == null) _currentConversationId.value = ensured
+            synchronized(this@AiConversationState) {
+                if (_currentConversationId.value == null) selectConversation(ensured)
+            }
         }
     }
 
@@ -67,7 +86,7 @@ object AiConversationState {
      */
     fun newConversation() {
         appScope.launch {
-            _currentConversationId.value = repository.createConversation()
+            selectConversation(repository.createConversation())
         }
     }
 
@@ -89,7 +108,7 @@ object AiConversationState {
             if (empty) {
                 onBlocked()
             } else {
-                _currentConversationId.value = repo.createConversation()
+                selectConversation(repo.createConversation())
             }
         }
     }
@@ -102,7 +121,10 @@ object AiConversationState {
      * @param id 会话标识
      * @author Joker.X
      */
+    @Synchronized
     fun selectConversation(id: String) {
+        if (_currentConversationId.value == id) return
+        selectionToken = Any()
         _currentConversationId.value = id
     }
 
@@ -140,7 +162,7 @@ object AiConversationState {
         appScope.launch {
             repository.delete(id)
             if (_currentConversationId.value == id) {
-                _currentConversationId.value = repository.ensureConversation()
+                selectConversation(repository.ensureConversation())
             }
         }
     }

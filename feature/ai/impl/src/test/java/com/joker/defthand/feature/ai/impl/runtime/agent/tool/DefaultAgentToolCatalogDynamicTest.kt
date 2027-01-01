@@ -46,7 +46,7 @@ class DefaultAgentToolCatalogDynamicTest {
     @Test
     fun `空动态来源目录数量不变`() {
         assertEquals(50, catalog.schemas(capabilities).size)
-        assertEquals(82, catalog.schemas(capabilities, ALL_OPTIONS).size)
+        assertEquals(84, catalog.schemas(capabilities, ALL_OPTIONS).size)
     }
 
     /** 登记后的动态工具进入模型目录并保留登记方提供的契约。 */
@@ -103,7 +103,7 @@ class DefaultAgentToolCatalogDynamicTest {
         assertEquals(baseline.description, descriptor.description)
         assertFalse(descriptor.external, "内置工具不能被外部登记替换")
         assertEquals(RootRequirement.NONE, descriptor.requirement.rootRequirement)
-        assertEquals(82, catalog.schemas(capabilities, ALL_OPTIONS).size)
+        assertEquals(84, catalog.schemas(capabilities, ALL_OPTIONS).size)
     }
 
     /** 动态工具同样受禁用开关与设备能力过滤。 */

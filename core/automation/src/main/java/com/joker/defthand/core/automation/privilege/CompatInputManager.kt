@@ -1,5 +1,6 @@
 package com.joker.defthand.core.automation.privilege
 
+import android.os.Build
 import android.content.Context
 import android.hardware.input.IInputManager
 import android.hardware.input.InputManagerHidden
@@ -10,7 +11,6 @@ import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import priv.kit.core.binder.PrivilegeBinderWrapper
 
@@ -45,7 +45,7 @@ class CompatInputManager {
      * @return 注入成功时为 true
      * @author Joker.X
      */
-    fun tap(x: Float, y: Float, duration: Long = 0): Boolean = if (AndroidTargetCompat.S) {
+    fun tap(x: Float, y: Float, duration: Long = 0): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (duration > 0) {
             swipe(x, y, x, y, duration)
         } else {
@@ -67,7 +67,7 @@ class CompatInputManager {
      * @author Joker.X
      */
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long): Boolean =
-        if (AndroidTargetCompat.S) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             value.asBinder().shellCommand(
                 "swipe",
                 x1.toString(),
@@ -87,7 +87,7 @@ class CompatInputManager {
      * @return 注入成功时为 true
      * @author Joker.X
      */
-    fun keyevent(keyCode: Int): Boolean = if (AndroidTargetCompat.S) {
+    fun keyevent(keyCode: Int): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         value.asBinder().shellCommand("keyevent", keyCode.toString()).ok
     } else {
         legacy.keyevent(keyCode)
@@ -199,7 +199,7 @@ private class LegacyInputInjector(private val value: IInputManager) {
             0,
             InputDevice.SOURCE_KEYBOARD,
         )
-        if (AndroidTargetCompat.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             event.toHidden.setDisplayId(Display.INVALID_DISPLAY)
         }
         val downSuccess = injectInputEvent(event)
@@ -276,7 +276,7 @@ private class LegacyInputInjector(private val value: IInputManager) {
         )
         return try {
             event.source = inputSource
-            if (AndroidTargetCompat.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 var displayId = Display.INVALID_DISPLAY
                 if ((inputSource and InputDevice.SOURCE_CLASS_POINTER) != 0) {
                     displayId = Display.DEFAULT_DISPLAY

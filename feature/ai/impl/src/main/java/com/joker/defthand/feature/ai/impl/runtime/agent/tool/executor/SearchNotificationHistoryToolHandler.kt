@@ -30,7 +30,7 @@ internal data class SearchNotificationHistoryArguments(
 /**
  * 通知历史检索工具执行器。
  *
- * 通知历史需要在授予通知使用权后由监听服务持续记录；当前执行层尚未接入监听服务，
+ * 监听器不保存历史通知，
  * 因此检索范围是通知栏快照，并在结果中用 `history_limited=true` 明确标注这一限制，
  * 不把快照当成 7 天历史。
  *
@@ -84,10 +84,13 @@ internal class SearchNotificationHistoryToolHandler(
                 }
             }
 
-            is AgentNotificationRead.Denied -> AgentToolOutcome.failure(
+            AgentNotificationRead.Disconnected -> AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.STATE_UNAVAILABLE,
+                message = "已获通知使用权，通知监听服务尚未连接。请稍后重试。",
+            )
+            AgentNotificationRead.Denied -> AgentToolOutcome.failure(
                 code = AgentToolErrorCodes.NOTIFICATION_ACCESS_REQUIRED,
-                message = "当前无法检索通知：系统未授予通知使用权，特权通道也不可用。" +
-                    "请引导用户在系统设置中为 DeftHand 开启通知使用权，或连接 Root/Shizuku。",
+                message = "请在系统设置中为 DeftHand 开启通知使用权。",
             ) {
                 put("required_capability", "notification_listener")
             }

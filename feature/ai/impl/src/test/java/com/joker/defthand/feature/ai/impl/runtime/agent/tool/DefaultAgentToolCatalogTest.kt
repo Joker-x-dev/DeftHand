@@ -45,7 +45,7 @@ class DefaultAgentToolCatalogTest {
         val schemas = AgentToolSchemaTestSupport.byName(catalog.schemas(fullCapabilities, ALL_OPTIONS))
         assertEquals(ALL_PUBLISHED_TOOLS, schemas.keys)
         assertEquals(ALL_PUBLISHED_TOOLS.size, schemas.keys.size)
-        assertEquals(82, schemas.size)
+        assertEquals(84, schemas.size)
     }
 
     /** 默认条件与全条件发布的工具数量固定且无重名。 */
@@ -54,7 +54,7 @@ class DefaultAgentToolCatalogTest {
         assertEquals(50, catalog.schemas(fullCapabilities).size)
 
         val descriptors = catalog.descriptors(fullCapabilities, ALL_OPTIONS)
-        assertEquals(82, descriptors.size)
+        assertEquals(86, descriptors.size)
         assertEquals(descriptors.size, descriptors.map { it.name }.distinct().size)
     }
 
@@ -139,9 +139,9 @@ class DefaultAgentToolCatalogTest {
         assertEquals(true, assertNotNull(descriptors["set_volume"]).enabled)
     }
 
-    /** 缺少 Root 时按键枚举收窄，工具本身仍发布。 */
+    /** 粘贴依赖可读取的剪贴板与无障碍输入目标。 */
     @Test
-    fun `缺少 Root 时降级按键枚举`() {
+    fun `Root 身份不改变无障碍按键集合`() {
         val options = AgentToolCatalogOptions()
         val privileged = AgentToolSchemaTestSupport.byName(catalog.schemas(fullCapabilities, options))
         val unprivileged = AgentToolSchemaTestSupport.byName(
@@ -157,8 +157,7 @@ class DefaultAgentToolCatalogTest {
             "button",
         )
         assertTrue(privilegedEnum.contains("PASTE"))
-        assertFalse(unprivilegedEnum.contains("PASTE"))
-        assertEquals(privilegedEnum - "PASTE", unprivilegedEnum)
+        assertEquals(privilegedEnum, unprivilegedEnum)
     }
 
     /** 未在注册表登记的工具不发布。 */
@@ -217,19 +216,17 @@ class DefaultAgentToolCatalogTest {
         }
     }
 
-    /** 缺少 Root 时剔除系统控制必需工具，保留可降级工具。 */
+    /** 未连接高级服务时保留普通工具与已获系统访问权的工具。 */
     @Test
-    fun `缺少 Root 时系统控制工具分级剔除`() {
+    fun `无高级服务时系统控制工具分级剔除`() {
         val unprivileged = AgentToolSchemaTestSupport.byName(
             catalog.schemas(AgentToolCapabilities(rootAvailable = false), ALL_OPTIONS),
         )
-        SYSTEM_CONTROL_ROOT_REQUIREMENT.forEach { (name, root) ->
-            if (root == RootRequirement.REQUIRED) {
-                assertFalse(unprivileged.containsKey(name), "缺少 Root 仍发布：" + name)
-            } else {
-                assertTrue(unprivileged.containsKey(name), "缺少 Root 被误剔除：" + name)
-            }
-        }
+        val ordinary = setOf("set_alarm", "set_timer", "list_alarms", "list_active_timers", "set_volume",
+            "get_current_context", "set_sound_mode", "read_image", "get_setting", "get_current_location", "get_device_environment",
+            "recent_app_activity", "app_usage_summary")
+        assertEquals(ordinary.intersect(SYSTEM_CONTROL_ROOT_REQUIREMENT.keys),
+            unprivileged.keys.intersect(SYSTEM_CONTROL_ROOT_REQUIREMENT.keys))
     }
 
     /** 构造测试用工具条目。 */
@@ -356,7 +353,7 @@ class DefaultAgentToolCatalogTest {
         )
 
         /** 记忆工具。 */
-        val MEMORY_TOOLS = setOf("memory_get", "memory_write")
+        val MEMORY_TOOLS = setOf("memory_get", "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget")
 
         /** 依赖 GitHub 通道的技能工具。 */
         val GITHUB_SKILL_TOOLS = setOf(
@@ -385,35 +382,35 @@ class DefaultAgentToolCatalogTest {
         /** 全部分组开启后发布的工具并集。 */
         val ALL_PUBLISHED_TOOLS =
             BASE_PUBLISHED_TOOLS + FILE_TOOLS + MEMORY_TOOLS + GITHUB_SKILL_TOOLS + NOTIFICATION_TOOLS +
-                SENSITIVE_READ_TOOLS + SENSITIVE_ACTION_TOOLS
+                SENSITIVE_READ_TOOLS + SENSITIVE_ACTION_TOOLS - setOf("set_hotspot", "get_health_summary")
 
         /** 系统控制与状态工具的 Root 等级。 */
         val SYSTEM_CONTROL_ROOT_REQUIREMENT = mapOf(
-            "get_device_state" to RootRequirement.REQUIRED,
-            "get_display_state" to RootRequirement.REQUIRED,
-            "set_brightness" to RootRequirement.REQUIRED,
-            "set_screen_timeout" to RootRequirement.REQUIRED,
-            "get_hotspot" to RootRequirement.REQUIRED,
-            "set_hotspot" to RootRequirement.REQUIRED,
-            "set_do_not_disturb" to RootRequirement.REQUIRED,
+            "get_device_state" to RootRequirement.NONE,
+            "get_display_state" to RootRequirement.NONE,
+            "set_brightness" to RootRequirement.NONE,
+            "set_screen_timeout" to RootRequirement.NONE,
+            "get_hotspot" to RootRequirement.NONE,
+            "set_hotspot" to RootRequirement.NONE,
+            "set_do_not_disturb" to RootRequirement.NONE,
             "wifi_credentials" to RootRequirement.REQUIRED,
-            "set_alarm" to RootRequirement.PARTIAL,
-            "set_timer" to RootRequirement.PARTIAL,
-            "list_alarms" to RootRequirement.REQUIRED,
-            "list_active_timers" to RootRequirement.REQUIRED,
+            "set_alarm" to RootRequirement.NONE,
+            "set_timer" to RootRequirement.NONE,
+            "list_alarms" to RootRequirement.NONE,
+            "list_active_timers" to RootRequirement.NONE,
             "read_sms_code" to RootRequirement.REQUIRED,
-            "top_memory_apps" to RootRequirement.REQUIRED,
-            "top_storage_apps" to RootRequirement.REQUIRED,
-            "get_current_context" to RootRequirement.PARTIAL,
-            "set_sound_mode" to RootRequirement.PARTIAL,
+            "top_memory_apps" to RootRequirement.NONE,
+            "top_storage_apps" to RootRequirement.NONE,
+            "get_current_context" to RootRequirement.NONE,
+            "set_sound_mode" to RootRequirement.NONE,
             "set_volume" to RootRequirement.NONE,
-            "read_image" to RootRequirement.PARTIAL,
-            "get_setting" to RootRequirement.PARTIAL,
-            "set_setting" to RootRequirement.REQUIRED,
-            "set_device_state" to RootRequirement.REQUIRED,
-            "app_state_control" to RootRequirement.REQUIRED,
-            "get_logcat" to RootRequirement.REQUIRED,
-            "get_health_summary" to RootRequirement.REQUIRED,
+            "read_image" to RootRequirement.NONE,
+            "get_setting" to RootRequirement.NONE,
+            "set_setting" to RootRequirement.NONE,
+            "set_device_state" to RootRequirement.NONE,
+            "app_state_control" to RootRequirement.NONE,
+            "get_logcat" to RootRequirement.NONE,
+            "get_health_summary" to RootRequirement.NONE,
             "recent_app_activity" to RootRequirement.NONE,
             "app_usage_summary" to RootRequirement.NONE,
             "get_current_location" to RootRequirement.NONE,

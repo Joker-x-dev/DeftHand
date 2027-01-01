@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -52,16 +53,16 @@ internal interface AgentToolCatalogSection {
  * @author Joker.X
  */
 internal fun agentToolDescriptor(
-    name: String,
+    name: BuiltinTool,
     description: String,
     properties: Map<String, JsonObject> = emptyMap(),
     required: List<String> = emptyList(),
     parameters: JsonObject? = null,
 ): AgentToolDescriptor = AgentToolDescriptor(
-    name = name,
+    name = name.id,
     description = description,
     schema = AgentToolSchema.function(
-        name = name,
+        name = name.id,
         description = description,
         parameters = parameters ?: AgentToolSchema.parameters(properties, required),
     ),

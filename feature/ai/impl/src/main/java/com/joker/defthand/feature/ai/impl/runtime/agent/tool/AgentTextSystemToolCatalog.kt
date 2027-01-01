@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -12,8 +13,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * 声明文本写入、剪贴板、系统按键、等待与系统面板工具的 Schema。参数名、必填项与枚举值取自 Eta
  * 同名工具，模型侧调用契约保持一致。
  *
- * 缺少 Root 权限时 [press_key] 收窄为无障碍可支持的按键集合：粘贴需要特权通道写入剪贴板，
- * 无特权身份下由 type_text 直接输入文本，因此该枚举值不参与发布。
+ * PASTE 通过剪贴板读取和无障碍输入实现，运行时检查剪贴板可读性与输入焦点。
  *
  * 历史工具名 input_text、replace_text、clear_text、paste_text 只在需求注册表登记执行条件，
  * 不进入本目录：模型侧的文本写入统一由 type_text 承担，避免同类入口并存。
@@ -38,7 +38,7 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
         capabilities: AgentToolCapabilities,
     ): List<AgentToolDescriptor> = listOf(
         agentToolDescriptor(
-            name = "type_text",
+            name = BuiltinTool.TYPE_TEXT,
             description = DESCRIPTION_TYPE_TEXT,
             properties = mapOf(
                 "text" to AgentToolSchema.text("要写入输入框的文本，中文、emoji 与长文本可直接传入。", maxLength = 4_000),
@@ -52,7 +52,7 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
             required = listOf("text"),
         ),
         agentToolDescriptor(
-            name = "set_clipboard",
+            name = BuiltinTool.SET_CLIPBOARD,
             description = DESCRIPTION_SET_CLIPBOARD,
             properties = mapOf(
                 "text" to AgentToolSchema.text("要写入系统剪贴板的文本。", maxLength = 20_000),
@@ -60,29 +60,29 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
             required = listOf("text"),
         ),
         agentToolDescriptor(
-            name = "get_clipboard",
+            name = BuiltinTool.GET_CLIPBOARD,
             description = DESCRIPTION_GET_CLIPBOARD,
         ),
         agentToolDescriptor(
-            name = "press_key",
+            name = BuiltinTool.PRESS_KEY,
             description = DESCRIPTION_PRESS_KEY,
             properties = mapOf(
                 "button" to AgentToolSchema.enumString(
                     DESCRIPTION_BUTTON,
-                    *pressKeyButtons(capabilities.rootAvailable).toTypedArray(),
+                    *SYSTEM_BUTTONS,
                 ),
             ),
             required = listOf("button"),
         ),
         agentToolDescriptor(
-            name = "wait",
+            name = BuiltinTool.WAIT,
             description = DESCRIPTION_WAIT,
             properties = mapOf(
                 "duration_ms" to AgentToolSchema.integer("等待时长，100 到 30000，默认 1000。"),
             ),
         ),
         agentToolDescriptor(
-            name = "wait_for_text",
+            name = BuiltinTool.WAIT_FOR_TEXT,
             description = DESCRIPTION_WAIT_FOR_TEXT,
             properties = mapOf(
                 "text" to AgentToolSchema.text("要等待出现的文本或描述。"),
@@ -99,7 +99,7 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
             required = listOf("text"),
         ),
         agentToolDescriptor(
-            name = "wait_for_package",
+            name = BuiltinTool.WAIT_FOR_PACKAGE,
             description = DESCRIPTION_WAIT_FOR_PACKAGE,
             properties = mapOf(
                 "package_name" to AgentToolSchema.text("目标 Android 包名。"),
@@ -108,7 +108,7 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
             required = listOf("package_name"),
         ),
         agentToolDescriptor(
-            name = "open_system_panel",
+            name = BuiltinTool.OPEN_SYSTEM_PANEL,
             description = DESCRIPTION_OPEN_SYSTEM_PANEL,
             properties = mapOf(
                 "panel" to AgentToolSchema.enumString("要打开的系统面板。", "notifications", "quick_settings"),
@@ -117,24 +117,11 @@ internal class AgentTextSystemToolCatalog : AgentToolCatalogSection {
         ),
     )
 
-    /**
-     * 解析当前身份可用的系统按键集合。
-     *
-     * @param rootAvailable Root 权限是否可用
-     * @return 可发布的按键枚举值，顺序与 Eta 一致
-     * @author Joker.X
-     */
-    private fun pressKeyButtons(rootAvailable: Boolean): List<String> =
-        if (rootAvailable) ROOT_BUTTONS else ROOT_BUTTONS - ROOT_ONLY_BUTTON
-
     /** 文本与系统工具面向模型的用途说明与按键声明。 */
     private companion object {
 
-        /** 特权身份下的系统按键枚举。 */
-        val ROOT_BUTTONS = listOf("BACK", "HOME", "ENTER", "RECENTS", "PASTE", "NOTIFICATIONS", "QUICK_SETTINGS")
-
-        /** 仅在特权身份下可用的系统按键。 */
-        const val ROOT_ONLY_BUTTON = "PASTE"
+        /** 无障碍按键和剪贴板输入动作。 */
+        val SYSTEM_BUTTONS = arrayOf("BACK", "HOME", "ENTER", "RECENTS", "PASTE", "NOTIFICATIONS", "QUICK_SETTINGS")
 
         /** 文本写入。 */
         const val DESCRIPTION_TYPE_TEXT =

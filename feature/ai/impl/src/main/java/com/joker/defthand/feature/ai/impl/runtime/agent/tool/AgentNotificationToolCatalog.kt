@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -38,7 +39,7 @@ internal class AgentNotificationToolCatalog : AgentToolCatalogSection {
         if (!options.deviceSensitiveReadTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "recent_notifications",
+                name = BuiltinTool.RECENT_NOTIFICATIONS,
                 description = "读取当前通知栏中的通知标题与正文。结果不写入持久会话。",
                 properties = linkedMapOf(
                     "package_name" to AgentToolSchema.text("可选的精确应用包名过滤。", maxLength = 255),
@@ -50,7 +51,7 @@ internal class AgentNotificationToolCatalog : AgentToolCatalogSection {
                 ),
             ),
             agentToolDescriptor(
-                name = "search_notification_history",
+                name = BuiltinTool.SEARCH_NOTIFICATION_HISTORY,
                 description = "检索用户在授予通知使用权后记录的最近 7 天通知。原始结果不写入持久会话。",
                 properties = linkedMapOf(
                     "query" to AgentToolSchema.text("可选标题或正文关键词。", maxLength = 200),

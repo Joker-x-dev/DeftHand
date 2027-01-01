@@ -17,6 +17,7 @@ import com.joker.defthand.feature.ai.impl.runtime.debug.AgentDebugTrace
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -85,7 +86,7 @@ internal class AgentToolBatchRunner(
             }
         }
         val availableNames = state.availableToolNames()
-        val parallel = !state.compactMode &&
+        val parallel = !state.brightnessOnly && !state.compactMode && toolCalls.none { it.name == AgentMetaTools.DISCOVER } &&
             state.request.parallelToolCalls &&
             toolCalls.size > 1 &&
             (
@@ -93,6 +94,8 @@ internal class AgentToolBatchRunner(
                     toolCalls.all { call -> call.name == SubagentToolNames.SUBAGENT }
                 ) &&
             toolCalls.all { call -> call.name in availableNames } &&
+            (!state.request.catalogOptions.interactiveAuthorization || state.request.authorize != null) &&
+            (state.request.authorize == null || state.request.executionReady?.let { toolCalls.all(it) } == true) &&
             toolCalls.none { call ->
                 call.name !in state.approvedTools &&
                     state.request.approvalPolicy.approvalRequirement(call) != null
@@ -121,9 +124,20 @@ internal class AgentToolBatchRunner(
             return outcomes
         }
         val outcomes = mutableListOf<AgentToolOutcome>()
+        var stopped = false
         toolCalls.forEach { call ->
             AgentRunCheckpoints.awaitCheckpoint(state.control)
-            outcomes += executeTool(state, call, availableNames)
+            // 每个调用标识均需回填结果，避免模型协议因批次中断而缺少响应。
+            if (stopped) {
+                outcomes += rejectedOutcome(
+                    state, call.copy(round = round), CODE_TOOL_REJECTED,
+                    "同批授权中断，剩余操作已取消，请勿自动重试。",
+                )
+            } else {
+                val outcome = executeTool(state, call, availableNames)
+                outcomes += outcome
+                stopped = outcome.stopBatch
+            }
         }
         return outcomes
     }
@@ -146,7 +160,12 @@ internal class AgentToolBatchRunner(
     ): AgentToolOutcome {
         val round = state.round
         val call = rawCall.copy(round = round)
-        if (state.compactMode && call.name in state.metaToolNames) {
+        if (state.brightnessAnswered) {
+            return rejectedOutcome(state, call, CODE_TOOL_REJECTED, "亮度已读取，直接使用已有结果回答，不再申请权限。")
+        }
+        if ((state.compactMode && call.name in state.metaToolNames) ||
+            (call.name == AgentMetaTools.DISCOVER && state.request.discovery != null && call.name in availableNames)
+        ) {
             return executeMetaTool(state, call)
         }
         if (call.name !in availableNames) {
@@ -161,28 +180,41 @@ internal class AgentToolBatchRunner(
                 },
             )
         }
+        // 补齐系统权限不代表同意执行敏感操作，后续仍需走独立审批。
+        if (state.request.catalogOptions.interactiveAuthorization && state.request.authorize == null) {
+            return rejectedOutcome(state, call, CODE_TOOL_UNAVAILABLE, "当前会话没有授权入口。")
+        }
+        state.request.authorize?.invoke(call)?.let { reason ->
+            return rejectedOutcome(state, call, CODE_TOOL_REJECTED, reason).copy(stopBatch = true)
+        }
         val requirement = state.request.approvalPolicy.approvalRequirement(call)
         if (requirement != null && call.name !in state.approvedTools) {
             val preview = argsPreview(call)
-            state.emit(
-                AgentEvent.ToolApprovalRequired(
-                    round = round,
-                    toolCallId = call.id,
-                    name = call.name,
-                    argsPreview = preview,
-                    requirement = requirement,
-                ),
-            )
-            val decision = state.control.awaitApproval(
-                AgentApprovalRequest(
-                    requestId = UUID.randomUUID().toString(),
-                    round = round,
-                    toolCallId = call.id,
-                    toolName = call.name,
-                    argsPreview = preview,
-                    requirement = requirement,
-                ),
-            )
+            // 操作审批也必须在界面收到事件前完成登记。
+            val decision = coroutineScope {
+                val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                    state.control.awaitApproval(
+                        AgentApprovalRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            round = round,
+                            toolCallId = call.id,
+                            toolName = call.name,
+                            argsPreview = preview,
+                            requirement = requirement,
+                        ),
+                    )
+                }
+                state.emit(
+                    AgentEvent.ToolApprovalRequired(
+                        round = round,
+                        toolCallId = call.id,
+                        name = call.name,
+                        argsPreview = preview,
+                        requirement = requirement,
+                    ),
+                )
+                waiting.await()
+            }
             when (decision) {
                 AgentApprovalDecision.Approve -> Unit
                 AgentApprovalDecision.AlwaysApprove -> state.approvedTools += call.name
@@ -191,7 +223,7 @@ internal class AgentToolBatchRunner(
                     call = call,
                     code = CODE_TOOL_REJECTED,
                     message = decision.reason.ifBlank { "用户拒绝了本次工具调用，未执行。" },
-                )
+                ).copy(stopBatch = true)
             }
         }
         state.emit(
@@ -216,7 +248,7 @@ internal class AgentToolBatchRunner(
      * @return 元工具结果
      * @author Joker.X
      */
-    private fun executeMetaTool(
+    private suspend fun executeMetaTool(
         state: AgentRunState,
         call: ToolCall,
     ): AgentToolOutcome {
@@ -233,6 +265,13 @@ internal class AgentToolBatchRunner(
             .getOrDefault(emptyMap())
         recordTool(state, "元工具调用 " + call.name, call.argumentsJson)
         val result = when (call.name) {
+            AgentMetaTools.DISCOVER -> ToolResult(
+                content = requireNotNull(state.request.discovery).invoke(
+                    (arguments["query"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                    (arguments["enable"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                    state.round,
+                ),
+            )
             AgentMetaTools.LIST -> listTools(state, arguments)
             AgentMetaTools.LOAD -> loadTools(state, arguments)
             else -> error("未知元工具：" + call.name)
@@ -257,7 +296,7 @@ internal class AgentToolBatchRunner(
     ): ToolResult {
         val query = (arguments["query"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
         val group = (arguments["group"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
-        val candidates = state.descriptors
+        val candidates = state.projection.descriptors
             .asSequence()
             .filter { descriptor -> descriptor.enabled && descriptor.name !in state.metaToolNames }
             .toList()
@@ -284,7 +323,7 @@ internal class AgentToolBatchRunner(
         // 精确名称优先，其次名称前缀与包含，最后才匹配说明，保证关键词命中稳定
         val matched = candidates
             .filter { descriptor ->
-                (query.isEmpty() || matchesTool(descriptor.name, descriptor.description, query)) &&
+                (query.isEmpty() || state.projection.entryFor(query) == descriptor.name || matchesTool(descriptor.name, descriptor.description, query)) &&
                     (group.isEmpty() || descriptor.group.contains(group, ignoreCase = true))
             }
             .sortedWith(
@@ -356,11 +395,12 @@ internal class AgentToolBatchRunner(
                 }.toString(),
             )
         }
-        val enabled = state.descriptors
+        val enabled = state.projection.descriptors
             .filter { descriptor -> descriptor.enabled && descriptor.name !in state.metaToolNames }
             .associateBy { descriptor -> descriptor.name }
-        val loaded = names.filter { name -> enabled.containsKey(name) && state.allToolSchemas.containsKey(name) }
-        val unknown = names.filterNot { name -> loaded.contains(name) }
+        val requested = names.associateWith(state.projection::entryFor)
+        val loaded = requested.values.filter { name -> enabled[name]?.schema != null }.distinct()
+        val unknown = names.filterNot { name -> requested[name] in loaded }
         state.loadedToolNames += loaded
         state.refreshPublishedTools()
         return ToolResult(
@@ -427,6 +467,17 @@ internal class AgentToolBatchRunner(
             call = call,
             result = result.copy(elapsedMs = elapsedMs, screenshotPath = screenshotPath),
         )
+        if (state.brightnessOnly && successOf(result) == true && state.descriptors.any { it.name == call.name && !it.external }) {
+            // 只认可具有实际数值的当前用户亮度结果，缺值、失败及其他设置不提前结束。
+            val payload = Json.parseToJsonElement(result.content).jsonObject
+            state.brightnessAnswered = when (call.name) {
+                "get_display_state" -> (payload["brightness_percent"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.isFinite() == true
+                "get_setting" -> payload["namespace"] == JsonPrimitive("system") &&
+                    payload["key"] == JsonPrimitive("screen_brightness") && payload["present"] == JsonPrimitive(true) &&
+                    (payload["value"] as? JsonPrimitive)?.content?.toIntOrNull() != null
+                else -> false
+            }
+        }
         val resultTitle = buildString {
             append("结果 ").append(call.name)
             append(" · ").append(outcome.result.elapsedMs).append("ms")
@@ -454,7 +505,14 @@ internal class AgentToolBatchRunner(
         state: AgentRunState,
         call: ToolCall,
     ): ToolResult = try {
-        state.request.toolExecutor.executeSuspend(call)
+        // 操作审批期间可能发生撤权、关闭工具或切换会话。
+        if (state.request.executionReady?.invoke(call) == false) {
+            ToolResult(content = errorContent(CODE_TOOL_REJECTED, "会话、工具设置或授权发生变化，未执行。"))
+        } else if (!state.claimSubmission(call)) {
+            ToolResult(content = errorContent(CODE_TOOL_REJECTED, "该时钟请求已提交，禁止重放。请检查系统时钟确认结果。"))
+        } else {
+            state.request.toolExecutor.executeSuspend(call)
+        }
     } catch (cancel: CancellationException) {
         throw cancel
     } catch (failure: Exception) {

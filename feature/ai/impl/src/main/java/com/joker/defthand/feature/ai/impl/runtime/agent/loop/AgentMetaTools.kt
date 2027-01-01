@@ -20,6 +20,31 @@ import kotlinx.serialization.json.put
  */
 internal object AgentMetaTools {
 
+    /** 主对话能力检索入口。 */
+    const val DISCOVER = "discover_capabilities"
+
+    /**
+     * 构造不含完整工具清单的能力查询声明。
+     * @param hint 高频任务候选名称
+     * @return 查询工具描述
+     */
+    fun discovery(hint: String): AgentToolDescriptor {
+        val summary = "缺少工具时先用 query 搜索含已关闭的功能。用户要求执行时才用 enable 请求开启已查到的工具。拒绝后停止。只向用户说明中文功能名和所需权限，不输出内部标识或错误码。" +
+            if (hint.isBlank()) "" else "本轮候选 $hint"
+        return AgentToolDescriptor(
+            name = DISCOVER,
+            description = summary,
+            schema = AgentToolSchema.function(
+                name = DISCOVER,
+                description = summary,
+                properties = mapOf(
+                    "query" to AgentToolSchema.text("功能关键词或工具名"),
+                    "enable" to AgentToolSchema.text("可选，已查到的单个工具名，弹出开启确认"),
+                ),
+            ),
+        )
+    }
+
     /** 查询工具说明的工具名。 */
     const val LIST = "list_tools"
 

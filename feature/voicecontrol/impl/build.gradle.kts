@@ -10,6 +10,7 @@ android {
 dependencies {
     // 读取无障碍、特权服务与屏幕会话运行状态
     implementation(projects.core.automation)
+    implementation(projects.core.permission)
     // 无障碍手势、节点与文本输入
     implementation(projects.core.accessibility)
     implementation(projects.core.data)

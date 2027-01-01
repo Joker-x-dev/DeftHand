@@ -73,4 +73,5 @@
     <string name="voicecontrol_login_error_network">无法连接登录服务，请检查网络后重试。</string>
     <string name="voicecontrol_login_error_exchange">登录服务拒绝了请求，请稍后重试。</string>
     <string name="voicecontrol_login_error_token">登录响应无效，请重试。</string>
+    <string name="voicecontrol_session_error_permission">语音操控启动失败或必要权限已失效，请检查授权后重试。</string>
 </resources>

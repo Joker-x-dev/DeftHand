@@ -100,6 +100,9 @@ internal class SetAlarmToolHandler(
                     buildJsonArray { repeatDays.forEach { day -> add(day.schemaValue) } },
                 )
                 put("vibrate", spec.vibrate)
+                // 系统接收 Intent 不代表时钟应用已经保存记录。
+                put("submitted", true)
+                put("verified", false)
                 put("note", NOTE_ACCEPTED)
             }
 

@@ -30,6 +30,14 @@ import kotlinx.coroutines.flow.map
  * @author Joker.X
  */
 class ActivityOverlayWindowService : BaseWindowService(POSITION_KEY) {
+    /**
+     * 处理当前窗口启动失败。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常并停止服务
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        RuleOverlayController.onWindowFailure(RuleWindow.ACTIVITY, error)
+
 
     /** 按规则运行状态选择界面来源，断连时清除旧界面。 */
     private val visibleActivities = ActivityInspection.observe(

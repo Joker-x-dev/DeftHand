@@ -121,8 +121,8 @@
 <string name="ai_settings_auto_compaction_summary">上下文接近窗口上限时自动压缩历史，保留最近消息。</string>
 <string name="ai_settings_tools_list">工具列表</string>
 <string name="ai_settings_tools_list_summary">按分区启用或停用单个工具。</string>
-<string name="ai_settings_memory">记忆</string>
-<string name="ai_settings_memory_summary">按作用域查看与编辑 Agent 长期记忆。</string>
+<string name="ai_settings_memory">主动智能与记忆</string>
+<string name="ai_settings_memory_summary">管理主动跟进、长期记忆、提醒偏好和探索笔记。</string>
 <string name="ai_recognition_auto">自动</string>
 <string name="ai_recognition_node">仅无障碍节点</string>
 <string name="ai_recognition_vision">仅截图识别</string>

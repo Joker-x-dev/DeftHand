@@ -126,7 +126,7 @@ internal fun PrivilegeWirelessGroup(
                             pairingActive,
                             accessibilityEnabled,
                         )
-                        starting -> stringResource(ImplRes.string.privilege_wireless_service_starting)
+                        starting -> stringResource(ImplRes.string.impl_privilege_wireless_service_starting)
                         else -> null
                     },
                     status = stringResource(
@@ -203,7 +203,7 @@ private fun pairingStatusSummary(
     WirelessPairingStatus.NotPaired -> when {
         !pairingActive -> null
         discovery is AdbMdnsDiscovery.Found ->
-            stringResource(ImplRes.string.privilege_code_found)
+            stringResource(ImplRes.string.impl_privilege_code_found)
         accessibilityEnabled ->
             stringResource(SystemRes.string.privilege_wireless_status_waiting_auto)
         else ->
@@ -213,6 +213,6 @@ private fun pairingStatusSummary(
     WirelessPairingStatus.Connecting -> stringResource(SystemRes.string.privilege_wireless_searching)
     WirelessPairingStatus.Running -> null
     is WirelessPairingStatus.Failed -> status.message.ifBlank {
-        stringResource(ImplRes.string.privilege_code_retry)
+        stringResource(ImplRes.string.impl_privilege_code_retry)
     }
 }

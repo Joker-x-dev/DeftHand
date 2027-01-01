@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -22,7 +23,7 @@ internal class AgentImageGenToolCatalog : AgentToolCatalogSection {
         if (!options.imageGenTools) return emptyList()
         return listOf(
             AgentToolDescriptor(
-                name = ImageGenToolCatalog.TOOL_NAME,
+                name = BuiltinTool.GENERATE_IMAGE.id,
                 description = ImageGenToolCatalog.DESCRIPTION,
                 schema = ImageGenToolCatalog.schema(),
             ),

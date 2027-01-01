@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.rule.impl.runtime.engine
 
+import com.joker.defthand.core.permission.CapabilityState
 import android.os.Build
 import android.os.SystemClock
 import android.view.Display
@@ -65,7 +66,12 @@ class A11yRuleEngine(private val service: A11yCommonImpl) {
     /** 每个异步执行边界读取当前开关，不缓存调度时的许可。 */
     private val gate = RuleExecutionGate(
         settings = { RuleSettingsState.storeFlow.value },
-        effective = { A11yRuntime.isEffective(service) },
+        effective = {
+            val current = RuleSettingsState.storeFlow.value
+            // 无障碍由多个功能共享，不能在高级通道掉线后接管规则操作。
+            current.automatorMode == service.channel.value && A11yRuntime.isEffective(service) &&
+                rulePermissionMode(current.useAutomation).required.all(CapabilityState::isGranted)
+        },
         hasRules = {
             val summary = RuleSubscriptionState.ruleSummaryFlow.value
             summary.globalRules.isNotEmpty() || summary.appIdToRules.isNotEmpty()

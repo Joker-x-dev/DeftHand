@@ -1,5 +1,11 @@
 package com.joker.defthand.feature.rule.impl.runtime.privilege
 
+import com.joker.defthand.core.foundation.context.AppRuntimeContext
+import com.joker.defthand.feature.rule.impl.R as RuleImplRes
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import com.joker.defthand.core.automation.privilege.toPrivilegeSource
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.permission.Capability
 import com.joker.defthand.core.automation.privilege.PrivilegeConnection
 import com.joker.defthand.core.automation.privilege.PrivilegeContext
 import com.joker.defthand.core.automation.privilege.privilegeContextFlow
@@ -41,24 +47,29 @@ fun initRulePrivilege() {
         combine(
             Privilege.serverState,
             RuleSettingsState.storeFlow.map { it.enableAutomator to it.useAutomation }.distinctUntilChanged(),
-        ) { server, mode -> server to mode }.collect { (server, mode) ->
-            val (ruleEnabled, useAutomation) = mode
-            runCatching {
-                applyPrivilegeServer(server)
-                val context = privilegeContextFlow.value ?: return@runCatching
-                if (ruleEnabled) {
-                    if (context.registerTaskStackListener(CompatTaskStackListener)) {
-                        context.topCpn()?.let { updateTopTaskAppId(it.packageName) }
+            CapabilityState.observe(listOf(Capability.APP_LIST)),
+        ) { server, mode, grants -> Triple(server, mode, grants[Capability.APP_LIST]) }
+            .collect { (server, mode, appList) ->
+                val (ruleEnabled, useAutomation) = mode
+                runCatching {
+                    applyPrivilegeServer(server)
+                    val context = privilegeContextFlow.value ?: return@runCatching
+                    val source = context.toPrivilegeSource()
+                    val supported = source == PrivilegeSource.SHELL || source == PrivilegeSource.ROOT
+                    if (ruleEnabled && appList && supported) {
+                        if (context.registerTaskStackListener(CompatTaskStackListener)) {
+                            context.topCpn()?.let { updateTopTaskAppId(it.packageName) }
+                        }
+                        if (useAutomation) AutomationService.tryConnect()
+                    } else {
+                        AutomationChannelState.flow.value?.shutdown(true)
+                        context.unregisterTaskStackListener()
                     }
-                    if (useAutomation) AutomationService.tryConnect()
-                } else {
-                    context.unregisterTaskStackListener()
+                }.onFailure { error ->
+                    AppLogger.d("更新特权服务状态失败", error)
+                    RuleToast.show("特权服务状态更新失败：${error.message}")
                 }
-            }.onFailure { error ->
-                AppLogger.d("更新特权服务状态失败", error)
-                RuleToast.show("特权服务状态更新失败：${error.message}")
             }
-        }
     }
 }
 
@@ -78,7 +89,7 @@ private suspend fun applyPrivilegeServer(serverInfo: PrivilegeServerInfo?) =
             PrivilegeConnection.update(context)
         } else if (oldContext != null) {
             releasePrivilegeContext(oldContext)
-            RuleToast.show("特权服务已断开")
+            RuleToast.show(AppRuntimeContext.application.getString(RuleImplRes.string.impl_rule_disconnected))
         }
     }
 

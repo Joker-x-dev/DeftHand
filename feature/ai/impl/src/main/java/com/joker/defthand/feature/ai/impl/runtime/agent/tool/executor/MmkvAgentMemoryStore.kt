@@ -24,6 +24,10 @@ internal class MmkvAgentMemoryStore : AgentMemoryStore {
      * @author Joker.X
      */
     override fun read(key: String): String? = keyValue.decodeString(key, null)
+        ?: if (key == rapportKey) MindMarkdownStructuredCodec.defaultRapportSkeleton() else null
+
+    /** 空字符串标记用户主动清空，避免下一次加载恢复示例。 */
+    private val rapportKey = AgentMemoryRepository.STORAGE_KEY_PREFIX + AgentMemoryScope.Rapport.storageKey
 
     /**
      * 写入一段记忆。
@@ -33,7 +37,7 @@ internal class MmkvAgentMemoryStore : AgentMemoryStore {
      * @author Joker.X
      */
     override fun write(key: String, content: String) {
-        keyValue.encode(key, content)
+        check(keyValue.encode(key, content)) { "记忆写入失败" }
     }
 
     /**
@@ -43,7 +47,7 @@ internal class MmkvAgentMemoryStore : AgentMemoryStore {
      * @author Joker.X
      */
     override fun remove(key: String) {
-        keyValue.removeValueForKey(key)
+        if (key == rapportKey) write(key, "") else keyValue.removeValueForKey(key)
     }
 
     /**

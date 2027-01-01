@@ -38,7 +38,7 @@ class AgentMemoryToolCatalogTest {
     /** 工具名集合与设计清单一致。 */
     @Test
     fun `工具名集合固定`() {
-        assertEquals(setOf("memory_get", "memory_write"), descriptors.mapTo(linkedSetOf()) { it.name })
+        assertEquals(setOf("memory_get", "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget"), descriptors.mapTo(linkedSetOf()) { it.name })
     }
 
     /** 每个工具的必填参数集合固定。 */
@@ -57,11 +57,11 @@ class AgentMemoryToolCatalogTest {
     fun `参数集合固定`() {
         val schemas = descriptors.associate { it.name to assertNotNull(it.schema) }
         assertEquals(
-            setOf("query", "start_line", "max_chars"),
+            setOf("section", "query", "start_line", "max_chars"),
             AgentToolSchemaTestSupport.propertiesOf(assertNotNull(schemas["memory_get"])).keys,
         )
         assertEquals(
-            setOf("mode", "revision", "start_line", "end_line", "content"),
+            setOf("section", "mode", "revision", "start_line", "end_line", "content"),
             AgentToolSchemaTestSupport.propertiesOf(assertNotNull(schemas["memory_write"])).keys,
         )
     }
@@ -102,6 +102,6 @@ class AgentMemoryToolCatalogTest {
             AgentToolCatalogOptions(memoryTools = true, memoryWritable = false),
             AgentToolCapabilities(rootAvailable = true),
         )
-        assertEquals(setOf("memory_get"), readOnly.mapTo(linkedSetOf()) { it.name })
+        assertEquals(setOf("memory_get", "mind_read"), readOnly.mapTo(linkedSetOf()) { it.name })
     }
 }

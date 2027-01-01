@@ -114,13 +114,13 @@ fun MacroList(
     onOpen: (Int) -> Unit,
     onRecord: () -> Unit,
 ) {
-    MacroFilters(listOf(stringResource(R.string.record_window_all)) + categories.drop(1), filter, onSelect, onAdd)
+    MacroFilters(listOf(stringResource(R.string.impl_record_window_all)) + categories.drop(1), filter, onSelect, onAdd)
     if (macros.none { filter == 0 || it.category == filter }) {
-        AppText(stringResource(R.string.record_window_empty), level = AppTextLevel.SECONDARY)
+        AppText(stringResource(R.string.impl_record_window_empty), level = AppTextLevel.SECONDARY)
     }
     macros.forEachIndexed { index, macro ->
         if (filter == 0 || filter == macro.category) {
-            val status = stringResource(if (macro.enabled) R.string.record_window_enabled else R.string.record_window_disabled)
+            val status = stringResource(if (macro.enabled) R.string.impl_record_window_enabled else R.string.impl_record_window_disabled)
             AppArrowPreference(
                 title = macro.name,
                 insideMargin = PaddingValues(),
@@ -129,7 +129,7 @@ fun MacroList(
             )
         }
     }
-    AppFloatingButton(stringResource(R.string.record_window_new_record), onRecord, Modifier.fillMaxWidth())
+    AppFloatingButton(stringResource(R.string.impl_record_window_new_record), onRecord, Modifier.fillMaxWidth())
 }
 
 /**
@@ -151,17 +151,17 @@ fun MacroNaming(
     onSave: (String) -> Unit,
 ) {
     val value = name.trim()
-    val blocked = reserved + listOf(stringResource(R.string.record_window_all), stringResource(R.string.record_window_add_group))
+    val blocked = reserved + listOf(stringResource(R.string.impl_record_window_all), stringResource(R.string.impl_record_window_add_group))
     AppTextField(
         name, onName, Modifier.fillMaxWidth(),
-        placeholder = stringResource(if (group) R.string.record_window_group else R.string.record_window_name),
+        placeholder = stringResource(if (group) R.string.impl_record_window_group else R.string.impl_record_window_name),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
         AppFloatingButton(
-            stringResource(R.string.record_window_cancel), onCancel, Modifier.weight(1f), tone = FloatingButtonTone.Secondary,
+            stringResource(R.string.impl_record_window_cancel), onCancel, Modifier.weight(1f), tone = FloatingButtonTone.Secondary,
         )
         AppFloatingButton(
-            stringResource(R.string.record_window_save), { onSave(value) }, Modifier.weight(1f),
+            stringResource(R.string.impl_record_window_save), { onSave(value) }, Modifier.weight(1f),
             enabled = value.isNotEmpty() && (!group || value !in blocked),
         )
     }
@@ -190,26 +190,26 @@ fun MacroEditor(
     onDelete: () -> Unit,
 ) {
     var name by remember { mutableStateOf(macro.name) }
-    AppSegmentButton(listOf(stringResource(R.string.record_window_info), stringResource(R.string.record_window_playback), stringResource(R.string.record_window_appearance)), tab, onTab, Modifier.fillMaxWidth())
+    AppSegmentButton(listOf(stringResource(R.string.impl_record_window_info), stringResource(R.string.impl_record_window_playback), stringResource(R.string.impl_record_window_appearance)), tab, onTab, Modifier.fillMaxWidth())
     when (tab) {
         0 -> {
             AppTextField(name, {
                 name = it
                 if (it.isNotBlank()) onChange(macro.copy(name = it))
-            }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.record_window_name))
+            }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.impl_record_window_name))
             MacroGroupPicker(
                 items = categories,
                 selected = macro.category,
                 onSelect = { onChange(macro.copy(category = it)) },
                 onAdd = onAddGroup,
             )
-            AppSwitchPreference(stringResource(R.string.record_window_enabled), macro.enabled, { onChange(macro.copy(enabled = it)) }, insideMargin = PaddingValues())
+            AppSwitchPreference(stringResource(R.string.impl_record_window_enabled), macro.enabled, { onChange(macro.copy(enabled = it)) }, insideMargin = PaddingValues())
         }
         1 -> {
             var editingField by remember { mutableIntStateOf(0) }
             Column {
                 AppSwitchPreference(
-                    stringResource(R.string.record_window_track), macro.track, { onChange(macro.copy(track = it)) },
+                    stringResource(R.string.impl_record_window_track), macro.track, { onChange(macro.copy(track = it)) },
                     insideMargin = PaddingValues(),
                 )
                 PlaybackStepper(
@@ -217,7 +217,7 @@ fun MacroEditor(
                     onEditingChange = { editingField = if (it) 1 else 0 },
                     value = macro.speed,
                     onValueChange = { onChange(macro.copy(speed = it)) },
-                    title = stringResource(R.string.record_window_speed),
+                    title = stringResource(R.string.impl_record_window_speed),
                     range = 1..10,
                 )
                 PlaybackStepper(
@@ -225,7 +225,7 @@ fun MacroEditor(
                     onEditingChange = { editingField = if (it) 2 else 0 },
                     value = macro.repeat,
                     onValueChange = { onChange(macro.copy(repeat = it)) },
-                    title = stringResource(R.string.record_window_repeat),
+                    title = stringResource(R.string.impl_record_window_repeat),
                     range = 1..99,
                 )
                 PlaybackStepper(
@@ -233,7 +233,7 @@ fun MacroEditor(
                     onEditingChange = { editingField = if (it) 3 else 0 },
                     value = macro.delay,
                     onValueChange = { onChange(macro.copy(delay = it)) },
-                    title = stringResource(R.string.record_window_delay),
+                    title = stringResource(R.string.impl_record_window_delay),
                     range = 0..60,
                 )
             }
@@ -242,9 +242,9 @@ fun MacroEditor(
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
         AppFloatingButton(
-            stringResource(R.string.record_window_delete), onDelete, Modifier.weight(1f), tone = FloatingButtonTone.Danger,
+            stringResource(R.string.impl_record_window_delete), onDelete, Modifier.weight(1f), tone = FloatingButtonTone.Danger,
         )
-        AppFloatingButton(stringResource(R.string.record_window_back), onBack, Modifier.weight(1f))
+        AppFloatingButton(stringResource(R.string.impl_record_window_back), onBack, Modifier.weight(1f))
     }
 }
 
@@ -281,7 +281,7 @@ internal fun MacroFilters(items: List<String>, selected: Int, onSelect: (Int) ->
                 )
             }
         }
-        AppFloatingAction(CoreRes.drawable.ic_tabler_plus, stringResource(R.string.record_window_add_group), onClick = onAdd)
+        AppFloatingAction(CoreRes.drawable.ic_tabler_plus, stringResource(R.string.impl_record_window_add_group), onClick = onAdd)
     }
 }
 
@@ -334,8 +334,8 @@ private fun PlaybackStepper(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
         )
-        AppFloatingAction(CoreRes.drawable.ic_tabler_x, stringResource(R.string.record_window_cancel)) { onEditingChange(false) }
-        AppFloatingAction(CoreRes.drawable.ic_tabler_check, stringResource(R.string.record_window_save), AppColors.primary, commit)
+        AppFloatingAction(CoreRes.drawable.ic_tabler_x, stringResource(R.string.impl_record_window_cancel)) { onEditingChange(false) }
+        AppFloatingAction(CoreRes.drawable.ic_tabler_check, stringResource(R.string.impl_record_window_save), AppColors.primary, commit)
     }
     LaunchedEffect(focus) { focus.requestFocus() }
 }
@@ -359,7 +359,7 @@ private fun MacroAppearance(macro: MacroFields, onChange: (MacroFields) -> Unit)
     }
     Column {
         AppSliderPreference(
-            title = stringResource(R.string.record_window_size),
+            title = stringResource(R.string.impl_record_window_size),
             value = macro.size.toFloat(),
             endActions = { AppText("${macro.size}%", color = AppColors.onSurface) },
             valueRange = 60f..160f,
@@ -367,7 +367,7 @@ private fun MacroAppearance(macro: MacroFields, onChange: (MacroFields) -> Unit)
             insideMargin = PaddingValues(),
         )
         AppSliderPreference(
-            title = stringResource(R.string.record_window_opacity),
+            title = stringResource(R.string.impl_record_window_opacity),
             value = macro.opacity.toFloat(),
             endActions = { AppText("${macro.opacity}%", color = AppColors.onSurface) },
             valueRange = 20f..100f,
@@ -386,7 +386,7 @@ private fun MacroAppearance(macro: MacroFields, onChange: (MacroFields) -> Unit)
  */
 @Composable
 private fun MacroGroupPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, onAdd: () -> Unit) {
-    AppText(stringResource(R.string.record_window_group), level = AppTextLevel.SECONDARY)
+    AppText(stringResource(R.string.impl_record_window_group), level = AppTextLevel.SECONDARY)
     MacroFilters(items, selected, onSelect, onAdd)
 }
 
@@ -402,7 +402,7 @@ val RecordingBarWidth = 84.dp + SizeIconButton * 3 + SpaceHorizontalSmall * 2 + 
  */
 @Composable
 fun RecordingBar(seconds: Int, onCancel: () -> Unit, onRestart: () -> Unit, onSave: () -> Unit) {
-    val recordingLabel = stringResource(R.string.record_window_recording)
+    val recordingLabel = stringResource(R.string.impl_record_window_recording)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier.width(84.dp),
@@ -422,11 +422,11 @@ fun RecordingBar(seconds: Int, onCancel: () -> Unit, onRestart: () -> Unit, onSa
             )
         }
         Spacer(Modifier.width(SpaceDivider).height(SizeIconAction).background(AppColors.outline))
-        AppFloatingAction(CoreRes.drawable.ic_tabler_x, stringResource(R.string.record_window_cancel), onClick = onCancel)
-        AppFloatingAction(CoreRes.drawable.ic_tabler_arrow_back_up, stringResource(R.string.record_window_restart), onClick = onRestart)
+        AppFloatingAction(CoreRes.drawable.ic_tabler_x, stringResource(R.string.impl_record_window_cancel), onClick = onCancel)
+        AppFloatingAction(CoreRes.drawable.ic_tabler_arrow_back_up, stringResource(R.string.impl_record_window_restart), onClick = onRestart)
         AppFloatingAction(
             CoreRes.drawable.ic_tabler_check,
-            stringResource(R.string.record_window_save),
+            stringResource(R.string.impl_record_window_save),
             tint = AppColors.primary,
             onClick = onSave,
         )
@@ -462,7 +462,7 @@ fun MacroSavePanel(
     val index = categories.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val cancel = { if (adding) adding = false else onCancel() }
     AppFloatingPanel(
-        title = stringResource(if (adding) R.string.record_window_add_group else R.string.record_window_naming),
+        title = stringResource(if (adding) R.string.impl_record_window_add_group else R.string.impl_record_window_naming),
         icon = WorkspaceMode.RECORD.iconResId,
         collapseLabel = "",
         onCollapse = null,
@@ -502,7 +502,7 @@ fun MacroSavePanel(
 internal fun MacroKeyLabel(label: String, playing: Boolean, scale: Float) {
     val style = AppTextStyles.body2
     AppText(
-        if (playing) stringResource(R.string.record_window_stop) else label,
+        if (playing) stringResource(R.string.impl_record_window_stop) else label,
         style = style.copy(fontSize = style.fontSize * scale),
         color = if (playing) AppColors.error else AppColors.onSurface,
         fontWeight = FontWeight.Medium,
@@ -518,8 +518,8 @@ private fun PlaybackPanelPreview() {
     AppTheme {
         AppFloatingHost {
             AppFloatingPanel(
-                stringResource(R.string.record_window_detail), WorkspaceMode.RECORD.iconResId,
-                stringResource(R.string.record_window_collapse), {}, Modifier.width(300.dp).background(floatingSurfaceColor()),
+                stringResource(R.string.impl_record_window_detail), WorkspaceMode.RECORD.iconResId,
+                stringResource(R.string.impl_record_window_collapse), {}, Modifier.width(300.dp).background(floatingSurfaceColor()),
                 onClose = {},
             ) {
                 MacroEditor(MacroFields("签到", 0), 1, {}, listOf("未分类"), {}, {}, {}, {})

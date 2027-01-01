@@ -19,15 +19,21 @@ internal class AiToolCatalogStoreDataSourceImpl @Inject constructor() : AiToolCa
         const val KEY_TOOL_CATALOG_SETTINGS = "ai_tool_catalog_settings"
     }
 
-    override suspend fun readSettings(): AiToolCatalogSettings? =
-        AiToolCatalogSettingsCodec.decodeOrNull(
-            MMKVUtils.getString(KEY_TOOL_CATALOG_SETTINGS, ""),
-        )
+    /** 仅首次使用允许默认值，已有数据损坏时不得静默恢复已关闭的工具。 */
+    override suspend fun readSettings(): AiToolCatalogSettings? {
+        val raw = MMKVUtils.getString(KEY_TOOL_CATALOG_SETTINGS, "")
+        if (raw.isNullOrBlank()) return null
+        return checkNotNull(AiToolCatalogSettingsCodec.decodeOrNull(raw)) { "工具设置无法解析" }
+    }
 
+    /**
+     * 写入并回读验证，避免存储拒绝写入时误报成功。
+     * @param settings 本次工具开关
+     * @return 存储结果
+     */
     override suspend fun writeSettings(settings: AiToolCatalogSettings): Result<Unit> = runCatching {
-        MMKVUtils.putString(
-            KEY_TOOL_CATALOG_SETTINGS,
-            AiToolCatalogSettingsCodec.encode(settings),
-        )
+        val encoded = AiToolCatalogSettingsCodec.encode(settings)
+        MMKVUtils.putString(KEY_TOOL_CATALOG_SETTINGS, encoded)
+        check(MMKVUtils.getString(KEY_TOOL_CATALOG_SETTINGS, "") == encoded) { "工具设置未能写入" }
     }
 }

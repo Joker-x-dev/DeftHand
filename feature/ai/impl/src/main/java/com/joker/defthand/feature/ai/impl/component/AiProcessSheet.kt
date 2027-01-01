@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.model.ToolAnswerLabels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -236,7 +237,7 @@ private fun ThinkingItem(message: AiMessage) {
             AppColumn {
                 VXS()
                 AppText(
-                    text = message.content.ifBlank {
+                    text = ToolAnswerLabels.render(message.content, thinking = true).ifBlank {
                         stringResource(AiRes.string.ai_chat_thinking_placeholder)
                     },
                     level = AppTextLevel.CAPTION,

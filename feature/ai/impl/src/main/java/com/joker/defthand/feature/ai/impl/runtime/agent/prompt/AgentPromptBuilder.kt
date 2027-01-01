@@ -181,7 +181,8 @@ internal class AgentPromptBuilder(
                 "tools" to toolLines.joinToString(separator = "\n"),
                 "compact_tools" to if (compact) "1" else null,
                 "root_available" to if (capabilities.rootAvailable) SECTION_ENABLED else null,
-                "root_unavailable" to if (capabilities.rootAvailable) null else SECTION_ENABLED,
+                "shell_available" to if (!capabilities.rootAvailable && capabilities.shellAvailable) SECTION_ENABLED else null,
+                "root_unavailable" to if (capabilities.privilegeAvailable) null else SECTION_ENABLED,
             ),
         ).trim()
     }

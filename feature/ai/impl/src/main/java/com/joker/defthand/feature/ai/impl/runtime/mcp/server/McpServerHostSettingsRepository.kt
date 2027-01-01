@@ -54,6 +54,7 @@ internal class McpServerHostSettingsRepository @Inject constructor(
             .putInt(KEY_PORT, next.port)
             .putStringSet(KEY_TIERS, next.tiers.mapTo(mutableSetOf()) { it.wireValue })
             .putBoolean(KEY_ALLOW_ROOT, next.allowRoot)
+            .putBoolean(KEY_ALLOW_SHELL, next.allowShell)
             .putBoolean(KEY_CONFIRM, next.confirmSensitive)
             .apply()
         mutableSettings.value = next
@@ -108,6 +109,7 @@ internal class McpServerHostSettingsRepository @Inject constructor(
                 port = preferences.getInt(KEY_PORT, defaults.port).takeIf { it in 1024..65535 } ?: defaults.port,
                 tiers = tiers,
                 allowRoot = preferences.getBoolean(KEY_ALLOW_ROOT, defaults.allowRoot),
+                allowShell = preferences.getBoolean(KEY_ALLOW_SHELL, defaults.allowShell),
                 confirmSensitive = preferences.getBoolean(KEY_CONFIRM, defaults.confirmSensitive),
             )
         }.getOrDefault(defaults)
@@ -126,6 +128,8 @@ internal class McpServerHostSettingsRepository @Inject constructor(
         const val KEY_TIERS = "tiers"
         /** Root 开关键。 */
         const val KEY_ALLOW_ROOT = "allow_root"
+        /** 外部 Shell 权限开关。 */
+        const val KEY_ALLOW_SHELL = "allow_shell"
         /** 敏感确认开关键。 */
         const val KEY_CONFIRM = "confirm_sensitive"
         /** 令牌前缀，用于识别本服务生成的令牌。 */

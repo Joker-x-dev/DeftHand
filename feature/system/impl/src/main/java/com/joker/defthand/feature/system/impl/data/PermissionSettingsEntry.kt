@@ -2,9 +2,14 @@ package com.joker.defthand.feature.system.impl.data
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.core.net.toUri
 import com.joker.defthand.core.foundation.util.log.AppLogger
+import com.joker.defthand.core.state.AppSnackbar
+import com.joker.defthand.feature.system.impl.R
+import com.joker.defthand.feature.system.impl.model.PermissionHealthItemId
+import com.joker.defthand.feature.system.impl.model.settingsTitle
 import com.joker.defthand.feature.system.impl.model.PermissionSettingsTarget
 
 /**
@@ -16,6 +21,26 @@ import com.joker.defthand.feature.system.impl.model.PermissionSettingsTarget
  * @author Joker.X
  */
 internal object PermissionSettingsEntry {
+
+    /**
+     * 拒绝授权后提供手动入口，避免系统停止弹出授权框时重复申请。
+     *
+     * @param context 当前页面上下文
+     * @param item 未获授权的功能项
+     */
+    fun offerAppSettings(context: Context, item: PermissionHealthItemId) {
+        val application = context.applicationContext
+        AppSnackbar.show(
+            message = application.getString(R.string.impl_runtime_denied, application.getString(item.settingsTitle(Build.VERSION.SDK_INT))),
+            actionLabel = application.getString(R.string.impl_runtime_open_settings),
+            onAction = {
+                if (!open(application, PermissionSettingsTarget.APP_DETAILS)) {
+                    AppSnackbar.show(R.string.impl_permission_health_settings_unavailable)
+                }
+            },
+        )
+    }
+
 
     /**
      * 打开目标系统设置页。

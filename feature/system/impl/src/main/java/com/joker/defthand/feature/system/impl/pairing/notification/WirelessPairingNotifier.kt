@@ -306,13 +306,8 @@ internal object WirelessPairingNotifier {
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setTimeoutAfter(INPUT_TIMEOUT_MILLIS)
                     .addAction(buildReplyAction(context, notice.port))
-                notice.port?.let { port ->
-                    builder.setSubText(
-                        context.getString(
-                            SystemRes.string.notify_window_found,
-                            port,
-                        ),
-                    )
+                if (notice.port != null) {
+                    builder.setSubText(context.getString(SystemRes.string.notify_window_found))
                 }
                 if (notice.quiet) {
                     builder

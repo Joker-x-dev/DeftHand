@@ -1,12 +1,10 @@
 package com.joker.defthand.feature.ai.impl.runtime.scheduler
 
-import com.joker.defthand.core.accessibility.A11yPresence
-import com.joker.defthand.core.automation.privilege.PrivilegeState
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.feature.ai.api.R as AiApiRes
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
-import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.api.model.agent.ConversationMessage
@@ -55,6 +53,7 @@ internal class ScheduledTaskAgentEngine @Inject constructor(
     private val localModelConfigStore: LocalModelConfigStoreRepository,
     private val settingsState: AiSettingsState,
     private val agentDefaultsState: AiAgentDefaultsState,
+    private val capabilityState: AgentCapabilitySource,
     private val aiToolCatalogState: dagger.Lazy<AiToolCatalogState>,
     private val toolCatalog: DefaultAgentToolCatalog,
     private val memoryRepository: AgentMemoryRepository,
@@ -78,6 +77,13 @@ internal class ScheduledTaskAgentEngine @Inject constructor(
                 modelLabel = resolved.label,
             )
         }
+        if (aiToolCatalogState.get().load().isFailure) {
+            return ScheduledTaskEngineOutcome(
+                status = ScheduledTaskEngineStatus.FAILED,
+                message = texts.get(AiApiRes.string.api_tool_settings_unavailable),
+                modelLabel = resolved.label,
+            )
+        }
         val base = resolved.config
         val trimmed = trimConfig(base, task)
         val withGuidance = trimmed.copy(
@@ -86,11 +92,7 @@ internal class ScheduledTaskAgentEngine @Inject constructor(
                 .joinToString("\n\n"),
         )
         val configured = ScheduledTaskTaskPolicy.applyReasoningOverride(withGuidance, task)
-        val capabilities = AgentToolCapabilities(
-            rootAvailable = PrivilegeState.uiState.value.rootAvailable,
-            accessibilityAvailable = A11yPresence.running.value,
-            visionAvailable = base.supportsVision,
-        )
+        val capabilities = capabilityState.snapshot().copy(visionAvailable = base.supportsVision)
         val options = ScheduledTaskTaskPolicy.trimCatalogOptions(trimmedOptions(base), task)
         val allowedNames = toolCatalog
             .descriptors(capabilities, options)
@@ -99,7 +101,11 @@ internal class ScheduledTaskAgentEngine @Inject constructor(
             .toSet()
         val delegate = toolExecutor.get()
         val guardedExecutor = com.joker.defthand.feature.ai.api.model.agent.ToolExecutor { call ->
-            if (call.name in allowedNames) delegate.execute(call) else rejectedToolResult(call.name)
+            if (call.name in allowedNames && aiToolCatalogState.get().isEnabled(call.name)) {
+                delegate.execute(call)
+            } else {
+                rejectedToolResult(call.name)
+            }
         }
         val sessionKey = "scheduled-" + context.runId
         BrowserRunSession.begin(sessionKey)
@@ -260,7 +266,7 @@ internal class ScheduledTaskAgentEngine @Inject constructor(
 
     /** 读取全局工具目录开关；端侧模型固定使用精简模式，避免完整 Schema 超出上下文窗口。 */
     private fun trimmedOptions(base: ModelConfig): AgentToolCatalogOptions {
-        val userOptions = aiToolCatalogState.get().catalogOptions.value
+        val userOptions = aiToolCatalogState.get().currentOptions()
         return if (base.providerType == ProviderTypes.LOCAL) userOptions.copy(compactMode = true) else userOptions
     }
 

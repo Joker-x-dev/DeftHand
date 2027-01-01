@@ -50,8 +50,8 @@ class AgentCompactToolsTest {
             val toolResults = request.messages.toolResultCount()
             when {
                 toolResults >= 4 -> assistantText("完成")
-                request.tools.countByName("set_flashlight") == 1 ->
-                    assistantToolCalls(ToolCall("call-run", "set_flashlight", "{\"on\":true}"))
+                request.tools.countByName("device_control") == 1 ->
+                    assistantToolCalls(ToolCall("call-run", "device_control", """{"action":"flashlight"}"""))
                 toolResults >= 2 ->
                     assistantToolCalls(ToolCall("call-load", "load_tools", "{\"names\":[\"set_flashlight\"]}"))
                 toolResults == 1 ->
@@ -80,7 +80,7 @@ class AgentCompactToolsTest {
 
         // 首轮只发布元工具，未加载的业务工具不进入工具声明
         assertEquals(listOf("list_tools", "load_tools"), client.requests.first().tools.names())
-        assertEquals(0, client.requests.first().tools.countByName("set_flashlight"))
+        assertEquals(0, client.requests.first().tools.countByName("device_control"))
 
         // 空查询返回分组索引而不是全部工具说明
         val results = completed?.transcript.orEmpty()
@@ -96,20 +96,20 @@ class AgentCompactToolsTest {
         val queryResult = assertNotNull(results.getOrNull(1))
         val queryJson = Json.parseToJsonElement(queryResult).jsonObject
         val queryTools = queryJson["tools"]!!.jsonArray
-        assertEquals(1, queryTools.size)
-        val item = queryTools.single().jsonObject
-        assertEquals("set_flashlight", item["name"]!!.jsonPrimitive.content)
+        assertEquals(2, queryTools.size)
+        val item = queryTools.single { it.jsonObject["name"]!!.jsonPrimitive.content == "device_control" }.jsonObject
+        assertEquals("device_control", item["name"]!!.jsonPrimitive.content)
         assertTrue(item.containsKey("summary"))
         assertFalse(item.containsKey("parameters"))
         assertEquals(false, item["loaded"]!!.jsonPrimitive.booleanOrNull)
-        assertEquals(1, queryJson["total"]!!.jsonPrimitive.content.toInt())
+        assertEquals(2, queryJson["total"]!!.jsonPrimitive.content.toInt())
 
         // 加载结果提示下一轮可调用，且下一轮才发布完整 Schema
         val loadResult = assertNotNull(results.getOrNull(2))
-        assertTrue(loadResult.contains("set_flashlight"), loadResult)
-        assertEquals(1, client.requests[3].tools.countByName("set_flashlight"))
+        assertTrue(loadResult.contains("device_control"), loadResult)
+        assertEquals(1, client.requests[3].tools.countByName("device_control"))
         // 未加载的工具即使已启用也不会发布到模型工具声明
-        assertEquals(0, client.requests[3].tools.countByName("get_flashlight"))
+        assertEquals(0, client.requests[3].tools.countByName("device_info"))
         assertEquals(listOf("set_flashlight"), executed)
         assertTrue(events.any { it is AgentEvent.RunFinished })
     }
@@ -150,8 +150,8 @@ class AgentCompactToolsTest {
             val toolResults = request.messages.toolResultCount()
             when {
                 toolResults >= 2 -> assistantText("完成")
-                request.tools.countByName("set_flashlight") == 1 ->
-                    assistantToolCalls(ToolCall("call-run", "set_flashlight", "{\"on\":true}"))
+                request.tools.countByName("device_control") == 1 ->
+                    assistantToolCalls(ToolCall("call-run", "device_control", """{"action":"flashlight"}"""))
                 else -> assistantToolCalls(
                     ToolCall("call-load", "load_tools", "{\"names\":\"[<|\\\"|>set_flashlight<|\\\"|>]\"}"),
                 )
@@ -173,9 +173,9 @@ class AgentCompactToolsTest {
             .filter { message -> message.role == AgentMessageRoles.TOOL }
             .map { message -> message.content }
         val loadResult = assertNotNull(results.getOrNull(0))
-        assertTrue(loadResult.contains("set_flashlight"), loadResult)
-        assertTrue(loadResult.contains("\"loaded\":[\"set_flashlight\"]"), loadResult)
-        assertEquals(1, client.requests[1].tools.countByName("set_flashlight"))
+        assertTrue(loadResult.contains("device_control"), loadResult)
+        assertTrue(loadResult.contains("\"loaded\":[\"device_control\"]"), loadResult)
+        assertEquals(1, client.requests[1].tools.countByName("device_control"))
         assertEquals(listOf("set_flashlight"), executed)
     }
 

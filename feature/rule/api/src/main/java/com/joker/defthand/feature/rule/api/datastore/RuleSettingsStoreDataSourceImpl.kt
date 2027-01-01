@@ -27,49 +27,50 @@ class RuleSettingsStoreDataSourceImpl @Inject constructor() : RuleSettingsStoreD
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private val store = runCatching { MMKVUtils.getInstance(STORE_NAME) }.getOrNull()
+    /** 依赖注入发生在平台启动前，首次实际读写时再取得已初始化的规则存储。 */
+    private val store by lazy { MMKVUtils.getInstance(STORE_NAME) }
 
     override suspend fun saveSettings(settings: RuleSettings) {
-        store?.encode(KEY_SETTINGS, json.encodeToString(settings))
+        store.encode(KEY_SETTINGS, json.encodeToString(settings))
     }
 
     override suspend fun getSettings(): RuleSettings? {
-        val text = store?.decodeString(KEY_SETTINGS).orEmpty()
+        val text = store.decodeString(KEY_SETTINGS).orEmpty()
         if (text.isBlank()) return null
         return runCatching { json.decodeFromString<RuleSettings>(text) }.getOrNull()
     }
 
     override suspend fun saveActionCount(count: Long) {
-        store?.encode(KEY_ACTION_COUNT, count)
+        store.encode(KEY_ACTION_COUNT, count)
     }
 
-    override suspend fun getActionCount(): Long = store?.decodeLong(KEY_ACTION_COUNT, 0L) ?: 0L
+    override suspend fun getActionCount(): Long = store.decodeLong(KEY_ACTION_COUNT, 0L)
 
     override suspend fun saveBlockMatchAppList(appIds: Set<String>) {
-        store?.encode(KEY_BLOCK_MATCH_APP_LIST, appIds)
+        store.encode(KEY_BLOCK_MATCH_APP_LIST, appIds)
     }
 
     override suspend fun getBlockMatchAppList(): Set<String> =
-        store?.decodeStringSet(KEY_BLOCK_MATCH_APP_LIST) ?: emptySet()
+        store.decodeStringSet(KEY_BLOCK_MATCH_APP_LIST) ?: emptySet()
 
     override suspend fun saveBlockA11yAppList(appIds: Set<String>) {
-        store?.encode(KEY_BLOCK_A11Y_APP_LIST, appIds)
+        store.encode(KEY_BLOCK_A11Y_APP_LIST, appIds)
     }
 
     override suspend fun getBlockA11yAppList(): Set<String> =
-        store?.decodeStringSet(KEY_BLOCK_A11Y_APP_LIST) ?: emptySet()
+        store.decodeStringSet(KEY_BLOCK_A11Y_APP_LIST) ?: emptySet()
 
     override suspend fun saveA11yScopeAppList(appIds: Set<String>) {
-        store?.encode(KEY_A11Y_SCOPE_APP_LIST, appIds)
+        store.encode(KEY_A11Y_SCOPE_APP_LIST, appIds)
     }
 
     override suspend fun getA11yScopeAppList(): Set<String> =
-        store?.decodeStringSet(KEY_A11Y_SCOPE_APP_LIST) ?: emptySet()
+        store.decodeStringSet(KEY_A11Y_SCOPE_APP_LIST) ?: emptySet()
 
     override suspend fun saveDisabledPageList(pageKeys: Set<String>) {
-        store?.encode(KEY_DISABLED_PAGE_LIST, pageKeys)
+        store.encode(KEY_DISABLED_PAGE_LIST, pageKeys)
     }
 
     override suspend fun getDisabledPageList(): Set<String> =
-        store?.decodeStringSet(KEY_DISABLED_PAGE_LIST) ?: emptySet()
+        store.decodeStringSet(KEY_DISABLED_PAGE_LIST) ?: emptySet()
 }

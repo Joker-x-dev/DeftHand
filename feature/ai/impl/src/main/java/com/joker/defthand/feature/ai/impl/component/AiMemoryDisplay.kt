@@ -20,6 +20,10 @@ import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
 @Composable
 internal fun memoryScopeTitle(kind: AiMemoryScopeKind, label: String): String = when (kind) {
     AiMemoryScopeKind.GLOBAL -> stringResource(AiImplRes.string.ai_memory_scope_global)
+    AiMemoryScopeKind.PERSONAL -> stringResource(
+        if (label == "focus") AiImplRes.string.ai_mind_focus else AiImplRes.string.ai_mind_rapport,
+    )
+    AiMemoryScopeKind.BRIEF -> label
     AiMemoryScopeKind.SESSION -> stringResource(AiImplRes.string.ai_memory_scope_session, label)
     AiMemoryScopeKind.NAMESPACE -> stringResource(AiImplRes.string.ai_memory_scope_namespace, label)
 }
@@ -34,6 +38,8 @@ internal fun memoryScopeTitle(kind: AiMemoryScopeKind, label: String): String = 
 @Composable
 internal fun memoryGroupTitle(kind: AiMemoryScopeKind): String = when (kind) {
     AiMemoryScopeKind.GLOBAL -> stringResource(AiImplRes.string.ai_memory_group_global)
+    AiMemoryScopeKind.PERSONAL -> stringResource(AiImplRes.string.ai_mind_personal)
+    AiMemoryScopeKind.BRIEF -> stringResource(AiImplRes.string.ai_mind_briefs)
     AiMemoryScopeKind.SESSION -> stringResource(AiImplRes.string.ai_memory_group_session)
     AiMemoryScopeKind.NAMESPACE -> stringResource(AiImplRes.string.ai_memory_group_namespace)
 }

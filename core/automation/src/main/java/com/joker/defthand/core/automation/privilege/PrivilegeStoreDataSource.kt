@@ -19,6 +19,9 @@ interface PrivilegeStoreDataSource {
     /** 上次成功连接的特权来源，未连接过时为 [PrivilegeSource.NONE]。 */
     val lastSource: PrivilegeSource
 
+    /** 上一次主动启动服务的方式。 */
+    var lastTransport: PrivilegeTransport
+
     /** 是否允许应用被系统结束后在后台自动恢复。 */
     val backgroundResident: Boolean
 
@@ -37,4 +40,7 @@ interface PrivilegeStoreDataSource {
      * @author Joker.X
      */
     fun setBackgroundResident(enabled: Boolean)
+
+    /** 主动断开后清除自动重连依据，保留后台常驻偏好。 */
+    fun clearReconnect()
 }

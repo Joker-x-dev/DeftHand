@@ -38,8 +38,29 @@ internal abstract class AgentToolHandler<A : Any>(
                 message = "参数不符合 " + name + " 的 Schema：" + failure.message.orEmpty(),
             )
         }
-        return invoke(decoded)
+        return invalidOperation(decoded) ?: invoke(decoded)
     }
+
+    /**
+     * 在申请系统权限前复用实际执行器的参数解码与无副作用校验。
+     * @param arguments 本次工具参数
+     * @return 拒绝原因，空引用表示可以继续
+     */
+    fun preflight(arguments: JsonObject): AgentToolOutcome? {
+        val decoded = try {
+            AgentToolArguments.decode(argumentsSerializer, arguments)
+        } catch (_: IllegalArgumentException) {
+            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "参数不符合 $name 的 Schema。")
+        }
+        return invalidOperation(decoded)
+    }
+
+    /**
+     * 检查无需执行设备操作即可判定的参数限制。
+     * @param arguments 已解码参数
+     * @return 失败结果，通过时为空引用
+     */
+    protected open fun invalidOperation(arguments: A): AgentToolOutcome? = null
 
     /**
      * 执行工具业务逻辑。

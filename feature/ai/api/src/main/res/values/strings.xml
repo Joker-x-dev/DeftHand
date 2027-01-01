@@ -121,8 +121,8 @@
 <string name="ai_settings_auto_compaction_summary">Compact history as the context approaches the window limit, keeping recent messages</string>
 <string name="ai_settings_tools_list">Tool list</string>
 <string name="ai_settings_tools_list_summary">Enable or disable individual tools by section</string>
-<string name="ai_settings_memory">Memory</string>
-<string name="ai_settings_memory_summary">Review and edit long-term memory by scope</string>
+<string name="ai_settings_memory">Proactive intelligence and memory</string>
+<string name="ai_settings_memory_summary">Manage long-term memory, current focus, preferences and research notes.</string>
 <string name="ai_recognition_auto">Automatic</string>
 <string name="ai_recognition_node">Accessibility nodes only</string>
 <string name="ai_recognition_vision">Screenshots only</string>

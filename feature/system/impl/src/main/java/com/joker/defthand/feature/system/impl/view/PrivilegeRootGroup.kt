@@ -12,7 +12,6 @@ import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppStatusSwitchingPreference
 import com.joker.defthand.feature.system.api.R as SystemRes
 import com.joker.defthand.feature.system.impl.R as ImplRes
-import com.joker.defthand.feature.system.impl.component.PermissionListRow
 
 /**
  * Root 启动操作与授权风险说明。
@@ -26,28 +25,19 @@ internal fun PrivilegeRootGroup(service: PrivilegeUiState, onStart: () -> Unit) 
             item(key = "start") {
                 val busy = service.rootProbing || service.starting
                 val title = stringResource(SystemRes.string.privilege_action_start_root)
-                val action = stringResource(ImplRes.string.privilege_enable)
-                if (busy || service.rootAvailable) {
-                    AppStatusSwitchingPreference(
-                        title = title,
-                        summary = rootStatusText(service),
-                        status = action,
-                        switching = busy,
-                        onClick = if (busy) null else onStart,
-                    )
-                } else {
-                    PermissionListRow(
-                        title = title,
-                        summary = rootStatusText(service),
-                        value = action,
-                        enabled = false,
-                    )
-                }
+                val action = stringResource(ImplRes.string.impl_privilege_enable)
+                AppStatusSwitchingPreference(
+                    title = title,
+                    summary = rootStatusText(service),
+                    status = action,
+                    switching = busy,
+                    onClick = if (busy) null else onStart,
+                )
             }
             item(key = "warning") {
                 AppBasicComponent(
                     title = stringResource(SystemRes.string.privilege_root_warning_title),
-                    summary = stringResource(ImplRes.string.privilege_root_caution),
+                    summary = stringResource(ImplRes.string.impl_privilege_root_caution),
                 )
             }
         }
@@ -64,7 +54,7 @@ internal fun PrivilegeRootGroup(service: PrivilegeUiState, onStart: () -> Unit) 
 @Composable
 private fun rootStatusText(uiState: PrivilegeUiState): String? = when {
     uiState.rootProbing -> null
-    uiState.starting -> stringResource(ImplRes.string.privilege_starting)
-    uiState.rootAvailable -> stringResource(SystemRes.string.privilege_root_detected)
+    uiState.starting -> stringResource(ImplRes.string.impl_privilege_starting)
+    uiState.rootProviderDetected -> stringResource(SystemRes.string.privilege_root_detected)
     else -> stringResource(SystemRes.string.privilege_root_not_detected)
 }

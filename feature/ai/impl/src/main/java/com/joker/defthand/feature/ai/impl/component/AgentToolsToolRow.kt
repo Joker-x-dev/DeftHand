@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+
 import com.joker.defthand.core.ui.component.preference.AppPreferenceIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,8 +128,11 @@ internal fun AgentToolRow(
 
     AppSwitchWithDividerPreference(
         title = AiToolDisplay.name(tool.name),
-        summary = toolSummary(tool.description),
+        summary = if (tool.enabled && tool.missingActions.isNotEmpty()) {
+            stringResource(AiImplRes.string.ai_tool_partial, tool.missingActions.size)
+        } else toolSummary(AiToolDisplay.summary(tool)),
         checked = tool.enabled,
+        enabled = tool.enabled || (tool.implemented && tool.visibleOnCurrentDevice),
         onCheckedChange = onCheckedChange,
         // 左侧点击打开完整说明，与右侧开关的启用语义分开。
         onClick = onInfoClick,

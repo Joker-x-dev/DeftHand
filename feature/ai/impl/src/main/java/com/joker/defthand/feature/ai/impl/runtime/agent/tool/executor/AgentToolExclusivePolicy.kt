@@ -14,7 +14,7 @@ internal object AgentToolExclusivePolicy {
     /** 无需与其它调用互斥的工具名集合。 */
     private val concurrentTools: Set<String> = setOf(
         // 文件与记忆只读
-        "read_file", "stat_file", "list_directory", "glob_files", "grep_files", "read_image", "memory_get",
+        "read_file", "stat_file", "list_directory", "glob_files", "grep_files", "read_image", "memory_get", "mind_read",
         // 网络检索与远程技能目录只读
         "web_search", "fetch_url", "skills_list", "skills_read", "skills_read_resource",
         "skills_list_curated", "skills_inspect_github",

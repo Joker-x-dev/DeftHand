@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.record.impl.service
 
+import com.joker.defthand.core.permission.PermissionMode
+import com.joker.defthand.core.permission.CapabilityState
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +29,14 @@ import kotlinx.coroutines.launch
  * @author Joker.X
  */
 class RecordCaptureService : BaseService() {
+    /**
+     * 回收启动失败的服务并同步对应录制状态。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        handleRecordWindowFailure(RecordWindowFailure.CAPTURE, error)
+
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -83,14 +93,20 @@ class RecordCaptureService : BaseService() {
         if (capturing) return
         capturing = true
         serviceScope.launch {
-            if (privilegeContextFlow.value == null) {
+            if (!CapabilityState.isReady(PermissionMode.RECORD) || privilegeContextFlow.value == null) {
                 capturing = false
                 RuleToast.show(getString(RecordRes.string.record_need_privilege))
-                RecordMacroState.cancelRecording()
+                RecordMacroState.interruptRecording()
                 stopSelf()
                 return@launch
             }
-            touchSource.start(serviceScope) { samples -> gestureRecorder.feed(samples) }
+            touchSource.start(serviceScope, onFailure = {
+                if (capturing && RecordMacroState.recordingFlow.value != null) {
+                    capturing = false
+                    handleRecordWindowFailure(RecordWindowFailure.CAPTURE)
+                    stopSelf()
+                }
+            }) { samples -> gestureRecorder.feed(samples) }
         }
     }
 

@@ -90,7 +90,7 @@ class AgentPhoneToolCatalogTest {
 
         /** 工具名到 Root 等级。 */
         val EXPECTED_ROOT_REQUIREMENT = mapOf(
-            "get_current_context" to RootRequirement.PARTIAL,
+            "get_current_context" to RootRequirement.NONE,
             "search_apps" to RootRequirement.NONE,
             "launch_app" to RootRequirement.NONE,
             "present_to_user" to RootRequirement.NONE,

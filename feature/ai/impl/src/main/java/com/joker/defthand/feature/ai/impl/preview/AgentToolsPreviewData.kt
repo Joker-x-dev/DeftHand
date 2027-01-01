@@ -3,6 +3,7 @@ package com.joker.defthand.feature.ai.impl.preview
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
+import com.joker.defthand.feature.ai.impl.state.toFilterChips
 import com.joker.defthand.feature.ai.impl.model.AiToolAuthTarget
 import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
 import com.joker.defthand.feature.ai.impl.model.AiToolItem
@@ -136,22 +137,5 @@ internal object AgentToolsPreviewData {
      * @param groups 预览分组
      * @return 分类筛选标签
      */
-    fun filterChips(groups: List<AiToolGroup>): List<AiToolFilterChip> = buildList {
-        add(
-            AiToolFilterChip(
-                category = null,
-                enabledCount = groups.sumOf { group -> group.enabledCount },
-                totalCount = groups.sumOf { group -> group.tools.size },
-            ),
-        )
-        groups.forEach { group ->
-            add(
-                AiToolFilterChip(
-                    category = group.category,
-                    enabledCount = group.enabledCount,
-                    totalCount = group.tools.size,
-                ),
-            )
-        }
-    }
+    fun filterChips(groups: List<AiToolGroup>): List<AiToolFilterChip> = groups.toFilterChips()
 }

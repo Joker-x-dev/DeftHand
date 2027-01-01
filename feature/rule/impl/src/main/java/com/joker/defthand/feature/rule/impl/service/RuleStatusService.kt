@@ -11,12 +11,15 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.joker.defthand.feature.rule.api.R
+import com.joker.defthand.core.permission.Capability
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.permission.RULE_STATUS_CHANNEL_ID
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
-import com.joker.defthand.feature.rule.impl.runtime.engine.uiAutomationFlow
+import com.joker.defthand.feature.rule.impl.runtime.engine.RuleRuntimeStatusSource
 import com.joker.defthand.core.foundation.scope.appScope
 import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
+import com.joker.defthand.feature.rule.api.model.runtimeOptions
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -39,20 +42,30 @@ class RuleStatusService : Service() {
     /** 服务实例的通知订阅，停用后不得重新发布通知。 */
     private var notificationJob: Job? = null
 
+    /** 常驻通知不提供绑定接口。 */
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onCreate() {
-        super.onCreate()
+    /**
+     * 系统重启服务和应用主动启动均复检开关与通知渠道。
+     * @param intent 启动请求
+     * @param flags 系统启动标志
+     * @param startId 启动序号
+     * @return 后台恢复策略
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!RuleSettingsState.storeFlow.value.runtimeOptions.enableStatusService ||
+            !CapabilityState.isGranted(Capability.RULE_STATUS_NOTIFICATION)
+        ) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         startAsForeground()
         observeState()
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()
         // 后台常驻关闭时不再由系统重启，避免结束运行后应用被静默拉起。
         return if (PrivilegeState.backgroundResident.value) START_STICKY else START_NOT_STICKY
     }
 
+    /** 释放通知订阅及前台状态。 */
     override fun onDestroy() {
         notificationJob?.cancel()
         super.onDestroy()
@@ -87,10 +100,7 @@ class RuleStatusService : Service() {
         notificationJob = appScope.launch {
             combine(
                 RuleSettingsState.storeFlow.map { it.statusNotifTitle to it.statusNotifText },
-                combine(
-                    RuleAccessibilityService.isRunning,
-                    uiAutomationFlow,
-                ) { a11yRunning, automation -> a11yRunning || automation != null },
+                RuleRuntimeStatusSource.status.map { it.effectiveRunning },
                 RuleSettingsState.actionCountFlow,
             ) { custom, running, hits -> Triple(custom, running, hits) }
                 .distinctUntilChanged()
@@ -114,7 +124,7 @@ class RuleStatusService : Service() {
     private fun buildNotification(
         title: String?,
         text: String?,
-        running: Boolean = RuleServiceController.isChannelRunning(),
+        running: Boolean = RuleRuntimeStatusSource.status.value.effectiveRunning,
         hits: Long = RuleSettingsState.actionCountFlow.value,
     ): Notification {
         val context = AppRuntimeContext.application
@@ -175,7 +185,8 @@ class RuleStatusService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "rule_status"
+        /** 规则常驻通知的固定渠道。 */
+        private const val CHANNEL_ID = RULE_STATUS_CHANNEL_ID
         private const val NOTIFICATION_ID = 1001
 
         /**

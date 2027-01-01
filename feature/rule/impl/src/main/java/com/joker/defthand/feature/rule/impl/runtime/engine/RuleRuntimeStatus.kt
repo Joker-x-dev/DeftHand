@@ -1,8 +1,10 @@
 package com.joker.defthand.feature.rule.impl.runtime.engine
 
+import com.joker.defthand.core.permission.PermissionMode
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.core.permission.Capability
 import com.joker.defthand.core.accessibility.A11yServiceController
 import com.joker.defthand.core.automation.privilege.PrivilegeConnection
-import com.joker.defthand.core.automation.privilege.PrivilegeContext
 import com.joker.defthand.core.automation.privilege.PrivilegeSource
 import com.joker.defthand.core.automation.privilege.toPrivilegeSource
 import com.joker.defthand.core.accessibility.A11yChannel
@@ -18,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * 实际执行通道。
  *
- * 取值只描述「现在靠哪条通道执行动作」，与用户选择的模式开关无关：
+ * 取值描述用户选择的执行模式所对应的有效通道：
  * 无障碍通道需要无障碍服务实例绑定，自动化通道需要特权服务连接后拉起 UiAutomation。
  *
  * @author Joker.X
@@ -47,6 +49,7 @@ enum class RuleChannel {
  * @param a11yEnabled 无障碍服务是否已在系统中登记
  * @param matchEnabled 规则匹配是否未被暂停
  * @param activeRuleCount 当前生效的规则数量
+ * @param missingCapability 所选通道首个未满足的必需能力
  * @author Joker.X
  */
 data class RuleRuntimeStatus(
@@ -57,6 +60,7 @@ data class RuleRuntimeStatus(
     val a11yEnabled: Boolean = false,
     val matchEnabled: Boolean = true,
     val activeRuleCount: Int = 0,
+    val missingCapability: Capability? = null,
 ) {
 
     /** 特权服务是否已连接。 */
@@ -107,14 +111,20 @@ object RuleRuntimeStatusSource {
             uiAutomationFlow,
         ) { a11yRunning, automation -> a11yRunning to (automation != null) },
         RuleSubscriptionState.ruleSummaryFlow,
-    ) { settings, privilegeContext, (a11yRunning, automationRunning), summary ->
-        val channel = when {
-            automationRunning -> RuleChannel.AUTOMATION
-            a11yRunning -> RuleChannel.A11Y
-            else -> RuleChannel.NONE
-        }
+        CapabilityState.observe((PermissionMode.RULE_A11Y.required + PermissionMode.RULE_PRIVILEGE.required).distinct()),
+    ) { settings, privilegeContext, (a11yRunning, automationRunning), summary, grants ->
+        val missing = rulePermissionMode(settings.useAutomation).required.firstOrNull { !grants[it] }
+        // 服务正在断开时 Binder 可能仍存活，执行资格以统一授权快照为准。
+        val channel = if (missing != null) RuleChannel.NONE else selectedRuleChannel(
+            automation = settings.useAutomation,
+            appList = grants[Capability.APP_LIST],
+            accessibility = a11yRunning,
+            automationRunning = automationRunning,
+            source = privilegeContext.toPrivilegeSource(),
+        )
         RuleRuntimeStatus(
             channel = channel,
+            missingCapability = missing,
             privilegeSource = privilegeContext.toPrivilegeSource(),
             automatorMode = A11yChannel.findByValue(settings.automatorMode),
             enabled = settings.enableAutomator,
@@ -128,3 +138,34 @@ object RuleRuntimeStatusSource {
         initialValue = RuleRuntimeStatus(),
     )
 }
+
+/**
+ * 规则通道与用户选择必须一致。失去应用列表或选定通道后停止派发。
+ * @param automation 是否选择高级自动化
+ * @param appList 应用列表是否可用
+ * @param accessibility 无障碍服务是否就绪
+ * @param automationRunning 自动化连接是否就绪
+ * @param source 当前服务身份
+ * @return 当前允许使用的通道
+ */
+internal fun selectedRuleChannel(
+    automation: Boolean,
+    appList: Boolean,
+    accessibility: Boolean,
+    automationRunning: Boolean,
+    source: PrivilegeSource,
+): RuleChannel = when {
+    !appList -> RuleChannel.NONE
+    !automation && accessibility -> RuleChannel.A11Y
+    automation && automationRunning && (source == PrivilegeSource.SHELL || source == PrivilegeSource.ROOT) ->
+        RuleChannel.AUTOMATION
+    else -> RuleChannel.NONE
+}
+
+/**
+ * 获取规则入口选定通道的授权需求。
+ * @param automation 是否选用自动化
+ * @return 对应启动模式
+ */
+internal fun rulePermissionMode(automation: Boolean): PermissionMode =
+    if (automation) PermissionMode.RULE_PRIVILEGE else PermissionMode.RULE_A11Y

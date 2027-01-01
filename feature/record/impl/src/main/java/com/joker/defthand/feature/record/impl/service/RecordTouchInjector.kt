@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.record.impl.service
 
+import android.os.Build
 import android.content.Context
 import android.graphics.PointF
 import android.hardware.input.IInputManager
@@ -9,8 +10,8 @@ import android.view.Display
 import android.view.InputDevice
 import android.view.MotionEvent
 import com.joker.defthand.core.automation.privilege.toHidden
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import com.joker.defthand.core.foundation.util.log.AppLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import priv.kit.core.Privilege
 import priv.kit.core.binder.PrivilegeBinderWrapper
@@ -59,23 +60,23 @@ object RecordTouchInjector {
      * 按采样点注入一条路径。
      *
      * 单点表示点击或长按；多点按顺序注入移动事件并按总时长均匀分配触发时刻。
-     * 返回 false 表示事件注入通道不可用，调用方可改用 [swipeLinear] 降级。
+     * 仅未取得输入服务时允许调用 [swipeLinear]，避免重复执行部分完成的手势。
      *
      * 等待使用可取消的延迟，取消或发生异常时同样会补发抬起事件，避免系统残留按下状态。
      *
      * @param points 屏幕坐标下的路径采样点
      * @param duration 从起点到终点的总时长
-     * @return 注入成功时为 true
+     * @return 成功为 true，已尝试但失败为 false，未取得输入服务为 null
      * @author Joker.X
      */
-    suspend fun injectPath(points: List<PointF>, duration: Long): Boolean {
+    suspend fun injectPath(points: List<PointF>, duration: Long): Boolean? {
         if (points.isEmpty()) return false
-        val manager = resolveInputManager() ?: return false
+        val manager = resolveInputManager() ?: return null
         val safeDuration = duration.coerceIn(1L, MAX_INJECT_DURATION_MILLIS)
         if (points.size == 1) return press(manager, points.first(), safeDuration)
         val downTime = SystemClock.uptimeMillis()
         val first = points.first()
-        // 起点按下失败即认为注入通道不可用，交由上层降级
+        // 按下事件可能部分送达，失败时禁止重复注入
         if (!injectMotion(manager, MotionEvent.ACTION_DOWN, downTime, downTime, first, 1.0f)) {
             return false
         }
@@ -150,6 +151,8 @@ object RecordTouchInjector {
         }.onFailure { AppLogger.d("启动降级滑动失败", it) }.getOrNull() ?: return false
         return try {
             process.awaitResult().exitCode == 0
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.d("降级滑动执行失败", e)
             false
@@ -218,7 +221,7 @@ object RecordTouchInjector {
         )
         return try {
             event.source = InputDevice.SOURCE_TOUCHSCREEN
-            if (AndroidTargetCompat.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 var displayId = Display.INVALID_DISPLAY
                 if ((event.source and InputDevice.SOURCE_CLASS_POINTER) != 0) {
                     displayId = Display.DEFAULT_DISPLAY

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.rule.impl.runtime.engine
 
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
 import com.joker.defthand.feature.rule.api.model.RuleSettings
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +10,24 @@ import org.junit.Test
 
 /** 规则事件、节点与延迟动作的实时开关测试。 */
 class RuleExecutionGateTest {
+
+    /** 高级通道失效时共享无障碍不接管；无障碍模式也不使用残留自动化会话。 */
+    @Test
+    fun selectedChannelCannotFallBackToAnotherMode() {
+        for (source in PrivilegeSource.entries) {
+            val privileged = source == PrivilegeSource.ROOT || source == PrivilegeSource.SHELL
+            assertEquals(
+                if (privileged) RuleChannel.AUTOMATION else RuleChannel.NONE,
+                selectedRuleChannel(true, true, true, true, source),
+            )
+            assertEquals(RuleChannel.NONE, selectedRuleChannel(true, true, true, false, source))
+            assertEquals(RuleChannel.NONE, selectedRuleChannel(false, true, false, true, source))
+            assertEquals(RuleChannel.A11Y, selectedRuleChannel(false, true, true, true, source))
+            assertEquals(RuleChannel.NONE, selectedRuleChannel(true, false, true, true, source))
+            assertEquals(RuleChannel.NONE, selectedRuleChannel(false, false, true, true, source))
+        }
+    }
+
     /** 默认配置即使保留匹配开关，也不会处理规则事件或读取节点。 */
     @Test
     fun defaultSettingsLeaveRuleEngineIdle() {

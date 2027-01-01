@@ -22,10 +22,17 @@ internal object AgentFileToolEnvironment {
      * 校验执行环境。
      *
      * @param environment 请求的环境标识
+     * @param identity 请求身份，省略时使用应用身份
      * @return 环境不受支持时的失败结果，支持时为 null
      * @author Joker.X
      */
-    fun failureFor(environment: String?): AgentToolOutcome? {
+    fun failureFor(environment: String?, identity: String? = null): AgentToolOutcome? {
+        if (!identity.isNullOrBlank() && identity != EFFECTIVE_IDENTITY) {
+            return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.ENVIRONMENT_UNSUPPORTED,
+                message = "文件工具只允许应用身份 user，无法切换执行身份。",
+            )
+        }
         if (environment.isNullOrBlank() || environment == ANDROID) return null
         return AgentToolOutcome.failure(
             code = AgentToolErrorCodes.ENVIRONMENT_UNSUPPORTED,

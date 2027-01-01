@@ -2,12 +2,14 @@ package com.joker.defthand.feature.voicecontrol.impl.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import android.content.Context
-import androidx.activity.result.ActivityResultLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.feature.system.api.navigation.SystemNavigator
+import com.joker.defthand.core.permission.CapabilityRequest
+import com.joker.defthand.core.permission.PermissionGate
+import com.joker.defthand.core.permission.PermissionMode
+import com.joker.defthand.feature.voicecontrol.impl.runtime.VoiceControlPermissions
 import com.joker.defthand.feature.voicecontrol.api.model.VoiceControlPreferences
 import com.joker.defthand.feature.voicecontrol.api.repository.VoiceControlPreferencesRepository
 import com.joker.defthand.feature.voicecontrol.impl.data.VoiceControlTargetAppRepository
@@ -97,8 +99,8 @@ internal class VoiceControlViewModel @Inject constructor(
     val privilegeStatus: StateFlow<VoiceControlPrivilegeStatus> = PrivilegeState.uiState
         .map { state ->
             when {
-                state.privilegeConnected -> VoiceControlPrivilegeStatus.CONNECTED
-                state.starting -> VoiceControlPrivilegeStatus.CONNECTING
+                state.privilegedExecution -> VoiceControlPrivilegeStatus.CONNECTED
+                state.starting && !state.disconnecting -> VoiceControlPrivilegeStatus.CONNECTING
                 else -> VoiceControlPrivilegeStatus.UNAVAILABLE
             }
         }
@@ -195,23 +197,14 @@ internal class VoiceControlViewModel @Inject constructor(
     /** 对外暴露的账号操作菜单显示状态。 */
     val accountMenuVisible: StateFlow<Boolean> = mutableAccountMenuVisible.asStateFlow()
 
-    /** 待授权后开启小窗的一次性意图。 */
-    private var pendingPipEnable = false
+    /** 主屏采集结果只允许当前页面请求消费一次。 */
+    private var awaitingCapture = false
 
     init {
         // 从加密存储恢复登录状态，完成后放开页面内容。
         viewModelScope.launch {
             authRepository.restoreSession()
             mutableUiState.value = VoiceControlUiState.Ready
-        }
-        // 特权服务连接后消费开启小窗意图，避免用户授权返回时丢失状态。
-        viewModelScope.launch {
-            privilegeStatus.collect { status ->
-                if (pendingPipEnable && status == VoiceControlPrivilegeStatus.CONNECTED) {
-                    pendingPipEnable = false
-                    preferencesRepository.setPipEnabled(true)
-                }
-            }
         }
     }
 
@@ -230,12 +223,9 @@ internal class VoiceControlViewModel @Inject constructor(
 
             VoiceControlPrimaryAction.REQUEST_ACCESSIBILITY,
             VoiceControlPrimaryAction.WAIT_ACCESSIBILITY,
-            -> SystemNavigator.toPermissionCenter()
+            -> PermissionGate.ensure(PermissionMode.ACCESSIBILITY_OVERLAY) {}
 
-            VoiceControlPrimaryAction.REQUEST_PRIVILEGE -> {
-                pendingPipEnable = true
-                SystemNavigator.toPrivilegeService()
-            }
+            VoiceControlPrimaryAction.REQUEST_PRIVILEGE -> PermissionGate.ensure(PermissionMode.PIP) {}
 
             VoiceControlPrimaryAction.SELECT_TARGET_APP -> {
                 mutableTargetSelectorVisible.value = true
@@ -245,26 +235,43 @@ internal class VoiceControlViewModel @Inject constructor(
         }
     }
 
-    /** 开始语音会话；小窗模式直接启动，主屏模式先请求系统屏幕采集授权。 */
+    /** 账号与目标通过校验后再申请音频权限，避免授权返回时启动已切换的目标。 */
     private fun startSession() {
-        if (sessionPhase.value == VoiceControlSessionPhase.PREPARING ||
-            sessionPhase.value == VoiceControlSessionPhase.READY ||
-            sessionPhase.value == VoiceControlSessionPhase.PAUSED
-        ) return
-        if (preferences.value.pipEnabled) {
-            VoiceControlSessionService.start(context)
-            return
+        if (sessionPhase.value != VoiceControlSessionPhase.IDLE || awaitingCapture) return
+        val selected = preferences.value
+        val request = CapabilityRequest.all(VoiceControlPermissions.required(selected.pipEnabled))
+        PermissionGate.ensure(request) { granted ->
+            if (!granted || preferences.value != selected || primaryAction.value != VoiceControlPrimaryAction.START ||
+                sessionPhase.value != VoiceControlSessionPhase.IDLE || awaitingCapture
+            ) return@ensure
+            if (selected.pipEnabled) {
+                startSessionService(null)
+                return@ensure
+            }
+            val intent = sessionController.createScreenCaptureIntent()
+            if (intent == null) {
+                mutableNotice.value = VoiceControlNotice.CAPTURE_UNAVAILABLE
+                return@ensure
+            }
+            awaitingCapture = true
+            mutableCaptureRequest.value = intent
         }
-        val intent = sessionController.createScreenCaptureIntent()
-        if (intent == null) {
-            mutableNotice.value = VoiceControlNotice.CAPTURE_UNAVAILABLE
-            return
-        }
-        mutableCaptureRequest.value = intent
     }
-    /** 页面拿到屏幕采集授权结果后转交会话服务。 */
+
+    /**
+     * 消费主屏授权，取消、重复回调和模式变化均不得启动服务。
+     * @param resultCode 系统授权结果码
+     * @param data 一次性投屏令牌
+     */
     fun onScreenCaptureResult(resultCode: Int, data: android.content.Intent?) {
-        startSessionService(resultCode, data)
+        if (!awaitingCapture) return
+        awaitingCapture = false
+        if (resultCode != android.app.Activity.RESULT_OK || data == null) {
+            sessionController.rejectStart(VoiceControlSessionError.CAPTURE_DENIED)
+            return
+        }
+        if (preferences.value.pipEnabled || primaryAction.value != VoiceControlPrimaryAction.START) return
+        startSessionService(data)
     }
 
     /** 页面消费屏幕采集授权 Intent 后清空。 */
@@ -272,17 +279,21 @@ internal class VoiceControlViewModel @Inject constructor(
         mutableCaptureRequest.value = null
     }
 
-    /** 拉起语音会话前台服务。 */
-    private fun startSessionService(resultCode: Int?, data: android.content.Intent?) {
-        VoiceControlSessionService.start(
-            context = context,
-            resultCode = resultCode ?: android.app.Activity.RESULT_OK,
-            resultData = data,
-        )
+    /**
+     * 前台服务启动前再次校验权限。
+     * @param data 主屏采集授权，小窗模式为空
+     */
+    private fun startSessionService(data: android.content.Intent?) {
+        if (sessionPhase.value != VoiceControlSessionPhase.IDLE) return
+        if (!VoiceControlPermissions.ready(data == null) || !VoiceControlSessionService.start(context, resultData = data)) {
+            sessionController.rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+        }
     }
 
     /** 停止当前语音会话。 */
     fun onStopSessionClick() {
+        awaitingCapture = false
+        mutableCaptureRequest.value = null
         sessionController.stop()
     }
 
@@ -372,8 +383,7 @@ internal class VoiceControlViewModel @Inject constructor(
     /**
      * 切换小窗打开开关。
      *
-     * 开启时要求特权服务已连接；未连接则记录一次性意图并进入高级权限页，
-     * 由用户授权或取消后回到页面再决定是否开启。
+     * 开启前校验高级服务和悬浮窗，取消后保持关闭。
      *
      * @param enabled 目标开关状态
      */
@@ -382,12 +392,9 @@ internal class VoiceControlViewModel @Inject constructor(
             preferencesRepository.setPipEnabled(false)
             return
         }
-        if (privilegeStatus.value != VoiceControlPrivilegeStatus.CONNECTED) {
-            pendingPipEnable = true
-            SystemNavigator.toPrivilegeService()
-            return
+        PermissionGate.ensure(PermissionMode.PIP) { granted ->
+            if (granted) preferencesRepository.setPipEnabled(true)
         }
-        preferencesRepository.setPipEnabled(true)
     }
 
     /** 点击目标应用行，打开应用选择器。 */
@@ -434,21 +441,5 @@ internal class VoiceControlViewModel @Inject constructor(
     /** 关闭原因提示。 */
     fun onNoticeDismiss() {
         mutableNotice.value = null
-    }
-
-    /** 页面回到前台时校验未完成的小窗授权意图。 */
-    fun onPageResumed() {
-        if (!pendingPipEnable) return
-        when (privilegeStatus.value) {
-            VoiceControlPrivilegeStatus.CONNECTED -> {
-                pendingPipEnable = false
-                preferencesRepository.setPipEnabled(true)
-            }
-
-            // 仍未连接说明用户取消或未授权，丢弃一次性意图。
-            VoiceControlPrivilegeStatus.UNAVAILABLE -> pendingPipEnable = false
-            // 连接中保持意图，等待特权服务连接完成后再开启小窗。
-            VoiceControlPrivilegeStatus.CONNECTING -> Unit
-        }
     }
 }

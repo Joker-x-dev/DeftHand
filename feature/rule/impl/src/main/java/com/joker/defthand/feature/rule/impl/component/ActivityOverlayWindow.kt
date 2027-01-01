@@ -66,7 +66,7 @@ fun ActivityOverlayWindow(
     onExpand: () -> Unit = {},
     systemWindow: Boolean = true,
 ) {
-    val activity = shortActivityId ?: appId.ifBlank { stringResource(WindowRes.string.rule_window_empty) }
+    val activity = shortActivityId ?: appId.ifBlank { stringResource(WindowRes.string.impl_rule_window_empty) }
     val icon = CoreRes.drawable.ic_tabler_device_desktop
     val title = stringResource(
         if (hasAuth) RuleRes.string.rule_activity_service else RuleRes.string.rule_activity_service_no_permission,
@@ -77,21 +77,21 @@ fun ActivityOverlayWindow(
         panelRadius = if (hasAuth) RadiusLarge else RadiusExtraLarge,
         dimWhenIdle = true, compactWidth = 154.dp,
         compact = {
-            RuleBadge(icon, if (hasAuth) activity else stringResource(WindowRes.string.rule_window_no_permission))
+            RuleBadge(icon, if (hasAuth) activity else stringResource(WindowRes.string.impl_rule_window_no_permission))
         },
     ) {
         AppFloatingPanel(
-            title, icon, stringResource(com.joker.defthand.core.service.R.string.rule_overlay_minimize),
+            title, icon, stringResource(com.joker.defthand.core.service.R.string.service_rule_overlay_minimize),
             onCollapse = onMinimize, onClose = onClose, contentKey = hasAuth to activity,
             headerModifier = LocalWindowGesture.current, modifier = Modifier.width(340.dp),
         ) {
             if (hasAuth && appId.isBlank()) {
-                AppText(stringResource(WindowRes.string.rule_window_empty), color = AppColors.onSurfaceSecondary)
+                AppText(stringResource(WindowRes.string.impl_rule_window_empty), color = AppColors.onSurfaceSecondary)
             } else if (hasAuth) {
-                CopyRow(stringResource(WindowRes.string.rule_window_package_name), appId)
+                CopyRow(stringResource(WindowRes.string.impl_rule_window_package_name), appId)
                 CopyRow("Activity", activity)
             } else {
-                AppText(stringResource(WindowRes.string.rule_window_need_permission), color = AppColors.onSurface)
+                AppText(stringResource(WindowRes.string.impl_rule_window_need_permission), color = AppColors.onSurface)
             }
         }
     }

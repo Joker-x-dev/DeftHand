@@ -2,6 +2,7 @@ package com.joker.defthand.feature.system.impl.model
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.joker.defthand.core.permission.Capability
 import com.joker.defthand.feature.system.impl.R
 
 /** 本地网络权限在 Android 17 起生效。 */
@@ -91,10 +92,17 @@ enum class PermissionHealthItemId(
     val group: PermissionGroup,
 ) {
 
-    /** 日历访问：读取日程并创建、修改事件。 */
-    CALENDAR(
-        titleResId = R.string.impl_permission_health_calendar_title,
-        summaryResId = R.string.impl_permission_health_calendar_summary,
+    /** 查看日历事件。 */
+    CALENDAR_READ(
+        titleResId = Capability.CALENDAR_READ.nameResId,
+        summaryResId = Capability.CALENDAR_READ.summaryResId,
+        group = PermissionGroup.EXECUTION,
+    ),
+
+    /** 创建或修改日历事件。 */
+    CALENDAR_WRITE(
+        titleResId = Capability.CALENDAR_WRITE.nameResId,
+        summaryResId = Capability.CALENDAR_WRITE.summaryResId,
         group = PermissionGroup.EXECUTION,
     ),
 
@@ -159,8 +167,8 @@ data class PermissionHealthItem(
         get() = when (status) {
             PermissionStatus.AVAILABLE -> null
             PermissionStatus.MISSING -> id.summaryResId
-            PermissionStatus.WARNING -> id.locationGuidance(R.string.permission_location_background)
-            PermissionStatus.DISABLED -> id.locationGuidance(R.string.permission_location_service)
+            PermissionStatus.WARNING -> id.locationGuidance(R.string.impl_permission_location_background)
+            PermissionStatus.DISABLED -> id.locationGuidance(R.string.impl_permission_location_service)
         }
 }
 
@@ -238,10 +246,8 @@ enum class PermissionSettingsTarget {
  * @author Joker.X
  */
 fun PermissionHealthItemId.runtimePermissions(sdkInt: Int): List<String> = when (this) {
-    PermissionHealthItemId.CALENDAR -> listOf(
-        PERMISSION_READ_CALENDAR,
-        PERMISSION_WRITE_CALENDAR,
-    )
+    PermissionHealthItemId.CALENDAR_READ -> listOf(PERMISSION_READ_CALENDAR)
+    PermissionHealthItemId.CALENDAR_WRITE -> listOf(PERMISSION_WRITE_CALENDAR)
 
     PermissionHealthItemId.LOCATION -> listOf(
         PERMISSION_FINE_LOCATION,
@@ -274,7 +280,8 @@ fun PermissionHealthItemId.runtimePermissions(sdkInt: Int): List<String> = when 
 fun PermissionHealthItem.action(sdkInt: Int): PermissionHealthAction = when (status) {
     PermissionStatus.AVAILABLE -> PermissionHealthAction.Idle
     PermissionStatus.MISSING -> when (id) {
-        PermissionHealthItemId.CALENDAR,
+        PermissionHealthItemId.CALENDAR_READ,
+        PermissionHealthItemId.CALENDAR_WRITE,
         PermissionHealthItemId.LOCATION,
         PermissionHealthItemId.LOCAL_NETWORK,
         // 低版本系统没有对应运行时权限时不发起空申请。
@@ -314,3 +321,29 @@ fun PermissionHealthItem.action(sdkInt: Int): PermissionHealthAction = when (sta
         PermissionHealthAction.Idle
     }
 }
+
+/**
+ * 将系统拒绝结果映射回发起申请的权限项。任一前台位置权限已授权即满足定位需求。
+ *
+ * @param grants 本轮系统授权结果，取消请求时可能为空
+ * @param sdkInt 当前系统 API 级别
+ * @return 需要补授权的权限项，已满足或未返回结果时为空
+ */
+internal fun deniedRuntimeItem(grants: Map<String, Boolean>, sdkInt: Int): PermissionHealthItemId? =
+    PermissionHealthItemId.entries.firstOrNull { item ->
+        val permissions = item.runtimePermissions(sdkInt)
+        permissions.any { grants[it] == false } && permissions.none { grants[it] == true }
+    }
+
+/**
+ * 使用实际申请的系统权限名称，便于在应用详情中定位对应开关。
+ * @param sdkInt 当前系统 API 级别
+ * @return 权限中心及拒绝提示共用的名称资源
+ */
+@StringRes
+internal fun PermissionHealthItemId.settingsTitle(sdkInt: Int): Int =
+    if (this == PermissionHealthItemId.LOCAL_NETWORK && PERMISSION_NEARBY_WIFI_DEVICES in runtimePermissions(sdkInt)) {
+        R.string.impl_permission_nearby_devices
+    } else {
+        titleResId
+    }

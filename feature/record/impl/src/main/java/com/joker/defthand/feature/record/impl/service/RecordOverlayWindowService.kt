@@ -24,6 +24,14 @@ import kotlinx.coroutines.launch
  * @author Joker.X
  */
 class RecordOverlayWindowService : BaseWindowService(POSITION_KEY) {
+    /**
+     * 回收启动失败的服务并同步对应录制状态。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        handleRecordWindowFailure(RecordWindowFailure.CONTROL, error)
+
 
     /** 面板是否展开，未展开时展示悬浮球。 */
     private var expanded by mutableStateOf(false)
@@ -71,7 +79,7 @@ class RecordOverlayWindowService : BaseWindowService(POSITION_KEY) {
             expanded = expanded,
             onMinimizeToggle = ::applyExpanded,
             onRequestFocus = ::setWindowFocusable,
-            onExit = { stopSelf() },
+            onExit = { RecordMacroState.setServiceEnabled(false) },
         )
     }
 
@@ -86,7 +94,7 @@ class RecordOverlayWindowService : BaseWindowService(POSITION_KEY) {
         }
         onDestroyed {
             // 控制窗口销毁时结束会话，避免采集失去停止入口。
-            if (RecordMacroState.recordingFlow.value != null) RecordMacroState.cancelNaming()
+            if (RecordMacroState.recordingFlow.value != null) RecordMacroState.interruptRecording()
             RecordMacroState.setPanelExpanded(false)
         }
     }

@@ -21,7 +21,11 @@ internal data class AiToolGroup(
     val enabledCount: Int
         get() = tools.count { tool -> tool.enabled }
 
+    /** 当前设备可以打开或关闭的工具，不支持的关闭项不阻塞批量禁用。 */
+    val switchable: List<AiToolItem>
+        get() = tools.filter { it.enabled || (it.implemented && it.visibleOnCurrentDevice) }
+
     /** 是否整组启用。 */
     val allEnabled: Boolean
-        get() = tools.isNotEmpty() && enabledCount == tools.size
+        get() = switchable.isNotEmpty() && switchable.all { it.enabled && it.missingActions.isEmpty() }
 }

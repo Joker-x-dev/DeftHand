@@ -121,6 +121,9 @@ internal data class VoiceControlTargetApp(
  */
 internal enum class VoiceControlSessionError {
 
+    /** 服务启动条件或运行时授权失效。 */
+    PERMISSION_UNAVAILABLE,
+
     /** 未登录 ChatGPT 账号。 */
     SIGN_IN_REQUIRED,
 

@@ -12,4 +12,23 @@
     <string name="permission_runtime_no_activity">No Activity is available to request permissions.</string>
     <string name="permission_runtime_denied">%1$s was not granted.</string>
     <string name="permission_runtime_denied_forever">%1$s is permanently denied. Grant it in system settings.</string>
+    <string name="permission_root">Root execution</string>
+    <string name="permission_root_summary">Connect an advanced service running as Root</string>
+    <string name="permission_usage">Usage access</string>
+    <string name="permission_usage_summary">Query app activity and usage</string>
+    <string name="permission_listener">Notification access</string>
+    <string name="permission_listener_summary">Read device notifications</string>
+    <string name="permission_location">Location</string>
+    <string name="permission_location_summary">Read the last known location</string>
+    <string name="permission_calendar_read">Read calendar</string>
+    <string name="permission_calendar_write">Write calendar</string>
+    <string name="permission_calendar_read_summary">View existing events and reminders.</string>
+    <string name="permission_calendar_write_summary">Create or change events and reminders.</string>
+    <string name="permission_dnd">Do Not Disturb access</string>
+    <string name="permission_dnd_summary">Control sound settings restricted by Do Not Disturb</string>
+    <string name="permission_alternative_path">Use this alternative instead</string>
+    <string name="permission_rule_status">Rule status notifications</string>
+    <string name="permission_rule_status_summary">Allow app notifications and the rule status channel. Rules can run without this notification.</string>
+    <string name="permission_microphone">Microphone</string>
+    <string name="permission_microphone_summary">Voice control sends microphone audio during the session.</string>
 </resources>

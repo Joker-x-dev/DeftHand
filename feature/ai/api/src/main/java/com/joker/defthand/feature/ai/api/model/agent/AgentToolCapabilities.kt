@@ -10,7 +10,8 @@ import kotlinx.serialization.json.JsonObject
  * 逐个启用或禁用工具。能力快照只描述现状，不包含用户开关，也不触发授权请求；
  * 目录过滤与执行前复核共用同一份快照。
  *
- * @param rootAvailable Root 权限是否可用
+ * @param rootAvailable 当前已连接的执行服务是否为 Root 身份
+ * @param shellAvailable 当前已连接的执行服务是否为 Shell 身份
  * @param lsposedAvailable LSPosed 桥接是否可用
  * @param accessibilityAvailable 无障碍服务是否可用
  * @param accessibilityRecoveryAvailable 无障碍保护通道是否可用
@@ -43,7 +44,11 @@ data class AgentToolCapabilities(
     val nfcAvailable: Boolean = true,
     val nightLightAvailable: Boolean = true,
     val visionAvailable: Boolean = true,
+    val shellAvailable: Boolean = false,
 ) {
+
+    /** 当前存在受支持的高级执行身份。 */
+    val privilegeAvailable: Boolean get() = shellAvailable || rootAvailable
 
     /**
      * 判定工具在当前能力下是否不可用。
@@ -60,6 +65,7 @@ data class AgentToolCapabilities(
         if (toolName in FLASHLIGHT_TOOLS && !flashlightAvailable) return CODE_DEVICE_UNSUPPORTED
         if (toolName in HOTSPOT_TOOLS && !hotspotAvailable) return CODE_DEVICE_UNSUPPORTED
         val requirement = registry.find(toolName) ?: return CODE_UNKNOWN_TOOL
+        if (requirement.execution == ToolExecutionAccess.UNIMPLEMENTED) return CODE_BACKEND_UNAVAILABLE
         if (requirement.rootRequirement == RootRequirement.REQUIRED && !rootAvailable) {
             return CODE_ROOT_REQUIRED
         }
@@ -70,29 +76,36 @@ data class AgentToolCapabilities(
         if (requirement.accessibility && !accessibilityAvailable && !accessibilityRecoveryAvailable) {
             return CODE_ACCESSIBILITY_UNAVAILABLE
         }
-        return when (requirement.systemAccess) {
+        val systemIssue = when (requirement.systemAccess) {
             ToolSystemAccess.CALENDAR_READ -> {
-                if (rootAvailable || calendarReadable) null else CODE_CALENDAR_PERMISSION_REQUIRED
+                if (calendarReadable) null else CODE_CALENDAR_PERMISSION_REQUIRED
             }
 
             ToolSystemAccess.CALENDAR_WRITE -> {
-                if (rootAvailable || calendarWritable) null else CODE_CALENDAR_PERMISSION_REQUIRED
+                if (calendarWritable) null else CODE_CALENDAR_PERMISSION_REQUIRED
             }
 
             ToolSystemAccess.NONE -> null
-            ToolSystemAccess.NOTIFICATIONS -> {
-                val rootFallback = rootAvailable &&
-                    (toolName == "recent_notifications" ||
-                        (toolName == "search_personal_orders" && colorOs))
-                if (notificationsAllowed || rootFallback) null else CODE_NOTIFICATION_ACCESS_REQUIRED
-            }
-
+            ToolSystemAccess.NOTIFICATIONS -> if (notificationsAllowed) null else CODE_NOTIFICATION_ACCESS_REQUIRED
             ToolSystemAccess.USAGE -> if (usageAllowed) null else CODE_APP_USAGE_ACCESS_REQUIRED
             ToolSystemAccess.LOCATION -> if (locationAllowed) null else CODE_LOCATION_PERMISSION_REQUIRED
+        }
+        if (systemIssue != null) return systemIssue
+        return if (requirement.execution == ToolExecutionAccess.PRIVILEGED && !privilegeAvailable) {
+            CODE_PRIVILEGE_REQUIRED
+        } else {
+            null
         }
     }
 
     companion object {
+
+        /** 高级服务未连接或身份未知。 */
+        const val CODE_PRIVILEGE_REQUIRED = "PRIVILEGE_REQUIRED"
+
+        /** 工具缺少可用实现。 */
+        const val CODE_BACKEND_UNAVAILABLE = "BACKEND_NOT_AVAILABLE"
+
 
         /** 设备不支持该工具。 */
         const val CODE_DEVICE_UNSUPPORTED = "DEVICE_UNSUPPORTED"
@@ -201,6 +214,8 @@ data class AgentToolCatalogOptions(
     val mcpTools: Boolean = true,
     /** 是否发布 GUI 与无障碍界面工具；无人值守任务默认关闭。 */
     val guiTools: Boolean = true,
+    /** 仅前台主对话可以发布需要用户补授权的内置工具。 */
+    val interactiveAuthorization: Boolean = false,
 ) {
 
     /**

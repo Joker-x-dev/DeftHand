@@ -205,10 +205,12 @@ internal fun AiChatMessageList(
                     val initializing = localModelStatus is LocalModelInitStatus.Initializing
                     AiThinkingBubble(
                         text = stringResource(
-                            if (initializing) {
-                                ImplRes.string.ai_chat_model_initializing
-                            } else {
-                                ImplRes.string.ai_chat_trace_sending
+                            when {
+                                pendingApprovals.firstOrNull()?.authorization != null ->
+                                    ImplRes.string.impl_chat_wait_authorization
+                                pendingApprovals.isNotEmpty() -> ImplRes.string.impl_chat_wait_confirmation
+                                initializing -> ImplRes.string.ai_chat_model_initializing
+                                else -> ImplRes.string.ai_chat_trace_sending
                             },
                         ),
                     )

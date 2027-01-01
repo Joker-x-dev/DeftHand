@@ -74,4 +74,14 @@
 <string name="record_category_delete_title">Delete category</string>
 <string name="record_category_delete_summary">Delete %1$s? Its macros fall back to All. This cannot be undone.</string>
 <string name="record_update_fallback_name">Market recording</string>
+<string name="record_interrupted_name">Interrupted recording</string>
+<string name="record_capture_unavailable">Touch capture stopped. Check the advanced service and device support.</string>
+<string name="record_text_channel_required">This macro enters text. Enable accessibility in Permission Center or connect the automation node service.</string>
+<string name="record_playback_failed">Playback stopped. Check the advanced service, overlay permission and target screen.</string>
+<string name="record_key_accessibility">Accessibility</string>
+<string name="record_key_permissions">Permissions</string>
+<string name="record_control_failed">Recording stopped because the controls could not be displayed. Try again.</string>
+<string name="record_buttons_failed">Macro buttons unavailable. Return to the app to retry.</string>
+<string name="record_key_failed">This macro button could not be displayed. Enable it again in the macro list.</string>
+<string name="record_track_failed">Gesture trail unavailable. Recording and playback can continue.</string>
 </resources>

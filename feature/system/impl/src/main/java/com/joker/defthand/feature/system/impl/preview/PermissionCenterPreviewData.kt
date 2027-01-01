@@ -30,7 +30,8 @@ internal val previewSnapshotAllGranted: PermissionCenterSnapshot = PermissionCen
     notifyGranted = true,
     backgroundRunningGranted = true,
     localNetwork = LocalNetworkAccess.GRANTED,
-    calendarGranted = true,
+    calendarReadGranted = true,
+    calendarWriteGranted = true,
     dndGranted = true,
     location = LocationAccess.AVAILABLE,
     notificationListenerGranted = true,
@@ -44,7 +45,8 @@ internal val previewSnapshotAllMissing: PermissionCenterSnapshot = PermissionCen
 internal val previewSnapshotPartiallyGranted: PermissionCenterSnapshot = PermissionCenterSnapshot(
     overlayGranted = true,
     notifyGranted = true,
-    calendarGranted = true,
+    calendarReadGranted = true,
+    calendarWriteGranted = true,
     location = LocationAccess.FOREGROUND_ONLY,
 )
 

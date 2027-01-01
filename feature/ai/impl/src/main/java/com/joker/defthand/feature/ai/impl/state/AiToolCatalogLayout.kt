@@ -10,6 +10,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCatalogSec
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolCatalog
 import com.joker.defthand.feature.ai.impl.model.AiToolGroup
+import com.joker.defthand.feature.ai.impl.model.ModelToolGroup
 import com.joker.defthand.feature.ai.impl.model.AiToolItem
 import com.joker.defthand.feature.ai.impl.model.AiToolOption
 
@@ -88,8 +89,9 @@ internal class AiToolCatalogLayout(
      * @return 按分区声明顺序排列的分组
      * @author Joker.X
      */
-    fun groups(settings: AiToolCatalogSettings): List<AiToolGroup> =
-        declaredTools
+    fun groups(settings: AiToolCatalogSettings): List<AiToolGroup> {
+        val disabled = ModelToolGroup.disabledActions(settings.disabledTools)
+        return declaredTools
             .groupBy { tool -> tool.category }
             .map { (category, tools) ->
                 AiToolGroup(
@@ -99,7 +101,7 @@ internal class AiToolCatalogLayout(
                             name = tool.name,
                             description = tool.description,
                             enabled = tool.requiredOptions.all { option -> option.isEnabled(settings) } &&
-                                tool.name !in settings.disabledTools,
+                                tool.name !in disabled,
                             implemented = tool.implemented,
                             requiredOptions = tool.requiredOptions,
                             requirement = tool.requirement,
@@ -107,6 +109,7 @@ internal class AiToolCatalogLayout(
                     },
                 )
             }
+    }
 
     /**
      * 查询单个工具发布所需的分组开关。

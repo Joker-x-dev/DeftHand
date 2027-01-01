@@ -88,6 +88,14 @@ private data class TrackMark(
  * @author Joker.X
  */
 class RecordTrackOverlayService : BaseOverlayService() {
+    /**
+     * 回收启动失败的服务并同步对应录制状态。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        handleRecordWindowFailure(RecordWindowFailure.TRACK, error)
+
 
     private val marks = mutableStateListOf<TrackMark>()
 

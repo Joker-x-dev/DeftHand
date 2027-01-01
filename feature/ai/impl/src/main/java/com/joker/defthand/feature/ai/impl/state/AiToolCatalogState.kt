@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.state
 
+import kotlinx.coroutines.CancellationException
 import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogSettings
 import com.joker.defthand.feature.ai.api.datastore.toCatalogOptions
@@ -7,6 +8,7 @@ import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
 import com.joker.defthand.feature.ai.api.repository.AiToolCatalogSettingsRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
+import com.joker.defthand.feature.ai.impl.model.ModelToolGroup
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolDispatcher
 import com.joker.defthand.feature.ai.impl.state.AiImageGenSettingsState
 import kotlinx.coroutines.flow.combine
@@ -51,7 +53,7 @@ internal class AiToolCatalogState @Inject constructor(
     requirementRegistry: AgentToolRequirementRegistry,
     toolDispatcher: AgentToolDispatcher,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
-    imageGenSettingsState: AiImageGenSettingsState,
+    private val imageGenSettingsState: AiImageGenSettingsState,
 ) {
 
     /** 工具目录布局，按分区推导分组与单项开关的前置条件。 */
@@ -69,6 +71,26 @@ internal class AiToolCatalogState @Inject constructor(
     /** 内存中的工具目录设置。 */
     private val _settings = MutableStateFlow(AiToolCatalogSettings())
 
+    /** 最新设置未持久化时保留会话内的禁用选择，并向页面提供重试。 */
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** 持久化失败状态。 */
+    val saveFailed = _saveFailed.asStateFlow()
+
+    /**
+     * 直接从当前设置构造执行策略，避免异步派生流还未同步。
+     * @return 本次调用的用户策略
+     */
+    fun currentOptions(): AgentToolCatalogOptions =
+        _settings.value.runtimeOptions().copy(imageGenTools = imageGenSettingsState.settings.value.enabled)
+
+    /**
+     * 将领域开关投影到执行动作，兼容旧单项禁用列表。
+     * @return 供主对话、子任务和定时任务使用的运行策略
+     */
+    private fun AiToolCatalogSettings.runtimeOptions(): AgentToolCatalogOptions =
+        toCatalogOptions().copy(disabledTools = ModelToolGroup.disabledActions(disabledTools))
+
     /** 对外暴露的只读工具目录设置。 */
     val settings: StateFlow<AiToolCatalogSettings> = _settings.asStateFlow()
 
@@ -78,11 +100,11 @@ internal class AiToolCatalogState @Inject constructor(
         imageGenSettingsState.settings,
     ) { settings, imageGen ->
         // 生图工具仅由 AI 生图开关控制，关闭时不进入模型工具目录。
-        settings.toCatalogOptions().copy(imageGenTools = imageGen.enabled)
+        settings.runtimeOptions().copy(imageGenTools = imageGen.enabled)
     }.stateIn(
         scope = applicationScope,
         started = SharingStarted.Eagerly,
-        initialValue = _settings.value.toCatalogOptions(),
+        initialValue = _settings.value.runtimeOptions(),
     )
 
     /** 对外暴露的工具分组，随设置变化重新计算。 */
@@ -93,6 +115,17 @@ internal class AiToolCatalogState @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = layout.groups(_settings.value),
         )
+
+    /**
+     * 同步复核分组与工具开关，避免等待授权期间的设置变更被旧快照覆盖。
+     * @param name 工具名称
+     * @return 当前设置是否允许调用
+     */
+    fun isEnabled(name: String): Boolean {
+        val current = _settings.value
+        if (name == "generate_image" && !imageGenSettingsState.settings.value.enabled) return false
+        return name !in ModelToolGroup.disabledActions(current.disabledTools) && layout.requiredOptions(name).all { it.isEnabled(current) }
+    }
 
     /** 是否已完成首次读取。 */
     private var loaded: Boolean = false
@@ -107,7 +140,13 @@ internal class AiToolCatalogState @Inject constructor(
      */
     suspend fun load(): Result<Unit> = loadMutex.withLock {
         if (loaded) return@withLock Result.success(Unit)
-        val result = runCatching { aiToolCatalogSettingsRepository.getSettings() }
+        val result = try {
+            Result.success(aiToolCatalogSettingsRepository.getSettings())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
         result.onSuccess { settings ->
             _settings.value = settings.normalized()
             loaded = true
@@ -125,16 +164,60 @@ internal class AiToolCatalogState @Inject constructor(
      * @author Joker.X
      */
     fun setToolEnabled(name: String, enabled: Boolean) {
+        setToolsEnabled(setOf(name), enabled)
+    }
+
+    /**
+     * 原子修改指定工具，分组依赖解锁时保留同组其他工具的禁用意图。
+     * @param names 通过本次授权校验的工具
+     * @param enabled 目标状态
+     */
+    fun setToolsEnabled(names: Set<String>, enabled: Boolean) {
+        if (names.isEmpty()) return
         val current = _settings.value
-        val next = if (enabled) {
-            val unlocked = layout.requiredOptions(name).fold(current) { settings, option ->
-                option.enabled(settings)
-            }
-            unlocked.copy(disabledTools = unlocked.disabledTools - name)
-        } else {
-            current.copy(disabledTools = current.disabledTools + name)
+        if (!enabled) {
+            updateSettings(current.copy(disabledTools = ModelToolGroup.switchIds(current.disabledTools + names)))
+            return
         }
-        updateSettings(next)
+        updateSettings(enabledSettings(current, names))
+    }
+
+    /**
+     * 根据原始偏好计算单项开启结果，保留同组其他工具的禁用状态。
+     * @param current 原始偏好
+     * @param names 明确选择的名称
+     * @return 目标设置
+     */
+    private fun enabledSettings(current: AiToolCatalogSettings, names: Set<String>): AiToolCatalogSettings {
+        val previous = layout.groups(current).flatMap { it.tools }.filter { it.enabled }.map { it.name }.toSet()
+        val unlocked = names.flatMap { layout.requiredOptions(it) }.distinct()
+            .fold(current) { settings, option -> option.enabled(settings) }
+        // 解锁共享分组可能顺带启用其他工具，只有目标项允许改变状态。
+        val unintended = layout.groups(unlocked).flatMap { it.tools }
+            .filter { it.enabled && it.name !in previous && it.name !in names }.map { it.name }
+        val remaining = (ModelToolGroup.disabledActions(unlocked.disabledTools) + unintended) - names
+        return unlocked.copy(disabledTools = ModelToolGroup.switchIds(remaining)).normalized()
+    }
+
+    /**
+     * 确认后的聊天开关先持久化再发布，期间用户的新选择优先。
+     * @param name 目标工具名
+     * @param expected 展示确认卡时的设置
+     * @param valid 原请求是否仍有效
+     * @return 持久化成功且仍可启用时为真
+     */
+    suspend fun enableFromChat(name: String, expected: AiToolCatalogSettings, valid: () -> Boolean): Boolean =
+        persistenceMutex.withLock {
+            if (!valid() || _settings.value != expected) return@withLock false
+            val target = enabledSettings(expected, setOf(name))
+            if (aiToolCatalogSettingsRepository.saveSettings(target).isFailure) return@withLock false
+            if (!valid() || !_settings.compareAndSet(expected, target)) {
+                // 会话失效或用户并发修改时恢复最新偏好。
+                _saveFailed.value = aiToolCatalogSettingsRepository.saveSettings(_settings.value).isFailure
+                return@withLock false
+            }
+            _saveFailed.value = false
+            isEnabled(name)
     }
 
     /**
@@ -157,21 +240,7 @@ internal class AiToolCatalogState @Inject constructor(
      * @author Joker.X
      */
     fun setGroupEnabled(category: AgentToolCategory, enabled: Boolean) {
-        val names = layout.toolNames(category)
-        if (names.isEmpty()) return
-        val current = _settings.value
-        val next = if (enabled) {
-            var unlocked = current
-            names.forEach { name ->
-                unlocked = layout.requiredOptions(name).fold(unlocked) { settings, option ->
-                    option.enabled(settings)
-                }
-            }
-            unlocked.copy(disabledTools = unlocked.disabledTools - names.toSet())
-        } else {
-            current.copy(disabledTools = current.disabledTools + names)
-        }
-        updateSettings(next)
+        setToolsEnabled(layout.toolNames(category).toSet(), enabled)
     }
 
     /**
@@ -186,9 +255,42 @@ internal class AiToolCatalogState @Inject constructor(
         val normalized = target.normalized()
         if (normalized == _settings.value) return
         _settings.value = normalized
+        persistCurrent()
+    }
+
+    /**
+     * 持久化独立设置页的开关，写入失败时保留原值。
+     * @param name 动作名称
+     * @param enabled 用户选择
+     * @return 写入成功且未被并发操作替换
+     */
+    suspend fun saveToolEnabled(name: String, enabled: Boolean): Boolean = persistenceMutex.withLock {
+        val before = _settings.value
+        val target = if (enabled) enabledSettings(before, setOf(name)) else before.copy(
+            disabledTools = ModelToolGroup.switchIds(before.disabledTools + name),
+        ).normalized()
+        if (aiToolCatalogSettingsRepository.saveSettings(target).isFailure) return@withLock false
+        if (!_settings.compareAndSet(before, target)) {
+            // 用户在写入期间更改目录，以最新选择为准。
+            _saveFailed.value = aiToolCatalogSettingsRepository.saveSettings(_settings.value).isFailure
+            return@withLock false
+        }
+        _saveFailed.value = false
+        isEnabled(name) == enabled
+    }
+
+    /** 重试时只写最新设置，旧状态不得覆盖其后的关闭操作。 */
+    fun retrySave() {
+        if (_saveFailed.value) persistCurrent()
+    }
+
+    /** 串行保存最新设置，忽略已过期的失败结果。 */
+    private fun persistCurrent() {
         applicationScope.launch {
             persistenceMutex.withLock {
-                aiToolCatalogSettingsRepository.saveSettings(_settings.value)
+                val current = _settings.value
+                val result = aiToolCatalogSettingsRepository.saveSettings(current)
+                if (_settings.value == current) _saveFailed.value = result.isFailure
             }
         }
     }

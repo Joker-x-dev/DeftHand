@@ -19,15 +19,12 @@ internal data class SetSoundModeArguments(
  * 设置响铃模式工具执行器。
  *
  * 先读取响铃模式，已处于目标模式时不做写入；否则写入音频服务并读回。
- * 进入静音模式可能被系统以缺少勿扰访问权限拒绝：此时经特权通道授予 DeftHand 勿扰访问权限后
- * 重试一次，仍被拒绝则返回明确失败，不假装模式已切换。
+ * 系统拒绝写入时保留原有授权状态，交由用户决定是否开启勿扰访问。
  *
- * @param runner 特权命令执行接口
  * @param facts 设备能力读取接口
  * @author Joker.X
  */
 internal class SetSoundModeToolHandler(
-    private val runner: AgentPrivilegeCommandRunner,
     private val facts: AgentDeviceFacts,
 ) : AgentToolHandler<SetSoundModeArguments>(
     name = NAME,
@@ -47,30 +44,12 @@ internal class SetSoundModeToolHandler(
         if (before == expected) {
             return success(arguments, before, before, changed = false)
         }
-        var accepted = facts.setRingerMode(expected)
-        if (!accepted) {
-            accepted = grantNotificationPolicy() && facts.setRingerMode(expected)
-        }
+        val accepted = facts.setRingerMode(expected)
         val after = facts.soundState().ringerMode ?: return stateUnavailable(arguments)
         if (after != expected) {
             return if (accepted) unconfirmed(arguments, before, after) else accessDenied(arguments)
         }
         return success(arguments, before, after, changed = before != after)
-    }
-
-    /**
-     * 经特权通道授予勿扰访问权限。
-     *
-     * @return 授权命令被接受时为 true
-     * @author Joker.X
-     */
-    private suspend fun grantNotificationPolicy(): Boolean {
-        val command = AgentPrivilegeCommand.service(
-            "notification",
-            "allow_dnd",
-            facts.packageName(),
-        )
-        return runner.execute(command, "授予勿扰访问权限") is AgentCommandRun.Accepted
     }
 
     /**

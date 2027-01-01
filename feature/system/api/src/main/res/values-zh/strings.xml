@@ -104,8 +104,8 @@
 <string name="privilege_root_status">当前状态：%1$s</string>
 <string name="privilege_root_desc">若设备已 Root，点下方按钮即可用 Root 拉起特权服务。</string>
 <string name="privilege_action_start_root">特权服务</string>
-<string name="privilege_root_detected">将通过 Root 启动服务。</string>
-<string name="privilege_root_not_detected">未检测到 Root，请使用无线调试或 ADB。</string>
+<string name="privilege_root_detected">检测到 su。点击开启可请求 Root 授权，连接后将核验服务身份。</string>
+<string name="privilege_root_not_detected">未发现可用的 su。如设备已具备 Root，可尝试开启。</string>
 <string name="privilege_adb_step_connect_title">连接电脑</string>
 <string name="privilege_adb_step_connect_summary">连接电脑并开启「USB 调试」。</string>
 <string name="privilege_adb_step_run_title">执行命令</string>

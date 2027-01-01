@@ -114,12 +114,12 @@ fun EventOverlayWindow(
         },
     ) {
         AppFloatingPanel(
-            title, icon, stringResource(com.joker.defthand.core.service.R.string.rule_overlay_minimize),
+            title, icon, stringResource(com.joker.defthand.core.service.R.string.service_rule_overlay_minimize),
             onCollapse = onMinimize, onClose = onClose, headerModifier = LocalWindowGesture.current,
             modifier = Modifier.width(340.dp), contentKey = Triple(paused, autoFollow, visible.isEmpty()),
         ) {
             if (visible.isEmpty()) {
-                AppText(stringResource(WindowRes.string.rule_window_empty), color = AppColors.onSurfaceSecondary)
+                AppText(stringResource(WindowRes.string.impl_rule_window_empty), color = AppColors.onSurfaceSecondary)
             } else {
                 Box(
                     modifier = Modifier
@@ -184,11 +184,11 @@ fun EventOverlayWindow(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalSmall)) {
                 AppFloatingButton(
-                    stringResource(if (paused) WindowRes.string.rule_window_resume else WindowRes.string.rule_window_pause),
+                    stringResource(if (paused) WindowRes.string.impl_rule_window_resume else WindowRes.string.impl_rule_window_pause),
                     { frozen = if (paused) null else events.toList() }, Modifier.weight(1f),
                 )
                 AppFloatingButton(
-                    stringResource(if (autoFollow) WindowRes.string.rule_window_history else WindowRes.string.rule_window_latest),
+                    stringResource(if (autoFollow) WindowRes.string.impl_rule_window_history else WindowRes.string.impl_rule_window_latest),
                     {
                         if (autoFollow) {
                             autoFollow = false
@@ -197,7 +197,7 @@ fun EventOverlayWindow(
                     },
                     modifier = Modifier.weight(1.25f), enabled = visible.isNotEmpty(), tone = FloatingButtonTone.Secondary,
                 )
-                AppFloatingAction(CoreRes.drawable.ic_tabler_trash, stringResource(WindowRes.string.rule_window_clear)) {
+                AppFloatingAction(CoreRes.drawable.ic_tabler_trash, stringResource(WindowRes.string.impl_rule_window_clear)) {
                     frozen = null
                     autoFollow = true
                     onClear()

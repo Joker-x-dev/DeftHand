@@ -9,7 +9,7 @@ import kotlinx.coroutines.runBlocking
 /**
  * 本地 MCP 服务的工具可发布范围计算。
  *
- * 统一读取工具目录开关与设备能力，按设备可用性、用户工具开关与 Root 开关裁剪目录条目；
+ * 统一读取工具目录开关与设备能力，按设备可用性、用户工具开关与执行身份开关裁剪目录条目；
  * 工具执行桥与设置页共用同一计算结果，保证展示的可用分级与实际发布范围一致。
  *
  * @param catalogState 工具目录开关状态
@@ -28,14 +28,14 @@ internal class McpServerCatalogAvailability(
      *
      * 列表按设备能力与工具开关裁剪目录，但不因无障碍瞬时断开而隐藏屏幕工具，执行前由执行层复核连接状态。
      *
-     * @param allowRoot 是否允许 Root 能力
+     * @param settings 外部工具调用策略
      * @return 工具目录全部条目，包含未启用项
      */
-    fun descriptorsForListing(allowRoot: Boolean): List<AgentToolDescriptor> {
-        ensureLoaded()
-        val capabilities = capabilityState.capabilities.value
-        val effective = if (allowRoot) capabilities else capabilities.copy(rootAvailable = false)
-        return toolCatalog.descriptors(effective.copy(accessibilityAvailable = true), catalogState.catalogOptions.value)
+    fun descriptorsForListing(settings: McpServerHostSettings): List<AgentToolDescriptor> {
+        if (!ensureLoaded()) return emptyList()
+        val capabilities = capabilityState.snapshot()
+        val effective = settings.restrict(capabilities)
+        return toolCatalog.descriptors(effective.copy(accessibilityAvailable = true), catalogState.currentOptions())
     }
 
     /**
@@ -45,19 +45,17 @@ internal class McpServerCatalogAvailability(
      * @return 已启用的可对外工具条目
      */
     fun exposedFunctions(settings: McpServerHostSettings): List<AgentToolDescriptor> =
-        McpServerToolPolicy.exposedDescriptors(descriptorsForListing(settings.allowRoot), settings.tiers)
+        McpServerToolPolicy.exposedDescriptors(descriptorsForListing(settings), settings.tiers)
 
     /**
      * 汇总当前配置下本机存在可用工具的分级。
      *
-     * @param allowRoot 是否允许 Root 能力
+     * @param settings 外部工具调用策略
      * @return 存在至少一个已启用工具的分级集合
      */
-    fun availableTiers(allowRoot: Boolean): Set<McpExposureTier> =
-        McpServerToolPolicy.availableTiers(descriptorsForListing(allowRoot))
+    fun availableTiers(settings: McpServerHostSettings): Set<McpExposureTier> =
+        McpServerToolPolicy.availableTiers(descriptorsForListing(settings))
 
     /** 确保工具目录开关已从持久化存储加载。 */
-    private fun ensureLoaded() {
-        runCatching { runBlocking { catalogState.load() } }
-    }
+    private fun ensureLoaded(): Boolean = runBlocking { catalogState.load().isSuccess }
 }

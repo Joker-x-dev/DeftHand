@@ -73,4 +73,5 @@
     <string name="voicecontrol_login_error_network">Could not reach the sign-in service. Check the network and try again.</string>
     <string name="voicecontrol_login_error_exchange">The sign-in service rejected the request. Try again later.</string>
     <string name="voicecontrol_login_error_token">The sign-in response was invalid. Try again.</string>
+    <string name="voicecontrol_session_error_permission">Voice control could not start or lost a required permission. Check access and try again.</string>
 </resources>

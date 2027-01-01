@@ -23,7 +23,7 @@
 <string name="capability_notify_name">通知</string>
 <string name="capability_app_list_name">应用列表</string>
 <string name="capability_a11y_summary">读取屏幕并模拟点击</string>
-<string name="capability_privilege_summary">以系统权限执行点击</string>
+<string name="capability_privilege_summary">连接 Shell 或 Root 服务。Shizuku 的执行身份取决于启动方式。</string>
 <string name="capability_overlay_summary">在其他应用上方显示悬浮按键</string>
 <string name="capability_notify_summary">任务运行时显示通知提醒</string>
 <string name="capability_app_list_summary">读取已安装应用列表</string>

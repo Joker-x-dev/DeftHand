@@ -78,12 +78,12 @@ class AgentFileToolCatalogTest {
         descriptors.forEach { descriptor ->
             val schema = assertNotNull(descriptor.schema)
             assertEquals(
-                listOf("android", "linux"),
+                listOf("android"),
                 AgentToolSchemaTestSupport.enumOf(schema, "environment"),
                 descriptor.name,
             )
             assertEquals(
-                listOf("user", "root"),
+                listOf("user"),
                 AgentToolSchemaTestSupport.enumOf(schema, "identity"),
                 descriptor.name,
             )

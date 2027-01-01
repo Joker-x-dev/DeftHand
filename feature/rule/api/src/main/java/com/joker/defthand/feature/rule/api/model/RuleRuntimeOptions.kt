@@ -32,3 +32,20 @@ val RuleSettings.runtimeOptions: RuleRuntimeOptions
         captureVolumeChange = enableAutomator && captureVolumeChange,
         captureScreenshot = enableAutomator && captureScreenshot,
     )
+
+/** 任一规则窗口请求运行时才需要持续复检悬浮窗权限。 */
+val RuleRuntimeOptions.requiresOverlay: Boolean
+    get() = enableSnapshotButton || enableActivityService || enableEventService || enableTrackService
+
+/**
+ * 按悬浮窗授权计算服务目标，不修改用户保存的设置。
+ * @param granted 当前是否允许显示系统悬浮窗
+ * @return 状态通知与非窗口监听保持原值的运行选项
+ */
+fun RuleRuntimeOptions.withOverlayGrant(granted: Boolean): RuleRuntimeOptions =
+    if (granted) this else copy(
+        enableSnapshotButton = false,
+        enableActivityService = false,
+        enableEventService = false,
+        enableTrackService = false,
+    )

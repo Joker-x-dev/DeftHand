@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -38,7 +39,7 @@ internal class AgentFileVisionToolCatalog : AgentToolCatalogSection {
         if (!options.terminalTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "read_image",
+                name = BuiltinTool.READ_IMAGE,
                 description = DESCRIPTION_READ_IMAGE,
                 properties = linkedMapOf(
                     "path" to AgentToolSchema.text(

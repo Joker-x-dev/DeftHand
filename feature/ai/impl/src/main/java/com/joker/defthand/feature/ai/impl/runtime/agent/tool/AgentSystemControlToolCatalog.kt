@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -13,10 +14,9 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * 取自 Eta 同名工具，模型侧调用契约保持一致。
  *
  * 工具按 Eta 的直接控制分组归入 [AgentToolCategory.DEVICE_DIRECT]，由
- * [AgentToolCatalogOptions.deviceDirectTools] 决定是否参与发布。分区只声明条目本身，其中 Root 等级为
- * REQUIRED 的工具在缺少 Root 时由目录组装器剔除，不进入模型目录。
+ * [AgentToolCatalogOptions.deviceDirectTools] 决定是否参与发布，执行身份与系统授权由目录按需求注册表判定。
  *
- * 执行侧依赖受控 Root 命令通道、系统设置读写、热点管理接口、系统时钟仓库与音频服务；
+ * 执行侧依赖高级服务命令通道、系统设置读写、热点管理接口、系统时钟仓库与音频服务；
  * 这些能力未随本分区交付时仍然发布定义，保证模型侧工具目录与 Eta 一致。
  *
  * @author Joker.X
@@ -41,7 +41,7 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
         if (!options.deviceDirectTools) return emptyList()
         return listOf(
             agentToolDescriptor(
-                name = "get_device_state",
+                name = BuiltinTool.GET_DEVICE_STATE,
                 description = "查询指定系统开关，不用 GUI。",
                 properties = linkedMapOf(
                     "target" to AgentToolSchema.enumString(
@@ -62,11 +62,11 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
                 required = listOf("target"),
             ),
             agentToolDescriptor(
-                name = "get_display_state",
+                name = BuiltinTool.GET_DISPLAY_STATE,
                 description = "查询亮度、自动亮度、旋转和息屏时间。",
             ),
             agentToolDescriptor(
-                name = "set_brightness",
+                name = BuiltinTool.SET_BRIGHTNESS,
                 description = "按系统亮度滑块百分比设置并读回验证；不支持可靠百分比接口时明确失败。",
                 properties = linkedMapOf(
                     "percent" to AgentToolSchema.integer(
@@ -78,7 +78,7 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
                 required = listOf("percent"),
             ),
             agentToolDescriptor(
-                name = "set_screen_timeout",
+                name = BuiltinTool.SET_SCREEN_TIMEOUT,
                 description = "设置无操作后的自动息屏秒数，并读回验证。",
                 properties = linkedMapOf(
                     "seconds" to AgentToolSchema.integer(
@@ -90,11 +90,11 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
                 required = listOf("seconds"),
             ),
             agentToolDescriptor(
-                name = "get_hotspot",
+                name = BuiltinTool.GET_HOTSPOT,
                 description = "查询互联网共享热点是否开启；需要系统提供兼容接口。",
             ),
             agentToolDescriptor(
-                name = "set_alarm",
+                name = BuiltinTool.SET_ALARM,
                 description = "直接创建系统闹钟，不要用 GUI。涉及相对日期时先用 get_current_context 换算；" +
                     "hour/minute 使用设备本地时间。系统不接受直达操作时可能只打开时钟页面。",
                 properties = linkedMapOf(
@@ -117,7 +117,7 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
                 required = listOf("hour", "minute"),
             ),
             agentToolDescriptor(
-                name = "set_timer",
+                name = BuiltinTool.SET_TIMER,
                 description = "直接创建系统计时器，不要用 GUI。duration_seconds 必须是 1 到 86400 秒。",
                 properties = linkedMapOf(
                     "duration_seconds" to AgentToolSchema.integer(
@@ -130,7 +130,7 @@ internal class AgentSystemControlToolCatalog : AgentToolCatalogSection {
                 required = listOf("duration_seconds"),
             ),
             agentToolDescriptor(
-                name = "set_volume",
+                name = BuiltinTool.SET_VOLUME,
                 description = "直接设置系统音量，不要操作音量 GUI。",
                 properties = linkedMapOf(
                     "stream" to AgentToolSchema.enumString(

@@ -34,11 +34,11 @@ internal data class RecentAppActivityArguments(
  * 从使用情况事件流中读取最近一次前台恢复时间，按时间倒序返回应用与时刻。
  * 结果属于个人使用数据，标记为敏感。
  *
- * @param runner 特权命令执行接口
+ * @param source 使用事件来源
  * @author Joker.X
  */
 internal class RecentAppActivityToolHandler(
-    private val runner: AgentPrivilegeCommandRunner,
+    private val source: AgentUsageSource,
 ) : AgentToolHandler<RecentAppActivityArguments>(
     name = NAME,
     argumentsSerializer = RecentAppActivityArguments.serializer(),
@@ -56,11 +56,19 @@ internal class RecentAppActivityToolHandler(
             .coerceIn(MIN_MAX_AGE_HOURS, MAX_MAX_AGE_HOURS)
         val limit = (arguments.limit ?: DEFAULT_LIMIT).coerceIn(1, MAX_LIMIT)
         val sinceMillis = System.currentTimeMillis() - maxAgeHours * AppUsageSummaryToolHandler.MILLIS_PER_HOUR
-        val run = runner.execute(DUMP_USAGE_STATS, "读取最近应用活动")
-        if (run is AgentCommandRun.Rejected) return run.outcome
-        val output = (run as AgentCommandRun.Accepted).output
+        val records = when (val read = source.read(sinceMillis)) {
+            AgentUsageRead.Denied -> return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.APP_USAGE_ACCESS_REQUIRED,
+                message = "请在系统设置中为 DeftHand 开启使用情况访问权。",
+            ) { put("required_capability", "usage_access") }
+            AgentUsageRead.Unavailable -> return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.STATE_UNAVAILABLE,
+                message = "系统暂时无法提供使用记录，请解锁设备后重试。",
+            )
+            is AgentUsageRead.Granted -> read.events
+        }
         val events = AgentUsageEventParser.latestResumes(
-            output = output.stdout,
+            output = records,
             sinceMillis = sinceMillis,
             packageFilter = arguments.packageName,
             limit = limit,
@@ -68,7 +76,7 @@ internal class RecentAppActivityToolHandler(
         if (events.isEmpty()) {
             return AgentToolOutcome.failure(
                 code = AgentToolErrorCodes.STATE_UNAVAILABLE,
-                message = "使用情况事件流中没有最近的应用活动；确认特权通道已连接或放宽回溯时长后重试。",
+                message = "使用情况事件流中没有最近的应用活动；请放宽回溯时长。",
             ) { put("count", 0) }
         }
         return AgentToolOutcome.success(sensitive = true) {
@@ -96,7 +104,7 @@ internal class RecentAppActivityToolHandler(
         }
     }
 
-    /** 工具名与命令。 */
+    /** 工具名与查询范围。 */
     companion object {
 
         /** 工具名，与工具目录声明一致。 */
@@ -117,11 +125,5 @@ internal class RecentAppActivityToolHandler(
         /** 最大返回数量。 */
         const val MAX_LIMIT = 50
 
-        /** 使用情况转储命令。 */
-        private val DUMP_USAGE_STATS: AgentPrivilegeCommand.Program = AgentPrivilegeCommand.program(
-            executable = "/system/bin/dumpsys",
-            arguments = listOf("usagestats"),
-            maxOutputBytes = 4 * 1024 * 1024,
-        )
     }
 }

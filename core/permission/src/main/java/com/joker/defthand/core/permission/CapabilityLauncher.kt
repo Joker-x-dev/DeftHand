@@ -31,12 +31,47 @@ object CapabilityLauncher {
      */
     fun launch(context: Context, capability: Capability) {
         when (capability) {
+            Capability.MICROPHONE -> RuntimePermission.request(
+                context = context,
+                permissions = arrayOf(com.hjq.permissions.permission.PermissionLists.getRecordAudioPermission()),
+                nameResId = R.string.permission_microphone,
+                onResult = {},
+            )
             Capability.A11Y -> launchA11y()
-            Capability.PRIVILEGE -> SystemEntry.toPrivilegeService()
+            Capability.PRIVILEGE, Capability.ROOT -> SystemEntry.toPrivilegeService()
             Capability.OVERLAY -> launchOverlay(context)
+            Capability.RULE_STATUS_NOTIFICATION -> {
+                if (!CapabilityState.isGranted(Capability.NOTIFY)) {
+                    launchNotify(context)
+                } else {
+                    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, RULE_STATUS_CHANNEL_ID)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+                }
+            }
             Capability.NOTIFY -> launchNotify(context)
             Capability.APP_LIST -> launchAppList(context)
+            Capability.USAGE -> openSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            Capability.LISTENER -> openSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            Capability.DND -> openSettings(context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            Capability.LOCATION, Capability.CALENDAR_READ, Capability.CALENDAR_WRITE -> openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         }
+    }
+
+    /**
+     * 打开专用授权页，厂商系统缺少入口时返回权限中心。
+     * @param context 界面上下文
+     * @param action 系统设置动作
+     */
+    private fun openSettings(context: Context, action: String) {
+        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+            intent.data = Uri.parse("package:${context.packageName}")
+        }
+        runCatching { context.startActivity(intent) }.onFailure { SystemEntry.toPermissionCenter() }
     }
 
     /**
@@ -49,7 +84,7 @@ object CapabilityLauncher {
             appScope.launch {
                 // 已登记但未连接时仅等待系统完成绑定；此时移除再添加会中断正在初始化的旧服务，
                 // 旧服务可能被系统侧 Binder 代理持有而无法回收，导致反复出现内存泄漏。
-                A11yServiceController.startService()
+                A11yServiceController.startService(userRequested = true)
             }
         } else {
             A11yServiceController.openAccessibilitySettings()

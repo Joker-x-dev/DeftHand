@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.state.canRequestAuthorization
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
@@ -64,13 +65,14 @@ internal class DefaultAgentToolCatalog(
                 check(declaredNames.add(descriptor.name)) { "工具被重复声明：" + descriptor.name }
                 val allowedByPolicy = options.isToolEnabled(descriptor.name) &&
                     (options.guiTools || !(requirement.gui || requirement.accessibility))
+                val issue = capabilities.unavailableCode(descriptor.name, registry)
                 builtInDescriptors.add(
                     descriptor.copy(
                         group = section.category.label,
                         requirement = requirement,
                         sensitive = AgentSensitiveToolPolicy.isSensitive(descriptor.name),
                         enabled = allowedByPolicy &&
-                            capabilities.unavailableCode(descriptor.name, registry) == null,
+                            (issue == null || (options.interactiveAuthorization && issue.canRequestAuthorization())),
                     ),
                 )
             }

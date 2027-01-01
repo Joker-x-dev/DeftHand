@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.record.api.state
 
+import com.joker.defthand.feature.record.api.R
+import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.feature.record.api.repository.RecordMacroRepository
 import com.joker.defthand.core.foundation.scope.appScope
 import com.joker.defthand.feature.record.api.model.RecordAppearance
@@ -431,6 +433,15 @@ object RecordMacroState {
      * @author Joker.X
      */
     fun cancelRecording() {
+        _recordingFlow.value = null
+    }
+
+    /** 运行条件失效时保留已有步骤供重新连接后命名，禁止自动恢复采集。 */
+    fun interruptRecording() {
+        val current = _recordingFlow.value ?: return
+        if (current.steps.isNotEmpty() && _namingFlow.value == null) {
+            _namingFlow.value = RecordNamingRequest(steps = current.steps, suggestedName = AppRuntimeContext.application.getString(R.string.record_interrupted_name))
+        }
         _recordingFlow.value = null
     }
 

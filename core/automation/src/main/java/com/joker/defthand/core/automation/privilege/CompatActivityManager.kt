@@ -1,11 +1,11 @@
 package com.joker.defthand.core.automation.privilege
 
+import android.os.Build
 import android.app.ActivityManager
 import android.app.IActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import priv.kit.core.binder.PrivilegeBinderWrapper
 
 /**
@@ -33,7 +33,7 @@ class CompatActivityManager {
      * @author Joker.X
      */
     fun getTasks(maxNum: Int = 1): List<ActivityManager.RunningTaskInfo> =
-        if (AndroidTargetCompat.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             value.getTasks(maxNum)
         } else {
             value.getTasks(maxNum, 0)
@@ -56,7 +56,7 @@ class CompatActivityManager {
         callingPackage: String,
         callingFeatureId: String?,
         userId: Int = currentUserId,
-    ): ComponentName? = if (AndroidTargetCompat.R) {
+    ): ComponentName? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         value.startService(
             null,
             intent,

@@ -304,7 +304,13 @@ internal class AiSettingsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onPipOperableChange(value: Boolean) {
-        settingsState.updatePipOperable(value)
+        if (!value) {
+            settingsState.updatePipOperable(false)
+            return
+        }
+        PermissionGate.ensure(PermissionMode.PIP) { granted ->
+            if (granted) settingsState.updatePipOperable(true)
+        }
     }
 
     /**
@@ -328,6 +334,12 @@ internal class AiSettingsViewModel @Inject constructor(
      * @param value 是否启用悬浮球
      */
     fun onFloatingBallEnabledChange(value: Boolean) {
-        floatingBallState.updateEnabled(value)
+        if (!value) {
+            floatingBallState.updateEnabled(false)
+            return
+        }
+        PermissionGate.ensure(PermissionMode.ACCESSIBILITY_OVERLAY) { granted ->
+            if (granted) floatingBallState.updateEnabled(true)
+        }
     }
 }

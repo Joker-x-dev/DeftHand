@@ -1,5 +1,15 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.loop
 
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolRequirementRegistry
+import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.CoordinatedRunControl
+import com.joker.defthand.feature.ai.impl.coordinator.ChatToolAuthorization
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import kotlin.test.assertFalse
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import com.joker.defthand.feature.ai.api.model.agent.AgentApprovalDecision
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentMessageRoles
@@ -43,6 +53,213 @@ import com.joker.defthand.feature.ai.impl.runtime.browser.history
  * @author Joker.X
  */
 class AgentLoopTest {
+
+    /** 关闭的工具可由主聊天检索，元工具不进入业务执行器。 */
+    @Test
+    fun discoverInCompactAndFullChat() = runBlocking {
+        for (compact in listOf(false, true)) {
+            var queries = 0
+            var rounds = 0
+            val client = ScriptedAgentProviderClient { request, _ ->
+                assertTrue(request.tools.toString().contains("discover_capabilities"))
+                if (rounds++ == 0) {
+                    assistantToolCalls(ToolCall("discover", "discover_capabilities", """{"query":"闹钟"}"""))
+                } else assistantText("完成")
+            }
+            val request = loopRequest(executor = ToolExecutor { error("发现工具不能执行业务操作") }).copy(
+                catalogOptions = AgentToolCatalogOptions(compactMode = compact),
+                discovery = { query, enable, _ ->
+                    assertEquals("闹钟", query)
+                    assertEquals("", enable)
+                    queries++
+                    "set_alarm 已关闭"
+                },
+            )
+            val events = newAgentLoop(client, loopTool("echo")).run(request).toList()
+            assertTrue(events.last() is AgentEvent.RunFinished)
+            assertEquals(1, queries)
+        }
+    }
+
+    /** 本地拒绝开启时不请求模型，也不提交工具。 */
+    @Test
+    fun declinedLocalToolSkipsInference() = runBlocking {
+        var requests = 0
+        val client = ScriptedAgentProviderClient { _, _ ->
+            requests++
+            assistantText("意外调用")
+        }
+        val request = loopRequest().copy(prepareTool = { "已取消" })
+        val events = newAgentLoop(client, loopTool("echo")).run(request).toList()
+        assertTrue(events.filterIsInstance<AgentEvent.RunFailed>().any { it.code == "tool_enable_cancelled" })
+        assertEquals(0, requests)
+    }
+
+    /** 偏好读取失败后，即使能力刷新也保持纯对话，正常返回文本。 */
+    @Test
+    fun textOnlyRunCompletesAfterCapabilityRefresh() = runBlocking {
+        var completed: ModelResponse.Text? = null
+        val client = ScriptedAgentProviderClient { request, _ ->
+            assertTrue(request.tools.isEmpty())
+            assistantText("普通问答")
+        }
+        val base = loopRequest(onCompleted = { completed = it })
+        val request = base.copy(
+            toolsAllowed = false,
+            catalogOptions = base.catalogOptions.copy(compactMode = true),
+            capabilitiesProvider = { base.capabilities.copy(rootAvailable = !base.capabilities.rootAvailable) },
+        )
+        val events = newAgentLoop(client, loopTool("echo")).run(request).toList()
+        assertTrue(events.last() is AgentEvent.RunFinished)
+        assertEquals("普通问答", completed?.content)
+    }
+
+    /** 工具设置不可用时禁止发布精简目录，拒绝模型自行构造的调用。 */
+    @Test
+    fun textOnlyRunRejectsUnsolicitedToolCalls() = runBlocking {
+        var submissions = 0
+        val client = ScriptedAgentProviderClient { request, _ ->
+            assertTrue(request.tools.isEmpty())
+            assistantToolCalls(ToolCall("blocked", "set_alarm", "{}"))
+        }
+        val request = loopRequest(executor = ToolExecutor {
+            submissions++
+            ToolResult(okContent("unexpected"))
+        }).copy(toolsAllowed = false)
+        val events = newAgentLoop(client, loopTool("set_alarm")).run(request).toList()
+        assertTrue(events.filterIsInstance<AgentEvent.RunFailed>().any { it.code == "tool_preferences_unavailable" })
+        assertEquals(0, submissions)
+    }
+
+    /** 模型合并入口只提交所选动作，保留原调用标识。 */
+    @Test
+    fun groupedActionRoutesToExecutor() = runBlocking {
+        val submitted = mutableListOf<ToolCall>()
+        var rounds = 0
+        val client = ScriptedAgentProviderClient { request, _ ->
+            assertTrue(request.tools.toString().contains("device_info"))
+            if (rounds++ == 0) {
+                assistantToolCalls(ToolCall("read", "device_info", """{"operation":"get_sound_state"}"""))
+            } else assistantText("完成")
+        }
+        val loop = newAgentLoop(client, loopTool("get_sound_state"), loopTool("get_display_state"))
+        loop.run(loopRequest(executor = ToolExecutor { call ->
+            submitted += call
+            ToolResult(okContent("ok"))
+        })).toList()
+        assertEquals("get_sound_state", submitted.single().name)
+        assertEquals("read", submitted.single().id)
+        assertEquals("{}", submitted.single().argumentsJson)
+    }
+
+    /** 授权取消后同批备用读法不再询问，两个调用均返回结果。 */
+    @Test
+    fun denialCancelsRemainingBatch() = runBlocking {
+        var checks = 0
+        var submitted = 0
+        var rounds = 0
+        val client = ScriptedAgentProviderClient { _, _ ->
+            if (rounds++ == 0) assistantToolCalls(
+                ToolCall("display", "device_info", """{"operation":"get_display_state"}"""),
+                ToolCall("setting", "device_info", """{"operation":"get_setting"}"""),
+            ) else assistantText("已取消")
+        }
+        val loop = newAgentLoop(client, loopTool("get_display_state"), loopTool("get_setting"))
+        val request = loopRequest(executor = ToolExecutor {
+            submitted++
+            ToolResult(okContent("unexpected"))
+        }).copy(authorize = { checks++; "授权已取消" })
+        val events = loop.run(request).toList()
+        assertEquals(1, checks)
+        assertEquals(0, submitted)
+        assertEquals(2, events.count { it is AgentEvent.ToolFinished })
+    }
+
+    /** 亮度数值已取得时，同批和下一轮都不再发起附加授权。 */
+    @Test
+    fun brightnessReadStopsRedundantChecks() = runBlocking {
+        var checks = 0
+        var rounds = 0
+        val client = ScriptedAgentProviderClient { request, _ ->
+            if (rounds++ == 0) assistantToolCalls(
+                ToolCall("setting", "get_setting", """{"namespace":"system","key":"screen_brightness"}"""),
+                ToolCall("display", "get_display_state", "{}"),
+            ) else {
+                assertTrue(request.tools.isEmpty())
+                assistantText("亮度值为 102")
+            }
+        }
+        val loop = newAgentLoop(client, loopTool("get_setting"), loopTool("get_display_state"))
+        val request = loopRequest(prompt = "当前屏幕亮度是多少？", executor = ToolExecutor {
+            ToolResult("""{"ok":true,"namespace":"system","key":"screen_brightness","present":true,"value":"102"}""")
+        }).copy(authorize = { checks++; null })
+        val events = loop.run(request).toList()
+        assertEquals(1, checks)
+        assertTrue(events.last() is AgentEvent.RunFinished)
+    }
+
+    /** 两轮返回相同调用标识时只允许一次时钟提交。 */
+    @Test
+    fun clockCallIsNotReplayedAcrossRounds() = runBlocking {
+        for (name in listOf("set_alarm", "set_timer")) {
+            var rounds = 0
+            var submitted = 0
+            val client = ScriptedAgentProviderClient { _, _ ->
+                if (rounds++ < 2) assistantToolCalls(ToolCall("duplicate", name, "{}")) else assistantText("结束")
+            }
+            val request = loopRequest(executor = ToolExecutor {
+                submitted++
+                ToolResult(okContent(name))
+            })
+            newAgentLoop(client, loopTool(name)).run(request).toList()
+            assertEquals(1, submitted)
+        }
+    }
+
+    /** 完整主循环中，授权回调不能充当操作确认，确认时撤权不得执行。 */
+    @Test
+    fun interactiveAuthorizationSeparatesApprovalAndRechecksAccess() = runBlocking {
+        for (revoke in listOf(false, true)) {
+            val registry = DefaultAgentToolRequirementRegistry()
+            val control = CoordinatedRunControl()
+            val name = "get_display_state"
+            var device = AgentToolCapabilities(rootAvailable = false)
+            val authorization = ChatToolAuthorization(registry, AgentCapabilitySource { device })
+            var rounds = 0
+            var executed = 0
+            val client = ScriptedAgentProviderClient { _, _ ->
+                if (rounds++ == 0) assistantToolCalls(ToolCall("operation", name, "{}")) else assistantText("完成")
+            }
+            val request = loopRequest(
+                control = control,
+                executor = ToolExecutor {
+                    executed++
+                    ToolResult(okContent(name))
+                },
+                approvalPolicy = AgentToolApprovalPolicy { registry.find(name) },
+            ).copy(
+                catalogOptions = AgentToolCatalogOptions(interactiveAuthorization = true),
+                authorize = { call -> authorization.check(call, control) { true } },
+                executionReady = { device.shellAvailable },
+            )
+            withTimeout(5_000L) {
+                val run = async { newAgentLoop(client, loopTool(name)).run(request).toList() }
+                val card = requireNotNull(authorization.pending.first { it != null })
+                assertEquals(0, executed)
+                device = device.copy(shellAvailable = true)
+                assertTrue(control.resolveApprovalOf(card.toolCallId, AgentApprovalDecision.Approve))
+                assertFalse(control.resolveApprovalOf(card.toolCallId, AgentApprovalDecision.Approve))
+                // 原调用单独注册审批，首张卡片的迟到回调无法通过该审批。
+                while (authorization.pending.value != null || !control.isAwaitingApproval) yield()
+                assertEquals(0, executed)
+                if (revoke) device = device.copy(shellAvailable = false)
+                assertTrue(control.resolveApprovalOf("operation", AgentApprovalDecision.Approve))
+                val events = run.await()
+                assertEquals(1, events.count { it is AgentEvent.ToolApprovalRequired })
+                assertEquals(if (revoke) 0 else 1, executed)
+            }
+        }
+    }
 
     @Test
     fun singleRoundWithoutToolsFinishes() = runBlocking {

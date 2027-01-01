@@ -1,28 +1,24 @@
 package com.joker.defthand.core.automation.privilege
 
-import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.IAccessibilityServiceClient
 import android.app.ActivityManager
-import android.app.AppOpsManager
-import android.app.AppOpsManagerHidden
 import android.app.ITaskStackListener
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.os.IBinder
-import android.os.Process
-import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.model.common.DeviceUser
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import com.joker.defthand.core.foundation.util.log.AppLogger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import priv.kit.core.PrivilegeServerInfo
 
 /**
  * 特权服务上下文。
  *
  * 特权服务连接成功后由本对象统一暴露所有特权能力：系统服务读取、输入注入、
- * UiAutomation 注册与应用自身权限开放。应用的其他部分只依赖本对象，
+ * UiAutomation 注册。连接本身不改变应用权限。应用的其他部分只依赖本对象，
  * 不感知 Root、ADB 或 Shizuku 的差异。
  *
  * @param serverInfo 特权服务的连接信息
@@ -32,30 +28,36 @@ class PrivilegeContext private constructor(
     val serverInfo: PrivilegeServerInfo,
 ) : PrivilegeInputInjector {
 
+    /** 当前连接实例的启动方式，外部接入的实例保持未知。 */
+    @Volatile
+    internal var transport: PrivilegeTransport = PrivilegeTransport.UNKNOWN
+
+    /** 仅保留当前服务最近一次宏触摸提交结果，不记录操作内容。 */
+    private val touchSubmission = MutableStateFlow<Boolean?>(null)
+
+    /** 当前连接尚未提交触摸时结果为空。 */
+    val lastTouchSubmission = touchSubmission.asStateFlow()
+
+    /**
+     * 记录输入通道的返回结果，服务实例更换后旧结果随连接释放。
+     * @param accepted 输入通道是否接受了完整手势
+     */
+    fun reportTouchSubmission(accepted: Boolean) {
+        touchSubmission.value = accepted
+    }
+
     /** 特权服务生命周期 Binder，随服务进程死亡而失效。 */
     val serverLifecycleBinder = serverInfo.lifecycleBinder
 
     private val packageManager = CompatPackageManager()
     private val userManager = CompatUserManager()
     private val activityManager = CompatActivityManager()
-    private val appOpsService = CompatAppOpsService()
     private val inputManager = CompatInputManager()
     private val a11yManager = CompatAccessibilityManager()
     private val wmManager = CompatWindowManager()
 
-    private val application get() = AppRuntimeContext.application
-
     /** 已注册的任务栈监听，随上下文释放一并注销。 */
     private var taskStackListener: ITaskStackListener? = null
-
-    /**
-     * 完成注册自身权限开放。
-     *
-     * @author Joker.X
-     */
-    private fun initialize() {
-        grantSelf()
-    }
 
     /**
      * 注册任务栈监听。
@@ -87,17 +89,6 @@ class PrivilegeContext private constructor(
         runCatching {
             activityManager.value.unregisterTaskStackListener(listener)
         }.onFailure { AppLogger.d("注销任务栈监听失败", it) }
-    }
-
-    /**
-     * 开放应用自身所需的敏感操作与运行时权限。
-     *
-     * @author Joker.X
-     */
-    fun grantSelf() {
-        if (PrivilegePermissionGate.isRestricted()) return
-        allowAllSelfMode()
-        allowAllSelfPermission()
     }
 
     /**
@@ -228,79 +219,14 @@ class PrivilegeContext private constructor(
      */
     fun thawRotation(caller: String) = wmManager.thawRotation(caller)
 
-    /**
-     * 把应用自身的敏感操作模式置为允许。
-     *
-     * @param code 操作码
-     * @author Joker.X
-     */
-    private fun setAllowSelfMode(code: Int) {
-        val mode = appOpsService.value.checkOperation(code, Process.myUid(), application.packageName)
-        if (mode != AppOpsManager.MODE_ALLOWED) {
-            appOpsService.value.setMode(code, Process.myUid(), application.packageName, AppOpsManager.MODE_ALLOWED)
-        }
-    }
-
-    /**
-     * 开放全部自身所需的敏感操作。
-     *
-     * @author Joker.X
-     */
-    private fun allowAllSelfMode() {
-        setAllowSelfMode(AppOpsManagerHidden.OP_POST_NOTIFICATION)
-        setAllowSelfMode(AppOpsManagerHidden.OP_SYSTEM_ALERT_WINDOW)
-        if (AndroidTargetCompat.Q) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_ACCESS_ACCESSIBILITY)
-        }
-        if (AndroidTargetCompat.TIRAMISU) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_ACCESS_RESTRICTED_SETTINGS)
-        }
-        if (AndroidTargetCompat.UPSIDE_DOWN_CAKE) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_FOREGROUND_SERVICE_SPECIAL_USE)
-        }
-    }
-
-    /**
-     * 授予应用自身运行时权限。
-     *
-     * @param name 权限名
-     * @author Joker.X
-     */
-    private fun grantSelfPermission(name: String) {
-        if (application.checkSelfPermission(name) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        PrivilegePermissionGate.grantRuntimePermission(name)
-    }
-
-    /**
-     * 授予应用自身所需的全部运行时权限。
-     *
-     * @author Joker.X
-     */
-    private fun allowAllSelfPermission() {
-        grantSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
-        if (!AndroidTargetCompat.Q) {
-            grantSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        }
-        if (AndroidTargetCompat.TIRAMISU) {
-            grantSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (AndroidTargetCompat.CINNAMON_BUN) {
-            grantSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        }
-    }
-
     companion object {
         /**
-         * 创建并初始化特权上下文。
+         * 创建特权上下文，系统授权由各功能独立申请。
          *
          * @param serverInfo 特权服务的连接信息
          * @return 特权上下文
          * @author Joker.X
          */
-        fun create(serverInfo: PrivilegeServerInfo): PrivilegeContext {
-            val context = PrivilegeContext(serverInfo)
-            context.initialize()
-            return context
-        }
+        fun create(serverInfo: PrivilegeServerInfo): PrivilegeContext = PrivilegeContext(serverInfo)
     }
 }

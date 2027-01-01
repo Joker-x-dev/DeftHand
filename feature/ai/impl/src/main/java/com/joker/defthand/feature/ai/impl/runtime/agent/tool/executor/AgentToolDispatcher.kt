@@ -1,5 +1,11 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
+import kotlinx.serialization.json.jsonPrimitive
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
 import com.joker.defthand.feature.ai.api.model.agent.ToolCall
@@ -31,6 +37,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * [AgentDynamicToolSource] 提供的执行器；外部工具未接入执行器时与内置工具一致地返回
  * TOOL_NOT_IMPLEMENTED，不会静默成功。
  *
+ * @param capabilitySource 执行前复核系统授权和连接身份，生产装配必须提供
  * @param handlers 参与分派的工具执行器列表
  * @param registry 工具需求注册表，用于区分未登记工具与未接入工具，并复核无障碍依赖
  * @param gateway 动作执行接口，用于执行前的无障碍通道复核
@@ -45,6 +52,7 @@ internal class AgentToolDispatcher(
     private val gateway: AgentToolActionGateway,
     private val dynamicTools: AgentDynamicToolSource = AgentDynamicToolSource.NONE,
     private val exclusiveGate: AgentToolExclusiveGate = AgentToolExclusiveGate(),
+    private val capabilitySource: AgentCapabilitySource? = null,
 ) : ToolExecutor, AgentSuspendingToolExecutor {
 
     /** 工具名到执行器的映射。 */
@@ -66,6 +74,18 @@ internal class AgentToolDispatcher(
      * @author Joker.X
      */
     override fun execute(toolCall: ToolCall): ToolResult = runBlocking { dispatch(toolCall) }
+
+    /**
+     * 按真实处理器校验待授权参数，不发起命令，也不持久化参数。
+     * @param call 当前内置调用
+     * @return 不可执行的原因，空引用表示可请求授权
+     */
+    fun authorizationFailure(call: ToolCall): String? {
+        val handler = handlersByName[call.name] ?: return "当前工具没有本地执行器。"
+        val arguments = AgentToolArguments.parse(call.argumentsJson) ?: return "参数不是合法的 JSON 对象。"
+        val failure = handler.preflight(arguments) ?: return null
+        return failure.payload["message"]?.jsonPrimitive?.content ?: "当前操作不可用。"
+    }
 
     /**
      * 在协程中执行一次工具调用，供主循环与外部会话共享取消语义。
@@ -128,8 +148,34 @@ internal class AgentToolDispatcher(
                 message = "工具参数不是合法的 JSON 对象。",
             )
         return if (AgentToolExclusivePolicy.requiresExclusiveAccess(handler.name)) {
-            exclusiveGate.withExclusive { handler.execute(arguments) }
+            exclusiveGate.withExclusive { checkedExecute(handler, arguments) }
         } else {
+            checkedExecute(handler, arguments)
+        }
+    }
+
+    /**
+     * 独占排队期间可能发生断连或撤权，进入执行器前复核。
+     * @param handler 已注册执行器
+     * @param arguments 解码后的参数
+     * @return 执行结果或结构化阻塞原因
+     */
+    private suspend fun checkedExecute(
+        handler: AgentToolHandler<*>,
+        arguments: kotlinx.serialization.json.JsonObject,
+    ): AgentToolOutcome {
+        val reason = capabilitySource?.snapshot()?.unavailableCode(handler.name, registry)
+        if (reason != null) {
+            return AgentToolOutcome.failure(reason, "工具执行条件未满足：$reason，未执行。")
+        }
+        if (registry.find(handler.name)?.rootRequirement != RootRequirement.REQUIRED) {
+            return handler.execute(arguments)
+        }
+        // 排队或多条命令之间发生身份变化时，不允许沿用之前的 Root 判定。
+        val parent = coroutineContext[AgentExecutionPolicy]
+        return withContext(AgentExecutionPolicy { source ->
+            source == PrivilegeSource.ROOT && parent?.allows?.invoke(source) != false
+        }) {
             handler.execute(arguments)
         }
     }

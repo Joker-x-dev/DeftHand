@@ -1,5 +1,10 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
+import com.joker.defthand.core.automation.privilege.toPrivilegeSource
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.AbstractCoroutineContextElement
 import com.joker.defthand.core.automation.privilege.privilegeContextFlow
 import com.joker.defthand.core.automation.privilege.shellCommand
 import java.nio.charset.StandardCharsets
@@ -35,9 +40,18 @@ internal class PrivilegeCommandRunner : AgentPrivilegeCommandRunner {
      * @return 执行结果
      * @author Joker.X
      */
-    override suspend fun run(command: AgentPrivilegeCommand): AgentPrivilegeResult = when (command) {
-        is AgentPrivilegeCommand.SystemService -> runSystemService(command)
-        is AgentPrivilegeCommand.Program -> runProgram(command)
+    override suspend fun run(command: AgentPrivilegeCommand): AgentPrivilegeResult {
+        val source = privilegeContextFlow.value.toPrivilegeSource()
+        if (source == PrivilegeSource.NONE) return AgentPrivilegeResult.Failed(AgentPrivilegeFailure.CHANNEL_UNAVAILABLE)
+        if ((source != PrivilegeSource.SHELL && source != PrivilegeSource.ROOT) ||
+            coroutineContext[AgentExecutionPolicy]?.allows?.invoke(source) == false
+        ) {
+            return AgentPrivilegeResult.Failed(AgentPrivilegeFailure.PERMISSION_DENIED)
+        }
+        return when (command) {
+            is AgentPrivilegeCommand.SystemService -> runSystemService(command)
+            is AgentPrivilegeCommand.Program -> runProgram(command)
+        }
     }
 
     /**
@@ -153,4 +167,15 @@ internal class PrivilegeCommandRunner : AgentPrivilegeCommandRunner {
         /** 独立进程命令的执行期限。 */
         const val PROGRAM_TIMEOUT_MILLIS = 20_000L
     }
+}
+
+/**
+ * 单次调用的执行身份上限。每次命令投递前按当前服务身份复检。
+ * @param allows 外部授权和敏感工具身份策略的交集
+ */
+internal class AgentExecutionPolicy(
+    val allows: (PrivilegeSource) -> Boolean,
+) : AbstractCoroutineContextElement(Key) {
+    /** 在工具协程中查找执行策略。 */
+    companion object Key : CoroutineContext.Key<AgentExecutionPolicy>
 }

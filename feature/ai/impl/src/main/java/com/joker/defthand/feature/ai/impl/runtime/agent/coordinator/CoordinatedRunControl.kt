@@ -54,7 +54,7 @@ internal class CoordinatedRunControl : AgentRunControl, AgentSteeringSource {
 
     /** 是否存在等待决策的审批请求。 */
     override val isAwaitingApproval: Boolean
-        get() = approvals.isNotEmpty()
+        get() = requestIds.isNotEmpty()
 
     /** 是否仍有未消费的补充指令。 */
     override val hasPendingSteering: Boolean
@@ -68,6 +68,7 @@ internal class CoordinatedRunControl : AgentRunControl, AgentSteeringSource {
     override fun cancel() {
         val alreadyCancelled = cancelled.getAndSet(true)
         if (alreadyCancelled) return
+        releasePendingApprovals(REASON_CANCELLED)
         val listeners = cancelListeners.toList()
         cancelListeners.clear()
         listeners.forEach { listener -> runCatching { listener() } }
@@ -129,6 +130,8 @@ internal class CoordinatedRunControl : AgentRunControl, AgentSteeringSource {
         val deferred = CompletableDeferred<AgentApprovalDecision>()
         approvals[request.requestId] = deferred
         requestIds[request.toolCallId] = request.requestId
+        // 取消可能发生在首次检测和登记之间，登记后复核避免永久等待。
+        if (cancelled.get()) deferred.complete(AgentApprovalDecision.Reject(REASON_CANCELLED))
         return try {
             deferred.await()
         } finally {

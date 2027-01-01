@@ -29,6 +29,7 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.markdown.MarkdownTone
+import com.joker.defthand.feature.ai.impl.model.ToolAnswerLabels
 import com.joker.defthand.feature.ai.impl.markdown.StaticMarkdown
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdown
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdownState
@@ -106,8 +107,10 @@ internal fun AssistantBubble(
         null
     }
     var streamingRevealComplete by remember(entry.key) { mutableStateOf(!keepStreamingMarkdown) }
+    // 流式解析和静态渲染共享展示文本，完成态缓存按同一文本命中。
+    val displayBody = remember(entry.body.text) { ToolAnswerLabels.render(entry.body.text) }
     val completedDocument = (activeStreamingState ?: streamingState)
-        ?.snapshot?.completedDocumentFor(entry.body.text)
+        ?.snapshot?.completedDocumentFor(displayBody)
     val revealComplete = streamingRevealComplete &&
         !entry.body.streaming &&
         (activeStreamingState == null || completedDocument != null)
@@ -142,14 +145,14 @@ internal fun AssistantBubble(
             when {
                 activeStreamingState != null && !revealComplete -> StreamingMarkdown(
                     state = activeStreamingState,
-                    content = entry.body.text,
+                    content = displayBody,
                     isStreaming = entry.body.streaming,
                     tone = MarkdownTone.Answer,
                     onRevealCompleteChange = { streamingRevealComplete = it },
                 )
 
                 else -> StaticMarkdown(
-                    content = entry.body.text,
+                    content = displayBody,
                     tone = MarkdownTone.Answer,
                     parsed = completedDocument,
                     spokenText = if (tts.speaking) tts.spokenText else null,
@@ -173,7 +176,7 @@ internal fun AssistantBubble(
                     ttsEnabled = tts.enabled,
                     ttsSpeaking = tts.speaking,
                     onSpeak = tts.onSpeak,
-                    copyText = entry.body.text,
+                    copyText = displayBody,
                     onRegenerate = onRegenerate,
                     onDelete = onDelete,
                     onBranch = onBranch,

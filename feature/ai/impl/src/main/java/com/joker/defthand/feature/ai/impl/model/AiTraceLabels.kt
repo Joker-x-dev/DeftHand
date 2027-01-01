@@ -59,6 +59,7 @@ internal object AiTraceLabels {
     /** 工具 ID 到中文动作。 */
     val ACTION_LABELS: Map<String, String> = mapOf(
         // 屏幕观察与手势
+        "discover_capabilities" to "查找可用功能",
         "list_tools" to "查询可用工具",
         "load_tools" to "加载工具",
         "observe_screen" to "观察屏幕",
@@ -112,6 +113,9 @@ internal object AiTraceLabels {
         "skills_list_curated" to "浏览精选技能",
         "skills_inspect_github" to "查看技能详情",
         "skills_install_from_github" to "安装技能",
+        "scheduled_tasks" to "管理定时任务",
+        "scheduled_task_update_memo" to "更新任务备忘",
+        "scheduled_task_report" to "提交任务报告",
         "manage_automation" to "管理录制与规则",
         // 子智能体与通知
         "subagent" to "子智能体",
@@ -309,7 +313,7 @@ internal object AiTraceLabels {
      * @return 中文动作，未知工具回落「执行操作」
      * @author Joker.X
      */
-    fun actionLabel(toolName: String): String = ACTION_LABELS[toolName] ?: UNKNOWN_ACTION
+    fun actionLabel(toolName: String): String = ACTION_LABELS[toolName] ?: ModelToolGroup.byId[toolName]?.title ?: BuiltinTool.byId[toolName]?.title ?: UNKNOWN_ACTION
 
     /**
      * 浏览器动作文案。

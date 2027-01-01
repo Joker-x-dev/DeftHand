@@ -2,7 +2,6 @@ package com.joker.defthand.feature.ai.impl.viewmodel
 
 import android.app.NotificationManager
 import androidx.lifecycle.viewModelScope
-import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.foundation.util.log.AppLogger
 import com.joker.defthand.feature.ai.impl.runtime.mcp.server.McpExposureTier
@@ -84,6 +83,11 @@ internal class McpServerHostViewModel @Inject constructor(
         .map { capabilities -> capabilities.rootAvailable }
         .stateIn(viewModelScope, SharingStarted.Eagerly, dependencies.capabilityState.capabilities.value.rootAvailable)
 
+    /** 服务已连接且实际身份为 Shell。 */
+    val shellAvailable: StateFlow<Boolean> = dependencies.capabilityState.capabilities
+        .map { it.shellAvailable }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, dependencies.capabilityState.capabilities.value.shellAvailable)
+
     init {
         viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) { runCatching { dependencies.settingsRepository.token() } }
@@ -100,7 +104,7 @@ internal class McpServerHostViewModel @Inject constructor(
 
     /** 页面回到前台时重新读取权限并刷新可用分级。 */
     fun onPageResumed() {
-        PrivilegeState.refreshRoot()
+        dependencies.capabilityState.refresh()
         _notificationsEnabled.value = isNotificationsEnabled()
         _localNetworkGranted.value = McpLocalNetworkPermission.isGranted(dependencies.context)
         if (_uiState.value == McpServerHostUiState.Success) {
@@ -131,8 +135,8 @@ internal class McpServerHostViewModel @Inject constructor(
     private fun refreshAvailability() {
         viewModelScope.launch {
             _availableTiers.value = withContext(Dispatchers.IO) {
-                val allowRoot = dependencies.settingsRepository.settings.value.allowRoot
-                runCatching { dependencies.catalogAvailability.availableTiers(allowRoot) }.getOrNull()
+                val settings = dependencies.settingsRepository.settings.value
+                runCatching { dependencies.catalogAvailability.availableTiers(settings) }.getOrNull()
             }
         }
     }
@@ -149,11 +153,11 @@ internal class McpServerHostViewModel @Inject constructor(
      */
     private fun update(transform: (McpServerHostSettings) -> McpServerHostSettings) {
         viewModelScope.launch(Dispatchers.IO) {
-            val previousAllowRoot = dependencies.settingsRepository.settings.value.allowRoot
+            val previous = dependencies.settingsRepository.settings.value
             dependencies.settingsRepository.update(transform)
             McpServerHost.applySettings(dependencies.context)
-            if (dependencies.settingsRepository.settings.value.allowRoot != previousAllowRoot) {
-                // 允许 Root 变化会影响依赖 Root 的分级是否存在可用工具
+            val current = dependencies.settingsRepository.settings.value
+            if (current.allowRoot != previous.allowRoot || current.allowShell != previous.allowShell) {
                 refreshAvailability()
             }
         }
@@ -205,7 +209,19 @@ internal class McpServerHostViewModel @Inject constructor(
      * @param enabled 是否允许
      */
     fun onAllowRootChange(enabled: Boolean) {
-        update { it.copy(allowRoot = enabled) }
+        if (!enabled || dependencies.capabilityState.snapshot().rootAvailable) {
+            update { it.copy(allowRoot = enabled) }
+        }
+    }
+
+    /**
+     * 外部 Shell 调用需独立确认，断连时仍可关闭。
+     * @param enabled 是否允许外部 Shell 调用
+     */
+    fun onAllowShellChange(enabled: Boolean) {
+        if (!enabled || dependencies.capabilityState.snapshot().shellAvailable) {
+            update { it.copy(allowShell = enabled) }
+        }
     }
 
     /**

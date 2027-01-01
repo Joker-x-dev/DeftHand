@@ -20,7 +20,7 @@ private const val SDK_17 = 37
 /**
  * 权限项状态与引导动作测试。
  *
- * 权限中心按检测结果生成七项补充权限项，并按状态与系统版本决定授权引导方式；
+ * 权限中心按检测结果生成八项补充权限项，并按状态与系统版本决定授权引导方式；
  * 映射错误会让页面显示错误状态，或点击后跳到与权限无关的页面。
  *
  * @author Joker.X
@@ -32,8 +32,8 @@ class PermissionHealthTest {
     fun locationGuidanceMatchesAccess() {
         val location = PermissionHealthItem(PermissionHealthItemId.LOCATION, PermissionStatus.MISSING)
         assertEquals(location.id.summaryResId, location.guidanceResId)
-        assertEquals(R.string.permission_location_background, location.copy(status = PermissionStatus.WARNING).guidanceResId)
-        assertEquals(R.string.permission_location_service, location.copy(status = PermissionStatus.DISABLED).guidanceResId)
+        assertEquals(R.string.impl_permission_location_background, location.copy(status = PermissionStatus.WARNING).guidanceResId)
+        assertEquals(R.string.impl_permission_location_service, location.copy(status = PermissionStatus.DISABLED).guidanceResId)
         assertEquals(null, location.copy(status = PermissionStatus.AVAILABLE).guidanceResId)
     }
 
@@ -49,16 +49,17 @@ class PermissionHealthTest {
         }
     }
 
-    /** 七项补充权限覆盖执行与辅助两组，且每项只出现一次。 */
+    /** 八项补充权限覆盖执行与辅助两组，且每项只出现一次。 */
     @Test
-    fun `七项补充权限按分组归位`() {
+    fun `八项补充权限按分组归位`() {
         val items = PermissionCenterSnapshot().healthItems()
 
-        assertEquals(7, items.size)
-        assertEquals(7, items.map { it.id }.distinct().size)
+        assertEquals(8, items.size)
+        assertEquals(8, items.map { it.id }.distinct().size)
         assertEquals(
             listOf(
-                PermissionHealthItemId.CALENDAR,
+                PermissionHealthItemId.CALENDAR_READ,
+                PermissionHealthItemId.CALENDAR_WRITE,
                 PermissionHealthItemId.DND,
                 PermissionHealthItemId.LOCATION,
                 PermissionHealthItemId.USAGE_ACCESS,
@@ -75,16 +76,17 @@ class PermissionHealthTest {
         )
     }
 
-    /** 全部授权时七项补充权限均为已授权。 */
+    /** 全部授权时八项补充权限均为已授权。 */
     @Test
-    fun `全部授权时七项均为已授权`() {
+    fun `全部授权时八项均为已授权`() {
         val snapshot = PermissionCenterSnapshot(
             appListGranted = true,
             overlayGranted = true,
             notifyGranted = true,
             backgroundRunningGranted = true,
             localNetwork = LocalNetworkAccess.GRANTED,
-            calendarGranted = true,
+            calendarReadGranted = true,
+            calendarWriteGranted = true,
             dndGranted = true,
             location = LocationAccess.AVAILABLE,
             notificationListenerGranted = true,
@@ -94,9 +96,9 @@ class PermissionHealthTest {
         assertTrue(snapshot.healthItems().all { it.status == PermissionStatus.AVAILABLE })
     }
 
-    /** 全部未授权时七项补充权限均为未授权。 */
+    /** 全部未授权时八项补充权限均为未授权。 */
     @Test
-    fun `全部未授权时七项均为未授权`() {
+    fun `全部未授权时八项均为未授权`() {
         assertTrue(
             PermissionCenterSnapshot().healthItems().all { it.status == PermissionStatus.MISSING },
         )
@@ -143,8 +145,8 @@ class PermissionHealthTest {
     @Test
     fun `运行时权限按系统版本申请`() {
         assertEquals(
-            listOf(PERMISSION_READ_CALENDAR, PERMISSION_WRITE_CALENDAR),
-            PermissionHealthItemId.CALENDAR.runtimePermissions(SDK_OREO),
+            listOf(PERMISSION_READ_CALENDAR),
+            PermissionHealthItemId.CALENDAR_READ.runtimePermissions(SDK_OREO),
         )
         assertEquals(
             listOf(PERMISSION_FINE_LOCATION, PERMISSION_COARSE_LOCATION),
@@ -181,9 +183,9 @@ class PermissionHealthTest {
     fun `运行时权限项发起系统申请`() {
         assertEquals(
             PermissionHealthAction.RequestPermissions(
-                PermissionHealthItemId.CALENDAR.runtimePermissions(SDK_17),
+                PermissionHealthItemId.CALENDAR_READ.runtimePermissions(SDK_17),
             ),
-            PermissionHealthItem(PermissionHealthItemId.CALENDAR, PermissionStatus.MISSING).action(SDK_17),
+            PermissionHealthItem(PermissionHealthItemId.CALENDAR_READ, PermissionStatus.MISSING).action(SDK_17),
         )
         assertEquals(
             PermissionHealthAction.RequestPermissions(
@@ -241,5 +243,51 @@ class PermissionHealthTest {
                 "权限项 $id",
             )
         }
+    }
+
+    /** 日历部分授权仅提示并申请缺失的权限。 */
+    @Test
+    fun calendarActionsFollowIndividualGrants() {
+        for (read in listOf(false, true)) {
+            for (write in listOf(false, true)) {
+                val items = PermissionCenterSnapshot(
+                    calendarReadGranted = read,
+                    calendarWriteGranted = write,
+                ).healthItems().associateBy { it.id }
+                assertEquals(
+                    if (read) PermissionHealthAction.Idle else PermissionHealthAction.RequestPermissions(listOf(PERMISSION_READ_CALENDAR)),
+                    items.getValue(PermissionHealthItemId.CALENDAR_READ).action(SDK_17),
+                )
+                assertEquals(
+                    if (write) PermissionHealthAction.Idle else PermissionHealthAction.RequestPermissions(listOf(PERMISSION_WRITE_CALENDAR)),
+                    items.getValue(PermissionHealthItemId.CALENDAR_WRITE).action(SDK_17),
+                )
+            }
+        }
+    }
+
+    /** 取消、部分位置授权及日历和无线配对拒绝的引导范围。 */
+    @Test
+    fun runtimeDenialUsesRequestedCapability() {
+        assertEquals(null, deniedRuntimeItem(emptyMap(), SDK_17))
+        val approximate = mapOf(PERMISSION_FINE_LOCATION to false, PERMISSION_COARSE_LOCATION to true)
+        assertEquals(null, deniedRuntimeItem(approximate, SDK_17))
+        for (sdk in listOf(SDK_OREO, SDK_16, SDK_17)) {
+            for (item in PermissionHealthItemId.entries) {
+                val permissions = item.runtimePermissions(sdk)
+                if (permissions.isEmpty()) continue
+                assertEquals(item, deniedRuntimeItem(permissions.associateWith { false }, sdk))
+                assertEquals(null, deniedRuntimeItem(permissions.associateWith { true }, sdk))
+            }
+        }
+    }
+
+    /** 系统权限名随局域网权限的实际申请方式变化。 */
+    @Test
+    fun settingsTitleMatchesNetworkPermission() {
+        val network = PermissionHealthItemId.LOCAL_NETWORK
+        assertEquals(R.string.impl_permission_nearby_devices, network.settingsTitle(SDK_16))
+        assertEquals(network.titleResId, network.settingsTitle(SDK_17))
+        assertEquals(network.titleResId, network.settingsTitle(SDK_OREO))
     }
 }

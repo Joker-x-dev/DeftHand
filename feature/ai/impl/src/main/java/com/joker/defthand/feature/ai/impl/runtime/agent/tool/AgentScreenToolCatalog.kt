@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -56,7 +57,7 @@ internal class AgentScreenToolCatalog : AgentToolCatalogSection {
         }
         return listOf(
             agentToolDescriptor(
-                name = "observe_screen",
+                name = BuiltinTool.OBSERVE_SCREEN,
                 description = if (capabilities.visionAvailable) {
                     DESCRIPTION_OBSERVE_SCREEN
                 } else {
@@ -65,7 +66,7 @@ internal class AgentScreenToolCatalog : AgentToolCatalogSection {
                 properties = properties,
             ),
             agentToolDescriptor(
-                name = "ask_explorer",
+                name = BuiltinTool.ASK_EXPLORER,
                 description = DESCRIPTION_ASK_EXPLORER,
                 properties = mapOf(
                     "query" to AgentToolSchema.text(
@@ -75,7 +76,7 @@ internal class AgentScreenToolCatalog : AgentToolCatalogSection {
                 required = listOf("query"),
             ),
             agentToolDescriptor(
-                name = "release_gui",
+                name = BuiltinTool.RELEASE_GUI,
                 description = DESCRIPTION_RELEASE_GUI,
             ),
         )

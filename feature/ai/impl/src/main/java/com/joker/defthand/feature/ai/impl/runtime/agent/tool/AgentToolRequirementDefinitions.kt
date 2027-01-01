@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.api.model.agent.ToolExecutionAccess
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
 import com.joker.defthand.feature.ai.api.model.agent.ToolSystemAccess
@@ -7,7 +8,7 @@ import com.joker.defthand.feature.ai.api.model.agent.ToolSystemAccess
 /**
  * 本地工具的静态权限登记表。
  *
- * 工具名与 Root 等级与 Eta 的 `AgentToolRequirements` 对齐，并作为本项目发布与执行的唯一调用契约；
+ * 权限分组依据本地执行器实际使用的通道，供工具目录与运行时共同查询。
  * 设计文档的工具清单由本表与各工具目录反推维护，两者不一致时以代码为准。登记表只包含无状态数据，
  * 运行期登记与注销由 [DefaultAgentToolRequirementRegistry] 承担。
  *
@@ -47,10 +48,6 @@ internal object AgentToolRequirementDefinitions {
         "wait",
         "wait_for_text",
         "wait_for_package",
-    )
-
-    /** 依赖无障碍能力或特殊权限的文本与系统工具。 */
-    private val TEXT_SYSTEM_PARTIAL_TOOLS = listOf(
         "press_key",
         "open_system_panel",
     )
@@ -75,55 +72,37 @@ internal object AgentToolRequirementDefinitions {
         "get_sound_state",
         "device_status",
         "inspect_app",
-        "media_control",
-        "set_volume",
-    )
-
-    /** 设备敏感读取中不依赖 Root、但依赖系统授权或系统查询通道的工具。 */
-    private val DEVICE_READ_TOOLS = listOf(
-        "recent_app_activity",
-        "app_usage_summary",
-        "get_current_location",
-        "get_device_environment",
-    )
-
-    /** 依赖特殊权限或降级路径的设备工具。 */
-    private val DEVICE_PARTIAL_TOOLS = listOf(
-        "network_info",
         "set_sound_mode",
         "get_current_context",
-        "recent_notifications",
-        "get_setting",
+        "list_alarms",
+        "list_active_timers",
+        "set_volume",
         "set_alarm",
         "set_timer",
     )
 
-    /** 文件组中需要特殊授权读取图片的工具。 */
-    private val FILE_PARTIAL_TOOLS = listOf(
-        "read_image",
+    /** 设备敏感读取中不依赖 Root、但依赖系统授权或系统查询通道的工具。 */
+    private val DEVICE_READ_TOOLS = listOf(
+        "get_current_location",
+        "get_device_environment",
     )
 
-    /** 必须使用 Root 权限的设备工具。 */
-    private val DEVICE_REQUIRED_TOOLS = listOf(
-        "get_device_state",
-        "get_display_state",
-        "set_brightness",
-        "set_screen_timeout",
-        "set_do_not_disturb",
-        "get_hotspot",
-        "set_hotspot",
-        "wifi_credentials",
-        "list_alarms",
-        "list_active_timers",
-        "read_sms_code",
-        "top_memory_apps",
-        "top_storage_apps",
-        "set_setting",
-        "set_device_state",
-        "app_state_control",
-        "get_logcat",
-        "get_health_summary",
+    /** 本地接口可提供基础结果，高级通道补充受限字段。 */
+    private val ENHANCED_TOOLS = listOf("network_info", "get_setting")
+
+    /** 使用高级服务执行查询、写入或回读，服务身份与具体操作支持情况分别判定。 */
+    private val PRIVILEGED_TOOLS = listOf(
+        "get_device_state", "get_display_state", "set_brightness", "set_screen_timeout",
+        "set_do_not_disturb", "get_hotspot", "top_memory_apps", "top_storage_apps",
+        "set_setting", "set_device_state", "app_state_control", "get_logcat",
+        "media_control",
     )
+
+    /** 敏感数据工具维持保守的身份限制，不据此推断系统的最低权限。 */
+    private val RESTRICTED_TOOLS = listOf("wifi_credentials", "read_sms_code")
+
+    /** 当前执行器未提供成功路径。 */
+    private val UNIMPLEMENTED_TOOLS = listOf("get_health_summary", "set_hotspot")
 
     /** 公开网页工具。 */
     private val WEB_TOOLS = listOf(
@@ -138,6 +117,7 @@ internal object AgentToolRequirementDefinitions {
 
     /** 文件工具。 */
     private val FILE_TOOLS = listOf(
+        "read_image",
         "read_file",
         "write_file",
         "edit_file",
@@ -159,6 +139,7 @@ internal object AgentToolRequirementDefinitions {
     private val MEMORY_TOOLS = listOf(
         "memory_get",
         "memory_write",
+        "mind_read", "mind_update", "mind_write_brief", "mind_forget",
     )
 
     /** 技能工具。 */
@@ -170,11 +151,6 @@ internal object AgentToolRequirementDefinitions {
         "skills_inspect_github",
         "skills_install_from_github",
         "manage_automation",
-    )
-
-    /** 通知历史检索工具。 */
-    private val NOTIFICATION_TOOLS = listOf(
-        "search_notification_history",
     )
 
     /** AI 生图工具。 */
@@ -278,16 +254,15 @@ internal object AgentToolRequirementDefinitions {
         register(
             root = RootRequirement.NONE,
             names = SCREEN_TOOLS + GESTURE_TOOLS + TEXT_SYSTEM_TOOLS + LEGACY_TEXT_TOOLS +
-                DEVICE_DIRECT_TOOLS + DEVICE_READ_TOOLS + WEB_TOOLS + BROWSER_TOOLS + FILE_TOOLS +
+                DEVICE_DIRECT_TOOLS + DEVICE_READ_TOOLS + USAGE_ACCESS_TOOLS + NOTIFICATION_ACCESS_TOOLS + WEB_TOOLS + BROWSER_TOOLS + FILE_TOOLS +
                 PHONE_TOOLS + MEMORY_TOOLS + SKILL_TOOLS + SUBAGENT_TOOLS + IMAGE_GEN_TOOLS + SCHEDULED_TOOLS,
         )
-        register(
-            root = RootRequirement.PARTIAL,
-            names = TEXT_SYSTEM_PARTIAL_TOOLS + DEVICE_PARTIAL_TOOLS + FILE_PARTIAL_TOOLS +
-                NOTIFICATION_TOOLS,
-        )
-        register(root = RootRequirement.REQUIRED, names = DEVICE_REQUIRED_TOOLS)
+        register(RootRequirement.NONE, PRIVILEGED_TOOLS + ENHANCED_TOOLS + UNIMPLEMENTED_TOOLS)
+        register(RootRequirement.REQUIRED, RESTRICTED_TOOLS)
 
+        flag(PRIVILEGED_TOOLS) { it.copy(execution = ToolExecutionAccess.PRIVILEGED) }
+        flag(ENHANCED_TOOLS) { it.copy(execution = ToolExecutionAccess.OPTIONAL_PRIVILEGE) }
+        flag(UNIMPLEMENTED_TOOLS) { it.copy(execution = ToolExecutionAccess.UNIMPLEMENTED) }
         flag(ACCESSIBILITY_TOOLS) { it.copy(accessibility = true) }
         flag(GUI_TOOLS) { it.copy(gui = true) }
         flag(FRESH_OBSERVATION_TOOLS) { it.copy(freshObservation = true) }

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -35,11 +36,11 @@ internal class AgentPhoneToolCatalog : AgentToolCatalogSection {
         capabilities: AgentToolCapabilities,
     ): List<AgentToolDescriptor> = listOf(
         agentToolDescriptor(
-            name = "get_current_context",
+            name = BuiltinTool.GET_CURRENT_CONTEXT,
             description = "获取手机当前时间、时区和最近系统位置；涉及现在、今天、明天或所在位置时调用。",
         ),
         agentToolDescriptor(
-            name = "search_apps",
+            name = BuiltinTool.SEARCH_APPS,
             description = DESCRIPTION_SEARCH_APPS,
             properties = linkedMapOf(
                 "query" to AgentToolSchema.text("应用名或包名片段，例如 QQ、微信、com.tencent。"),
@@ -49,7 +50,7 @@ internal class AgentPhoneToolCatalog : AgentToolCatalogSection {
             required = listOf("query"),
         ),
         agentToolDescriptor(
-            name = "launch_app",
+            name = BuiltinTool.LAUNCH_APP,
             description = DESCRIPTION_LAUNCH_APP,
             properties = linkedMapOf(
                 "package_name" to AgentToolSchema.text("精确 Android 包名，例如 com.tencent.mobileqq。"),
@@ -65,7 +66,7 @@ internal class AgentPhoneToolCatalog : AgentToolCatalogSection {
             ),
         ),
         agentToolDescriptor(
-            name = "present_to_user",
+            name = BuiltinTool.PRESENT_TO_USER,
             description = DESCRIPTION_PRESENT_TO_USER,
             properties = linkedMapOf(
                 "reason" to AgentToolSchema.text(
@@ -74,7 +75,7 @@ internal class AgentPhoneToolCatalog : AgentToolCatalogSection {
             ),
         ),
         agentToolDescriptor(
-            name = "open_uri",
+            name = BuiltinTool.OPEN_URI,
             description = DESCRIPTION_OPEN_URI,
             properties = linkedMapOf(
                 "uri" to AgentToolSchema.text("确定有效、可由系统处理的 URI。"),

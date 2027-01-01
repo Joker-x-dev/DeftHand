@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.rule.impl.viewmodel
 
+import com.joker.defthand.feature.rule.impl.runtime.privilege.AutomationService
+import kotlinx.coroutines.Dispatchers
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.feature.rule.impl.runtime.engine.rulePermissionMode
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.feature.rule.api.R
@@ -14,7 +18,6 @@ import com.joker.defthand.core.model.request.MarketUpdateRequest
 import com.joker.defthand.feature.market.api.navigation.MarketNavigator
 import com.joker.defthand.feature.rule.api.navigation.RuleNavigator
 import com.joker.defthand.core.permission.PermissionGate
-import com.joker.defthand.core.permission.PermissionMode
 import com.joker.defthand.feature.rule.impl.runtime.engine.RuleRuntimeStatus
 import com.joker.defthand.feature.rule.impl.runtime.engine.RuleRuntimeStatusSource
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
@@ -147,13 +150,28 @@ class RuleViewModel @Inject constructor(
             RuleSettingsState.updateEnableAutomator(false)
             return
         }
-        val mode = if (RuleSettingsState.storeFlow.value.useAutomation) {
-            PermissionMode.RULE_PRIVILEGE
-        } else {
-            PermissionMode.RULE_A11Y
-        }
+        val mode = rulePermissionMode(RuleSettingsState.storeFlow.value.useAutomation)
         PermissionGate.ensure(mode) { granted ->
-            if (granted) RuleSettingsState.updateEnableAutomator(true)
+            val current = RuleSettingsState.storeFlow.value
+            if (granted && mode == rulePermissionMode(current.useAutomation) && CapabilityState.isReady(mode)) {
+                RuleSettingsState.updateEnableAutomator(true)
+            }
+        }
+    }
+
+    /** 复检已选模式的权限。授权期间主动关闭或切换模式时不启动原通道。 */
+    fun onReconnect() {
+        val settings = RuleSettingsState.storeFlow.value
+        if (!settings.enableAutomator) return
+        val mode = rulePermissionMode(settings.useAutomation)
+        PermissionGate.ensure(mode) { granted ->
+            val current = RuleSettingsState.storeFlow.value
+            if (granted && current.enableAutomator && current.useAutomation &&
+                mode == rulePermissionMode(true) && CapabilityState.isReady(mode)
+            ) {
+                // 无障碍由系统绑定，高级模式可主动重试被其他服务占用的 UiAutomation。
+                viewModelScope.launch(Dispatchers.IO) { AutomationService.tryConnect() }
+            }
         }
     }
 

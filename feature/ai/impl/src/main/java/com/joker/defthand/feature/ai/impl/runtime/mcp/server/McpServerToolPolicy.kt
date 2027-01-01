@@ -72,7 +72,7 @@ internal object McpServerToolPolicy {
 
     /** 明确不对外提供的本机或运行期工具名，用于设置页展示与策略核对。 */
     val excludedToolNames: Set<String> = setOf(
-        "memory_get", "memory_write", "skills_list", "skills_read", "skills_read_resource",
+        "memory_get", "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget", "skills_list", "skills_read", "skills_read_resource",
         "skills_list_curated", "skills_inspect_github", "skills_install_from_github", "manage_automation",
         "subagent", "generate_image",
         "scheduled_tasks", "scheduled_task_update_memo", "scheduled_task_report",

@@ -47,9 +47,9 @@ internal class AiRunControlCoordinator(
         .stateIn(scope, SharingStarted.Eagerly, AgentRunPhase.IDLE)
 
     /** 等待用户审批的工具请求。 */
-    val pendingApprovals = chatController.snapshot
-        .map { snapshot -> snapshot.pendingApprovals }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val pendingApprovals = combine(chatController.snapshot, chatController.pendingAuthorization) { snapshot, pending ->
+        if (pending == null) snapshot.pendingApprovals else listOf(pending)
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** 当前运行的用量统计。 */
     val runUsage: StateFlow<AgentRunUsage> = chatController.snapshot

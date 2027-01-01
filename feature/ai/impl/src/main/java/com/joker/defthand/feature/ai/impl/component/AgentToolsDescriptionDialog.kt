@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,7 @@ internal fun ToolDescriptionDialog(
 ) {
     tool ?: return
     val requirement = tool.requirementHint?.let { hint -> stringResource(requirementHintText(hint)) }
-    val body = listOfNotNull(tool.description, requirement).joinToString("\n\n")
+    val body = listOfNotNull(tool.description.takeIf { tool.name !in tool.actionNames } ?: AiToolDisplay.summary(tool), requirement).joinToString("\n\n")
     AppDialog(
         show = true,
         onDismissRequest = onDismiss,

@@ -10,11 +10,20 @@ package com.joker.defthand.feature.ai.impl.model
  */
 internal enum class AiToolRequirementHint {
 
-    /** 必须使用 Root 权限。 */
+    /** 需要已连接的高级执行服务。 */
+    PRIVILEGE,
+
+    /** 当前设备缺少对应硬件或系统支持。 */
+    UNSUPPORTED,
+
+    /** 工具尚无可用后端。 */
+    UNIMPLEMENTED,
+
+    /** 敏感工具策略要求 Root 执行身份。 */
     ROOT_REQUIRED,
 
-    /** 缺少 Root 时仍可降级执行。 */
-    ROOT_PARTIAL,
+    /** 缺少高级服务时仍提供基础结果。 */
+    PRIVILEGE_OPTIONAL,
 
     /** 需要无障碍服务。 */
     ACCESSIBILITY,

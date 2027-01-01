@@ -45,6 +45,21 @@ internal class SetSettingToolHandler(
 ) {
 
     /**
+     * 校验操作参数，拦截无效授权请求。
+     * @param arguments 已解码参数
+     * @return 参数错误或空引用
+     */
+    override fun invalidOperation(arguments: SetSettingArguments): AgentToolOutcome? {
+        AgentSettingContract.writeRejectionReason(arguments.key)?.let { reason ->
+            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, reason)
+        }
+        AgentSettingContract.valueRejectionReason(arguments.value)?.let { reason ->
+            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, reason)
+        }
+        return null
+    }
+
+    /**
      * 修改设置并读回验证。
      *
      * @param arguments 已解码的工具参数
@@ -54,12 +69,6 @@ internal class SetSettingToolHandler(
     override suspend fun invoke(arguments: SetSettingArguments): AgentToolOutcome {
         val userId = AgentDeviceUserScope.resolve(arguments.userId, facts.currentUserId())
             ?: return AgentDeviceUserScope.scopeFailure(arguments.userId)
-        AgentSettingContract.writeRejectionReason(arguments.key)?.let { reason ->
-            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, reason)
-        }
-        AgentSettingContract.valueRejectionReason(arguments.value)?.let { reason ->
-            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, reason)
-        }
         val readCommand = AgentSettingContract.readCommand(arguments.namespace, arguments.key, userId)
         val beforeRun = runner.execute(readCommand, "读取设置")
         if (beforeRun is AgentCommandRun.Rejected) return beforeRun.outcome

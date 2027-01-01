@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<string name="a11y_service_description">用于读取页面节点并按规则执行点击与手势，不采集页面内容上传</string>
-<string name="a11y_service_summary">按规则自动处理页面弹窗与广告</string>
+<string name="impl_a11y_service_description">用于读取页面节点并按规则执行点击与手势，不采集页面内容上传</string>
+<string name="impl_a11y_service_summary">按规则自动处理页面弹窗与广告</string>
+    <string name="impl_rule_tile_label">规则模式</string>
+    <string name="impl_rule_tile_requires">需要%1$s</string>
+    <string name="impl_rule_tile_blocked">未就绪，点击关闭</string>
+    <string name="impl_rule_tile_permission_missing">缺少%1$s，请在规则模式右下角点击启动并授权。</string>
+    <string name="impl_rule_channel_retry">通道未就绪，重试</string>
+    <string name="impl_rule_mode_changed">工作模式已切换，请重新启动规则</string>
+    <string name="impl_rule_disconnected">高级服务已断开</string>
+    <string name="impl_rule_window_failed">“%1$s”启动失败，已关闭对应开关。请重试。</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.mcp.server
 
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentExecutionPolicy
 import com.joker.defthand.feature.ai.api.model.agent.ToolCall
 import com.joker.defthand.feature.ai.api.model.agent.ToolResult
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentSuspendingToolExecutor
@@ -56,11 +58,16 @@ internal class McpExternalSession(
      *
      * @param name 工具名
      * @param arguments 工具参数对象
+     * @param allows 身份授权复检，默认禁止外部请求使用高级服务
      * @return 工具执行结果
      * @throws McpServerStoppedException 会话已停止或调用被取消时
      * @author Joker.X
      */
-    fun execute(name: String, arguments: JsonObject): ToolResult {
+    fun execute(
+        name: String,
+        arguments: JsonObject,
+        allows: (PrivilegeSource) -> Boolean = { false },
+    ): ToolResult {
         val call = ToolCall(id = "mcp-" + UUID.randomUUID(), name = name, argumentsJson = arguments.toString())
         val job = Job()
         synchronized(stateLock) {
@@ -68,7 +75,7 @@ internal class McpExternalSession(
             activeJobs += job
         }
         try {
-            val task = CoroutineScope(job + Dispatchers.IO).async {
+            val task = CoroutineScope(job + Dispatchers.IO + AgentExecutionPolicy(allows)).async {
                 serial.withLock {
                     // 获取互斥量期间可能已被取消，进入工具执行前再次检查
                     ensureActive()

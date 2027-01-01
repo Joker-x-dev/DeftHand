@@ -1,5 +1,13 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
+import com.joker.defthand.feature.ai.impl.R as AiImplRes
+import com.joker.defthand.core.state.AppDialogState
+import com.joker.defthand.feature.ai.impl.model.availability
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
+import com.joker.defthand.feature.ai.impl.state.canRequestAuthorization
+import com.joker.defthand.feature.ai.impl.state.authorizationRequest
+import com.joker.defthand.core.permission.CapabilityRequest
+import com.joker.defthand.core.permission.PermissionGate
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
@@ -9,10 +17,12 @@ import com.joker.defthand.feature.ai.impl.state.AgentToolsUiState
 import com.joker.defthand.feature.ai.impl.state.AiSettingsState
 import com.joker.defthand.feature.ai.impl.state.AiToolCatalogState
 import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
+import com.joker.defthand.feature.ai.impl.state.filterCategory
 import com.joker.defthand.feature.ai.impl.state.filterByCategory
 import com.joker.defthand.feature.ai.impl.state.filterForCurrentDevice
 import com.joker.defthand.feature.ai.impl.state.project
 import com.joker.defthand.feature.ai.impl.state.toFilterChips
+import com.joker.defthand.feature.ai.impl.state.asToolSections
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +85,27 @@ internal class AgentToolsViewModel @Inject constructor(
     /** 是否展示全部能力，false 表示只展示当前设备可用的工具。 */
     private val _showAll = MutableStateFlow(false)
 
+    /** 运行状态选项。 */
+    private val _availability = MutableStateFlow(ToolAvailabilityFilter.ALL)
+
+    /** 当前工具运行状态筛选。 */
+    val availability = _availability.asStateFlow()
+
+    /** 工具偏好是否未写入。 */
+    val saveFailed = aiToolCatalogState.saveFailed
+
+    /** 重新持久化当前选择。 */
+    fun retrySave() = aiToolCatalogState.retrySave()
+
+    /**
+     * 切换运行状态筛选。
+     * @param filter 目标状态
+     */
+    fun onAvailabilityChange(filter: ToolAvailabilityFilter) {
+        _availability.value = filter
+        _selectedCategory.value = null
+    }
+
     /** 对外暴露的标签页选择，false 为「当前设备」。 */
     val showAll: StateFlow<Boolean> = _showAll.asStateFlow()
 
@@ -92,7 +123,7 @@ internal class AgentToolsViewModel @Inject constructor(
         .project(capabilityState.capabilities.value, requirementRegistry)
 
     /** 当前设备初始可用分组，作为状态流的同步初始值。 */
-    private val initialVisibleGroups: List<AiToolGroup> = initialProjectedGroups.filterForCurrentDevice()
+    private val initialVisibleGroups: List<AiToolGroup> = initialProjectedGroups.filterForCurrentDevice().asToolSections()
 
     /** 完成能力投影的全部工具分组。 */
     private val projectedGroups: StateFlow<List<AiToolGroup>> = combine(
@@ -110,8 +141,14 @@ internal class AgentToolsViewModel @Inject constructor(
     private val visibleGroups: StateFlow<List<AiToolGroup>> = combine(
         projectedGroups,
         _showAll,
-    ) { groups, showAll ->
-        if (showAll) groups else groups.filterForCurrentDevice()
+        _availability,
+    ) { groups, showAll, filter ->
+        val visible = (if (showAll) groups else groups.filterForCurrentDevice()).asToolSections()
+        val filteredGroups = if (filter == ToolAvailabilityFilter.ALL) visible else visible.mapNotNull { group ->
+            val filtered = group.tools.filter { it.availability == filter }
+            if (filtered.isEmpty()) null else group.copy(tools = filtered)
+        }
+        filteredGroups
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -123,7 +160,7 @@ internal class AgentToolsViewModel @Inject constructor(
         _selectedCategory,
         visibleGroups,
     ) { selected, groups ->
-        selected?.takeIf { category -> groups.any { group -> group.category == category } }
+        selected?.takeIf { category -> groups.any { group -> group.category.filterCategory == category } }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -153,20 +190,20 @@ internal class AgentToolsViewModel @Inject constructor(
 
     /** 当前设备可用工具总数，用于「当前设备」标签页展示过滤后的规模。 */
     val currentDeviceToolCount: StateFlow<Int> = projectedGroups
-        .map { groups -> groups.filterForCurrentDevice().sumOf { group -> group.tools.size } }
+        .map { groups -> groups.filterForCurrentDevice().toFilterChips().first().totalCount }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = initialVisibleGroups.sumOf { group -> group.tools.size },
+            initialValue = initialVisibleGroups.toFilterChips().first().totalCount,
         )
 
     /** 全部能力工具总数，用于「全部能力」标签页对比被当前设备过滤掉的规模。 */
     val allToolCount: StateFlow<Int> = projectedGroups
-        .map { groups -> groups.sumOf { group -> group.tools.size } }
+        .map { groups -> groups.toFilterChips().first().totalCount }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = initialProjectedGroups.sumOf { group -> group.tools.size },
+            initialValue = initialProjectedGroups.toFilterChips().first().totalCount,
         )
 
     init {
@@ -240,7 +277,8 @@ internal class AgentToolsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onToolEnabledChange(name: String, enabled: Boolean) {
-        aiToolCatalogState.setToolEnabled(name = name, enabled = enabled)
+        val tool = visibleGroups.value.flatMap { it.tools }.firstOrNull { it.name == name } ?: return
+        if (enabled) enableTools(tool.actionNames) else aiToolCatalogState.setToolsEnabled(tool.actionNames, false)
     }
 
     /**
@@ -251,7 +289,53 @@ internal class AgentToolsViewModel @Inject constructor(
      * @author Joker.X
      */
     fun onGroupEnabledChange(category: AgentToolCategory, enabled: Boolean) {
-        aiToolCatalogState.setGroupEnabled(category = category, enabled = enabled)
+        val group = visibleGroups.value.firstOrNull { it.category == category } ?: return
+        // 批量动作严格限定于用户可见范围。
+        if (!enabled) {
+            aiToolCatalogState.setToolsEnabled(group.tools.flatMap { it.actionNames }.toSet(), false)
+            return
+        }
+        // 合并入口可能只有部分动作开启，批量授权只补齐缺项。
+        enableTools(group.switchable.flatMap { if (it.enabled) it.missingActions else it.actionNames }.toSet())
+    }
+
+    /**
+     * 合并批量授权，排除未实现及设备不支持项，返回后逐项复核。
+     * @param names 本次选中的工具名
+     */
+    private fun enableTools(names: Set<String>) {
+        val snapshot = capabilityState.snapshot()
+        val candidates = aiToolCatalogState.groups.value.flatMap { it.tools }.filter { tool ->
+            val issue = snapshot.unavailableCode(tool.name, requirementRegistry)
+            tool.name in names && tool.implemented && (issue == null || issue.canRequestAuthorization())
+        }
+        if (candidates.isEmpty()) return
+        val required = candidates.flatMap { it.requirement.authorizationRequest().observed }
+        val request = CapabilityRequest.all(required)
+        val ready = candidates.count { snapshot.unavailableCode(it.name, requirementRegistry) == null }
+        val applyReady = {
+            capabilityState.refresh()
+            val current = capabilityState.snapshot()
+            val approved = candidates.filter { current.unavailableCode(it.name, requirementRegistry) == null }
+            aiToolCatalogState.setToolsEnabled(approved.map { it.name }.toSet(), true)
+        }
+        val authorize = {
+            PermissionGate.ensure(request) { granted ->
+                if (granted) applyReady() else capabilityState.refresh()
+            }
+        }
+        if (ready in 1 until candidates.size) {
+            AppDialogState.confirm(
+                title = AppDialogState.resolveString(AiImplRes.string.ai_tools_enable_all),
+                summary = AppDialogState.resolveString(AiImplRes.string.impl_tools_bulk_summary, ready, candidates.size - ready),
+                confirmText = AppDialogState.resolveString(AiImplRes.string.ai_tools_manage_permissions),
+                cancelText = AppDialogState.resolveString(AiImplRes.string.impl_tools_bulk_ready),
+                onConfirm = authorize,
+                onCancel = applyReady,
+            )
+        } else {
+            authorize()
+        }
     }
 
     /** 读取持久化设置并进入对应页面阶段。 */

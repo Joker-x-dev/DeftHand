@@ -46,7 +46,7 @@ internal object SubagentToolGuard {
      * 因此全部子任务（包含非只读与继承上下文模式）一律拒绝。
      */
     private val ROOT_EXCLUSIVE_TOOLS = setOf(
-        "memory_write",
+        "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget",
         "skills_install_from_github",
         "manage_automation",
         "generate_image",

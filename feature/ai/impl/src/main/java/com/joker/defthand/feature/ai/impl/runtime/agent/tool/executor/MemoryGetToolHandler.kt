@@ -16,6 +16,7 @@ import com.joker.defthand.feature.ai.impl.component.message
  * `max_chars` 同时约束返回字符数。
  *
  * @param query 检索文本
+ * @param section 可选记忆分区
  * @param startLine 分页读取起始行号
  * @param maxChars 返回字符上限
  * @author Joker.X
@@ -25,6 +26,7 @@ internal data class MemoryGetArguments(
     @SerialName("query") val query: String? = null,
     @SerialName("start_line") val startLine: Int = 1,
     @SerialName("max_chars") val maxChars: Int = AgentMemoryRepository.DEFAULT_READ_CHARS,
+    @SerialName("section") val section: MemorySection? = null,
 )
 
 /**
@@ -51,13 +53,14 @@ internal class MemoryGetToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: MemoryGetArguments): AgentToolOutcome = withContext(Dispatchers.IO) {
-        when (val result = memory.read(arguments.query, arguments.startLine, arguments.maxChars)) {
+        when (val result = memory.read(arguments.query, arguments.startLine, arguments.maxChars, arguments.section)) {
             is AgentMemoryReadResult.Success -> {
                 val page = result.page
                 val snapshot = page.snapshot
                 val scope = memory.currentScope()
                 AgentToolOutcome.success {
                     put("scope", scope.kind)
+                    arguments.section?.let { put("section", it.id) }
                     put("scope_name", scope.label)
                     put("mode", if (arguments.query.isNullOrBlank()) MODE_PAGE else MODE_SEARCH)
                     put("revision", snapshot.revision)

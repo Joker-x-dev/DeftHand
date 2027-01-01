@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.rule.impl.runtime.privilege
 
+import android.os.Build
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.AccessibilityServiceInfoHidden
 import android.content.ComponentName
@@ -10,7 +11,6 @@ import com.joker.defthand.core.automation.privilege.toHidden
 import com.joker.defthand.core.automation.privilege.toPublic
 import com.joker.defthand.feature.rule.impl.service.RuleAccessibilityService
 import com.joker.defthand.feature.rule.impl.service.RuleServiceEventPolicy
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 
 /**
  * 构造 UiAutomation 使用的无障碍服务信息。
@@ -37,7 +37,7 @@ fun createUiAutomationServiceInfo(): AccessibilityServiceInfo {
         flags = rawInfo.flags or AccessibilityServiceInfoHidden.FLAG_FORCE_DIRECT_BOOT_AWARE
         toHidden.setCapabilities(rawInfo.capabilities)
         notificationTimeout = rawInfo.notificationTimeout
-        if (AndroidTargetCompat.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             toHidden.setAccessibilityTool(true)
         }
     }

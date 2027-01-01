@@ -45,9 +45,12 @@
     <string name="mcp_host_tier_enable_message">This allows access to: %1$s</string>
     <string name="mcp_host_enable_action">Enable</string>
     <string name="mcp_host_group_security">Security &amp; activity</string>
+    <string name="impl_mcp_allow_shell">Allow Shell</string>
     <string name="mcp_host_allow_root">Allow Root</string>
-    <string name="mcp_host_allow_root_summary">External clients can use tools that require Root</string>
-    <string name="mcp_host_allow_root_message">External clients will be able to use tools that require Root privileges and change system data or affect device security.</string>
+    <string name="impl_mcp_allow_shell_summary">External tools can use a Shell service started via ADB or Shizuku.</string>
+    <string name="mcp_host_allow_root_summary">External tools can run as Root through Shizuku or direct Root.</string>
+    <string name="impl_mcp_allow_shell_message">External clients may read or change system settings as Shell. Root access stays separate.</string>
+    <string name="mcp_host_allow_root_message">External clients may read or change system data as Root. Shell access stays separate.</string>
     <string name="mcp_host_confirm_sensitive">Confirm sensitive calls on the phone</string>
     <string name="mcp_host_confirm_sensitive_summary">Personal data, credentials and system changes need approval in a notification</string>
     <string name="mcp_host_notification_missing">Notifications are off, so sensitive calls are refused. Tap to enable.</string>

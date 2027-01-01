@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.record.impl.component
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.view.Gravity
@@ -9,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import com.joker.defthand.feature.record.impl.service.RecordWindowFailure
+import com.joker.defthand.feature.record.impl.service.handleRecordWindowFailure
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -137,7 +143,10 @@ private fun MacroKeyWindow(macro: RecordMacro, playing: Boolean, slot: Int) {
         }
         view.viewTreeObserver.addOnPreDrawListener(report)
         val attached = runCatching { manager.addView(view, params) }
-            .onFailure { AppLogger.d("挂载宏快捷键失败", it) }.isSuccess
+            .onFailure { error ->
+                if (error !is RuntimeException) throw error
+                handleRecordWindowFailure(RecordWindowFailure.KEY, error, macro.id)
+            }.isSuccess
         onDispose {
             view.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(report)
             if (attached) {
@@ -168,8 +177,26 @@ internal fun RecordMacroKey(
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
 ) {
+    // 通知关闭时系统可能屏蔽后台 Toast，按键同步显示缺失能力。
+    var hint by remember(macro.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(hint) {
+        if (hint != null) {
+            delay(3_500L)
+            hint = null
+        }
+    }
     MacroShortcut(
-        macro.name, playing, onClick = { RecordPlayer.play(macro) },
+        hint?.let { stringResource(it) } ?: macro.name, playing,
+        onClick = {
+            hint = null
+            RecordPlayer.play(macro) { reason ->
+                hint = if (reason == RecordRes.string.record_text_channel_required) {
+                    RecordRes.string.record_key_accessibility
+                } else {
+                    RecordRes.string.record_key_permissions
+                }
+            }
+        },
         modifier = modifier, systemWindow = true, interactive = interactive,
         scale = macro.appearance.size / 100f, opacity = macro.appearance.alpha / 100f,
     )

@@ -71,7 +71,7 @@ abstract class BaseService : Service() {
      * @author Joker.X
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
-        serviceRestartMode()
+        if (startupFailed) START_NOT_STICKY else serviceRestartMode()
 
     /**
      * 前台服务被系统回收后的重启方式。
@@ -84,6 +84,31 @@ abstract class BaseService : Service() {
     protected fun serviceRestartMode(): Int =
         if (PrivilegeState.backgroundResident.value) START_STICKY else START_NOT_STICKY
 
+    /** 启动失败后等待系统销毁，不再接收同一实例的后续启动请求。 */
+    protected var startupFailed = false
+        private set
+
+    /**
+     * 仅处理一次启动失败，终止尚未执行的创建回调。
+     * @param error 服务启动异常
+     * @return 业务层已处理异常并请求停止服务时返回 true
+     */
+    protected fun handleStartupFailure(error: RuntimeException): Boolean {
+        if (startupFailed) return true
+        if (!onStartupFailure(error)) return false
+        startupFailed = true
+        stopSelf()
+        return true
+    }
+
+    /**
+     * 处理服务启动期间的异常，默认保留系统原有异常处理方式。
+     *
+     * @param error 前台启动或挂载窗口时的异常
+     * @return 业务层是否已处理并需要停止服务
+     */
+    protected open fun onStartupFailure(error: RuntimeException): Boolean = false
+
     /**
      * 服务创建时按注册顺序派发创建回调。
      *
@@ -94,7 +119,12 @@ abstract class BaseService : Service() {
         if (created) return
         created = true
         try {
-            createdCallbacks.forEach { it() }
+            for (callback in createdCallbacks) {
+                if (startupFailed) break
+                callback()
+            }
+        } catch (error: RuntimeException) {
+            if (!handleStartupFailure(error)) throw error
         } finally {
             createdCallbacks.clear()
         }

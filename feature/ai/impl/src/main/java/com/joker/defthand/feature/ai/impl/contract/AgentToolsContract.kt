@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.contract
 
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.AgentToolCategory
 import com.joker.defthand.feature.ai.impl.state.AgentToolsUiState
 import com.joker.defthand.feature.ai.impl.model.AiToolFilterChip
@@ -20,6 +21,21 @@ internal interface AgentToolsContract {
 
     /** 是否展示全部能力。 */
     val showAll: StateFlow<Boolean>
+
+    /** 当前工具运行状态筛选。 */
+    val availability: StateFlow<ToolAvailabilityFilter>
+
+    /** 当前开关未持久化。 */
+    val saveFailed: StateFlow<Boolean>
+
+    /** 重试保存工具设置。 */
+    fun retrySave()
+
+    /**
+     * 选择运行状态。
+     * @param filter 目标筛选项
+     */
+    fun onAvailabilityChange(filter: ToolAvailabilityFilter)
 
     /** 生效的分类筛选，为空表示全部。 */
     val activeCategory: StateFlow<AgentToolCategory?>

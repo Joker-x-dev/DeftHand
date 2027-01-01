@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.system.impl.viewmodel
 
+import com.joker.defthand.core.permission.PermissionGate
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.automation.privilege.PrivilegeState
@@ -39,6 +40,15 @@ internal class PermissionCenterViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val permissionCenterRepository: PermissionCenterRepository,
 ) : BaseViewModel() {
+    /** 本次权限中心导航对应的原始授权请求。 */
+    private val onCenterReturn = PermissionGate.takeCenterReturn()
+
+    /** 离开权限中心后仅复检本次导航携带的授权请求。 */
+    override fun onCleared() {
+        super.onCleared()
+        onCenterReturn?.invoke()
+    }
+
 
     /** 全局执行通道状态。 */
     val uiState: StateFlow<PrivilegeUiState> = PrivilegeState.uiState
@@ -81,7 +91,7 @@ internal class PermissionCenterViewModel @Inject constructor(
             initialValue = initialSnapshot.notifyGranted,
         )
 
-    /** 补充七项权限的就绪状态。 */
+    /** 补充八项权限的就绪状态。 */
     val healthItems: StateFlow<List<PermissionHealthItem>> = snapshot
         .map { it.healthItems() }
         .stateIn(
@@ -98,8 +108,7 @@ internal class PermissionCenterViewModel @Inject constructor(
 
     /** 打开开启高级权限页面。 */
     fun onOpenPrivilege() {
-        // 权限刷新与点击可能发生在同一帧，导航前复核实时连接状态。
-        if (!uiState.value.privilegeConnected) SystemNavigator.toPrivilegeService()
+        SystemNavigator.toPrivilegeService()
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
+import com.joker.defthand.feature.ai.impl.state.AgentToolCapabilityState
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolRequirementRegistry
 import dagger.Binds
 import dagger.Module
@@ -18,6 +20,14 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class AgentToolModule {
+
+    /**
+     * 统一运行时与界面查询入口。
+     * @param state 工具能力状态
+     * @return 实时能力来源
+     */
+    @Binds
+    internal abstract fun bindCapabilitySource(state: AgentToolCapabilityState): AgentCapabilitySource
 
     /**
      * 绑定工具需求注册表实现。

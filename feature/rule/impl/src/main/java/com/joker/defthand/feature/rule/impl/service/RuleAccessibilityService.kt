@@ -358,6 +358,10 @@ class RuleAccessibilityService : AccessibilityService(), A11yCommonImpl, A11yHos
      */
     override fun onUnbind(intent: Intent): Boolean {
         AppLogger.d("无障碍服务已解绑", startTime)
+        // 系统列表移除组件时清除恢复意图，保留仍登记但连接中断的服务。
+        if (instance === this && !A11yServiceController.isServiceEnabled()) {
+            A11yServiceController.markUserEnabled(false)
+        }
         releaseConnection()
         return super.onUnbind(intent)
     }

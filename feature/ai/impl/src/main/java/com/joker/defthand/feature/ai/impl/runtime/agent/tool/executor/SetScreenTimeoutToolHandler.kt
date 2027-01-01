@@ -34,6 +34,21 @@ internal class SetScreenTimeoutToolHandler(
 ) {
 
     /**
+     * 校验操作参数，拦截无效授权请求。
+     * @param arguments 已解码参数
+     * @return 参数错误或空引用
+     */
+    override fun invalidOperation(arguments: SetScreenTimeoutArguments): AgentToolOutcome? {
+        if (arguments.seconds !in MIN_SECONDS..MAX_SECONDS) {
+            return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
+                message = "seconds 必须在 " + MIN_SECONDS + " 到 " + MAX_SECONDS + " 之间。",
+            )
+        }
+        return null
+    }
+
+    /**
      * 设置息屏时间并读回验证。
      *
      * @param arguments 已解码的工具参数
@@ -41,12 +56,6 @@ internal class SetScreenTimeoutToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: SetScreenTimeoutArguments): AgentToolOutcome {
-        if (arguments.seconds !in MIN_SECONDS..MAX_SECONDS) {
-            return AgentToolOutcome.failure(
-                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
-                message = "seconds 必须在 " + MIN_SECONDS + " 到 " + MAX_SECONDS + " 之间。",
-            )
-        }
         val userId = facts.currentUserId()
         val readCommand = AgentDisplayContract.screenTimeoutReadCommand(userId)
         val beforeRun = runner.execute(readCommand, "读取息屏时间")

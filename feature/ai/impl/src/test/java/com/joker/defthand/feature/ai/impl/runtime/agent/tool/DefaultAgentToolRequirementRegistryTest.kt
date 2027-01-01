@@ -42,7 +42,8 @@ class DefaultAgentToolRequirementRegistryTest {
         assertEquals(PARTIAL_TOOLS, partial.toSet())
         assertEquals(REQUIRED_TOOLS, required.toSet())
         // 单一 subagent 委派工具与生图、定时任务管理工具均不依赖 Root，计入 NONE 分组。
-        assertEquals(61, none.size, "不需要 Root 的工具数量与清单不一致")
+        assertEquals(92, none.size, "不需要 Root 的工具数量与清单不一致")
+        assertTrue("set_alarm" in none && "set_timer" in none)
         assertTrue("subagent" in none)
         assertFalse("subagent_run" in none)
         assertTrue("generate_image" in none)
@@ -185,42 +186,11 @@ class DefaultAgentToolRequirementRegistryTest {
         /** 设计文档中不依赖 Root 的文本工具。 */
         val LEGACY_TEXT_TOOLS = setOf("input_text", "replace_text", "clear_text", "paste_text")
 
-        /** 依赖 Root 或特殊权限的工具。 */
-        val PARTIAL_TOOLS = setOf(
-            "press_key",
-            "open_system_panel",
-            "network_info",
-            "set_sound_mode",
-            "get_current_context",
-            "recent_notifications",
-            "search_notification_history",
-            "read_image",
-            "get_setting",
-            "set_alarm",
-            "set_timer",
-        )
+        /** 只有动态工具仍可声明兼容的部分 Root 需求。 */
+        val PARTIAL_TOOLS = emptySet<String>()
 
-        /** 必须使用 Root 的工具。 */
-        val REQUIRED_TOOLS = setOf(
-            "get_device_state",
-            "get_display_state",
-            "set_brightness",
-            "set_screen_timeout",
-            "set_do_not_disturb",
-            "get_hotspot",
-            "set_hotspot",
-            "wifi_credentials",
-            "list_alarms",
-            "list_active_timers",
-            "read_sms_code",
-            "top_memory_apps",
-            "top_storage_apps",
-            "set_setting",
-            "set_device_state",
-            "app_state_control",
-            "get_logcat",
-            "get_health_summary",
-        )
+        /** 保守限制为 Root 会话的敏感工具。 */
+        val REQUIRED_TOOLS = setOf("wifi_credentials", "read_sms_code")
 
         /** 模型目录发布的手势、文本系统、设备、网页、浏览器、文件、手机、记忆、技能、子代理与通知工具。 */
         val PUBLISHED_TOOLS = setOf(
@@ -267,7 +237,7 @@ class DefaultAgentToolRequirementRegistryTest {
             "present_to_user",
             "open_uri",
             "memory_get",
-            "memory_write",
+            "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget",
             "skills_list",
             "skills_read",
             "skills_read_resource",

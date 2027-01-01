@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.preview
 
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
 import com.joker.defthand.core.base.form.FormConfirmation
 import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
@@ -390,6 +391,19 @@ internal class AgentToolsPreviewContract(
     override val uiState: StateFlow<AgentToolsUiState> = MutableStateFlow(uiState).asStateFlow()
 
     /** 是否展示全部能力。 */
+    /** 预览展示所有运行状态。 */
+    override val availability = MutableStateFlow(ToolAvailabilityFilter.ALL)
+
+    /** 当前开关未持久化。 */
+    override val saveFailed = MutableStateFlow(false)
+
+    /** 重试保存工具设置。 */
+    override fun retrySave() = Unit
+
+    /** 预览不写入筛选配置。 */
+    override fun onAvailabilityChange(filter: ToolAvailabilityFilter) = Unit
+
+    /** 预览标签页。 */
     override val showAll: StateFlow<Boolean> = MutableStateFlow(showAll).asStateFlow()
 
     /** 当前分类筛选。 */

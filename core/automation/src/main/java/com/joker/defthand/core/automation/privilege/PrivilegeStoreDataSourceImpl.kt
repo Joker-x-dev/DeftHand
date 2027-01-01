@@ -14,6 +14,8 @@ class PrivilegeStoreDataSourceImpl @Inject constructor() : PrivilegeStoreDataSou
 
     private companion object {
         const val STORE_NAME = "privilege_prefs"
+        /** 保存连接方式，避免将 Shizuku 的 Root 身份当成直接 Root 授权。 */
+        const val KEY_TRANSPORT = "last_transport"
         const val KEY_LAST_SOURCE = "last_source"
         const val KEY_AUTO_RECONNECT = "auto_reconnect"
         const val KEY_BACKGROUND_RESIDENT = "background_resident"
@@ -26,6 +28,14 @@ class PrivilegeStoreDataSourceImpl @Inject constructor() : PrivilegeStoreDataSou
 
     override val backgroundResident: Boolean
         get() = kv.decodeBool(KEY_BACKGROUND_RESIDENT, false)
+
+    /** 未记录连接方式时只允许被动重连。 */
+    override var lastTransport: PrivilegeTransport
+        get() = PrivilegeTransport.entries.firstOrNull { it.name == kv.decodeString(KEY_TRANSPORT, "") }
+            ?: PrivilegeTransport.UNKNOWN
+        set(value) {
+            kv.encode(KEY_TRANSPORT, value.name)
+        }
 
     override val lastSource: PrivilegeSource
         get() = runCatching {
@@ -41,5 +51,12 @@ class PrivilegeStoreDataSourceImpl @Inject constructor() : PrivilegeStoreDataSou
 
     override fun setBackgroundResident(enabled: Boolean) {
         kv.encode(KEY_BACKGROUND_RESIDENT, enabled)
+    }
+
+    /** 主动断开后清除自动重连依据，保留后台常驻偏好。 */
+    override fun clearReconnect() {
+        kv.encode(KEY_AUTO_RECONNECT, false)
+        kv.removeValueForKey(KEY_TRANSPORT)
+        kv.removeValueForKey(KEY_LAST_SOURCE)
     }
 }

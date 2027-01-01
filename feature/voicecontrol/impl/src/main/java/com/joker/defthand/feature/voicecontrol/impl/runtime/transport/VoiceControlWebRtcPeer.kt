@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.voicecontrol.impl.runtime.transport
 
+import com.joker.defthand.feature.voicecontrol.impl.runtime.VoiceControlPermissions
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
@@ -451,7 +452,10 @@ internal class VoiceControlWebRtcPeer(
         reply: (Boolean) -> Unit,
     ) {
         scope.launch {
-            val outcome = if (pipMode) {
+            // 授权监听与动作交付可能交错，派发前仍需拒绝失效通道。
+            val outcome = if (closed || !VoiceControlPermissions.ready(pipMode)) {
+                false
+            } else if (pipMode) {
                 val success = dispatchPipAction(method, params)
                 if (success) emitPipFeedback(method, params)
                 success

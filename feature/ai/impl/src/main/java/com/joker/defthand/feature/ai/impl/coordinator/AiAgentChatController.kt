@@ -1,8 +1,9 @@
 package com.joker.defthand.feature.ai.impl.coordinator
 
-import com.joker.defthand.core.accessibility.A11yPresence
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentToolDispatcher
+import com.joker.defthand.feature.ai.api.state.AiConversationState
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import com.joker.defthand.core.foundation.util.log.AppLogger
-import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.state.di.ApplicationScope
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
@@ -95,6 +96,7 @@ internal class AiAgentChatController @Inject constructor(
     private val settingsState: AiSettingsState,
     private val agentDefaultsState: AiAgentDefaultsState,
     // 工具列表页的单项开关是端侧运行目录的来源。
+    private val capabilityState: AgentCapabilitySource,
     private val aiToolCatalogState: dagger.Lazy<AiToolCatalogState>,
     private val toolExecutor: ToolExecutor,
     private val requirementRegistry: AgentToolRequirementRegistry,
@@ -113,6 +115,15 @@ internal class AiAgentChatController @Inject constructor(
 
     /** 当前运行快照。 */
     val snapshot: StateFlow<AgentRunSnapshot> = coordinator.snapshot
+
+    /** 前台会话专用的权限请求，不向子任务或外部服务发布。 */
+    private val authorization = ChatToolAuthorization(requirementRegistry, capabilityState) { call ->
+        val dispatcher = toolExecutor as? AgentToolDispatcher
+        if (dispatcher == null) "无法核对工具参数，未申请权限。" else dispatcher.authorizationFailure(call)
+    }
+
+    /** 当前等待授权的工具。 */
+    val pendingAuthorization = authorization.pending
 
     /**
      * 最近一次受理运行使用的模型配置。
@@ -161,6 +172,11 @@ internal class AiAgentChatController @Inject constructor(
         history: List<ConversationMessage>,
         attachments: List<AiComposerAttachment> = emptyList(),
     ): Boolean {
+        // 在读取外部工具前绑定会话，跨会话返回后不重放原操作。
+        val selectionValid = AiConversationState.bindSelection(conversationId)
+        // 工具偏好尚未恢复时禁止按默认目录发起调用。
+        val toolsAllowed = aiToolCatalogState.get().load().isSuccess
+        if (!selectionValid()) return false
         val trimmed = prompt.trim()
         val text = if (trimmed.isEmpty() && attachments.isNotEmpty()) {
             attachments.withPrompt("请查看附件")
@@ -176,7 +192,7 @@ internal class AiAgentChatController @Inject constructor(
         BrowserRunSession.begin(conversationId)
         // 外部工具由用户配置的 MCP 服务器提供：受理前读取并冻结本次运行的工具快照，
         // 使进程重启后的首次运行也能拿到远端工具，且运行中配置变化只影响下一次运行。
-        val mcpSnapshot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val mcpSnapshot = if (!toolsAllowed) McpRunSnapshot.EMPTY else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { mcpServerManager.loadRunSnapshot() }.getOrElse { McpRunSnapshot.EMPTY }
         }
         val mcpExecutor = mcpServerManager.createRunExecutor(mcpSnapshot)
@@ -196,6 +212,7 @@ internal class AiAgentChatController @Inject constructor(
         val extensions = AgentPromptExtensions(
             memory = AgentMemoryPromptSection(
                 memoryRepository = memoryRepository,
+                conversationId = conversationId?.takeIf { it.isNotBlank() },
                 contextWindow = contextWindow.value,
             ),
             skill = AgentSkillPromptSection(skillRegistry = skillRegistry),
@@ -233,6 +250,7 @@ internal class AiAgentChatController @Inject constructor(
                     forkHistoryProvider = { forkHistoryRef.get().invoke() },
                 ),
             )
+            val discovery = ChatCapabilityDiscovery(aiToolCatalogState.get(), requirementRegistry, capabilityState, authorization, selectionValid)
             AgentRunRequest(
                 config = modelConfig,
                 prompt = text,
@@ -240,7 +258,31 @@ internal class AiAgentChatController @Inject constructor(
                 capabilities = capabilities,
                 toolExecutor = mcpRouter,
                 runControl = control,
-                catalogOptions = catalogOptions,
+                toolsAllowed = toolsAllowed,
+                catalogOptions = catalogOptions.copy(interactiveAuthorization = toolsAllowed),
+                prepareTool = if (toolsAllowed && attachments.isEmpty()) {
+                    { discovery.prepare(trimmed, control) }
+                } else null,
+                discovery = if (toolsAllowed) { query, enable, round ->
+                    discovery.discover(query, enable, control, round)
+                } else null,
+                discoveryHint = discoveryHints(trimmed).joinToString(),
+                currentCatalog = {
+                    toolOptions(modelConfig, capabilities).copy(interactiveAuthorization = toolsAllowed)
+                },
+                authorize = { call ->
+                    authorization.check(call, control) {
+                        selectionValid() &&
+                            aiToolCatalogState.get().isEnabled(call.name)
+                    }
+                },
+                executionReady = { call ->
+                    toolsAllowed && !control.isCancelled &&
+                        selectionValid() &&
+                        (requirementRegistry.find(call.name) == null ||
+                            (aiToolCatalogState.get().isEnabled(call.name) &&
+                                capabilityState.snapshot().unavailableCode(call.name, requirementRegistry) == null))
+                },
                 approvalPolicy = approvalPolicy(),
                 steering = steering,
                 runDynamicTools = mcpSnapshot.descriptors(),
@@ -431,7 +473,7 @@ internal class AiAgentChatController @Inject constructor(
     private fun localModelConfig(modelId: String): ModelConfig {
         // 自动压缩与系统提示沿用当前供应商配置，端侧因此与云端共用同一套运行设置。
         val base = providerConfigRepository.config.value.toModelConfig(defaultSystemPrompt = "")
-        val toolSettings = aiToolCatalogState.get().catalogOptions.value
+        val toolSettings = aiToolCatalogState.get().currentOptions()
         val model = localModelRepository.find(modelId)
         val tuning = model?.let {
             localModelConfigStore.effective(it, agentDefaultsState.thinkingEnabled.value)
@@ -476,7 +518,7 @@ internal class AiAgentChatController @Inject constructor(
         modelConfig: ModelConfig,
         capabilities: AgentToolCapabilities,
     ): AgentToolCatalogOptions {
-        val userOptions = aiToolCatalogState.get().catalogOptions.value.let { options ->
+        val userOptions = aiToolCatalogState.get().currentOptions().let { options ->
             options.copy(subagentTools = options.subagentTools && subagentSettingsState.settings.value.enabled)
         }
         if (modelConfig.providerType != ProviderTypes.LOCAL) {
@@ -491,14 +533,13 @@ internal class AiAgentChatController @Inject constructor(
         return userOptions.copy(compactMode = true)
     }
 
-    private fun capabilities(modelConfig: ModelConfig): AgentToolCapabilities {
-        val privilege = PrivilegeState.uiState.value
-        return AgentToolCapabilities(
-            rootAvailable = privilege.rootAvailable,
-            accessibilityAvailable = A11yPresence.running.value,
-            visionAvailable = modelConfig.supportsVision,
-        )
-    }
+    /**
+     * 按当前连接身份与模型能力生成单轮快照。
+     * @param modelConfig 当前对话模型
+     * @return 执行能力快照
+     */
+    private fun capabilities(modelConfig: ModelConfig): AgentToolCapabilities =
+        capabilityState.snapshot().copy(visionAvailable = modelConfig.supportsVision)
 
     /**
      * 当前审批策略。

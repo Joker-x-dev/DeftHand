@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.coordinator
 
+import com.joker.defthand.core.permission.CapabilityRequest
 import com.joker.defthand.feature.ai.api.model.agent.AgentEvent
 import com.joker.defthand.feature.ai.api.model.agent.AgentTokenUsage
 import com.joker.defthand.feature.ai.api.model.subagent.SubagentActivitySnapshot
@@ -221,6 +222,10 @@ data class AgentPendingApproval(
     val toolName: String,
     val argsPreview: String,
     val requirement: LocalToolRequirement,
+    /** 仅前台授权卡片携带能力需求，不作为操作批准凭据。 */
+    val authorization: CapabilityRequest? = null,
+    /** 是否申请持久开启工具，独立于本次操作批准。 */
+    val enableTool: Boolean = false,
 )
 
 /**

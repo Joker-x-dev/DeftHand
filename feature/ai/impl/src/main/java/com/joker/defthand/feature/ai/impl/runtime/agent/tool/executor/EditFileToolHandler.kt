@@ -57,7 +57,7 @@ internal class EditFileToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: EditFileArguments): AgentToolOutcome {
-        AgentFileToolEnvironment.failureFor(arguments.environment)?.let { failure -> return failure }
+        AgentFileToolEnvironment.failureFor(arguments.environment, arguments.identity)?.let { failure -> return failure }
         return withContext(Dispatchers.IO) {
             AgentFileToolFailures.outcomeOf {
                 files.editFile(

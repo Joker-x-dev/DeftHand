@@ -35,6 +35,21 @@ internal class SetBrightnessToolHandler(
 ) {
 
     /**
+     * 校验操作参数，拦截无效授权请求。
+     * @param arguments 已解码参数
+     * @return 参数错误或空引用
+     */
+    override fun invalidOperation(arguments: SetBrightnessArguments): AgentToolOutcome? {
+        if (arguments.percent !in 0..100) {
+            return AgentToolOutcome.failure(
+                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
+                message = "percent 必须在 0 到 100 之间。",
+            )
+        }
+        return null
+    }
+
+    /**
      * 设置亮度并读回验证。
      *
      * @param arguments 已解码的工具参数
@@ -42,12 +57,6 @@ internal class SetBrightnessToolHandler(
      * @author Joker.X
      */
     override suspend fun invoke(arguments: SetBrightnessArguments): AgentToolOutcome {
-        if (arguments.percent !in 0..100) {
-            return AgentToolOutcome.failure(
-                code = AgentToolErrorCodes.INVALID_ARGUMENTS,
-                message = "percent 必须在 0 到 100 之间。",
-            )
-        }
         val beforeRun = runner.execute(
             AgentDisplayContract.brightnessReadCommand(),
             "读取屏幕亮度",

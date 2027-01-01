@@ -8,7 +8,6 @@ import com.joker.defthand.feature.rule.impl.runtime.engine.uiAutomationFlow
 import com.joker.defthand.feature.rule.impl.runtime.privilege.AutomationService
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
 import com.joker.defthand.core.foundation.scope.appScope
-import com.joker.defthand.core.foundation.util.log.AppLogger
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -81,21 +80,21 @@ object RuleServiceController {
     }
 
     /**
-     * 若用户希望无障碍保持开启且已授予写入安全设置，则自动拉起无障碍服务。
+     * 仅等待系统仍登记的无障碍服务完成绑定，历史偏好不构成授权。
      *
      * @author Joker.X
      */
     private suspend fun restoreA11yIfNeeded() {
         if (RuleAccessibilityService.isRunning.value) return
         if (!A11yServiceController.isUserEnabled()) return
-        if (!A11yServiceController.isWriteSecureSettingsGranted()) return
-        A11yServiceController.startService()
+        if (!A11yServiceController.isServiceEnabled()) return
+        A11yServiceController.startService(userRequested = false)
     }
 
     /**
      * 确保当前执行通道已启动。
      *
-     * 无障碍通道需要「写入安全设置」权限才能程序化拉起；自动化通道由特权层负责。
+     * 无障碍通道由系统绑定，自动化通道由特权层负责。
      *
      * @author Joker.X
      */
@@ -110,11 +109,9 @@ object RuleServiceController {
             RuleAccessibilityService.instance?.activateSystemChannel()
             return
         }
-        if (!A11yServiceController.isWriteSecureSettingsGranted()) {
-            AppLogger.d("规则服务已开启，但缺少写入安全设置权限，无法自动拉起无障碍")
-            return
-        }
-        A11yServiceController.startService()
+        // 规则总开关不代表允许重新授予已从系统设置撤销的无障碍权限。
+        if (!A11yServiceController.isServiceEnabled()) return
+        A11yServiceController.startService(userRequested = false)
     }
 
     /**
@@ -128,14 +125,4 @@ object RuleServiceController {
     private fun stopChannel() {
         uiAutomationFlow.value?.shutdown()
     }
-
-    /**
-     * 判断当前是否有执行通道在运行。
-     *
-     * @return 有通道运行时返回 true
-     * @author Joker.X
-     */
-    fun isChannelRunning(): Boolean =
-        RuleAccessibilityService.isRunning.value || uiAutomationFlow.value != null
-
 }

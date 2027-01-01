@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.rule.impl.runtime.privilege
 
+import android.os.Build
 import android.app.ActivityManager
 import android.app.ITaskStackListener
 import android.content.ComponentName
@@ -10,7 +11,6 @@ import com.joker.defthand.core.automation.privilege.toHidden
 import com.joker.defthand.feature.rule.impl.runtime.engine.A11yState
 import com.joker.defthand.feature.rule.impl.runtime.engine.ActivityScene
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 
 /**
  * 任务栈监听。
@@ -82,7 +82,7 @@ object CompatTaskStackListener : ITaskStackListener.Stub() {
     }
 
     override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
-        if (AndroidTargetCompat.Q && taskInfo.toHidden.displayId != Display.DEFAULT_DISPLAY) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && taskInfo.toHidden.displayId != Display.DEFAULT_DISPLAY) {
             return
         }
         onTaskMovedToFrontCompat(taskInfo.topActivity)

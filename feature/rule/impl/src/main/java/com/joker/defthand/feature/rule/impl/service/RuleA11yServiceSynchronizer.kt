@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * 「局部关闭」仅暂停屏蔽应用的规则匹配与节点读取，无障碍服务保持连接；
  * 不主动关闭服务，避免系统延迟释放 Binder 引用导致旧服务实例滞留。
  *
- * 启用无障碍通道且具备「写入安全设置」权限时，离开屏蔽应用后确保服务运行。
+ * 离开屏蔽应用后，仅等待系统绑定已登记的无障碍服务。
  *
  * @author Joker.X
  */
@@ -58,15 +58,15 @@ object RuleA11yServiceSynchronizer {
      */
     private suspend fun sync(appId: String, settings: RuleSettings) {
         // 未启用规则时不接管录制、AI 共用的系统无障碍服务。
-        if (!settings.enableAutomator || !A11yServiceController.isWriteSecureSettingsGranted()) return
+        if (!settings.enableAutomator) return
         val running = RuleAccessibilityService.isRunning.value
         if (settings.enableBlockA11yAppList && appId in RuleSettingsState.actualBlockA11yAppList) {
             // 屏蔽应用仅由规则门控抑制，服务保持运行
             return
         }
-        if (!running && settings.useA11y) {
-            AppLogger.d("局部关闭：当前应用不在屏蔽列表，确保无障碍服务运行")
-            A11yServiceController.startService()
+        if (!running && settings.useA11y && A11yServiceController.isServiceEnabled()) {
+            AppLogger.d("局部关闭：等待已登记的无障碍服务绑定")
+            A11yServiceController.startService(userRequested = false)
         }
     }
 

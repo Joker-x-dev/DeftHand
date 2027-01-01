@@ -1,10 +1,10 @@
 package com.joker.defthand.core.permission
 
+import java.util.concurrent.atomic.AtomicReference
 import com.joker.defthand.core.permission.R
 import com.joker.defthand.core.state.AppBottomSheetState
 import com.joker.defthand.core.state.AppSheetOptions
 import androidx.compose.ui.unit.DpSize
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 权限校验入口。
@@ -17,11 +17,26 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object PermissionGate {
 
-    /** 会话标识计数器。 */
-    private val sessionCounter = AtomicLong(0L)
+    /** 仅在应用内导航交接期间保留，进程重建不恢复原操作。 */
+    private val returnAction = AtomicReference<(() -> Unit)?>(null)
 
-    /** 当前有效会话，0 表示无会话。 */
-    private val activeSession = AtomicLong(0L)
+    /**
+     * 由连接页领取返回时的单次复检动作。
+     * @return 从权限面板进入时的复检动作
+     */
+    fun takePrivilegeReturn(): (() -> Unit)? = returnAction.getAndSet(null)
+
+    /** 从权限中心返回时的复检，与高级服务页面的嵌套导航隔离。 */
+    private val centerReturn = AtomicReference<(() -> Unit)?>(null)
+
+    /**
+     * 由权限中心领取单次返回回调。
+     * @return 仅从授权弹层进入时存在复检动作
+     */
+    fun takeCenterReturn(): (() -> Unit)? = centerReturn.getAndSet(null)
+
+    /** 授权面板共享同一宿主。 */
+    private val sessions = PermissionSessions { AppBottomSheetState.hide() }
 
     /**
      * 校验模式所需权限并放行或引导。
@@ -31,12 +46,21 @@ object PermissionGate {
      * @author Joker.X
      */
     fun ensure(mode: PermissionMode, onResult: (Boolean) -> Unit) {
-        if (CapabilityState.isReady(mode)) {
+        ensure(CapabilityRequest.all(mode.required, mode.optional), onResult)
+    }
+
+    /**
+     * 共用模式、工具和授权续跑的弹层入口。
+     * @param request 功能能力需求
+     * @param onResult 放行或取消回调
+     */
+    fun ensure(request: CapabilityRequest, onResult: (Boolean) -> Unit) {
+        if (request.resolve(CapabilityState.snapshot(request.observed)) != null) {
             onResult(true)
             return
         }
-        val token = sessionCounter.incrementAndGet()
-        activeSession.set(token)
+        val session = sessions.open(onResult) ?: return
+        val recheck = { ensure(request, onResult) }
         AppBottomSheetState.showContent(
             title = AppBottomSheetState.resolveString(R.string.permission_dialog_title),
             // 去掉弹层默认内外边距，留白交给内容自身控制；背景沿用弹层默认（白色）。
@@ -44,24 +68,19 @@ object PermissionGate {
                 outsideMargin = DpSize.Zero,
                 insideMargin = DpSize.Zero,
             ),
-            onDismissRequest = { finish(token, false, onResult) },
+            onDismissRequest = { session.finish(false) },
             content = {
-                PermissionSheet(mode = mode, onFinish = { granted -> finish(token, granted, onResult) })
+                PermissionSheet(
+                    request = request,
+                    onPrivilege = {
+                        session.transfer(returnAction, recheck, SystemEntry::toPrivilegeService)
+                    },
+                    onCenter = {
+                        session.transfer(centerReturn, recheck, SystemEntry::toPermissionCenter)
+                    },
+                    onFinish = session::finish,
+                )
             },
         )
-    }
-
-    /**
-     * 结束一次权限会话，仅首个结束请求生效，避免多宿主重复回调。
-     *
-     * @param token 会话标识
-     * @param granted 是否已放行
-     * @param onResult 结果回调
-     * @author Joker.X
-     */
-    private fun finish(token: Long, granted: Boolean, onResult: (Boolean) -> Unit) {
-        if (!activeSession.compareAndSet(token, 0L)) return
-        AppBottomSheetState.hide()
-        onResult(granted)
     }
 }

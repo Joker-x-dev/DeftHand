@@ -39,8 +39,6 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 object A11yServiceController {
 
-    /** 移除后再添加服务之间需要等待的时间，过短系统不会重启服务。 */
-    private const val RESTART_GAP_MILLIS = 1000L
 
     /** 写入服务列表后等待系统拉起服务的时间。 */
     private const val START_WAIT_MILLIS = 8000L
@@ -178,11 +176,16 @@ object A11yServiceController {
      * 服务已登记时只等待连接结果，不重写服务列表，避免「已启用也先删除再加回」让系统销毁旧连接；
      * 并发调用由 [startMutex] 串行化，冷却窗口内不再写入安全设置。
      *
+     * @param userRequested 用户是否主动请求开启，自动恢复不得重新登记已移除的组件
      * @return 本次调用结束时服务是否已连接
      * @author Joker.X
      */
-    suspend fun startService(): Boolean {
+    suspend fun startService(userRequested: Boolean): Boolean {
         if (A11yPresence.running.value) return true
+        // 自动恢复只等待系统绑定，不占用主动授权的写入锁，也不重新登记已移除的组件。
+        val registered = isServiceEnabled()
+        // 已登记的请求只等待绑定，期间即使用户撤权也不能转入重新登记流程。
+        if (!mayRegisterService(userRequested, registered)) return registered && awaitRunning()
         val settleDelay = restoreSettleDelayMillis()
         if (settleDelay > 0) {
             AppLogger.d("无障碍恢复延迟", "等待系统清理完成", settleDelay)
@@ -196,9 +199,7 @@ object A11yServiceController {
                 return@withLock A11yPresence.running.value
             }
             lastStartAttemptAt = System.currentTimeMillis()
-            putSecureInt(Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            val names = readEnabledServices().toMutableSet()
-            if (names.add(component)) writeEnabledServices(names)
+            if (!registerService(component)) return@withLock false
             val started = awaitRunning()
             if (!started) {
                 AppLogger.d("开启无障碍失败", "可能被系统限制修改安全设置")
@@ -233,34 +234,6 @@ object A11yServiceController {
     }
 
     /**
-     * 强制重启无障碍服务。
-     *
-     * 先移除再添加才会触发系统销毁旧连接并重新绑定，仅用于用户手动开关或服务卡死恢复。
-     *
-     * @return 重启后服务是否已连接
-     * @author Joker.X
-     */
-    suspend fun restartService(): Boolean = startMutex.withLock {
-        val component = A11yPresence.serviceComponent ?: return@withLock false
-        // 服务未连接时系统可能仍处于绑定流程，此时移除组件会中断旧服务的初始化并触发重建，
-        // 旧服务实例可能被系统侧残留的 Binder 代理长期持有，因此只允许在已连接状态下重启。
-        if (!A11yPresence.running.value) {
-            AppLogger.d("重启无障碍跳过", "服务尚未连接")
-            return@withLock false
-        }
-        val names = readEnabledServices().toMutableSet()
-        if (names.remove(component)) {
-            writeEnabledServices(names)
-            delay(RESTART_GAP_MILLIS.milliseconds)
-        }
-        lastStartAttemptAt = System.currentTimeMillis()
-        names.add(component)
-        writeEnabledServices(names)
-        putSecureInt(Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-        awaitRunning()
-    }
-
-    /**
      * 等待服务进入连接状态。
      *
      * @return 超时前连接成功时为 true
@@ -289,44 +262,24 @@ object A11yServiceController {
     }
 
     /**
-     * 写回已启用的无障碍服务列表。
+     * 在写入前读取最新登记列表，保留其他服务的原始条目，读取失败时放弃写入。
      *
-     * @param services 服务集合
-     * @author Joker.X
+     * @param component 用户主动选择的服务
+     * @return 服务已登记或系统接受写入时为 true
      */
-    private fun writeEnabledServices(services: Set<android.content.ComponentName>) {
-        val value = services.joinToString(ENABLED_ACCESSIBILITY_SERVICES_SEPARATOR.toString()) {
-            it.flattenToShortString()
-        }
+    private fun registerService(component: android.content.ComponentName): Boolean = runCatching {
         val resolver = AppRuntimeContext.application.contentResolver
-        val current = Settings.Secure.getString(
-            resolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        )
-        if (current == value) return
-        runCatching {
-            Settings.Secure.putString(
-                resolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                value,
-            )
-        }.onFailure { AppLogger.d("写入无障碍服务列表失败", it) }
-    }
-
-    /**
-     * 写入系统安全设置整数项。
-     *
-     * @param name 设置项名称
-     * @param value 设置值
-     * @author Joker.X
-     */
-    private fun putSecureInt(name: String, value: Int) {
-        val resolver = AppRuntimeContext.application.contentResolver
-        if (Settings.Secure.getInt(resolver, name, 0) == value) return
-        runCatching {
-            Settings.Secure.putInt(resolver, name, value)
-        }.onFailure { AppLogger.d("写入安全设置失败", name, it) }
-    }
+        val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        val current = Settings.Secure.getString(resolver, key).orEmpty()
+        if (current.split(ENABLED_ACCESSIBILITY_SERVICES_SEPARATOR).any {
+                android.content.ComponentName.unflattenFromString(it) == component
+            }
+        ) return@runCatching true
+        val value = listOf(current, component.flattenToShortString())
+            .filter { it.isNotEmpty() }
+            .joinToString(ENABLED_ACCESSIBILITY_SERVICES_SEPARATOR.toString())
+        Settings.Secure.putString(resolver, key, value)
+    }.onFailure { AppLogger.d("登记无障碍服务失败", it) }.getOrDefault(false)
 
     /**
      * 生成授予「写入安全设置」权限的 ADB 命令。
@@ -339,3 +292,13 @@ object A11yServiceController {
         return "adb shell pm grant ${application.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}"
     }
 }
+
+/**
+ * 判断无障碍请求是否允许登记组件。
+ *
+ * @param userRequested 是否为用户主动开启
+ * @param registered 请求开始时组件是否已登记
+ * @return 仅用户主动开启未登记的组件时为 true
+ */
+internal fun mayRegisterService(userRequested: Boolean, registered: Boolean): Boolean =
+    userRequested && !registered

@@ -55,6 +55,8 @@ class AgentClockToolHandlerTest {
             },
         )
         assertEquals(null, result.codeOrNull())
+        assertEquals(JsonPrimitive(true), result.payload["submitted"])
+        assertEquals(JsonPrimitive(false), result.payload["verified"])
         val spec = clock.alarmSpecs.single()
         assertEquals(7, spec.hour)
         assertEquals(30, spec.minute)
@@ -171,6 +173,8 @@ class AgentClockToolHandlerTest {
             },
         )
         assertEquals(null, result.codeOrNull())
+        assertEquals(JsonPrimitive(true), result.payload["submitted"])
+        assertEquals(JsonPrimitive(false), result.payload["verified"])
         assertEquals(AgentTimerSpec(90, "泡面"), clock.timerSpecs.single())
         assertEquals("90", result.payload["duration_seconds"].toString())
     }

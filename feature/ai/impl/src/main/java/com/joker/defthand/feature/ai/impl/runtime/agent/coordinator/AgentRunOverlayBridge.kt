@@ -175,7 +175,7 @@ internal fun AgentRunSnapshot.toOverlaySnapshot(): AiRunSnapshot {
         else -> null
     },
     pendingConfirm = pendingApprovals.firstOrNull()?.let { approval ->
-        PendingConfirm(step = approval.round, description = approval.toolName)
+        PendingConfirm(step = approval.round, description = AiToolDisplay.name(approval.toolName))
     },
     isCompactRun = isCompactRun,
     )

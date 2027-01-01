@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<string name="a11y_service_description">Reads page nodes and performs taps and gestures by rules; page content is never collected or uploaded</string>
-<string name="a11y_service_summary">Handles page popups and ads automatically by rules</string>
+<string name="impl_a11y_service_description">Reads page nodes and performs taps and gestures by rules; page content is never collected or uploaded</string>
+<string name="impl_a11y_service_summary">Handles page popups and ads automatically by rules</string>
+    <string name="impl_rule_tile_label">Rule mode</string>
+    <string name="impl_rule_tile_requires">Needs %1$s</string>
+    <string name="impl_rule_tile_blocked">Blocked · Tap to stop</string>
+    <string name="impl_rule_tile_permission_missing">%1$s required. Open Rule mode and tap Start to grant access.</string>
+    <string name="impl_rule_channel_retry">Channel unavailable · Retry</string>
+    <string name="impl_rule_mode_changed">Mode changed. Start the rule service again.</string>
+    <string name="impl_rule_disconnected">Advanced service disconnected</string>
+    <string name="impl_rule_window_failed">Could not start %1$s. Its switch was turned off. Try again.</string>
 </resources>

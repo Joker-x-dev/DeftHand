@@ -1,15 +1,18 @@
 package com.joker.defthand.feature.rule.impl.viewmodel
 
-import android.content.Intent
-import android.provider.Settings
-import androidx.core.net.toUri
+import com.joker.defthand.core.foundation.context.AppRuntimeContext
+import com.joker.defthand.feature.rule.impl.R as RuleImplRes
+import com.joker.defthand.feature.rule.api.base.RuleToast
+import com.joker.defthand.feature.rule.impl.runtime.engine.rulePermissionMode
+import com.joker.defthand.core.permission.Capability
+import com.joker.defthand.core.permission.CapabilityRequest
+import com.joker.defthand.core.permission.PermissionMode
+import com.joker.defthand.core.permission.PermissionGate
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.feature.rule.api.R
-import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.feature.rule.api.navigation.RuleNavigator
 import com.joker.defthand.core.accessibility.A11yServiceController
-import com.joker.defthand.core.state.AppDialogState
 import com.joker.defthand.core.accessibility.A11yChannel
 import com.joker.defthand.feature.rule.api.state.RuleSettingsState
 import com.joker.defthand.feature.rule.api.model.RuleSettingsEditField
@@ -23,7 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import com.joker.defthand.feature.rule.api.R as RuleRes
 
 
 
@@ -159,7 +161,19 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onSelectAutomatorMode(mode: A11yChannel) {
-        RuleSettingsState.updateAutomatorMode(mode.value)
+        val current = RuleSettingsState.storeFlow.value
+        if (current.automatorMode == mode.value) return
+        if (!current.enableAutomator) {
+            RuleSettingsState.updateAutomatorMode(mode.value)
+            return
+        }
+        val target = rulePermissionMode(mode == A11yChannel.AutomationMode)
+        PermissionGate.ensure(target) { granted ->
+            if (granted && RuleSettingsState.storeFlow.value.automatorMode == current.automatorMode) {
+                RuleSettingsState.updateAutomatorMode(mode.value)
+                RuleToast.show(AppRuntimeContext.application.getString(RuleImplRes.string.impl_rule_mode_changed))
+            }
+        }
     }
 
     /**
@@ -168,7 +182,14 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onToggleStatusNotification() {
-        RuleSettingsState.toggleStatusNotification()
+        if (RuleSettingsState.storeFlow.value.enableStatusService) {
+            RuleSettingsState.toggleStatusNotification()
+            return
+        }
+        val request = CapabilityRequest.all(listOf(Capability.RULE_STATUS_NOTIFICATION))
+        PermissionGate.ensure(request) { granted ->
+            if (granted) RuleSettingsState.updateSettings { it.copy(enableStatusService = true) }
+        }
     }
 
     /**
@@ -222,7 +243,7 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onToggleSnapshotButton() {
-        toggleOverlay(RuleRes.string.rule_snapshot_button, uiState.value.snapshotButton) {
+        toggleOverlay({ uiState.value.snapshotButton }) {
             RuleSettingsState.toggleSnapshotButton()
         }
     }
@@ -233,7 +254,7 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onToggleActivityService() {
-        toggleOverlay(RuleRes.string.rule_activity_service, uiState.value.activityService) {
+        toggleOverlay({ uiState.value.activityService }) {
             RuleSettingsState.toggleActivityService()
         }
     }
@@ -244,7 +265,7 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onToggleEventService() {
-        toggleOverlay(RuleRes.string.rule_event_service, uiState.value.eventService) {
+        toggleOverlay({ uiState.value.eventService }) {
             RuleSettingsState.toggleEventService()
         }
     }
@@ -255,7 +276,7 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      * @author Joker.X
      */
     fun onToggleTrackService() {
-        toggleOverlay(RuleRes.string.rule_track_overlay, uiState.value.trackService) {
+        toggleOverlay({ uiState.value.trackService }) {
             RuleSettingsState.toggleTrackService()
         }
     }
@@ -265,36 +286,17 @@ class RuleSettingsViewModel @Inject constructor() : BaseViewModel() {
      *
      * 未授予悬浮窗权限时先引导用户去系统设置授权，避免开关打开却不显示。
      *
-     * @param titleResId 悬浮窗名称资源 ID
-     * @param current 当前开关状态
-     * @param toggle 实际切换动作
-     * @author Joker.X
+     * @param current 读取实际开关，授权返回时再次核对
+     * @param toggle 切换动作
      */
-    private fun toggleOverlay(titleResId: Int, current: Boolean, toggle: () -> Unit) {
-        if (!current && !Settings.canDrawOverlays(AppRuntimeContext.application)) {
-            AppDialogState.confirm(
-                title = AppDialogState.resolveString(titleResId),
-                summary = AppDialogState.resolveString(RuleRes.string.rule_overlay_permission_denied),
-                confirmText = AppDialogState.resolveString(RuleRes.string.rule_overlay_grant),
-                onConfirm = ::openOverlayPermissionSettings,
-            )
+    private fun toggleOverlay(current: () -> Boolean, toggle: () -> Unit) {
+        if (current()) {
+            toggle()
             return
         }
-        toggle()
-    }
-
-    /**
-     * 打开系统悬浮窗授权页面。
-     *
-     * @author Joker.X
-     */
-    private fun openOverlayPermissionSettings() {
-        val context = AppRuntimeContext.application
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            "package:${context.packageName}".toUri(),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        PermissionGate.ensure(PermissionMode.OVERLAY_ONLY) { granted ->
+            if (granted && !current()) toggle()
+        }
     }
 
     /**

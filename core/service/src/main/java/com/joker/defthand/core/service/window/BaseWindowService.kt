@@ -469,7 +469,7 @@ abstract class BaseWindowService(
                 .then(LocalWindowGesture.current),
         ) {
             CommonIcon(
-                painter = painterResource(R.drawable.ic_tabler_arrows_move),
+                painter = painterResource(R.drawable.service_ic_tabler_arrows_move),
                 contentDescription = null,
                 size = 16.dp,
                 tint = AppColors.onSurfaceSecondary,
@@ -485,7 +485,7 @@ abstract class BaseWindowService(
             if (onMinimizeRequest != null) {
                 CommonIcon(
                     painter = painterResource(CoreRes.drawable.ic_tabler_chevron_down),
-                    contentDescription = stringResource(R.string.rule_overlay_minimize),
+                    contentDescription = stringResource(R.string.service_rule_overlay_minimize),
                     modifier = Modifier
                         .clip(ShapeXSmall)
                         .clickable(onClick = onMinimizeRequest)
@@ -495,7 +495,7 @@ abstract class BaseWindowService(
             }
             CommonIcon(
                 painter = painterResource(CoreRes.drawable.ic_tabler_x),
-                contentDescription = stringResource(R.string.rule_overlay_close),
+                contentDescription = stringResource(R.string.service_rule_overlay_close),
                 modifier = Modifier
                     .clip(ShapeXSmall)
                     .clickable { stopSelf() }
@@ -510,7 +510,6 @@ abstract class BaseWindowService(
         onCreated {
             positionFlow = MutableStateFlow(loadPosition())
             WindowRuntime.onAlive()
-            startForegroundNotification()
             onDestroyed {
                 detachView()
                 layoutParams = null
@@ -518,6 +517,7 @@ abstract class BaseWindowService(
                 WindowBoundsRegistry.clear(positionKey)
                 WindowRuntime.onDead()
             }
+            startForegroundNotification()
             // 前台状态由进程级状态统一维护，后台创建的服务也能立即读到正确值
             serviceScope.launch {
                 WindowRuntime.appForegroundFlow.collect {
@@ -551,7 +551,13 @@ abstract class BaseWindowService(
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 系统每次以 startForegroundService 拉起都要求在时限内进入前台，重复挂载是幂等的，
         // 补一次可覆盖「服务已存在、仅回调 onStartCommand」的场景。
-        startForegroundNotification()
+        if (startupFailed) return START_NOT_STICKY
+        try {
+            startForegroundNotification()
+        } catch (error: RuntimeException) {
+            if (!handleStartupFailure(error)) throw error
+            return START_NOT_STICKY
+        }
         return serviceRestartMode()
     }
 
@@ -723,7 +729,7 @@ abstract class BaseWindowService(
             windowManager().addView(view, params)
         }.onFailure {
             AppLogger.d("添加悬浮窗失败", it)
-            stopSelf()
+            if (it !is RuntimeException || !handleStartupFailure(it)) stopSelf()
             return
         }
         rootView = view

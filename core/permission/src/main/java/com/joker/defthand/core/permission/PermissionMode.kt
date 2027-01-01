@@ -31,6 +31,12 @@ enum class PermissionMode(
         optional = listOf(Capability.NOTIFY),
     ),
 
+    /** 独立系统窗口，仅校验窗口承载权限。 */
+    OVERLAY_ONLY(listOf(Capability.OVERLAY), emptyList()),
+
+    /** 无障碍覆盖层承载的悬浮球及效果。 */
+    ACCESSIBILITY_OVERLAY(listOf(Capability.A11Y), emptyList()),
+
     /** 录制模式。 */
     RECORD(
         required = listOf(Capability.PRIVILEGE, Capability.OVERLAY),
@@ -52,10 +58,10 @@ enum class PermissionMode(
      * 小窗模式。
      *
      * 虚拟屏建屏、把应用启动到该屏、以及向该屏注入输入都需要 shell 级权限，
-     * 因此只校验高级权限；悬浮窗权限在特权连接时由 AppOps 自动放开。
+     * 窗口展示还要求系统实际允许悬浮窗。
      */
     PIP(
-        required = listOf(Capability.PRIVILEGE),
+        required = listOf(Capability.PRIVILEGE, Capability.OVERLAY),
         optional = listOf(Capability.A11Y, Capability.NOTIFY),
     ),
 

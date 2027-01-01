@@ -59,6 +59,8 @@ internal object DeveloperOptionsNavigator {
         val pm = context.packageManager
         val settings = SystemPickers.settingsPackage(pm) ?: return null
         val pinned = Intent(intent).setPackage(settings)
+        val target = pm.resolveActivity(pinned, 0)?.activityInfo ?: return null
+        if (!target.exported || target.packageName != settings) return null
         return pinned.takeIf { SystemPickers.systemPackage(pm, it) == settings }
     }
 

@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.loop
 
+import com.joker.defthand.feature.ai.api.model.agent.ToolCall
 import com.joker.defthand.feature.ai.api.model.agent.AgentContextSnapshot
 import com.joker.defthand.feature.ai.api.model.agent.AgentRunControl
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
@@ -60,6 +61,10 @@ internal data class AgentRunRequest(
     val snapshot: AgentContextSnapshot? = null,
     val catalogOptions: AgentToolCatalogOptions = AgentToolCatalogOptions(),
     val extensions: AgentPromptExtensions = AgentPromptExtensions.EMPTY,
+    /** 前台工具授权等待入口。返回拒绝原因时不得执行原调用。 */
+    val authorize: (suspend (ToolCall) -> String?)? = null,
+    /** 并发分派与操作确认后复检，不能触发授权界面。 */
+    val executionReady: ((ToolCall) -> Boolean)? = null,
     val approvalPolicy: AgentToolApprovalPolicy = AgentToolApprovalPolicy.NO_APPROVAL,
     val steering: AgentSteeringSource? = null,
     val capabilitiesProvider: (() -> AgentToolCapabilities)? = null,
@@ -69,6 +74,9 @@ internal data class AgentRunRequest(
     val parallelToolCalls: Boolean = false,
     /** 是否为纯压缩运行：跳过模型请求，直接执行压缩并结束。 */
     val compactOnly: Boolean = false,
+
+    /** 本轮允许发布与执行工具。工具偏好读取失败时仅允许普通对话。 */
+    val toolsAllowed: Boolean = true,
 
     /** 是否在每次工具执行后保存一张操作截图；关闭时不采集、不写盘。 */
     val recordScreenshots: Boolean = true,
@@ -90,6 +98,14 @@ internal data class AgentRunRequest(
 
     /** 上下文压缩时提供已持久化的子智能体索引；仅在真正执行压缩时读取，为空时不附带索引。 */
     val subagentsDigestProvider: (suspend () -> String)? = null,
+    /** 高置信单项指令在首次推理前检查工具开关。 */
+    val prepareTool: (suspend () -> String?)? = null,
+    /** 仅前台主聊天提供的能力查询入口。 */
+    val discovery: (suspend (String, String, Int) -> String)? = null,
+    /** 会话内用户修改工具偏好后的目录快照。 */
+    val currentCatalog: (() -> AgentToolCatalogOptions)? = null,
+    /** 按当前输入匹配的本地能力提示。 */
+    val discoveryHint: String = "",
 ) {
 
     companion object {

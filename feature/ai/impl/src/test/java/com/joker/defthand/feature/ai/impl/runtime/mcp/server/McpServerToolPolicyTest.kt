@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.mcp.server
 
+import com.joker.defthand.core.automation.privilege.PrivilegeSource
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.RootRequirement
@@ -22,6 +23,25 @@ import org.junit.Test
  * @author Joker.X
  */
 class McpServerToolPolicyTest {
+
+    /** Shell 和 Root 对外授权独立，未知身份及未连接状态不能被配置放行。 */
+    @Test
+    fun externalAccessCannotUpgradeIdentity() {
+        val shell = AgentToolCapabilities(rootAvailable = false, shellAvailable = true)
+        val root = AgentToolCapabilities(rootAvailable = true)
+        val legacy = McpServerHostSettings(allowRoot = true)
+        val shellOnly = McpServerHostSettings(allowShell = true)
+        assertFalse(legacy.restrict(shell).privilegeAvailable)
+        assertFalse(legacy.allows(PrivilegeSource.SHELL))
+        assertTrue(legacy.restrict(root).rootAvailable)
+        assertTrue(shellOnly.restrict(shell).shellAvailable)
+        assertFalse(shellOnly.restrict(root).privilegeAvailable)
+        assertFalse(shellOnly.allows(PrivilegeSource.ROOT))
+        assertFalse(shellOnly.allows(PrivilegeSource.OTHER))
+        assertFalse(legacy.allows(PrivilegeSource.SYSTEM))
+        assertFalse(legacy.restrict(AgentToolCapabilities(rootAvailable = false)).privilegeAvailable)
+        assertFalse(McpServerHostSettings().allows(PrivilegeSource.SHELL))
+    }
 
     /** 需求注册表。 */
     private val registry = DefaultAgentToolRequirementRegistry()
@@ -58,7 +78,7 @@ class McpServerToolPolicyTest {
         "get_flashlight", "get_health_summary", "get_hotspot", "get_logcat", "get_setting",
         "get_sound_state", "glob_files", "grep_files", "inspect_app", "launch_app",
         "list_active_timers", "list_alarms", "list_directory", "long_press", "long_press_element",
-        "manage_automation", "media_control", "memory_get", "memory_write", "network_info",
+        "manage_automation", "media_control", "memory_get", "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget", "network_info",
         "observe_screen", "open_system_panel", "open_uri", "present_to_user", "press_key",
         "read_file", "read_image", "read_sms_code", "recent_app_activity", "recent_notifications",
         "release_gui", "scroll", "scroll_element", "search_apps", "search_notification_history",
@@ -94,7 +114,7 @@ class McpServerToolPolicyTest {
         val unhandled = executedToolNames.filterNot { it in classified || it in excluded }
         assertEquals(emptyList(), unhandled)
         assertTrue(classified.intersect(excluded).isEmpty())
-        assertEquals(81, executedToolNames.size)
+        assertEquals(85, executedToolNames.size)
         // 每个已归类工具必须对应真实工具目录条目，避免映射到不存在的工具名
         val catalogNames = catalog.descriptors(fullCapabilities, allOptions).map { it.name }.toSet()
         assertEquals(classified, classified.intersect(catalogNames))
@@ -132,7 +152,7 @@ class McpServerToolPolicyTest {
         assertTrue(names.any { McpServerToolPolicy.tierOf(it) == McpExposureTier.WEB })
         McpServerToolPolicy.excludedToolNames.forEach { excluded -> assertFalse(excluded in names) }
         listOf(
-            "memory_get", "memory_write", "skills_list", "skills_read", "manage_automation",
+            "memory_get", "memory_write", "mind_read", "mind_update", "mind_write_brief", "mind_forget", "skills_list", "skills_read", "manage_automation",
             "subagent", "generate_image", "scheduled_tasks", "scheduled_task_update_memo", "scheduled_task_report",
             "subagent_run", "subagent_profile",
         ).forEach {

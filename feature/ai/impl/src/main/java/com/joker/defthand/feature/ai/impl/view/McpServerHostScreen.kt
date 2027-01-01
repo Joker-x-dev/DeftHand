@@ -97,6 +97,8 @@ internal fun McpServerHostRoute(
     val localNetworkGranted by viewModel.localNetworkGranted.collectAsStateWithLifecycle()
     // 设备是否具备可用的 Root 能力。
     val rootAvailable by viewModel.rootAvailable.collectAsStateWithLifecycle()
+    // 当前高级服务是否以 Shell 身份运行。
+    val shellAvailable by viewModel.shellAvailable.collectAsStateWithLifecycle()
     // 最近调用记录，用于展示最近 24 小时条数。
     val recentCalls by viewModel.recentCalls.collectAsStateWithLifecycle()
 
@@ -114,6 +116,7 @@ internal fun McpServerHostRoute(
         notificationsEnabled = notificationsEnabled,
         localNetworkGranted = localNetworkGranted,
         rootAvailable = rootAvailable,
+        shellAvailable = shellAvailable,
         recentCalls = recentCalls,
         onRetry = viewModel::retry,
         onEnabledChange = viewModel::onEnabledChange,
@@ -121,6 +124,7 @@ internal fun McpServerHostRoute(
         onPortChange = viewModel::onPortChange,
         onTierEnabledChange = viewModel::onTierEnabledChange,
         onAllowRootChange = viewModel::onAllowRootChange,
+        onAllowShellChange = viewModel::onAllowShellChange,
         onConfirmSensitiveChange = viewModel::onConfirmSensitiveChange,
         onRegenerateToken = viewModel::regenerateToken,
         onRefreshPermissions = viewModel::onPageResumed,
@@ -140,7 +144,8 @@ internal fun McpServerHostRoute(
  * @param availableTiers 当前设备存在可用工具的分级
  * @param notificationsEnabled 系统通知是否可用
  * @param localNetworkGranted 本地网络权限是否已具备
- * @param rootAvailable 是否具备 Root 能力
+ * @param rootAvailable Root 服务是否已连接
+ * @param shellAvailable Shell 服务是否已连接
  * @param recentCalls 内存中的最近调用记录
  * @param nowMs 当前时间毫秒数，用于统计最近 24 小时调用条数
  * @param onRetry 读取失败后的重试回调
@@ -149,6 +154,7 @@ internal fun McpServerHostRoute(
  * @param onPortChange 首选端口变更回调
  * @param onTierEnabledChange 单个开放分级开关回调
  * @param onAllowRootChange 允许 Root 开关回调
+ * @param onAllowShellChange 允许 Shell 开关回调
  * @param onConfirmSensitiveChange 敏感调用确认开关回调
  * @param onRegenerateToken 重新生成访问令牌回调
  * @param onRefreshPermissions 权限状态刷新回调
@@ -164,6 +170,7 @@ internal fun McpServerHostScreen(
     notificationsEnabled: Boolean = true,
     localNetworkGranted: Boolean = true,
     rootAvailable: Boolean = false,
+    shellAvailable: Boolean = false,
     recentCalls: List<McpServerCallRecord> = emptyList(),
     nowMs: Long = System.currentTimeMillis(),
     onRetry: () -> Unit = {},
@@ -172,6 +179,7 @@ internal fun McpServerHostScreen(
     onPortChange: (Int) -> Unit = {},
     onTierEnabledChange: (McpExposureTier, Boolean) -> Unit = { _, _ -> },
     onAllowRootChange: (Boolean) -> Unit = {},
+    onAllowShellChange: (Boolean) -> Unit = {},
     onConfirmSensitiveChange: (Boolean) -> Unit = {},
     onRegenerateToken: () -> Unit = {},
     onRefreshPermissions: () -> Unit = {},
@@ -213,6 +221,7 @@ internal fun McpServerHostScreen(
                 notificationsEnabled = notificationsEnabled,
                 localNetworkGranted = localNetworkGranted,
                 rootAvailable = rootAvailable,
+                shellAvailable = shellAvailable,
                 recentCalls = recentCalls,
                 nowMs = nowMs,
                 onEnabledChange = onEnabledChange,
@@ -220,6 +229,7 @@ internal fun McpServerHostScreen(
                 onPortChange = onPortChange,
                 onTierEnabledChange = onTierEnabledChange,
                 onAllowRootChange = onAllowRootChange,
+                onAllowShellChange = onAllowShellChange,
                 onConfirmSensitiveChange = onConfirmSensitiveChange,
                 onRegenerateToken = onRegenerateToken,
                 onRequestLocalNetwork = requestLocalNetwork,
@@ -246,7 +256,8 @@ internal fun McpServerHostScreen(
  * @param availableTiers 当前设备存在可用工具的分级
  * @param notificationsEnabled 系统通知是否可用
  * @param localNetworkGranted 本地网络权限是否已具备
- * @param rootAvailable 是否具备 Root 能力
+ * @param rootAvailable Root 服务是否已连接
+ * @param shellAvailable Shell 服务是否已连接
  * @param recentCalls 内存中的最近调用记录
  * @param nowMs 当前时间毫秒数，用于统计最近 24 小时调用条数
  * @param onEnabledChange 服务总开关回调
@@ -254,6 +265,7 @@ internal fun McpServerHostScreen(
  * @param onPortChange 首选端口变更回调
  * @param onTierEnabledChange 单个开放分级开关回调
  * @param onAllowRootChange 允许 Root 开关回调
+ * @param onAllowShellChange 允许 Shell 开关回调
  * @param onConfirmSensitiveChange 敏感调用确认开关回调
  * @param onRegenerateToken 重新生成访问令牌回调
  * @param onRequestLocalNetwork 请求或刷新本地网络权限回调
@@ -269,6 +281,7 @@ private fun McpServerHostContent(
     notificationsEnabled: Boolean,
     localNetworkGranted: Boolean,
     rootAvailable: Boolean,
+    shellAvailable: Boolean,
     recentCalls: List<McpServerCallRecord>,
     nowMs: Long,
     onEnabledChange: (Boolean) -> Unit,
@@ -276,6 +289,7 @@ private fun McpServerHostContent(
     onPortChange: (Int) -> Unit,
     onTierEnabledChange: (McpExposureTier, Boolean) -> Unit,
     onAllowRootChange: (Boolean) -> Unit,
+    onAllowShellChange: (Boolean) -> Unit,
     onConfirmSensitiveChange: (Boolean) -> Unit,
     onRegenerateToken: () -> Unit,
     onRequestLocalNetwork: () -> Unit,
@@ -291,6 +305,7 @@ private fun McpServerHostContent(
     // 等待确认开放的高级分级，null 表示没有待确认分级。
     var pendingTier by remember { mutableStateOf<McpExposureTier?>(null) }
     // 允许 Root 的二次确认是否展示。
+    var showShellConfirm by remember { mutableStateOf(false) }
     var showRootConfirm by remember { mutableStateOf(false) }
 
     val port = status.port ?: settings.port
@@ -440,12 +455,23 @@ private fun McpServerHostContent(
                                 )
                             }
                         }
+                        item(key = "shell") {
+                            AppSwitchPreference(
+                                title = stringResource(AiImplRes.string.impl_mcp_allow_shell),
+                                summary = stringResource(AiImplRes.string.impl_mcp_allow_shell_summary),
+                                checked = settings.allowShell,
+                                enabled = shellAvailable || settings.allowShell,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) showShellConfirm = true else onAllowShellChange(false)
+                                },
+                            )
+                        }
                         item(key = "root") {
                             AppSwitchPreference(
                                 title = stringResource(AiImplRes.string.mcp_host_allow_root),
                                 summary = stringResource(AiImplRes.string.mcp_host_allow_root_summary),
-                                checked = settings.allowRoot && rootAvailable,
-                                enabled = rootAvailable,
+                                checked = settings.allowRoot,
+                                enabled = rootAvailable || settings.allowRoot,
                                 onCheckedChange = { enabled ->
                                     if (enabled) showRootConfirm = true else onAllowRootChange(false)
                                 },
@@ -488,6 +514,15 @@ private fun McpServerHostContent(
         onConfirm = { tier ->
             pendingTier = null
             onTierEnabledChange(tier, true)
+        },
+    )
+    McpServerRootConfirmDialog(
+        show = showShellConfirm,
+        shell = true,
+        onDismiss = { showShellConfirm = false },
+        onConfirm = {
+            showShellConfirm = false
+            onAllowShellChange(true)
         },
     )
     McpServerRootConfirmDialog(
@@ -803,12 +838,12 @@ private fun McpServerTierConfirmDialog(tier: McpExposureTier?, onDismiss: () -> 
  * @author Joker.X
  */
 @Composable
-private fun McpServerRootConfirmDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun McpServerRootConfirmDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit, shell: Boolean = false) {
     AppConfirmDialog(
         show = show,
         onDismissRequest = onDismiss,
-        title = stringResource(AiImplRes.string.mcp_host_allow_root),
-        summary = stringResource(AiImplRes.string.mcp_host_allow_root_message),
+        title = stringResource(if (shell) AiImplRes.string.impl_mcp_allow_shell else AiImplRes.string.mcp_host_allow_root),
+        summary = stringResource(if (shell) AiImplRes.string.impl_mcp_allow_shell_message else AiImplRes.string.mcp_host_allow_root_message),
         confirmText = stringResource(AiImplRes.string.mcp_host_enable_action),
         cancelText = stringResource(AiImplRes.string.mcp_host_action_cancel),
         destructive = true,

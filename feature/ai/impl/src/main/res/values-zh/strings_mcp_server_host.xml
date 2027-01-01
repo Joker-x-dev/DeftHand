@@ -45,9 +45,12 @@
     <string name="mcp_host_tier_enable_message">开启后将允许访问：%1$s</string>
     <string name="mcp_host_enable_action">开启</string>
     <string name="mcp_host_group_security">安全与活动</string>
+    <string name="impl_mcp_allow_shell">允许 Shell</string>
     <string name="mcp_host_allow_root">允许 Root</string>
-    <string name="mcp_host_allow_root_summary">外部客户端可使用依赖 Root 权限的工具</string>
-    <string name="mcp_host_allow_root_message">开启后，外部客户端可使用依赖 Root 特权的工具，能够修改系统数据或影响设备安全。</string>
+    <string name="impl_mcp_allow_shell_summary">允许外部工具使用 ADB 或 Shizuku 启动的 Shell 服务。</string>
+    <string name="mcp_host_allow_root_summary">允许外部工具使用 Shizuku 或直接连接的 Root 身份。</string>
+    <string name="impl_mcp_allow_shell_message">外部客户端可通过 Shell 读取或修改系统设置。Root 身份需要单独授权。</string>
+    <string name="mcp_host_allow_root_message">外部客户端可使用 Root 身份读取或修改系统数据，可能影响设备安全。Shell 身份需要单独授权。</string>
     <string name="mcp_host_confirm_sensitive">在手机上确认敏感调用</string>
     <string name="mcp_host_confirm_sensitive_summary">个人数据、凭据与系统修改需要通过通知确认</string>
     <string name="mcp_host_notification_missing">通知权限未开启，敏感调用会被拒绝。点按前往开启。</string>

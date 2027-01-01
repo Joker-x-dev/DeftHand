@@ -109,7 +109,11 @@ internal class McpServerToolBridge(
         }
         var content: String? = null
         val mapped: JsonObject = try {
-            val result = session().execute(name, arguments)
+            // 调用期间只允许收窄策略，不能因其他请求开启权限而自动提权。
+            val initial = settings()
+            val result = session().execute(name, arguments) { source ->
+                initial.allows(source) && settings().allows(source)
+            }
             content = result.content
             toCallToolResult(result)
         } catch (_: McpServerStoppedException) {

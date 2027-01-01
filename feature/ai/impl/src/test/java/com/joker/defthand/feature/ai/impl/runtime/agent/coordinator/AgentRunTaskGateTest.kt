@@ -176,7 +176,7 @@ class AgentRunTaskGateTest {
             ),
         ).toOverlaySnapshot()
         assertEquals(4, snapshot.pendingConfirm?.step)
-        assertEquals("type_text", snapshot.pendingConfirm?.description)
+        assertEquals("输入文字", snapshot.pendingConfirm?.description)
     }
 
     @Test

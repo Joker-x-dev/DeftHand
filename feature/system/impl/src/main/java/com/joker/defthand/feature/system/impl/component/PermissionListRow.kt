@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.system.impl.component
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -45,7 +46,10 @@ internal fun PermissionListRow(
             }
         }
     }
-    val detail = summary?.takeUnless { it.isBlank() || it == value }
+    val description = summary?.takeUnless { it.isBlank() || it == value }
+    // 大字体下使用完整行宽，避免英文状态在狭窄尾栏逐字换行。
+    val stacked = LocalDensity.current.fontScale >= 1.3f || value.length > 10
+    val detail = if (stacked) listOfNotNull(value.takeIf { it.isNotBlank() }, description).joinToString("\n") else description
     val trailing: @Composable () -> Unit = {
         AnimatedContent(targetState = value, label = "permission-value") { text ->
             AppText(
@@ -66,7 +70,7 @@ internal fun PermissionListRow(
                 title = title,
                 summary = detail,
                 startAction = icon,
-                endActions = { trailing() },
+                endActions = { if (!stacked) trailing() },
                 containerTransform = containerTransform,
                 onClick = onClick,
             )
@@ -76,7 +80,7 @@ internal fun PermissionListRow(
                 title = title,
                 summary = detail,
                 startAction = icon,
-                endActions = { trailing() },
+                endActions = { if (!stacked) trailing() },
                 enabled = enabled,
                 role = if (action == null) null else Role.Button,
                 onClick = action,

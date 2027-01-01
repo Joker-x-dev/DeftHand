@@ -17,6 +17,14 @@ import com.joker.defthand.feature.record.api.R as RecordRes
  * @author Joker.X
  */
 class RecordMacroButtonWindowService : BaseWindowService(POSITION_KEY) {
+    /**
+     * 回收启动失败的服务并同步对应录制状态。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        handleRecordWindowFailure(RecordWindowFailure.BUTTONS, error)
+
 
     /**
      * 按键自身处理点击，窗口层不响应点击。

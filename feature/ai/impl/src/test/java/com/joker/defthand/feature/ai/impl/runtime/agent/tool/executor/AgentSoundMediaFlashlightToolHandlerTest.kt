@@ -11,7 +11,7 @@ import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.paused
 /**
  * 声音、媒体与手电筒执行器测试。
  *
- * 覆盖音量换算与读回、响铃模式写入与勿扰授权重试、媒体会话目标校验、
+ * 覆盖音量换算与读回、响铃模式写入与拒绝处理、媒体会话目标校验、
  * 手电筒读写与读回失败，确认命令类操作不会把「请求已提交」当成「已经生效」。
  *
  * @author Joker.X
@@ -31,7 +31,7 @@ class AgentSoundMediaFlashlightToolHandlerTest {
     private val soundStateHandler = GetSoundStateToolHandler(facts)
 
     /** 响铃模式执行器。 */
-    private val soundModeHandler = SetSoundModeToolHandler(runner, facts)
+    private val soundModeHandler = SetSoundModeToolHandler(facts)
 
     /** 媒体执行器。 */
     private val mediaHandler = MediaControlToolHandler(runner, facts)
@@ -113,45 +113,6 @@ class AgentSoundMediaFlashlightToolHandlerTest {
         assertEquals("true", result.payload["verified"].toString())
     }
 
-    /** 响铃模式被拒绝时经特权通道授予勿扰权限后重试。 */
-    @Test
-    fun `响铃模式被拒绝后授权重试`() = runBlocking {
-        facts.soundStateValue = AgentSoundState(
-            ringerMode = AgentAudioContract.RINGER_MODE_NORMAL,
-            zenMode = 0,
-            streams = emptyMap(),
-        )
-        var attempts = 0
-        facts.ringerModeResult = true
-        runner.responses = {
-            attempts += 1
-            FakeAgentPrivilegeCommandRunner.success("")
-        }
-        // 第一次写入被拒绝，授权后第二次写入成功；用闭包模拟音频服务随授权恢复。
-        var writeCount = 0
-        val gatedFacts = object : AgentDeviceFacts by facts {
-            override fun setRingerMode(ringerMode: Int): Boolean {
-                writeCount += 1
-                return writeCount > 1
-            }
-
-            override fun soundState(): AgentSoundState = AgentSoundState(
-                ringerMode = if (writeCount > 1) {
-                    AgentAudioContract.RINGER_MODE_SILENT
-                } else {
-                    AgentAudioContract.RINGER_MODE_NORMAL
-                },
-                zenMode = 0,
-                streams = emptyMap(),
-            )
-        }
-        val handler = SetSoundModeToolHandler(runner, gatedFacts)
-        val result = handler.execute(buildJsonObject { put("mode", "silent") })
-        assertEquals(null, result.codeOrNull())
-        assertEquals(2, writeCount)
-        assertEquals("service notification allow_dnd com.example.agent", runner.descriptions()[0])
-    }
-
     /** 响铃模式始终被拒绝时返回明确失败。 */
     @Test
     fun `响铃模式始终被拒绝`() = runBlocking {
@@ -161,9 +122,9 @@ class AgentSoundMediaFlashlightToolHandlerTest {
             streams = emptyMap(),
         )
         facts.ringerModeResult = false
-        runner.answerInOrder(FakeAgentPrivilegeCommandRunner.success(""))
         val result = soundModeHandler.execute(buildJsonObject { put("mode", "silent") })
         assertEquals(AgentToolErrorCodes.ACTION_FAILED, result.codeOrNull())
+        assertTrue(runner.descriptions().isEmpty())
     }
 
     /** 没有活动媒体会话时媒体控制失败。 */

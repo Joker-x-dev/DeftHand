@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.state
 
+import com.joker.defthand.feature.ai.impl.model.availability
+import com.joker.defthand.feature.ai.impl.model.ToolAvailabilityFilter
 import com.joker.defthand.feature.ai.api.datastore.AiToolCatalogSettings
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.LocalToolRequirement
@@ -42,15 +44,27 @@ class AiToolCapabilityProjectionTest {
         deviceSensitiveReadTools = true,
     )
 
-    /** 当前设备过滤隐藏必须 Root 的工具。 */
+    /** 可连接高级权限的工具保留入口。 */
     @Test
-    fun `当前设备过滤隐藏必须 Root 的工具`() {
+    fun `可连接高级权限的工具保留入口`() {
         val tools = projected(rootAvailable = false).associateBy { tool -> tool.name }
         val brightness = assertNotNull(tools["set_brightness"])
-        assertFalse(brightness.visibleOnCurrentDevice)
-        assertEquals(AiToolRequirementHint.ROOT_REQUIRED, brightness.requirementHint)
+        assertTrue(brightness.visibleOnCurrentDevice)
+        assertEquals(AiToolRequirementHint.PRIVILEGE, brightness.requirementHint)
         assertEquals(AiToolAuthTarget.PRIVILEGE_SERVICE, brightness.authTarget)
         assertTrue(assertNotNull(tools["tap"]).visibleOnCurrentDevice)
+    }
+
+    /** 状态筛选保留开关意愿，重新连接后恢复可用状态。 */
+    @Test
+    fun availabilityTracksConnectionAndIntent() {
+        val tool = projected(rootAvailable = false).first { it.name == "set_brightness" }
+            .copy(implemented = true, enabled = true)
+        assertEquals(ToolAvailabilityFilter.PENDING, tool.availability)
+        assertEquals(ToolAvailabilityFilter.DISABLED, tool.copy(enabled = false).availability)
+        assertEquals(ToolAvailabilityFilter.LIMITED, tool.copy(implemented = false).availability)
+        val connected = AgentToolCapabilities(rootAvailable = false, shellAvailable = true)
+        assertEquals(ToolAvailabilityFilter.READY, tool.project(connected, registry).availability)
     }
 
     /** 无障碍缺失时工具仍展示，并提示开启无障碍。 */
@@ -63,14 +77,14 @@ class AiToolCapabilityProjectionTest {
         assertEquals(AiToolAuthTarget.PERMISSION_CENTER, tap.authTarget)
     }
 
-    /** Root 缺失时降级工具保留并提示 Root 授权。 */
+    /** 工作区读取不依赖 Root。 */
     @Test
     fun `Root 缺失时降级工具保留`() {
         val tools = projected(rootAvailable = false).associateBy { tool -> tool.name }
         val readImage = assertNotNull(tools["read_image"])
         assertTrue(readImage.visibleOnCurrentDevice)
-        assertEquals(AiToolRequirementHint.ROOT_PARTIAL, readImage.requirementHint)
-        assertEquals(AiToolAuthTarget.PRIVILEGE_SERVICE, readImage.authTarget)
+        assertNull(readImage.requirementHint)
+        assertNull(readImage.authTarget)
         assertNull(assertNotNull(tools["set_volume"]).requirementHint)
     }
 
@@ -114,13 +128,28 @@ class AiToolCapabilityProjectionTest {
         val allCount = all.sumOf { group -> group.tools.size }
         val visibleCount = visible.sumOf { group -> group.tools.size }
         assertTrue(visibleCount < allCount)
-        // 必须 Root 的工具只出现在全部能力页。
+        // 未接入后端的工具只出现在全部能力页。
         assertTrue(all.flatMap { group -> group.tools }.any { tool -> !tool.visibleOnCurrentDevice })
-        assertFalse(visible.flatMap { group -> group.tools }.any { tool -> tool.name == "set_brightness" })
+        assertTrue(visible.flatMap { group -> group.tools }.any { tool -> tool.name == "set_brightness" })
         // 分类筛选标签的总数跟随当前标签页的集合，标签页数量与筛选计数同源。
-        assertEquals(allCount, all.toFilterChips().first().totalCount)
-        assertEquals(visibleCount, visible.toFilterChips().first().totalCount)
-        assertTrue(visible.toFilterChips().first().totalCount < all.toFilterChips().first().totalCount)
+        val entries = all.asToolSections().flatMap { group -> group.tools.map { it.name } }
+        assertEquals(57, all.toFilterChips().first().totalCount)
+        assertEquals(entries.size, entries.distinct().size)
+        assertEquals(allCount, all.asToolSections().sumOf { group -> group.tools.sumOf { it.actionNames.size } })
+        assertEquals(visibleCount, visible.asToolSections().sumOf { group -> group.tools.sumOf { it.actionNames.size } })
+        assertTrue(visible.toFilterChips().first().totalCount <= all.toFilterChips().first().totalCount)
+    }
+
+    /** 合并入口保留未启用动作，避免批量补齐时跳过整个入口。 */
+    @Test
+    fun partiallyEnabledDomain() {
+        val tools = listOf("recent_notifications", "search_notification_history").mapIndexed { index, name ->
+            previewItem(name, true).copy(implemented = true, enabled = index == 0)
+        }
+        val group = listOf(AiToolGroup(AgentToolCategory.NOTIFICATION, tools)).asToolSections().single()
+        assertTrue(group.tools.single().enabled)
+        assertEquals(setOf("search_notification_history"), group.tools.single().missingActions)
+        assertTrue(!group.allEnabled)
     }
 
     /** 分类筛选标签首项为全部工具。 */
@@ -130,19 +159,27 @@ class AiToolCapabilityProjectionTest {
         val chips = groups.toFilterChips()
         val all = chips.first()
         assertNull(all.category)
-        assertEquals(groups.sumOf { group -> group.enabledCount }, all.enabledCount)
-        assertEquals(groups.sumOf { group -> group.tools.size }, all.totalCount)
-        assertNotNull(chips.firstOrNull { chip -> chip.category == AgentToolCategory.GESTURE })
+        assertEquals(groups.asToolSections().sumOf { it.enabledCount }, all.enabledCount)
+        assertEquals(chips.drop(1).sumOf { it.totalCount }, all.totalCount)
+        assertNotNull(chips.firstOrNull { chip -> chip.category == AgentToolCategory.SCREEN })
     }
 
-    /** 分类筛选只保留选中分组。 */
+    /** 屏幕、应用、设备和个人数据保持独立，领域行不重复显示底层动作。 */
     @Test
-    fun `分类筛选只保留选中分组`() {
+    fun domainRowsAreFlat() {
         val groups = projectedGroups()
-        val filtered = groups.filterByCategory(AgentToolCategory.GESTURE)
-        assertEquals(1, filtered.size)
-        assertEquals(AgentToolCategory.GESTURE, filtered.first().category)
-        assertEquals(groups, groups.filterByCategory(null))
+        val sections = groups.asToolSections()
+        val filtered = sections.filterByCategory(AgentToolCategory.SCREEN)
+        val names = filtered.flatMap { it.tools }.map { it.name }
+        assertTrue(names.containsAll(listOf("observe_screen", "tap", "present_to_user")))
+        assertTrue(sections.single { it.category == AgentToolCategory.PHONE }.tools.any { it.name == "launch_app" })
+        val device = sections.single { it.category == AgentToolCategory.DEVICE_DIRECT }
+        assertEquals(listOf("device_info", "device_control", "alarm"), device.tools.map { it.name })
+        assertEquals(listOf("personal_search", "personal_activity", "read_credentials"),
+            sections.single { it.category == AgentToolCategory.NOTIFICATION }.tools.map { it.name })
+        assertEquals(sections.toSet(), sections.asToolSections().toSet())
+        assertEquals(groups.toSet(), groups.filterByCategory(null).toSet())
+        assertEquals(groups.asToolSections().single { it.category == AgentToolCategory.SCREEN }.tools.size, groups.toFilterChips().single { it.category == AgentToolCategory.SCREEN }.totalCount)
     }
 
     /**

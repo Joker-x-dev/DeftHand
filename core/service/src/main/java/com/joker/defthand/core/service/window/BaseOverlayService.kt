@@ -1,5 +1,6 @@
 package com.joker.defthand.core.service.window
 
+import android.os.Build
 import android.content.Context
 import android.content.res.Configuration
 import android.hardware.input.InputManager
@@ -21,7 +22,6 @@ import com.joker.defthand.core.designsystem.theme.AppTheme
 import com.joker.defthand.core.service.BaseService
 import com.joker.defthand.core.service.startForegroundServiceNotification
 import com.joker.defthand.core.service.useStopReceiver
-import com.joker.defthand.core.foundation.util.AndroidTargetCompat
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -129,7 +129,7 @@ abstract class BaseOverlayService : BaseService() {
         }
 
         private val layoutParams = OverlayWindowParams.wrapContent().apply {
-            if (AndroidTargetCompat.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // Android 12+ 需控制不透明触摸层不遮挡下方交互
                 alpha = maxTouchAlpha()
             }
@@ -217,8 +217,13 @@ abstract class BaseOverlayService : BaseService() {
             layoutParams.width = width.toInt()
             layoutParams.height = height.toInt()
             if (!connected) {
+                try {
+                    windowManager().addView(view, layoutParams)
+                } catch (error: RuntimeException) {
+                    handleStartupFailure(error)
+                    return
+                }
                 connected = true
-                runCatching { windowManager().addView(view, layoutParams) }
                 // 首次添加后测量窗口实际屏幕位置，得到窗口参数与屏幕坐标的固定偏移并立即校正
                 if (alignsWindowToRequest()) {
                     view.post {
@@ -276,7 +281,7 @@ abstract class BaseOverlayService : BaseService() {
          * @author Joker.X
          */
         private fun maxTouchAlpha(): Float {
-            if (!AndroidTargetCompat.S) return 1f
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 1f
             return runCatching {
                 val manager = getSystemService(InputManager::class.java)
                 manager.maximumObscuringOpacityForTouch

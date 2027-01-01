@@ -14,6 +14,11 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import com.joker.defthand.core.permission.CapabilityState
+import com.joker.defthand.feature.voicecontrol.impl.model.VoiceControlSessionError
+import com.joker.defthand.feature.voicecontrol.impl.runtime.VoiceControlPermissions
+import com.joker.defthand.feature.voicecontrol.impl.runtime.VoiceControlSessionPhase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -53,10 +58,26 @@ class VoiceControlSessionService : BaseService() {
         }
     }
 
+    /**
+     * 拒绝未满足系统前台服务启动条件的请求。
+     * @param error 服务创建或启动异常
+     * @return 是否由语音服务接管清理
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean {
+        controller()?.rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+        return true
+    }
+
     /** 处理启动与停止动作。 */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startSession(intent)
+            ACTION_START -> if (!foreground && !startupFailed) {
+                try {
+                    startSession(intent)
+                } catch (error: RuntimeException) {
+                    handleStartupFailure(error)
+                }
+            }
             ACTION_STOP -> stopSession()
             else -> if (!foreground) stopSelf()
         }
@@ -67,7 +88,18 @@ class VoiceControlSessionService : BaseService() {
     private fun startSession(intent: Intent) {
         val controller = controller() ?: run { stopSelf(); return }
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_OK)
-        val resultData = intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        @Suppress("DEPRECATION")
+        val resultData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+        }
+        val pip = resultData == null
+        if (resultCode != Activity.RESULT_OK || !controller.canStart(pip)) {
+            controller.rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+            stopSelf()
+            return
+        }
         // 未取得屏幕采集授权时仅按麦克风类型启动前台服务；
         // Android 14 及以上以 mediaProjection 类型启动必须同时持有屏幕采集授权，小窗模式不申请该授权。
         val foregroundType = if (resultData != null) {
@@ -98,6 +130,18 @@ class VoiceControlSessionService : BaseService() {
         }
         if (resultData != null) controller.onScreenCaptureResult(resultCode, resultData)
         controller.begin()
+        // 正常结束、准备失败和撤权均释放前台服务，避免空会话残留通知。
+        serviceScope.launch {
+            controller.phase.first { it == VoiceControlSessionPhase.IDLE }
+            stopSelf()
+        }
+        serviceScope.launch {
+            val required = VoiceControlPermissions.required(pip)
+            CapabilityState.observe(required).first { !it.isReady(required) }
+            controller.stop()
+            controller.rejectStart(VoiceControlSessionError.PERMISSION_UNAVAILABLE)
+            stopSelf()
+        }
     }
 
     /** 停止会话并移除通知。 */
@@ -142,14 +186,15 @@ class VoiceControlSessionService : BaseService() {
          * @param context 应用上下文
          * @param resultCode 屏幕采集授权结果码
          * @param resultData 屏幕采集授权数据
+         * @return 系统是否接受启动请求
          */
-        fun start(context: Context, resultCode: Int = Activity.RESULT_OK, resultData: Intent? = null) {
+        fun start(context: Context, resultCode: Int = Activity.RESULT_OK, resultData: Intent? = null): Boolean {
             val intent = Intent(context, VoiceControlSessionService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_RESULT_CODE, resultCode)
                 if (resultData != null) putExtra(EXTRA_RESULT_DATA, resultData)
             }
-            runCatching { context.startForegroundService(intent) }
+            return runCatching { context.startForegroundService(intent) != null }.getOrDefault(false)
         }
 
         /**

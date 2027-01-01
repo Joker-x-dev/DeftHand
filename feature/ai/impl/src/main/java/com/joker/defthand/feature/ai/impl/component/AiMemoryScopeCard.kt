@@ -21,6 +21,7 @@ import com.joker.defthand.core.ui.component.list.AppListGroup
 import com.joker.defthand.core.ui.component.preference.AppActionWithDividerPreference
 import com.joker.defthand.feature.ai.impl.R as AiImplRes
 import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
+import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeKind
 import com.joker.defthand.feature.ai.impl.preview.AiMemoryPreviewData
 
 /**
@@ -46,9 +47,14 @@ internal fun AiMemoryScopeCard(
 ) {
     AppActionWithDividerPreference(
         title = memoryScopeTitle(entry.kind, entry.label),
-        summary = formatMemoryBytes(entry.byteSize) +
-            " · " +
-            pluralStringResource(AiImplRes.plurals.ai_memory_entry_lines, entry.lineCount, entry.lineCount),
+        summary = when {
+            entry.content.isNotEmpty() -> formatMemoryBytes(entry.byteSize) + " · " +
+                pluralStringResource(AiImplRes.plurals.ai_memory_entry_lines, entry.lineCount, entry.lineCount)
+            entry.kind == AiMemoryScopeKind.GLOBAL -> stringResource(AiImplRes.string.ai_mind_memory_hint)
+            entry.label == "focus" -> stringResource(AiImplRes.string.ai_mind_focus_hint)
+            entry.kind == AiMemoryScopeKind.PERSONAL -> stringResource(AiImplRes.string.ai_mind_rapport_hint)
+            else -> formatMemoryBytes(entry.byteSize)
+        },
         enabled = enabled,
         onClick = onSelect,
         trailing = {
@@ -59,7 +65,7 @@ internal fun AiMemoryScopeCard(
                     tint = AppColors.primary,
                 )
             }
-            AppIconButton(onClick = onDelete, enabled = enabled, material = false) {
+            if (entry.content.isNotEmpty()) AppIconButton(onClick = onDelete, enabled = enabled, material = false) {
                 CommonIcon(
                     painter = painterResource(CoreRes.drawable.ic_tabler_trash),
                     contentDescription = stringResource(AiImplRes.string.ai_memory_delete_action),

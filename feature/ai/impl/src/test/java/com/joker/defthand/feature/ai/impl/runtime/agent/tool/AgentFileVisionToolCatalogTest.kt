@@ -57,7 +57,7 @@ class AgentFileVisionToolCatalogTest {
     /** 图片读取需要特殊授权且为敏感工具。 */
     @Test
     fun `权限与敏感标记固定`() {
-        assertEquals(RootRequirement.PARTIAL, assertNotNull(registry.find("read_image")).rootRequirement)
+        assertEquals(RootRequirement.NONE, assertNotNull(registry.find("read_image")).rootRequirement)
         assertTrue(AgentSensitiveToolPolicy.isSensitive("read_image"))
     }
 

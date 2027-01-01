@@ -24,6 +24,14 @@ import com.joker.defthand.feature.rule.api.R as RuleRes
  * @author Joker.X
  */
 class SnapshotButtonWindowService : BaseWindowService(POSITION_KEY) {
+    /**
+     * 处理当前窗口启动失败。
+     * @param error 前台启动或挂载异常
+     * @return 是否已处理异常并停止服务
+     */
+    override fun onStartupFailure(error: RuntimeException): Boolean =
+        RuleOverlayController.onWindowFailure(RuleWindow.SNAPSHOT, error)
+
 
     /**
      * 点击按钮时隐藏全部悬浮窗并采集当前页面快照。
@@ -47,7 +55,9 @@ class SnapshotButtonWindowService : BaseWindowService(POSITION_KEY) {
      *
      * @author Joker.X
      */
-    override fun onLongClickView() = stopSelf()
+    override fun onLongClickView() {
+        RuleSettingsState.updateSettings { it.copy(enableSnapshotButton = false) }
+    }
 
     @Composable
     /**

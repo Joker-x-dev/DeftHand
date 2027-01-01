@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.component
 
+import com.joker.defthand.feature.ai.impl.model.ToolAnswerLabels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -211,21 +212,24 @@ private fun ThinkingTimelineRow(entry: AiThinkingEntry, index: Int, count: Int) 
  */
 @Composable
 private fun ThinkingTraceBody(entry: AiThinkingEntry, state: StreamingMarkdownState?) {
-    val completedDocument = state?.snapshot?.completedDocumentFor(entry.text)
+    val displayText = remember(entry.text, entry.streaming) {
+        ToolAnswerLabels.render(entry.text, thinking = true)
+    }
+    val completedDocument = state?.snapshot?.completedDocumentFor(displayText)
     val contentModifier = Modifier
         .fillMaxWidth()
         .padding(bottom = SpaceVerticalSmall)
     if (state != null && (entry.streaming || completedDocument == null)) {
         StreamingMarkdown(
             state = state,
-            content = entry.text,
+            content = displayText,
             isStreaming = entry.streaming,
             tone = MarkdownTone.Thinking,
             modifier = contentModifier,
         )
     } else {
         StaticMarkdown(
-            content = entry.text,
+            content = displayText,
             tone = MarkdownTone.Thinking,
             parsed = completedDocument,
             modifier = contentModifier,
@@ -274,7 +278,7 @@ private fun ToolTimelineRow(
         iconRes = AiToolDisplay.icon(activity.toolName),
         title = {
             AppText(
-                text = title,
+                text = ToolAnswerLabels.render(title),
                 level = AppTextLevel.CAPTION,
                 color = rowTextColor(tone = textTone, fallback = AppColors.onSurface),
                 maxLines = 1,
@@ -284,7 +288,7 @@ private fun ToolTimelineRow(
         details = {
             if (!subtitle.isNullOrBlank()) {
                 AppText(
-                    text = subtitle,
+                    text = ToolAnswerLabels.render(subtitle),
                     level = AppTextLevel.LABEL,
                     color = rowTextColor(
                         tone = textTone,

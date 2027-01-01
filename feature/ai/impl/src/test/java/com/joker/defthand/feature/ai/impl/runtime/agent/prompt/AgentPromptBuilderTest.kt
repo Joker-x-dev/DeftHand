@@ -146,6 +146,17 @@ class AgentPromptBuilderTest {
         assertTrue(text.contains("{{model}}"))
         assertTrue(text.contains("{{#root_available}}"))
         assertTrue(text.contains("{{#root_unavailable}}"))
+        val shell = Prompts.render(text, mapOf(
+            "model" to "test-model",
+            "tools" to "- echo",
+            "compact_tools" to null,
+            "root_available" to null,
+            "root_unavailable" to null,
+            "shell_available" to "1",
+        ))
+        assertTrue(shell.contains("当前高级服务以 Shell 身份连接"))
+        assertFalse(shell.contains("当前没有 Root 执行身份"))
+        assertFalse(shell.contains("当前高级服务以 Root 身份连接"))
 
         val rootAvailable = Prompts.render(
             text,
@@ -153,13 +164,14 @@ class AgentPromptBuilderTest {
                 "model" to "test-model",
                 "tools" to "- echo：测试工具",
                 "compact_tools" to null,
+                "shell_available" to null,
                 "root_available" to "1",
                 "root_unavailable" to null,
             ),
         )
         assertFalse(rootAvailable.contains("{{"))
-        assertTrue(rootAvailable.contains("Root 授权已确认"))
-        assertFalse(rootAvailable.contains("当前未确认 Root 授权"))
+        assertTrue(rootAvailable.contains("当前高级服务以 Root 身份连接"))
+        assertFalse(rootAvailable.contains("当前没有 Root 执行身份"))
 
         val rootUnavailable = Prompts.render(
             text,
@@ -167,12 +179,13 @@ class AgentPromptBuilderTest {
                 "model" to "test-model",
                 "tools" to "- echo：测试工具",
                 "compact_tools" to null,
+                "shell_available" to null,
                 "root_available" to null,
                 "root_unavailable" to "1",
             ),
         )
         assertFalse(rootUnavailable.contains("{{"))
-        assertTrue(rootUnavailable.contains("当前未确认 Root 授权"))
+        assertTrue(rootUnavailable.contains("当前没有 Root 执行身份"))
     }
 
     @Test

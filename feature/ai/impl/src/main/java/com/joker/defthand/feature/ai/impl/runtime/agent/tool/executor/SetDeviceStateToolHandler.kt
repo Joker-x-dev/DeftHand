@@ -65,6 +65,14 @@ internal class SetDeviceStateToolHandler(
 ) {
 
     /**
+     * 命令支持范围仅由开关类型决定，禁止为无实现的子操作引导授权。
+     * @param arguments 目标开关
+     * @return 无可用命令时的失败结果
+     */
+    override fun invalidOperation(arguments: SetDeviceStateArguments): AgentToolOutcome? =
+        if (AgentDeviceToggleContract.commandsFor(arguments.target, arguments.enabled, 0) == null) unsupported(arguments.target) else null
+
+    /**
      * 设置开关并读回验证。
      *
      * @param arguments 已解码的工具参数

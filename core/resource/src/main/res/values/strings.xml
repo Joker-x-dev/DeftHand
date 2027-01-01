@@ -23,7 +23,7 @@
 <string name="capability_notify_name">Notifications</string>
 <string name="capability_app_list_name">App list</string>
 <string name="capability_a11y_summary">Reads the screen and simulates taps</string>
-<string name="capability_privilege_summary">Performs taps with system permission</string>
+<string name="capability_privilege_summary">Connect a Shell or Root service. Shizuku runs as the identity used to start it.</string>
 <string name="capability_overlay_summary">Shows floating keys over other apps</string>
 <string name="capability_notify_summary">Shows task notifications while running</string>
 <string name="capability_app_list_summary">Reads the installed app list</string>

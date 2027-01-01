@@ -21,20 +21,20 @@ object WindowController {
      *
      * @param enabled 是否启用
      * @param clazz 悬浮窗服务类
+     * @return 系统是否接受启动请求或完成停止请求，不代表窗口已挂载
      * @author Joker.X
      */
-    fun sync(enabled: Boolean, clazz: Class<out Service>) {
+    fun sync(enabled: Boolean, clazz: Class<out Service>): Boolean {
         val context = AppRuntimeContext.application
-        runCatching {
-            if (enabled) {
-                if (Settings.canDrawOverlays(context)) {
-                    context.startForegroundService(Intent(context, clazz))
-                } else {
-                    AppLogger.d("未授予悬浮窗权限，暂不启动 ${clazz.simpleName}")
-                }
+        return runCatching {
+            val intent = Intent(context, clazz)
+            // 运行期间撤权也需要释放窗口服务，避免隐藏后继续收集事件。
+            if (enabled && Settings.canDrawOverlays(context)) {
+                context.startForegroundService(intent) != null
             } else {
-                context.stopService(Intent(context, clazz))
+                context.stopService(intent)
+                !enabled
             }
-        }.onFailure { AppLogger.d("同步悬浮窗服务失败：${clazz.simpleName}", it) }
+        }.onFailure { AppLogger.d("同步悬浮窗服务失败：${clazz.simpleName}", it) }.getOrDefault(false)
     }
 }

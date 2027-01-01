@@ -1,6 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.prompt
 
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
 import com.joker.defthand.feature.ai.api.model.agent.ModelConfig
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.AgentMemoryRepository
 import com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor.FakeAgentMemoryStore
@@ -40,8 +41,27 @@ class AgentMemoryPromptSectionTest {
             systemPrompt = "",
         ),
         capabilities = AgentToolCapabilities(rootAvailable = false, accessibilityAvailable = false),
-        tools = emptyList(),
+        tools = listOf(AgentToolDescriptor("memory_get")),
     )
+
+    /** 禁用读取后不复用会话中已固定的记忆。 */
+    @Test
+    fun disabledMemoryHidesCachedContent() {
+        store.write(AgentMemoryRepository.STORAGE_KEY_PREFIX + "global", "# 核心记忆\n偏好")
+        val section = AgentMemoryPromptSection(repository, 4096, "memory-test")
+        assertNotNull(section.section(context))
+        assertNull(section.section(context.copy(tools = emptyList())))
+        assertNull(section.section(context.copy(tools = listOf(AgentToolDescriptor("memory_get", enabled = false)))))
+    }
+
+    /** 仅授权个人文档时提供查询指导，不泄露长期记忆或旧工具名。 */
+    @Test
+    fun personalGuideWithoutGlobalAccess() {
+        store.write(AgentMemoryRepository.STORAGE_KEY_PREFIX + "global", "# 核心记忆\n私有内容")
+        val section = AgentMemoryPromptSection(repository, 4096)
+        val guide = assertNotNull(section.section(context.copy(tools = listOf(AgentToolDescriptor("mind_read")))))
+        assertTrue("mind_read" in guide && "memory_get" !in guide && "私有内容" !in guide)
+    }
 
     /** 无记忆时返回 null。 */
     @Test

@@ -17,6 +17,7 @@ internal object AgentSensitiveToolPolicy {
 
     /** 敏感工具名集合。 */
     private val SENSITIVE_TOOLS = setOf(
+        "mind_read", "mind_update", "mind_write_brief", "mind_forget",
         "get_setting",
         "set_setting",
         "wifi_credentials",

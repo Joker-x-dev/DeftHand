@@ -157,6 +157,37 @@ class AgentMemoryRepositoryTest {
         assertEquals(1, page.startLine)
     }
 
+    /** 关键词检索按原文行号续读，避免返回同一页。 */
+    @Test
+    fun searchResumesFromSourceLine() {
+        append("first needle\ncontext\nsecond needle\nend")
+        val page = assertIs<AgentMemoryReadResult.Success>(repository.read("needle", 3, 32000)).page
+        assertEquals(3, page.startLine)
+        assertTrue(page.content.contains("3: second needle"))
+        assertTrue(!page.content.contains("first needle"))
+    }
+
+    /** 历史内容保留，关键词上下文和局部更新不得跨分区。 */
+    @Test
+    fun sectionRoundTrip() {
+        append("旧记录\n# 核心记忆\n中文\n# 阶段摘要\n第一周")
+        val before = repository.snapshot()
+        val write = repository.write(AgentMemoryMutation.Append(before.revision, "任务甲", MemorySection.FOCUS))
+        val snapshot = assertIs<AgentMemoryWriteResult.Success>(write).snapshot
+        assertTrue(snapshot.content.startsWith(before.content))
+        val result = repository.read("任务", 1, 32000, MemorySection.FOCUS)
+        val page = assertIs<AgentMemoryReadResult.Success>(result).page
+        assertEquals("6: # 当前重点\n7: 任务甲", page.content)
+        assertIs<AgentMemoryWriteResult.Failure>(
+            repository.write(AgentMemoryMutation.ReplaceRange(snapshot.revision, 5, 7, "", MemorySection.FOCUS)),
+        )
+        assertIs<AgentMemoryWriteResult.Success>(
+            repository.write(AgentMemoryMutation.ReplaceRange(snapshot.revision, 7, 7, "", MemorySection.FOCUS)),
+        )
+        assertEquals(before.content + "\n# 当前重点", repository.snapshot().content)
+        assertIs<AgentMemoryWriteResult.Conflict>(repository.write(AgentMemoryMutation.Append(before.revision, "旧版本", MemorySection.FOCUS)))
+    }
+
     /** 分页读取从指定行开始。 */
     @Test
     fun `分页读取从指定行开始`() {

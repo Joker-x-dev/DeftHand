@@ -42,8 +42,11 @@ internal fun toolGroupTitle(category: AgentToolCategory): Int = when (category) 
  */
 @StringRes
 internal fun requirementHintText(hint: AiToolRequirementHint): Int = when (hint) {
+    AiToolRequirementHint.PRIVILEGE -> AiImplRes.string.impl_ai_tools_requirement_privilege
+    AiToolRequirementHint.UNSUPPORTED -> AiImplRes.string.impl_ai_tools_requirement_unsupported
+    AiToolRequirementHint.UNIMPLEMENTED -> AiImplRes.string.impl_ai_tools_requirement_unimplemented
     AiToolRequirementHint.ROOT_REQUIRED -> AiImplRes.string.ai_tools_requirement_root
-    AiToolRequirementHint.ROOT_PARTIAL -> AiImplRes.string.ai_tools_requirement_root_partial
+    AiToolRequirementHint.PRIVILEGE_OPTIONAL -> AiImplRes.string.impl_tools_requirement_privilege_optional
     AiToolRequirementHint.ACCESSIBILITY -> AiImplRes.string.ai_tools_requirement_accessibility
     AiToolRequirementHint.NOTIFICATION_ACCESS -> AiImplRes.string.ai_tools_requirement_notification
     AiToolRequirementHint.USAGE_ACCESS -> AiImplRes.string.ai_tools_requirement_usage

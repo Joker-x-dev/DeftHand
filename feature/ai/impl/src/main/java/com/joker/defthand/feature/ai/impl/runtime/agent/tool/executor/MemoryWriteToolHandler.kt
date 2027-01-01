@@ -16,6 +16,7 @@ import com.joker.defthand.feature.ai.impl.component.message
  *
  * @param mode 写入方式
  * @param revision 版本前置条件
+ * @param section 可选记忆分区
  * @param startLine 替换范围首行
  * @param endLine 替换范围末行
  * @param content 替换或追加内容
@@ -28,6 +29,7 @@ internal data class MemoryWriteArguments(
     @SerialName("start_line") val startLine: Int? = null,
     @SerialName("end_line") val endLine: Int? = null,
     @SerialName("content") val content: String? = null,
+    @SerialName("section") val section: MemorySection? = null,
 )
 
 /**
@@ -92,6 +94,7 @@ internal class MemoryWriteToolHandler(
                     startLine = startLine,
                     endLine = endLine,
                     content = arguments.content.orEmpty(),
+                    section = arguments.section,
                 )
             }
 
@@ -103,10 +106,17 @@ internal class MemoryWriteToolHandler(
                         message = "mode=append 需要 content。",
                     )
                 }
-                AgentMemoryMutation.Append(revision = arguments.revision, content = content)
+                AgentMemoryMutation.Append(revision = arguments.revision, content = content, section = arguments.section)
             }
 
-            MemoryWriteMode.CLEAR -> AgentMemoryMutation.Clear(revision = arguments.revision)
+            MemoryWriteMode.CLEAR -> {
+                if (arguments.section != null) {
+                    return@withContext AgentToolOutcome.failure(
+                        AgentToolErrorCodes.INVALID_ARGUMENTS, "分区删除请使用 replace_range，不允许清空整份记忆。",
+                    )
+                }
+                AgentMemoryMutation.Clear(revision = arguments.revision)
+            }
         }
         when (val result = memory.write(mutation)) {
             is AgentMemoryWriteResult.Success -> {

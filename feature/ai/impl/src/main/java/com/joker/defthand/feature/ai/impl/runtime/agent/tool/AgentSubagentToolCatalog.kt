@@ -1,5 +1,6 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool
 
+import com.joker.defthand.feature.ai.impl.model.BuiltinTool
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolCatalogOptions
 import com.joker.defthand.feature.ai.api.model.agent.AgentToolDescriptor
@@ -37,7 +38,7 @@ internal class AgentSubagentToolCatalog : AgentToolCatalogSection {
         if (!options.subagentTools) return emptyList()
         return listOf(
             AgentToolDescriptor(
-                name = SubagentToolNames.SUBAGENT,
+                name = BuiltinTool.SUBAGENT.id,
                 description = DESCRIPTION_DELEGATE,
                 schema = schema(),
             ),

@@ -24,10 +24,21 @@ internal object PairingSettingsLauncher {
      */
     fun openDeveloperSettings(context: Context): Boolean {
         val fallback = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-        val intent = (DeveloperSettings.wirelessDebuggingPage() + fallback)
-            .firstNotNullOfOrNull { DeveloperOptionsNavigator.trustedSettingsIntent(context, it) }
-            ?: fallback
-        return launch(context, intent, "打开开发者选项失败")
+        return openTrustedPage(context, DeveloperSettings.wirelessDebuggingPage() + fallback)
+    }
+
+    /**
+     * 按优先级尝试系统设置入口，跳过未导出、缺少调用权限或启动失败的页面。
+     * @param context 启动上下文
+     * @param intents 由配对流程构造的候选入口
+     * @return 是否成功启动可信系统设置页
+     */
+    fun openTrustedPage(context: Context, intents: List<Intent>): Boolean {
+        for (candidate in intents) {
+            val trusted = DeveloperOptionsNavigator.trustedSettingsIntent(context, candidate) ?: continue
+            if (launch(context, trusted, "打开系统设置入口失败")) return true
+        }
+        return false
     }
 
     /**

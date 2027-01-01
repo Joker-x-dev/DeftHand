@@ -1,5 +1,9 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
+import com.joker.defthand.feature.ai.impl.runtime.agent.tool.DefaultAgentToolRequirementRegistry
+import com.joker.defthand.feature.ai.api.state.AiConversationState
+import com.joker.defthand.feature.ai.api.model.agent.AgentToolCapabilities
+import com.joker.defthand.feature.ai.impl.state.AgentCapabilitySource
 import com.joker.defthand.feature.ai.api.database.AiConversationDataSource
 import com.joker.defthand.feature.ai.api.database.AiLocalModelConfigDataSource
 import com.joker.defthand.feature.ai.api.database.AiLocalModelDataSource
@@ -78,6 +82,7 @@ import java.io.File
 import com.joker.defthand.feature.ai.api.repository.AiImageRepository
 import com.joker.defthand.feature.ai.impl.coordinator.AiChatSessionCoordinator
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.model.ModelToolGroup
 import com.joker.defthand.feature.ai.impl.runtime.subagent.FakeSubagentSessionRepository
 import com.joker.defthand.feature.ai.impl.runtime.subagent.SubagentSessionStore
 import kotlinx.coroutines.CompletableDeferred
@@ -213,10 +218,28 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
     )
 
+    /** 可模拟写入失败与重载的工具设置存储。 */
+    private val catalogStore = FakeToolCatalogStoreDataSource()
+
+    /** 工具偏好损坏时保留普通聊天，读取恢复后下一轮重新启用目录。 */
+    @Test
+    fun chatSurvivesToolPreferenceReadFailure() = runBlocking {
+        val id = repository.createConversation()
+        catalogStore.readFailure = true
+        assertTrue(startWhenAccepted(FIRST_PROMPT, id, emptyList()))
+        awaitFinishedRun()
+        assertFalse(capturedRequests.last().toolsAllowed)
+        assertTrue(capturedRequests.last().runDynamicTools.isEmpty())
+        catalogStore.readFailure = false
+        assertTrue(startWhenAccepted(SECOND_PROMPT, id, emptyList()))
+        awaitFinishedRun()
+        assertTrue(capturedRequests.last().toolsAllowed)
+    }
+
     /** 工具目录状态，使用默认设置且不调用工具执行器。 */
     private val aiToolCatalogState = AiToolCatalogState(
-        aiToolCatalogSettingsRepository = AiToolCatalogSettingsRepository(FakeToolCatalogStoreDataSource()),
-        requirementRegistry = LoopToolRequirementRegistry(emptySet()),
+        aiToolCatalogSettingsRepository = AiToolCatalogSettingsRepository(catalogStore),
+        requirementRegistry = DefaultAgentToolRequirementRegistry(),
         toolDispatcher = AgentToolDispatcher(
             handlers = emptyList(),
             registry = LoopToolRequirementRegistry(emptySet()),
@@ -272,6 +295,7 @@ class AiAgentChatHistoryTest {
         localModelConfigStore = localModelConfigStore,
         settingsState = settingsState,
         agentDefaultsState = agentDefaultsState,
+        capabilityState = AgentCapabilitySource { AgentToolCapabilities(rootAvailable = false) },
         aiToolCatalogState = dagger.Lazy { aiToolCatalogState },
         toolExecutor = ToolExecutor { ToolResult("") },
         requirementRegistry = LoopToolRequirementRegistry(emptySet()),
@@ -308,6 +332,56 @@ class AiAgentChatHistoryTest {
         applicationScope = scope,
         imageGenRunContextHolder = com.joker.defthand.feature.ai.impl.runtime.imagegen.ImageGenRunContextHolder(),
     )
+
+    /** 单项授权后不连带打开其他敏感读取项，写入失败时保留禁用意图并允许重试。 */
+    @Test
+    fun toolPreferenceFailureAndRetry() = runBlocking {
+        val state = aiToolCatalogState
+        state.load().getOrThrow()
+        catalogStore.fail = true
+        state.setToolEnabled("recent_notifications", true)
+        withTimeout(5_000) { state.saveFailed.first { it } }
+        assertTrue(state.isEnabled("recent_notifications"))
+        assertFalse(state.isEnabled("search_notification_history"))
+        assertTrue(state.currentOptions().isToolEnabled("recent_notifications"))
+        state.setToolEnabled("recent_notifications", false)
+        assertFalse(state.isEnabled("recent_notifications"))
+        catalogStore.fail = false
+        state.retrySave()
+        withTimeout(5_000) { state.saveFailed.first { !it } }
+        assertEquals(state.settings.value, catalogStore.readSettings())
+        // 两项均关闭时持久化领域标识，读取后必须同时禁用两个动作。
+        val stored = requireNotNull(catalogStore.readSettings()).normalized().disabledTools
+        assertTrue(ModelToolGroup.PERSONAL_SEARCH.id in stored)
+        val disabled = ModelToolGroup.disabledActions(stored)
+        for (name in listOf("recent_notifications", "search_notification_history")) {
+            assertTrue(name in disabled)
+            assertFalse(state.currentOptions().isToolEnabled(name))
+        }
+    }
+
+    /** 独立记忆设置保存失败不发布新开关，重试成功后持久化。 */
+    @Test
+    fun memorySwitchCommit() = runBlocking {
+        val state = aiToolCatalogState
+        state.load().getOrThrow()
+        val before = state.isEnabled("memory_get")
+        catalogStore.fail = true
+        assertFalse(state.saveToolEnabled("memory_get", !before))
+        assertEquals(before, state.isEnabled("memory_get"))
+        catalogStore.fail = false
+        assertTrue(state.saveToolEnabled("memory_get", !before))
+        assertEquals(!before, state.isEnabled("memory_get"))
+        assertEquals(state.settings.value, catalogStore.readSettings())
+    }
+
+    /** 当前对话与请求不匹配时不能受理。 */
+    @Test
+    fun refuseInactiveConversation() = runBlocking {
+        AiConversationState.selectConversation("active")
+        assertFalse(controller.start(FIRST_PROMPT, "inactive", emptyList()))
+        assertTrue(capturedRequests.isEmpty())
+    }
 
     /** 阻塞旧会话查询时，切换会话应取消旧查询并只展示目标历史。 */
     @Test
@@ -481,6 +555,8 @@ class AiAgentChatHistoryTest {
         conversationId: String,
         history: List<ConversationMessage>,
     ): Boolean = withTimeout(RUN_TIMEOUT_MILLIS) {
+        // 控制器只允许当前选中的对话发起请求。
+        AiConversationState.selectConversation(conversationId)
         while (!controller.start(prompt, conversationId, history)) {
             delay(RETRY_INTERVAL_MILLIS)
         }
@@ -1002,18 +1078,34 @@ private class FakeLocalModelConfigDataSource : AiLocalModelConfigDataSource {
     override fun observeAll(): Flow<Map<String, LocalModelConfig>> = MutableStateFlow(emptyMap())
 }
 
-/**
- * 空工具目录设置数据源。
- *
- * 不保存任何开关，仓库读取时返回默认设置。
- *
- * @author Joker.X
- */
+/** 保留工具设置并可模拟持久化失败。 */
 private class FakeToolCatalogStoreDataSource : AiToolCatalogStoreDataSource {
+    /** 故障开关。 */
+    @Volatile
+    var fail = false
 
-    override suspend fun readSettings(): AiToolCatalogSettings? = null
+    /** 最近成功写入的设置。 */
+    @Volatile
+    private var stored: AiToolCatalogSettings? = null
 
-    override suspend fun writeSettings(settings: AiToolCatalogSettings): Result<Unit> = Result.success(Unit)
+    /** 读取故障与写入故障独立模拟。 */
+    var readFailure = false
+
+    /** 返回最近成功写入的工具设置，读取异常时抛出错误。 */
+    override suspend fun readSettings(): AiToolCatalogSettings? {
+        check(!readFailure)
+        return stored
+    }
+
+    /**
+     * 按故障开关保存工具设置。
+     * @param settings 待保存设置
+     * @return 写入结果
+     */
+    override suspend fun writeSettings(settings: AiToolCatalogSettings): Result<Unit> = runCatching {
+        check(!fail)
+        stored = settings
+    }
 }
 
 /** 生图设置数据源空实现。 */

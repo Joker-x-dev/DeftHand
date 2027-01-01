@@ -1,5 +1,15 @@
 package com.joker.defthand.core.permission
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import com.joker.defthand.core.ui.component.button.AppButtonStyle
+import com.joker.defthand.core.ui.component.button.AppButton
+import com.joker.defthand.core.ui.component.preference.AppArrowPreference
+import com.joker.defthand.core.ui.component.text.AppText
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,11 +40,7 @@ import com.joker.defthand.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalMedium
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.defthand.core.ui.component.sheet.sheetBottomSpace
-import io.github.suqi8.coui.kmp.basic.Button
-import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import com.joker.defthand.core.ui.component.card.AppCard
-import io.github.suqi8.coui.kmp.basic.Text
-import io.github.suqi8.coui.kmp.preference.ArrowPreference
 
 /**
  * 统一权限缺失弹层内容。
@@ -41,34 +51,54 @@ import io.github.suqi8.coui.kmp.preference.ArrowPreference
  * 授权结果统一取自 [CapabilityState]，弹层不自行探测系统权限，保证与
  * [PermissionGate] 的模式校验判定完全一致。
  *
- * @param mode 模式
+ * @param request 功能能力需求
+ * @param onPrivilege 点击高级权限时交接到应用内连接页
+ * @param onCenter 前往权限中心并保留原请求
  * @param onFinish 结束回调：全部必须能力就绪为 true，放弃为 false
  * @author Joker.X
  */
 @Composable
 fun PermissionSheet(
-    mode: PermissionMode,
+    request: CapabilityRequest,
+    onPrivilege: () -> Unit = SystemEntry::toPrivilegeService,
+    onCenter: () -> Unit = SystemEntry::toPermissionCenter,
     onFinish: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     // 弹层一次展示必须能力与可选增强，统一订阅同一份授权结果。
-    val scopedCapabilities = remember(mode) { mode.required.toSet() + mode.optional }
-    val grantsFlow = remember(scopedCapabilities) { CapabilityState.observe(scopedCapabilities) }
-    val grants by grantsFlow.collectAsState(
-        initial = remember(scopedCapabilities) { CapabilityState.snapshot(scopedCapabilities) },
-    )
-    val ready = grants.isReady(mode.required)
-
-    // 必须能力全部就绪后自动放行并关闭弹层。
-    LaunchedEffect(ready) {
-        if (ready) onFinish(true)
+    val scopedCapabilities = request.observed
+    val owner = LocalLifecycleOwner.current
+    var grants by remember(request) { mutableStateOf(CapabilityState.snapshot(scopedCapabilities)) }
+    // 系统设置页可能在后台更新授权，宿主恢复交互后再复检并放行前台服务。
+    LaunchedEffect(owner, request) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            CapabilityState.observe(scopedCapabilities).first { snapshot ->
+                grants = snapshot
+                request.resolve(snapshot) != null
+            }
+            onFinish(true)
+        }
     }
+    val ready = request.resolve(grants) != null
+    val paths = remember(request) { request.paths.distinct() }
+    var selected by rememberSaveable(request) { mutableIntStateOf(paths.indexOf(request.suggested(grants))) }
+    val required = paths.getOrNull(selected) ?: request.suggested(grants)
+    val optional = request.optional - request.paths.flatten().toSet()
 
-    val firstMissing = mode.required.firstOrNull { !grants[it] }
+    // 应用内导航前释放全局面板，避免遮挡连接页。
+    val launch: (Capability) -> Unit = { capability ->
+        if (capability == Capability.PRIVILEGE || capability == Capability.ROOT) {
+            onPrivilege()
+        } else {
+            CapabilityLauncher.launch(context, capability)
+        }
+    }
+    val firstMissing = required.firstOrNull { !grants[it] }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = SpacePaddingLarge)
             .padding(
                 top = SpaceVerticalSmall,
@@ -76,46 +106,66 @@ fun PermissionSheet(
             ),
     ) {
         AppCard(modifier = Modifier.fillMaxWidth()) {
-            mode.required.forEach { capability ->
+            required.forEach { capability ->
                 CapabilityRow(
                     capability = capability,
                     required = true,
                     granted = grants[capability],
-                    onClick = { CapabilityLauncher.launch(context, capability) },
+                    onClick = { launch(capability) },
                 )
             }
         }
-        if (mode.optional.isNotEmpty()) {
+        if (paths.size > 1 && !ready) {
             Spacer(modifier = Modifier.height(SpaceVerticalMedium))
             AppCard(modifier = Modifier.fillMaxWidth()) {
-                mode.optional.forEach { capability ->
+                paths.forEachIndexed { index, path ->
+                    if (path != required) {
+                        AppArrowPreference(
+                            title = stringResource(R.string.permission_alternative_path),
+                            summary = path.map { stringResource(it.nameResId) }.joinToString(" + "),
+                            onClick = { selected = index },
+                        )
+                    }
+                }
+            }
+        }
+        if (optional.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(SpaceVerticalMedium))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                optional.forEach { capability ->
                     CapabilityRow(
                         capability = capability,
                         required = false,
                         granted = grants[capability],
-                        onClick = { CapabilityLauncher.launch(context, capability) },
+                        onClick = { launch(capability) },
                     )
                 }
             }
         }
         Spacer(modifier = Modifier.height(SpaceVerticalLarge))
-        // 主次按钮并排：次要操作在左，主操作在右。
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalMedium)) {
-            Button(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    onFinish(false)
-                    SystemEntry.toPermissionCenter()
-                },
+        val actions: @Composable (Modifier) -> Unit = { buttonModifier ->
+            AppButton(
+                modifier = buttonModifier,
+                style = AppButtonStyle.OUTLINED,
+                onClick = onCenter,
             ) {
-                Text(text = stringResource(R.string.permission_action_manage))
+                AppText(text = stringResource(R.string.permission_action_manage))
             }
-            Button(
-                modifier = Modifier.weight(1f),
-                onClick = { firstMissing?.let { CapabilityLauncher.launch(context, it) } },
-                colors = ButtonDefaults.buttonColorsPrimary(),
+            AppButton(
+                modifier = buttonModifier,
+                onClick = { firstMissing?.let { launch(it) } },
+                style = AppButtonStyle.FILLED,
             ) {
-                Text(text = stringResource(R.string.permission_action_grant_continue))
+                AppText(text = stringResource(R.string.permission_action_grant_continue))
+            }
+        }
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceVerticalMedium)) {
+                actions(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpaceHorizontalMedium)) {
+                actions(Modifier.weight(1f))
             }
         }
     }
@@ -142,17 +192,20 @@ private fun CapabilityRow(
     val marker = stringResource(
         if (required) R.string.permission_capability_required else R.string.permission_capability_optional,
     )
-    ArrowPreference(
+    val status = stringResource(
+        if (granted) R.string.permission_capability_ready else R.string.permission_capability_missing,
+    )
+    val stacked = LocalDensity.current.fontScale >= 1.3f
+    val description = stringResource(capability.summaryResId)
+    AppArrowPreference(
         title = "${stringResource(capability.nameResId)} · $marker",
-        summary = stringResource(capability.summaryResId),
+        summary = if (stacked) "$status\n$description" else description,
         onClick = onClick,
         // 已就绪的能力禁用该行，避免重复操作。
         enabled = !granted,
         endActions = {
-            Text(
-                text = stringResource(
-                    if (granted) R.string.permission_capability_ready else R.string.permission_capability_missing,
-                ),
+            if (!stacked) AppText(
+                text = status,
                 style = AppTextStyles.body2,
                 color = AppColors.onSurfaceVariantSummary,
             )
@@ -169,6 +222,6 @@ private fun CapabilityRow(
 @Composable
 private fun PermissionSheetPreview() {
     AppTheme {
-        PermissionSheet(mode = PermissionMode.RECORD, onFinish = {})
+        PermissionSheet(request = CapabilityRequest.all(PermissionMode.RECORD.required), onFinish = {})
     }
 }

@@ -9,6 +9,8 @@ import android.view.Display
 import com.joker.defthand.core.accessibility.A11yRuntime
 import com.joker.defthand.core.accessibility.A11yTextInput
 import com.joker.defthand.core.automation.privilege.privilegeContextFlow
+import com.joker.defthand.core.permission.Capability
+import com.joker.defthand.core.permission.CapabilityState
 import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -53,6 +55,10 @@ internal class VoiceControlActionDriver(
     private val targetHeight: () -> Int,
     private val onFeedback: (kind: VoiceControlFeedbackKind, points: List<Pair<Float, Float>>) -> Unit,
 ) : AutoCloseable {
+
+    /** 排除未确认身份和正在断开的高级连接。 */
+    private val authorizedPrivilege
+        get() = privilegeContextFlow.value?.takeIf { CapabilityState.isGranted(Capability.PRIVILEGE) }
 
     /** 主线程处理器，手势派发与回调在该线程执行。 */
     private val main = Handler(Looper.getMainLooper())
@@ -182,7 +188,7 @@ internal class VoiceControlActionDriver(
     /** 派发点击或长按手势。 */
     private suspend fun tapAt(x: Float, y: Float, duration: Long): Boolean {
         val targetDisplay = displayId()
-        val context = privilegeContextFlow.value
+        val context = authorizedPrivilege
         if (targetDisplay == Display.DEFAULT_DISPLAY && context != null) {
             return context.tap(x, y, duration)
         }
@@ -272,7 +278,7 @@ internal class VoiceControlActionDriver(
         if (dx == 0 && dy == 0) return false
         val fromX = (point.first - dx).coerceIn(0f, width - 1f)
         val fromY = (point.second - dy).coerceIn(0f, height - 1f)
-        val context = privilegeContextFlow.value
+        val context = authorizedPrivilege
         if (displayId() == Display.DEFAULT_DISPLAY && context != null) {
             return context.swipe(point.first, point.second, fromX, fromY, 200L)
         }
@@ -288,12 +294,12 @@ internal class VoiceControlActionDriver(
                 if (displayId() == Display.DEFAULT_DISPLAY) {
                     A11yRuntime.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                 } else {
-                    privilegeContextFlow.value?.keyevent(android.view.KeyEvent.KEYCODE_BACK) ?: false
+                    authorizedPrivilege?.keyevent(android.view.KeyEvent.KEYCODE_BACK) ?: false
                 }
 
             else -> {
                 val keyCode = keyCodeOf(normalized) ?: return false
-                privilegeContextFlow.value?.keyevent(keyCode) ?: false
+                authorizedPrivilege?.keyevent(keyCode) ?: false
             }
         }
     }

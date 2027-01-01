@@ -8,7 +8,32 @@
     <!-- 本地 MCP 服务：读取蜂窝网络与局域网接口信息，用于展示可访问地址 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- 系统时钟负责创建闹钟与计时器。 -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- 时钟请求及手动确认页面需要通过 PackageManager 查询处理应用。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_TIMERS" />
+        </intent>
+    </queries>
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
+        <service
+            android:name="com.joker.defthand.feature.ai.impl.runtime.chat.MindJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- 端侧推理（LiteRT-LM）：Android 12+ 需声明才能 dlopen 非 NDK 原生库。
              未声明时 OpenCL 加载失败会回退 WebGPU，视觉编码器在 Adreno 上会原生崩溃。 -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
