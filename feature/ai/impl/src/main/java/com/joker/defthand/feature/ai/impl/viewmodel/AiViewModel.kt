@@ -1,16 +1,18 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
 import android.content.Context
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceSelection
+import com.joker.defthand.feature.ai.impl.view.showTraceSelectionSheet
+import com.joker.defthand.feature.ai.impl.model.AiAssistantPhase
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.automation.privilege.PrivilegeUiState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
-import com.joker.defthand.core.foundation.context.AppRuntimeContext
 import com.joker.defthand.core.state.AppSnackbar
-import com.joker.defthand.feature.ai.api.R as AiRes
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.runtime.convert.AiToolTraceConverter
 import com.joker.defthand.feature.record.api.state.RecordMacroState
+import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.feature.ai.api.model.LocalModel
@@ -20,6 +22,7 @@ import com.joker.defthand.feature.ai.api.repository.AiProviderConfigRepository
 import com.joker.defthand.feature.ai.api.repository.LocalModelRepository
 import com.joker.defthand.feature.ai.api.state.AiConversationState
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
 import com.joker.defthand.feature.ai.impl.model.AiSessionStats
@@ -357,64 +360,59 @@ internal class AiViewModel @Inject constructor(
     fun onSend(attachments: List<AiComposerAttachment> = emptyList()): Boolean = turns.send(attachments)
 
     /**
-     * 启动一条建议任务。
-     *
-     * @param text 建议任务正文
-     * @author Joker.X
+     * 按消息标识打开转存表单，避免误用其他轮次的操作。
+     * @param key 助手消息标识
+     * @param action 转存类型
      */
-    fun onSendSuggestion(text: String) {
-        val app = AppRuntimeContext.application
-        when (text) {
-            app.getString(AiRes.string.ai_convert_to_macro_prompt) -> convertLastRun(macro = true)
-            app.getString(AiRes.string.ai_convert_to_rule_prompt) -> convertLastRun(macro = false)
-            else -> turns.sendSuggestion(text)
+    fun onConvertTrace(key: String, action: AiReplySuggestionAction) {
+        val entries = messages.value
+        val index = entries.indexOfFirst { it.key == key }
+        val assistant = entries.getOrNull(index) as? AiChatEntry.Assistant
+        if (assistant == null || assistant.status.phase != AiAssistantPhase.COMPLETED || assistant.body.failed) {
+            AppSnackbar.show("请选择已完成的操作")
+            return
+        }
+        val macro = action == AiReplySuggestionAction.CONVERT_TO_MACRO
+        val task = entries.take(index).filterIsInstance<AiChatEntry.User>().lastOrNull()?.text.orEmpty()
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.Default) { TraceSelection.prepare(assistant.tools, macro) }
+            if (rows.isEmpty()) {
+                AppSnackbar.show("本轮没有可转存的步骤")
+                return@launch
+            }
+            showTraceSelectionSheet(rows, macro) { selected -> saveSelection(task, macro, selected) }
         }
     }
 
     /**
-     * 把最近一轮工具轨迹转换为录制或规则。
-     *
-     * @param macro 是否转录制，false 转规则
-     * @author Joker.X
+     * @param task 原始任务名称
+     * @param macro 是否保存为录制
+     * @param selected 用户确认的步骤
      */
-    private fun convertLastRun(macro: Boolean) {
-        val entries = messages.value
-        val assistant = entries.filterIsInstance<AiChatEntry.Assistant>().lastOrNull { entry ->
-            entry.tools.any { tool -> tool.success == true }
-        }
-        if (assistant == null) {
-            AppSnackbar.show("没有可转换的操作")
-            return
-        }
-        val index = entries.indexOf(assistant)
-        val task = entries.take(index).lastOrNull { it is AiChatEntry.User }?.let { entry ->
-            (entry as AiChatEntry.User).text
-        }.orEmpty()
+    private fun saveSelection(task: String, macro: Boolean, selected: List<TraceSelection>) {
         viewModelScope.launch {
-            if (macro) {
-                val result = AiToolTraceConverter.toMacro(task, assistant.tools)
-                val value = result.value
-                if (value == null) {
-                    AppSnackbar.show(result.skipped.firstOrNull() ?: "没有可转换的操作")
-                    return@launch
+            val message = try {
+                withContext(Dispatchers.IO) {
+                    val tools = selected.flatMap { it.materialize() }
+                    if (macro) {
+                        val result = AiToolTraceConverter.toMacro(task, tools)
+                        val draft = result.value ?: return@withContext result.skipped.first()
+                        if (RecordMacroState.saveDraft(draft)) "已保存录制，请从操作起始页回放" else "录制保存失败"
+                    } else {
+                        val result = AiToolTraceConverter.toRule(task, tools)
+                        val draft = result.value ?: return@withContext result.skipped.first()
+                        when (subscriptionRepository.addLocalSubscription(draft)) {
+                            is SubscriptionImportResult.Success -> "已保存本地规则，请核对后启用"
+                            is SubscriptionImportResult.Failure -> "规则保存失败"
+                        }
+                    }
                 }
-                RecordMacroState.addMacro(value.steps, value.name)
-                AppSnackbar.show("已保存为录制")
-            } else {
-                val result = AiToolTraceConverter.toRule(task, assistant.tools)
-                val value = result.value
-                if (value == null) {
-                    AppSnackbar.show(result.skipped.firstOrNull() ?: "没有可转换的操作")
-                    return@launch
-                }
-                val appId = value.apps.firstOrNull()?.id.orEmpty()
-                if (appId.isBlank()) {
-                    AppSnackbar.show("没有识别到目标应用")
-                    return@launch
-                }
-                subscriptionRepository.updateSubscription(value)
-                AppSnackbar.show("已保存为规则")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                "转存失败，请检查快照和存储空间"
             }
+            AppSnackbar.show(message)
         }
     }
 

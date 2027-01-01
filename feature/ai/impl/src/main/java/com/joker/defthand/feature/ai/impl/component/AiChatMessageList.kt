@@ -25,15 +25,20 @@ import androidx.compose.ui.unit.dp
 import com.joker.defthand.core.designsystem.annotation.ComponentPreviewLightAndDark
 import com.joker.defthand.core.designsystem.theme.AppColors
 import com.joker.defthand.core.designsystem.theme.AppTheme
-import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.core.designsystem.theme.SpaceVerticalXSmall
-import com.joker.defthand.feature.ai.api.R as AiRes
+import com.joker.defthand.feature.ai.impl.model.AiAssistantPhase
+import androidx.compose.runtime.produceState
+import com.joker.defthand.core.ui.component.text.AppText
+import com.joker.defthand.core.ui.component.text.AppTextLevel
+import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdownRegion
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdownStateCache
 import com.joker.defthand.feature.ai.impl.markdown.streamingMarkdownCacheKey
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
-import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
 import com.joker.defthand.feature.ai.impl.preview.AiChatPreviewData
 import com.joker.defthand.feature.ai.impl.runtime.agent.coordinator.AgentPendingApproval
@@ -93,9 +98,6 @@ internal fun AiChatMessageList(
         val turns = entries.count { it is AiChatEntry.User }
         turns to (turns + entries.sumOf { (it as? AiChatEntry.Assistant)?.tools?.size ?: 0 })
     }
-    // 动作建议以固定提示词进入既有转存链路，文案本身仍由对话内运行时解释。
-    val macroPrompt = stringResource(AiRes.string.ai_convert_to_macro_prompt)
-    val rulePrompt = stringResource(AiRes.string.ai_convert_to_rule_prompt)
     // 全局弹层位于导航宿主外，截图缩略图沿用消息页的转场作用域。
     val pageContext = currentCompositionLocalContext
     // 流式状态按消息标识与内容区域跨条目挂载保留。
@@ -191,6 +193,29 @@ internal fun AiChatMessageList(
                         )
                     }
                 }
+                // 按消息保留转存入口，历史会话与实时回复使用相同的操作轨迹。
+                if (entry is AiChatEntry.Assistant && entry.status.phase == AiAssistantPhase.COMPLETED &&
+                    !entry.body.failed && !runPhase.isActive
+                ) {
+                    // 选择器验证可能遍历节点树，避免占用主线程。
+                    val offer by produceState<TraceOffer?>(null, entry.tools) {
+                        value = withContext(Dispatchers.Default) { TraceOffer.from(entry.tools) }
+                    }
+                    offer?.let { prompt ->
+                        AppText(
+                            text = prompt.message,
+                            level = AppTextLevel.CAPTION,
+                            modifier = Modifier.padding(horizontal = SpaceHorizontalLarge),
+                        )
+                        if (prompt.actions.isNotEmpty()) {
+                            AiReplySuggestionBar(
+                                suggestions = AiReplySuggestions(actions = prompt.actions),
+                                onConversationClick = {},
+                                onActionClick = { actions.onConvertTrace(entry.key, it) },
+                            )
+                        }
+                    }
+                }
             }
             // 上下文压缩是维护事件而不是一轮对话：作为时间线尾部的一项参与滚动。
             if (compaction.running || compaction.text != null) {
@@ -216,20 +241,13 @@ internal fun AiChatMessageList(
                     )
                 }
             }
-            // 推荐回复只出现在最后一次运行的尾部：历史轮次不渲染，压缩运行不产生可转存操作。
-            if (runPhase.isTerminal && !compaction.compactRun && suggestions.hasContent) {
+            // 对话建议独立展示，异步返回时不移动转存按钮。
+            if (runPhase.isTerminal && !compaction.compactRun && suggestions.conversation.isNotEmpty()) {
                 item(key = "reply-suggestions") {
                     AiReplySuggestionBar(
-                        suggestions = suggestions,
+                        suggestions = suggestions.copy(actions = emptyList()),
                         onConversationClick = actions.onPrefillSuggestion,
-                        onActionClick = { action ->
-                            actions.onSendSuggestion(
-                                when (action) {
-                                    AiReplySuggestionAction.CONVERT_TO_MACRO -> macroPrompt
-                                    AiReplySuggestionAction.CONVERT_TO_RULE -> rulePrompt
-                                },
-                            )
-                        },
+                        onActionClick = {},
                     )
                 }
             }
@@ -353,7 +371,7 @@ private fun AiChatMessageListPreviewContent(
             onBranch = {},
             onResolveImage = { null },
             onPreviewImage = {},
-            onSendSuggestion = {},
+            onConvertTrace = { _, _ -> },
             onPrefillSuggestion = {},
             onApprove = {},
             onReject = {},

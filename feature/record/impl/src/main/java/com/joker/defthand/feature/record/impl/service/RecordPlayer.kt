@@ -185,7 +185,8 @@ object RecordPlayer {
         val points = buildPathPoints(step, size.width, size.height)
         check(points.isNotEmpty()) { "步骤缺少触摸坐标" }
         val baseDuration = when (step.type) {
-            RecordStepType.CLICK, RecordStepType.INPUT, RecordStepType.BACK -> CLICK_DURATION_MILLIS
+            RecordStepType.CLICK, RecordStepType.INPUT -> step.durationMs.takeIf { it > 0 } ?: CLICK_DURATION_MILLIS
+            RecordStepType.BACK -> CLICK_DURATION_MILLIS
             RecordStepType.LONG_PRESS -> step.durationMs.coerceAtLeast(LONG_PRESS_MIN_MILLIS)
             RecordStepType.SWIPE -> step.durationMs.coerceAtLeast(SWIPE_MIN_MILLIS)
         }

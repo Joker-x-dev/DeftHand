@@ -557,7 +557,10 @@ internal class AiAgentChatController @Inject constructor(
                     ?: LocalToolRequirement(RootRequirement.NONE)
 
                 1 -> requirementRegistry.find(toolCall.name)
-                    ?.takeIf { AgentSensitiveToolPolicy.isSensitive(toolCall.name) }
+                    ?.takeIf {
+                        AgentSensitiveToolPolicy.isSensitive(toolCall.name) ||
+                            AgentSensitiveToolPolicy.requiresAutomationApproval(toolCall.name, toolCall.argumentsJson)
+                    }
 
                 else -> null
             }

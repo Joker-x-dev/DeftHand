@@ -40,7 +40,7 @@ class AiReplySuggestionPolicyTest {
     fun `含文本输入只给录制`() {
         val actions = AiReplySuggestionPolicy.actions(
             AgentRunPhase.COMPLETED,
-            listOf(tool("tap_element"), tool("type_text")),
+            listOf(tool("type_text")),
         )
         assertEquals(listOf(AiReplySuggestionAction.CONVERT_TO_MACRO), actions)
     }
@@ -50,7 +50,7 @@ class AiReplySuggestionPolicyTest {
     fun `含滑动只给录制`() {
         val actions = AiReplySuggestionPolicy.actions(
             AgentRunPhase.COMPLETED,
-            listOf(tool("tap_element"), tool("swipe")),
+            listOf(tool("swipe")),
         )
         assertEquals(listOf(AiReplySuggestionAction.CONVERT_TO_MACRO), actions)
     }
@@ -60,19 +60,19 @@ class AiReplySuggestionPolicyTest {
     fun `坐标点击只给录制`() {
         val actions = AiReplySuggestionPolicy.actions(
             AgentRunPhase.COMPLETED,
-            listOf(tool("tap"), tool("tap_element")),
+            listOf(tool("tap")),
         )
         assertEquals(listOf(AiReplySuggestionAction.CONVERT_TO_MACRO), actions)
     }
 
-    /** 长按节点不属于规则可表达的节点点击，只给录制。 */
+    /** 长按节点可生成长按规则。 */
     @Test
-    fun `长按节点只给录制`() {
+    fun `长按节点支持录制和规则`() {
         val actions = AiReplySuggestionPolicy.actions(
             AgentRunPhase.COMPLETED,
             listOf(tool("long_press_element")),
         )
-        assertEquals(listOf(AiReplySuggestionAction.CONVERT_TO_MACRO), actions)
+        assertEquals(listOf(AiReplySuggestionAction.CONVERT_TO_MACRO, AiReplySuggestionAction.CONVERT_TO_RULE), actions)
     }
 
     /** 只有观察与读取工具时不产生可转存操作，不给动作建议。 */

@@ -90,7 +90,7 @@ private fun BuiltinTool.phrases(): String = when (this) {
     BuiltinTool.SKILLS_LIST_CURATED -> "推荐技能|技能市场"
     BuiltinTool.SKILLS_INSPECT_GITHUB -> "检查技能仓库|检查远程技能"
     BuiltinTool.SKILLS_INSTALL_FROM_GITHUB -> "安装技能|从github安装"
-    BuiltinTool.MANAGE_AUTOMATION -> "管理规则|管理录制|管理宏"
+    BuiltinTool.MANAGE_AUTOMATION -> "管理规则|管理录制|管理宏|更新规则|修改录制|修复规则|编辑规则|编辑录制|快照|签到规则"
     BuiltinTool.SCHEDULED_TASKS -> "定时任务|每天提醒|定时执行"
     BuiltinTool.SUBAGENT -> "派个助手|分派子任务"
     BuiltinTool.RECENT_NOTIFICATIONS -> "通知栏有|当前通知|查看通知|读通知|收到哪些通知|有哪些通知|通知数量|active notifications"

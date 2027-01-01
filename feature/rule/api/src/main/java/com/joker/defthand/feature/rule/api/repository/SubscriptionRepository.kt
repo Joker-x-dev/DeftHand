@@ -6,6 +6,8 @@ import com.joker.defthand.feature.rule.api.file.SubscriptionFileDataSource
 import com.joker.defthand.feature.rule.api.database.entity.RuleSubsItemEntity
 import com.joker.defthand.feature.rule.api.model.RawSubscription
 import com.joker.defthand.feature.rule.api.model.RuleSubsViewEntry
+import com.joker.defthand.feature.rule.api.model.SubscriptionJson5
+import kotlinx.coroutines.NonCancellable
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,53 @@ class SubscriptionRepository @Inject constructor(
     suspend fun nextLocalSubscriptionId(): Long = withContext(Dispatchers.IO) {
         val minId = indexDataSource.queryItems().minOfOrNull { it.id } ?: 0L
         minId.coerceAtMost(0L) - 1
+    }
+
+    /**
+     * 在写锁内分配本地编号并保存草稿，防止并发新增覆盖已有订阅。
+     * @param draft 订阅草稿
+     * @return 实际保存结果
+     */
+    suspend fun addLocalSubscription(draft: RawSubscription): SubscriptionImportResult = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            var id = nextLocalSubscriptionId()
+            while (fileDataSource.exists(id)) id--
+            saveVerified(draft.copy(id = id), null)
+        }
+    }
+
+    /**
+     * 校验编辑所依据的版本，避免旧快照覆盖并发修改。
+     * @param original 编辑前的订阅
+     * @param updated 变更后的同一条订阅
+     * @return 保存结果
+     */
+    suspend fun replaceVerified(original: RawSubscription, updated: RawSubscription): SubscriptionImportResult =
+        withContext(Dispatchers.IO) {
+            writeMutex.withLock {
+                if (updated.id != original.id || fileDataSource.read(original.id) != original) {
+                    return@withLock SubscriptionImportResult.Failure(SubscriptionImportResult.FailureReason.Save, "订阅已变化")
+                }
+                saveVerified(updated, original)
+            }
+        }
+
+    /**
+     * 使用应用原生编解码器预检，索引写入失败时恢复此前的正文。
+     * @param updated 新订阅
+     * @param original 原订阅，新增时为空
+     * @return 文件与索引的保存结果
+     */
+    private suspend fun saveVerified(updated: RawSubscription, original: RawSubscription?): SubscriptionImportResult {
+        val valid = runCatching { SubscriptionJson5.decode(SubscriptionJson5.encode(updated)) == updated }.getOrDefault(false)
+        if (!valid) return SubscriptionImportResult.Failure(SubscriptionImportResult.FailureReason.Save, "规则无法无损保存")
+        return withContext(NonCancellable) {
+            val result = save(updated)
+            if (result is SubscriptionImportResult.Failure) {
+                if (original == null) fileDataSource.delete(updated.id) else fileDataSource.write(original)
+            }
+            result
+        }
     }
 
     /**

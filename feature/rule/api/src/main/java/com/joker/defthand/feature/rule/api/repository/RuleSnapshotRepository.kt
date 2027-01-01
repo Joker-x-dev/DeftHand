@@ -356,22 +356,23 @@ class RuleSnapshotRepository @Inject internal constructor(
      * @author Joker.X
      */
     private fun imageDir(): File = File(context.filesDir, "rule_snapshot")
-
-    /**
-     * 转换为展示行。
-     *
-     * @param appInfoMap 应用信息
-     * @return 展示行
-     * @author Joker.X
-     */
-    private fun RuleSnapshotEntity.toRow(appInfoMap: Map<String, AppInfo>) = RuleSnapshotRow(
-        id = id,
-        ctime = ctime,
-        appId = appId,
-        appName = appInfoMap[appId]?.name ?: appId,
-        activityId = activityId,
-        nodeCount = nodeCount,
-        content = content,
-        imagePath = imagePath,
-    )
 }
+
+/**
+ * 转换为展示行。
+ *
+ * @param appInfoMap 应用信息
+ * @return 展示行
+ * @author Joker.X
+ */
+internal fun RuleSnapshotEntity.toRow(appInfoMap: Map<String, AppInfo>) = RuleSnapshotRow(
+    id = id,
+    ctime = ctime,
+    appId = appId,
+    appName = appInfoMap[appId]?.name ?: appId,
+    activityId = activityId,
+    nodeCount = nodeCount,
+    content = content,
+    nodeJson = nodeJson,
+    imagePath = imagePath,
+)

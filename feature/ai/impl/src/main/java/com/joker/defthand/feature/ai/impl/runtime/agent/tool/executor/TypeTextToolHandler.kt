@@ -94,10 +94,17 @@ internal class TypeTextToolHandler(
                     return AgentToolOutcome.failure(outcome.code, outcome.message)
             }
         }
+        val field = target ?: gateway.currentNodes()?.singleOrNull { it.focused && it.editable }
+        val display = if (field != null && !field.secret) gateway.screenSize() else null
         return when (val applied = gateway.inputText(arguments.text, arguments.mode, target)) {
             is AgentTextInputResult.Applied -> {
                 val submitted = arguments.submit && gateway.pressEnter()
-                AgentToolOutcome.success {
+                AgentToolOutcome.success(sensitive = field?.secret == true) {
+                    if (field != null && display != null) {
+                        put("screen", display.traceSize())
+                        put("x", field.centerX.toInt())
+                        put("y", field.centerY.toInt())
+                    }
                     put("mode", arguments.mode.name.lowercase())
                     put("verified", applied.verified)
                     put("submitted", submitted)

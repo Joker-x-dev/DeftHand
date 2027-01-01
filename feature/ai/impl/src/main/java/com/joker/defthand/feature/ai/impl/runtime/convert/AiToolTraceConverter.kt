@@ -1,188 +1,178 @@
-
 package com.joker.defthand.feature.ai.impl.runtime.convert
 
+import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionPolicy
 import com.joker.defthand.feature.ai.impl.model.AiToolActivity
 import com.joker.defthand.feature.record.api.model.RecordMacro
 import com.joker.defthand.feature.record.api.model.RecordStep
 import com.joker.defthand.feature.record.api.model.RecordStepType
 import com.joker.defthand.feature.rule.api.model.RawSubscription
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.floatOrNull
-import kotlinx.serialization.json.jsonObject
+import com.joker.defthand.feature.rule.api.snapshot.NodeSnapshot
+import kotlinx.serialization.json.*
 
-/**
- * 把 Agent 工具轨迹转换为录制或 gkd 规则。
- *
- * 只消费工具真实参数与结果；无法确定坐标或无选择器的步骤会跳过并返回原因。
- *
- * @author Joker.X
- */
+/** 从单轮执行结果生成完整的屏幕操作序列。 */
 internal object AiToolTraceConverter {
-
-    /** 解析结果。 */
+    /** 转存结果及阻止保存的原因。 */
     data class Result<T>(val value: T?, val skipped: List<String>)
 
+    /** 与操作绑定的观察及实测结果。 */
+    private class Action(val tool: AiToolActivity, val snapshot: JsonObject, val output: JsonObject) {
+        /** 工具请求参数。 */
+        val args = parse(tool.argsPreview)
+
+        /**
+         * @param key 像素字段
+         * @param axis 屏幕维度
+         * @return 回放相对坐标
+         */
+        fun coordinate(key: String, axis: String): Float {
+            val size = (output["screen"] ?: snapshot["screen"]) as? JsonObject
+            val extent = size?.number(axis) ?: error("缺少屏幕尺寸，请重新观察后操作")
+            val pixel = output.number(key) ?: error("缺少实际操作坐标")
+            check(extent.isFinite() && extent > 0 && pixel >= 0 && pixel < extent) { "坐标超出屏幕" }
+            return pixel / extent
+        }
+
+        /** @return 与操作同源的节点列表 */
+        fun nodes(): List<JsonObject> {
+            val id = snapshot.str("observation_id")
+            check(!id.isNullOrBlank() && args.str("observation_id") == id) { "操作与快照不匹配" }
+            return (snapshot["ui_nodes"] as? JsonArray)?.map { it.jsonObject } ?: error("缺少界面节点")
+        }
+
+        /** @return 经唯一性校验的节点选择器 */
+        fun selector(): String {
+            check(snapshot.str("ui_tree_truncated") != "true") { "快照不完整，无法确认目标唯一" }
+            val rows = nodes()
+            val index = output.str("index") ?: error("缺少操作节点")
+            val row = rows.singleOrNull { it.str("index") == index } ?: error("找不到对应节点")
+            check(row.str("secret") != "true" && output.str("healed") != "true") { "无法确认实际点击的节点" }
+            val children = rows.map { item ->
+                NodeSnapshot(name = item.str("class"), attributes = buildMap {
+                    item.str("view_id")?.let { put(if (":id/" in it) "id" else "vid", it) }
+                    if (item.str("editable") != "true") item.str("text")?.let { put("text", it) }
+                    item.str("desc")?.let { put("desc", it) }
+                })
+            }
+            return SnapshotTarget.selector(NodeSnapshot(children = children), children[rows.indexOf(row)])
+                ?: error("无法唯一定位操作节点，请重新采集快照")
+        }
+    }
+
     /**
-     * 转换为录制宏。
-     *
-     * @param task 用户任务
-     * @param tools 工具活动
-     * @return 录制结果
-     * @author Joker.X
+     * @param tools 本轮轨迹
+     * @param convert 完整动作序列转换
+     * @return 任一步失败时不返回部分结果
      */
-    fun toMacro(task: String, tools: List<AiToolActivity>): Result<RecordMacro> {
+    private fun <T> convert(tools: List<AiToolActivity>, convert: (List<Action>) -> T): Result<T> {
+        return try {
+            var snapshot = parse("")
+            val actions = mutableListOf<Action>()
+            for (tool in tools) {
+                if (tool.toolName in setOf("observe_screen", "ask_explorer")) {
+                    snapshot = if (tool.success == true) parse(tool.rawResult) else parse("")
+                } else if (tool.toolName in AiReplySuggestionPolicy.SCREEN_ACTION_TOOLS) {
+                    check(tool.success == true && !tool.sensitive) { "含失败或敏感步骤，未保存" }
+                    val output = parse(tool.rawResult)
+                    check(output.isNotEmpty() && output.str("ok") != "false") { "操作结果不完整" }
+                    actions += Action(tool, snapshot, output)
+                } else if (tool.toolName in setOf("open_app", "launch_app", "open_uri")) {
+                    check(actions.isEmpty()) { "无法转存中途切换应用的操作" }
+                    snapshot = parse("")
+                }
+            }
+            check(actions.isNotEmpty()) { "没有可转换的屏幕操作" }
+            Result(convert(actions), emptyList())
+        } catch (failure: IllegalStateException) {
+            Result(null, listOf(failure.message ?: "轨迹无法转换"))
+        } catch (_: IllegalArgumentException) {
+            Result(null, listOf("快照格式异常，未保存"))
+        }
+    }
+
+    /**
+     * @param task 任务名称
+     * @param tools 本轮轨迹
+     * @return 录制草稿
+     */
+    fun toMacro(task: String, tools: List<AiToolActivity>): Result<RecordMacro> = convert(tools) { actions ->
         val steps = mutableListOf<RecordStep>()
-        val skipped = mutableListOf<String>()
-        var lastX = 0f
-        var lastY = 0f
-        tools.filter { it.success == true }.forEachIndexed { index, tool ->
-            val args = args(tool)
-            val result = result(tool)
-            when (tool.toolName) {
-                "tap", "tap_area" -> {
-                    if (args.string("coordinate_space") == "normalized") {
-                        skipped += "第 " + (index + 1) + " 步是归一化坐标，无法可靠转存"
-                        return@forEachIndexed
-                    }
-                    val x = args.float("x")
-                    val y = args.float("y")
-                    if (x == null || y == null) {
-                        skipped += "第 " + (index + 1) + " 步缺少点击坐标"
-                        return@forEachIndexed
-                    }
-                    lastX = x
-                    lastY = y
-                    steps += RecordStep(RecordStepType.CLICK, x, y, delayMs = delay(steps.size))
+        for (action in actions) with(action) {
+            val delay = if (steps.isEmpty()) 0L else output.str("interval_ms")?.toLongOrNull()?.coerceIn(0L, 60000L) ?: 300L
+            val duration = output.str("duration_ms")?.toLongOrNull() ?: 0L
+            check(duration in 0L..60000L) { "手势时长异常" }
+            steps += when (tool.toolName) {
+                "tap", "tap_area", "tap_element", "long_press", "long_press_element" -> RecordStep(
+                    if (tool.toolName.startsWith("long_press")) RecordStepType.LONG_PRESS else RecordStepType.CLICK,
+                    coordinate("x", "width"), coordinate("y", "height"), durationMs = duration, delayMs = delay,
+                )
+                "swipe", "scroll", "scroll_element" -> RecordStep(
+                    RecordStepType.SWIPE, coordinate("from_x", "width"), coordinate("from_y", "height"),
+                    coordinate("to_x", "width"), coordinate("to_y", "height"), durationMs = duration, delayMs = delay,
+                )
+                "press_key" -> {
+                    check(output.str("button") == "BACK") { "仅支持转存返回键" }
+                    RecordStep(RecordStepType.BACK, 0f, 0f, delayMs = delay)
                 }
-
-                "tap_element" -> {
-                    val x = result.float("x") ?: return@forEachIndexed
-                    val y = result.float("y") ?: return@forEachIndexed
-                    lastX = x
-                    lastY = y
-                    steps += RecordStep(RecordStepType.CLICK, x, y, delayMs = delay(steps.size))
-                }
-
                 "type_text" -> {
-                    val text = args.string("text").orEmpty()
-                    steps += RecordStep(
-                        RecordStepType.INPUT,
-                        lastX,
-                        lastY,
-                        delayMs = delay(steps.size),
-                        text = text,
-                    )
+                    check(output.str("submitted") == "false" && output.str("mode") == "replace") {
+                        "无法安全回放追加输入或提交"
+                    }
+                    val text = args.str("text")?.takeIf { it.length in 1..4000 } ?: error("输入内容为空或过长")
+                    val point = if (output["screen"] != null && output["x"] != null) this else {
+                        val node = nodes().singleOrNull { it.str("index") == args.str("index") }
+                        check(node?.str("secret") == "false" && node.str("editable") == "true") { "无法确认输入框" }
+                        Action(tool, snapshot, node["center"] as? JsonObject ?: error("输入框没有坐标"))
+                    }
+                    RecordStep(RecordStepType.INPUT, point.coordinate("x", "width"),
+                        point.coordinate("y", "height"), delayMs = delay, text = text)
                 }
-
-                "swipe" -> {
-                    val x1 = args.float("x1") ?: return@forEachIndexed
-                    val y1 = args.float("y1") ?: return@forEachIndexed
-                    val x2 = args.float("x2") ?: return@forEachIndexed
-                    val y2 = args.float("y2") ?: return@forEachIndexed
-                    steps += RecordStep(RecordStepType.SWIPE, x1, y1, x2, y2, delayMs = delay(steps.size))
-                }
-
-                "press_key" -> if (args.string("key")?.uppercase() == "BACK") {
-                    steps += RecordStep(RecordStepType.BACK, 0f, 0f, delayMs = delay(steps.size))
-                }
+                else -> error("不支持转存该操作")
             }
         }
-        if (steps.isEmpty()) return Result(null, skipped.ifEmpty { listOf("没有可转换的屏幕操作") })
-        return Result(
-            RecordMacro(
-                id = "",
-                name = task.take(20).ifBlank { "AI 录制" },
-                categoryId = "all",
-                steps = steps,
-            ),
-            skipped,
-        )
+        RecordMacro(id = "", name = task.take(20).ifBlank { "AI 录制" }, categoryId = "all", steps = steps)
     }
 
     /**
-     * 转换为 gkd 规则。
-     *
-     * @param task 用户任务
-     * @param tools 工具活动
-     * @return 订阅结果
-     * @author Joker.X
+     * @param task 任务名称
+     * @param tools 本轮轨迹
+     * @return 同应用的顺序规则草稿
      */
-    fun toRule(task: String, tools: List<AiToolActivity>): Result<RawSubscription> {
-        val rules = mutableListOf<RawSubscription.RawAppRule>()
-        val skipped = mutableListOf<String>()
-        val appId = tools.firstNotNullOfOrNull { tool ->
-            result(tool).string("package_name")?.takeIf { it.isNotBlank() }
-        }.orEmpty()
-        var prev: Int? = null
-        var key = 0
-        tools.filter { it.success == true }.forEachIndexed { index, tool ->
-            val result = result(tool)
-            when (tool.toolName) {
-                "tap_element" -> {
-                    val label = result.string("label").orEmpty()
-                    if (label.isBlank()) {
-                        skipped += "第 " + (index + 1) + " 步无法生成选择器"
-                        return@forEachIndexed
-                    }
-                    rules += RawSubscription.RawAppRule(
-                        key = key,
-                        matches = listOf("[text=" + quote(label) + "]"),
-                        action = "click",
-                        preKeys = prev?.let { listOf(it) },
-                    )
-                    prev = key
-                    key++
-                }
-
-                "press_key" -> if (args(tool).string("key")?.uppercase() == "BACK") {
-                    rules += RawSubscription.RawAppRule(
-                        key = key,
-                        action = "back",
-                        preKeys = prev?.let { listOf(it) },
-                    )
-                    prev = key
-                    key++
-                }
+    fun toRule(task: String, tools: List<AiToolActivity>): Result<RawSubscription> = convert(tools) { actions ->
+        val app = actions.first().snapshot.str("package_name")
+        check(!app.isNullOrBlank()) { "缺少应用包名" }
+        val name = task.take(30).ifBlank { "屏幕操作" }
+        val rules = actions.mapIndexed { index, action ->
+            check(action.snapshot.str("package_name") == app) { "跨应用操作无法合并为同一规则组" }
+            val gesture = when (action.tool.toolName) {
+                "tap_element" -> "click"
+                "long_press_element" -> "longClick"
+                else -> error("该操作仅支持转存为录制")
             }
+            RawSubscription.RawAppRule(key = index, matches = listOf(action.selector()), action = gesture,
+                preKeys = if (index == 0) null else listOf(index - 1), actionMaximum = 1)
         }
-        if (rules.isEmpty()) return Result(null, skipped.ifEmpty { listOf("没有可转换为规则的操作") })
-        return Result(
-            RawSubscription(
-                id = System.currentTimeMillis(),
-                name = "AI：" + task.take(30),
-                version = 1,
-                apps = listOf(
-                    RawSubscription.RawApp(
-                        id = appId,
-                        name = null,
-                        groups = listOf(
-                            RawSubscription.RawAppGroup(key = 1, name = task.take(30), rules = rules),
-                        ),
-                    ),
-                ),
-            ),
-            skipped,
-        )
+        val group = RawSubscription.RawAppGroup(key = 1, name = name, rules = rules)
+        check(group.valid) { "规则组校验失败" }
+        RawSubscription(id = -1L, name = "AI：$name", version = 1,
+            apps = listOf(RawSubscription.RawApp(id = app, name = null, groups = listOf(group))))
     }
 
-    private fun args(tool: AiToolActivity): JsonObject =
-        runCatching { Json.parseToJsonElement(tool.argsPreview).jsonObject }
-            .getOrDefault(JsonObject(emptyMap()))
+    /**
+     * @param text 工具数据
+     * @return 结构化对象
+     */
+    private fun parse(text: String): JsonObject =
+        if (text.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(text).jsonObject
 
-    private fun result(tool: AiToolActivity): JsonObject =
-        runCatching { Json.parseToJsonElement(tool.rawResult).jsonObject }
-            .getOrDefault(JsonObject(emptyMap()))
+    /**
+     * @param key 字段名称
+     * @return 字段文本
+     */
+    private fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
 
-    private fun delay(index: Int): Long = if (index == 0) 0L else 300L
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.contentOrNull
-
-    private fun JsonObject.float(key: String): Float? =
-        (this[key] as? JsonPrimitive)?.floatOrNull
-
-    private fun quote(value: String): String = "\"" + value.replace("\"", "\\\"") + "\""
+    /**
+     * @param key 数值字段
+     * @return 坐标或尺寸
+     */
+    private fun JsonObject.number(key: String) = (get(key) as? JsonPrimitive)?.floatOrNull
 }

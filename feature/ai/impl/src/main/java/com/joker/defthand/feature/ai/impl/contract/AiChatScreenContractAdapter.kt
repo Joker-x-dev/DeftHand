@@ -5,6 +5,7 @@ import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.impl.component.stepImagePreview
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
 import com.joker.defthand.feature.ai.impl.model.AiSessionStats
@@ -112,8 +113,8 @@ internal class AiChatScreenContractAdapter(
         viewModel.onReject(toolCallId)
     }
 
-    /** 发送固定建议文案。 */
-    override fun onSendSuggestion(text: String) = viewModel.onSendSuggestion(text)
+    /** 转存指定消息的操作。 */
+    override fun onConvertTrace(key: String, action: AiReplySuggestionAction) = viewModel.onConvertTrace(key, action)
 
     /** 回退到指定用户消息。 */
     override fun onRewindTo(entry: AiChatEntry.User) = viewModel.onRewindTo(entry)

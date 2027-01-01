@@ -242,6 +242,7 @@ class AgentToolExecutorAssemblyTest {
         skillWorkspace = FakeSkillInstallWorkspace(),
         displayHandover = FakeAgentDisplayHandover(),
         // 录制与规则管理只核对装配结果，订阅数据源在装配测试中不会被访问。
+        snapshots = javax.inject.Provider { error("装配测试无需读取快照") },
         subscriptionRepository = SubscriptionRepository(
             indexDataSource = FakeSubscriptionIndexDataSource(),
             fileDataSource = FakeSubscriptionFileDataSource(),

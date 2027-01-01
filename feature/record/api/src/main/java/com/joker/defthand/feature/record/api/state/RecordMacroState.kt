@@ -12,6 +12,10 @@ import com.joker.defthand.feature.record.api.model.RecordPlayback
 import com.joker.defthand.feature.record.api.model.RecordStep
 import com.joker.defthand.feature.record.api.model.RecordStepBounds
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -61,6 +65,46 @@ data class RecordNamingRequest(
  * @author Joker.X
  */
 object RecordMacroState {
+    /** 串行写入最新宏列表，防止旧任务覆盖编辑结果。 */
+    private val macroWriteLock = Mutex()
+
+    /** 持久化当前宏列表。 */
+    private suspend fun persistMacros() = macroWriteLock.withLock {
+        recordMacroRepository.saveMacros(_macrosFlow.value)
+    }
+
+    /**
+     * 保存录制草稿或替换指定版本的步骤。
+     * @param draft 录制内容
+     * @param original 编辑前的宏，新增时为空
+     * @return 存储成功且版本未冲突
+     */
+    suspend fun saveDraft(draft: RecordMacro, original: RecordMacro? = null): Boolean = macroWriteLock.withLock {
+        val current = macros
+        // 初始读取尚未完成或其他入口仍有待写入的版本时拒绝覆盖。
+        if (recordMacroRepository.getMacros() != current) return@withLock false
+        if (draft.steps.isEmpty() || (original != null && (original !in current || original.id != draft.id))) {
+            return@withLock false
+        }
+        val saved = if (original == null) draft.copy(id = UUID.randomUUID().toString(), enabled = false) else draft
+        val next = if (original == null) current + saved else current.map { if (it == original) saved else it }
+        withContext(NonCancellable) {
+            val verified = try {
+                recordMacroRepository.saveMacros(next)
+                recordMacroRepository.getMacros() == next
+            } catch (_: Exception) {
+                false
+            }
+            if (!verified || !_macrosFlow.compareAndSet(current, next)) {
+                // 写入校验失败或编辑期间发生并发更新时恢复当前内存版本。
+                recordMacroRepository.saveMacros(macros)
+                return@withContext false
+            }
+            if (original == null) selectMacro(saved.id)
+            true
+        }
+    }
+
 
     /** 内置「全部」分类标识。 */
     const val ALL_CATEGORY_ID = "all"
@@ -88,7 +132,7 @@ object RecordMacroState {
      */
     fun initialize() {
         appScope.launch {
-            _macrosFlow.value = recordMacroRepository.getMacros()
+            macroWriteLock.withLock { _macrosFlow.value = recordMacroRepository.getMacros() }
             _categoriesFlow.value = recordMacroRepository.getCategories()
             _selectedMacroIdFlow.value = recordMacroRepository.getSelectedMacroId()
             _serviceEnabledFlow.value = recordMacroRepository.isServiceEnabled()
@@ -349,7 +393,7 @@ object RecordMacroState {
     fun deleteMacro(macroId: String) {
         val next = _macrosFlow.value.filterNot { it.id == macroId }
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
         if (_selectedMacroIdFlow.value == macroId) {
             selectMacro(next.firstOrNull()?.id)
         }
@@ -485,7 +529,7 @@ object RecordMacroState {
         )
         val next = _macrosFlow.value + macro
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
         selectMacro(macro.id)
         return macro
     }
@@ -526,7 +570,7 @@ object RecordMacroState {
             )
         }
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
         return index >= 0
     }
 
@@ -570,7 +614,7 @@ object RecordMacroState {
             )
         }
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
         return true
     }
 
@@ -604,7 +648,7 @@ object RecordMacroState {
         )
         val next = _macrosFlow.value + macro
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
         selectMacro(macro.id)
         _namingFlow.value = null
         _recordingFlow.value = null
@@ -627,6 +671,6 @@ object RecordMacroState {
     private fun updateMacros(transform: (List<RecordMacro>) -> List<RecordMacro>) {
         val next = transform(_macrosFlow.value)
         _macrosFlow.value = next
-        appScope.launch { recordMacroRepository.saveMacros(next) }
+        appScope.launch { persistMacros() }
     }
 }

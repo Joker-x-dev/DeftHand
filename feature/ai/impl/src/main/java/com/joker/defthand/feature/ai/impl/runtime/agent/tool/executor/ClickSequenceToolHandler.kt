@@ -1,5 +1,7 @@
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
+import kotlin.math.roundToInt
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -72,7 +74,8 @@ internal class ClickSequenceToolHandler(
                 is AgentToolTargetVerdict.Reject ->
                     return AgentToolOutcome.failure(AgentToolErrorCodes.TARGET_LOST, verdict.reason)
             }
-            planned += PlannedTap(index = index, label = target.node.label, point = point)
+            planned += PlannedTap(index = index, label = target.node.label, point = point,
+                healed = point.x != target.node.centerX || point.y != target.node.centerY)
         }
         val interval = arguments.intervalMs.coerceIn(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
         val tapped = ArrayList<Int>(planned.size)
@@ -88,7 +91,20 @@ internal class ClickSequenceToolHandler(
             tapped += target.index
             if (position < planned.lastIndex) delay(interval.toLong())
         }
+        val display = gateway.screenSize()
         return AgentToolOutcome.success {
+            display?.let { put("screen", it.traceSize()) }
+            put("points", buildJsonArray {
+                planned.forEach { tap ->
+                    addJsonObject {
+                        put("index", tap.index)
+                        put("x", tap.point.x.roundToInt())
+                        put("y", tap.point.y.roundToInt())
+                        put("label", tap.label.take(80))
+                        put("healed", tap.healed)
+                    }
+                }
+            })
             put("count", tapped.size)
             put("interval_ms", interval)
             put("tapped", buildJsonArray { tapped.forEach { add(it) } })
@@ -107,6 +123,7 @@ internal class ClickSequenceToolHandler(
         val index: Int,
         val label: String,
         val point: AgentToolPoint,
+        val healed: Boolean,
     )
 
     /** 工具名与限制。 */

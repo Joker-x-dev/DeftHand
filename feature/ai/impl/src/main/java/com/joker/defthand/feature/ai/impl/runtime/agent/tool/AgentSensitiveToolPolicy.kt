@@ -11,6 +11,25 @@ package com.joker.defthand.feature.ai.impl.runtime.agent.tool
  * @author Joker.X
  */
 internal object AgentSensitiveToolPolicy {
+    /** 只读操作不需要写入审批。 */
+    private val automationQueries = setOf("macro.list", "macro.steps", "rule.list", "rule.steps", "snapshot.list")
+
+    /**
+     * @param name 工具名称
+     * @param arguments 工具参数
+     * @return 编辑自动化内容或读取快照文字时要求确认
+     */
+    fun requiresAutomationApproval(name: String, arguments: String): Boolean {
+        if (name != "manage_automation") return false
+        val op = try {
+            val json = kotlinx.serialization.json.Json.parseToJsonElement(arguments) as? kotlinx.serialization.json.JsonObject
+            (json?.get("op") as? kotlinx.serialization.json.JsonPrimitive)?.content
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        return op !in automationQueries
+    }
+
 
     /** 外部注册工具名前缀，此类工具的来源与内容不可预知。 */
     private const val EXTERNAL_TOOL_PREFIX = "mcp_"

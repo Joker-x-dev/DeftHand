@@ -67,7 +67,9 @@ internal class TapElementToolHandler(
                 message = "点击手势未派发成功，确认无障碍服务已连接。",
             )
         }
+        val display = gateway.screenSize()
         return AgentToolOutcome.success {
+            display?.let { put("screen", it.traceSize()) }
             put("index", target.node.index)
             put("label", target.node.label.take(MAX_LABEL_CHARS))
             put("x", point.x.roundToInt())

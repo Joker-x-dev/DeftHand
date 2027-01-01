@@ -61,7 +61,10 @@ internal class AgentScrollRunner(private val gateway: AgentToolActionGateway) {
         val after = gateway.currentSignature()
         val verified = before != null && after != null
         val moved = verified && before != after
+        val display = gateway.screenSize()
         return AgentToolOutcome.success {
+            display?.let { put("screen", it.traceSize()) }
+            put("duration_ms", SWIPE_DURATION_MILLIS)
             put("direction", direction.name.lowercase())
             put("amount", amount.name.lowercase())
             put("moved", moved)

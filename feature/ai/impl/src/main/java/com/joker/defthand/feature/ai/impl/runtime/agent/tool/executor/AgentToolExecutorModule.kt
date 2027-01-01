@@ -336,6 +336,7 @@ internal object AgentToolExecutorModule {
         skillInstaller: SkillPackageInstaller,
         skillWorkspace: AgentSkillInstallWorkspace,
         displayHandover: AgentDisplayHandover,
+        snapshots: Provider<com.joker.defthand.feature.rule.api.repository.RuleSnapshotRepository>,
         subscriptionRepository: com.joker.defthand.feature.rule.api.repository.SubscriptionRepository,
         generateImage: GenerateImageToolHandler,
         exclusiveGate: AgentToolExclusiveGate,
@@ -412,7 +413,7 @@ internal object AgentToolExecutorModule {
                 SetTimerToolHandler(clock),
                 ListAlarmsToolHandler(clock),
                 ListActiveTimersToolHandler(clock),
-                ManageAutomationToolHandler(subscriptionRepository),
+                ManageAutomationToolHandler(subscriptionRepository) { AutomationSnapshotEditor(subscriptionRepository, snapshots.get()) },
                 // 定时任务管理与本任务自作用域工具
                 ScheduledTasksToolHandler(scheduledTaskRepository, scheduledTaskRunner),
                 ScheduledTaskUpdateMemoToolHandler(scheduledTaskRepository),

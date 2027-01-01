@@ -56,8 +56,7 @@ internal class AiReplySuggestionCoordinator(
      * @author Joker.X
      */
     fun refresh(phase: AgentRunPhase) {
-        // 关闭推荐回复后连动作入口一并收起，保持「关闭即无推荐」的一致语义。
-        if (!settings.enabled.value) return
+        // 本地转存独立于模型生成的回复建议。
         val assistant = session.currentEntriesSnapshot.filterIsInstance<AiChatEntry.Assistant>().lastOrNull()
         val actions = AiReplySuggestionPolicy.actions(phase, assistant?.tools.orEmpty())
         suggestionsInternal.update { current -> current.copy(actions = actions) }

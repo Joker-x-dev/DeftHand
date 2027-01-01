@@ -89,7 +89,9 @@ internal class SwipeToolHandler(
                 message = "滑动手势未派发成功，确认无障碍服务已连接。",
             )
         }
+        val display = gateway.screenSize()
         return AgentToolOutcome.success {
+            display?.let { put("screen", it.traceSize()) }
             put("from_x", from.x.roundToInt())
             put("from_y", from.y.roundToInt())
             put("to_x", to.x.roundToInt())

@@ -12,6 +12,7 @@ import com.joker.defthand.feature.ai.impl.contract.AiComposerContract
 import com.joker.defthand.feature.ai.impl.contract.AiMemoryContract
 import com.joker.defthand.feature.ai.impl.markdown.text
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiMemoryConfirmation
 import com.joker.defthand.feature.ai.impl.model.AiMemoryScopeEntry
@@ -147,7 +148,7 @@ internal class AiChatPreviewScreenContract(
     override fun onReject(toolCallId: String) = Unit
 
     /** 预览不发送建议。 */
-    override fun onSendSuggestion(text: String) = Unit
+    override fun onConvertTrace(key: String, action: AiReplySuggestionAction) = Unit
 
     /** 预览不回退消息。 */
     override fun onRewindTo(entry: AiChatEntry.User) = Unit

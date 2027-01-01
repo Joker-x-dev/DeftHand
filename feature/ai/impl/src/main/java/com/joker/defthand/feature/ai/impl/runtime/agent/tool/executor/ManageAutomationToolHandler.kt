@@ -1,7 +1,8 @@
 
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
-import com.joker.defthand.feature.ai.impl.component.message
+import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
+import com.joker.defthand.feature.record.api.model.RecordStepType
 import com.joker.defthand.feature.record.api.state.RecordMacroState
 import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
 import kotlinx.serialization.SerialName
@@ -22,6 +23,15 @@ internal data class ManageAutomationArguments(
     val keep: List<Int> = emptyList(),
     val subscription: String = "",
     val group: String = "",
+    @SerialName("package_name") val packageName: String = "",
+    @SerialName("snapshot_id") val snapshotId: String = "",
+    val target: String = "",
+    val step: Int = 0,
+    val order: List<Int> = emptyList(),
+    val gesture: String = "click",
+    @SerialName("delay_ms") val delayMs: Long? = null,
+    @SerialName("duration_ms") val durationMs: Long? = null,
+    val text: String? = null,
 )
 
 /**
@@ -31,14 +41,35 @@ internal data class ManageAutomationArguments(
  */
 internal class ManageAutomationToolHandler(
     private val subscriptionRepository: SubscriptionRepository,
+    private val editor: () -> AutomationSnapshotEditor,
 ) : AgentToolHandler<ManageAutomationArguments>(
     name = NAME,
     argumentsSerializer = ManageAutomationArguments.serializer(),
 ) {
 
     override suspend fun invoke(arguments: ManageAutomationArguments): AgentToolOutcome {
-        val macro = RecordMacroState.macros.firstOrNull { it.name == arguments.name }
+        if (arguments.op.endsWith(".setEnabled") && arguments.enabled == null) {
+            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "请指定启用状态")
+        }
+        if (arguments.op.endsWith(".rename") && arguments.newName.isBlank()) {
+            return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "名称不能为空")
+        }
+        val macro = RecordMacroState.macros.singleOrNull { it.name == arguments.name }
         return when (arguments.op) {
+            "macro.create", "macro.insert", "macro.reorder", "macro.timing", "rule.insert", "rule.reorder", "rule.timing",
+            "snapshot.list", "snapshot.search", "rule.create", "rule.keepRules", "rule.retarget", "macro.retarget" -> editor().execute(arguments)
+            "macro.input" -> {
+                val steps = macro?.steps?.toMutableList() ?: return AgentToolOutcome.failure("NOT_FOUND", "请指定唯一录制")
+                val step = steps.getOrNull(arguments.step - 1)
+                if (step?.type != RecordStepType.INPUT || (arguments.text == null || arguments.text.length !in 1..4000)) {
+                    return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "请指定输入步骤和新内容")
+                }
+                steps[arguments.step - 1] = step.copy(text = arguments.text)
+                if (!RecordMacroState.saveDraft(macro.copy(steps = steps), macro)) {
+                    return AgentToolOutcome.failure("SAVE_FAILED", "录制保存失败")
+                }
+                AgentToolOutcome.success { put("updated_step", arguments.step) }
+            }
             "macro.list" -> AgentToolOutcome.success {
                 put("count", RecordMacroState.macros.size)
                 put("names", RecordMacroState.macros.joinToString(", ") { it.name })
@@ -47,15 +78,27 @@ internal class ManageAutomationToolHandler(
             "macro.steps" -> {
                 if (macro == null) return AgentToolOutcome.failure("NOT_FOUND", "未找到录制")
                 AgentToolOutcome.success {
+                    put("enabled", macro.enabled)
                     put("count", macro.steps.size)
-                    put("steps", macro.steps.mapIndexed { index, step -> (index + 1).toString() + "." + step.type.name }.joinToString(", "))
+                    put("steps", macro.steps.mapIndexed { index, step ->
+                        val label = when (step.type) {
+                            RecordStepType.CLICK -> "点击"
+                            RecordStepType.LONG_PRESS -> "长按"
+                            RecordStepType.SWIPE -> "滑动"
+                            RecordStepType.INPUT -> "输入文字"
+                            RecordStepType.BACK -> "返回"
+                        }
+                        (index + 1).toString() + ". " + label + " 延迟" + step.delayMs + "ms 时长" + step.durationMs + "ms"
+                    }.joinToString())
                 }
             }
 
             "macro.keepSteps" -> {
                 if (macro == null) return AgentToolOutcome.failure("NOT_FOUND", "未找到录制")
                 val kept = macro.steps.filterIndexed { index, _ -> (index + 1) in arguments.keep }
-                RecordMacroState.setMacroSteps(macro.id, kept)
+                if (kept.isEmpty() || kept.size != arguments.keep.size ||
+                    !RecordMacroState.saveDraft(macro.copy(steps = kept), macro)
+                ) return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "请核对保留步骤，录制未保存")
                 AgentToolOutcome.success { put("kept", kept.size) }
             }
 
@@ -79,7 +122,9 @@ internal class ManageAutomationToolHandler(
 
             "rule.list" -> {
                 val repository = subscriptionRepository
-                val entries = repository.getSubsEntries()
+                val entries = repository.getSubsEntries().filter { entry ->
+                    arguments.packageName.isBlank() || entry.subscription?.apps?.any { it.id == arguments.packageName } == true
+                }
                 AgentToolOutcome.success {
                     put("count", entries.size)
                     put("names", entries.joinToString(", ") { it.subscription?.name.orEmpty() })
@@ -88,7 +133,7 @@ internal class ManageAutomationToolHandler(
 
             "rule.setEnabled" -> {
                 val repository = subscriptionRepository
-                val entry = repository.getSubsEntries().firstOrNull {
+                val entry = repository.getSubsEntries().singleOrNull {
                     it.subscription?.name == arguments.subscription
                 } ?: return AgentToolOutcome.failure("NOT_FOUND", "未找到订阅")
                 repository.updateEnable(entry.subsItem.id, arguments.enabled ?: false)
@@ -96,71 +141,75 @@ internal class ManageAutomationToolHandler(
             }
 
             "rule.steps" -> {
-                val repository = subscriptionRepository
-                val entry = repository.getSubsEntries().firstOrNull {
-                    it.subscription?.name == arguments.subscription
-                } ?: return AgentToolOutcome.failure("NOT_FOUND", "未找到订阅")
-                val groups = entry.subscription?.apps.orEmpty().flatMap { app -> app.groups }
+                // 只读查询兼容录制名称字段，写操作仍要求明确的订阅名称。
+                val subscription = arguments.subscription.ifBlank { arguments.name }
+                val entry = subscriptionRepository.getSubsEntries().singleOrNull {
+                    it.subscription?.name == subscription
+                } ?: return AgentToolOutcome.failure("NOT_FOUND", "请核对订阅名称，或先查看规则列表")
+                val groups = entry.subscription?.apps.orEmpty()
+                    .filter { arguments.packageName.isBlank() || it.id == arguments.packageName }
+                    .flatMap { app ->
+                        app.groups.filter { arguments.group.isBlank() || it.name == arguments.group }
+                            .map { app.id to it }
+                    }
                 AgentToolOutcome.success {
+                    put("enabled", entry.subsItem.enable)
                     put("count", groups.size)
-                    put("groups", groups.joinToString(", ") { group -> group.name })
+                    put("groups", groups.take(40).joinToString { (id, group) ->
+                        id + " / " + group.name + " / " + group.rules.size + "步"
+                    })
+                    if (groups.size == 1) {
+                        put("steps", groups.single().second.rules.mapIndexed { index, rule ->
+                            val action = when (rule.action) {
+                                null, "click", "clickNode", "clickCenter" -> "点击"
+                                "longClick", "longClickNode", "longClickCenter" -> "长按"
+                                "swipe" -> if (rule.swipeArg?.end == null) "定点按压" else "滑动"
+                                "back" -> "返回"
+                                else -> "其他操作"
+                            }
+                            val target = rule.name ?: rule.matches?.firstOrNull()?.take(100).orEmpty()
+                            (index + 1).toString() + ". " + action + " " + target +
+                                " 延迟" + (rule.actionDelay ?: groups.single().second.actionDelay ?: 0) + "ms" +
+                                (rule.swipeArg?.let { " 时长" + it.duration + "ms" } ?: "")
+                        }.joinToString())
+                    }
                 }
             }
 
-            "rule.keepRules" -> {
-                val repository = subscriptionRepository
-                val entry = repository.getSubsEntries().firstOrNull {
+            "rule.rename", "rule.delete" -> {
+                val entry = subscriptionRepository.getSubsEntries().singleOrNull {
                     it.subscription?.name == arguments.subscription
-                } ?: return AgentToolOutcome.failure("NOT_FOUND", "未找到订阅")
-                repository.mutateSubscription(entry.subsItem.id) { current ->
-                    current.copy(apps = current.apps.map { app ->
-                        app.copy(groups = app.groups.map { group ->
-                            if (group.name != arguments.group) group else group.copy(
-                                rules = group.rules.filterIndexed { index, _ ->
-                                    (index + 1) in arguments.keep
-                                },
-                            )
-                        })
+                } ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不存在或名称重复")
+                val original = entry.subscription ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不可读")
+                val delete = arguments.op == "rule.delete"
+                if (delete && arguments.group.isBlank()) {
+                    subscriptionRepository.delete(entry.subsItem.id)
+                    return AgentToolOutcome.success { put("deleted", "subscription") }
+                }
+                val updated = if (arguments.group.isBlank()) {
+                    original.copy(name = arguments.newName)
+                } else {
+                    val target = original.apps.filter { arguments.packageName.isBlank() || it.id == arguments.packageName }
+                        .flatMap { it.groups }.singleOrNull { it.name == arguments.group }
+                        ?: return AgentToolOutcome.failure("NOT_FOUND", "规则组不存在或名称重复，请核对应用")
+                    original.copy(apps = original.apps.mapNotNull { app ->
+                        if (app.groups.none { it === target }) return@mapNotNull app
+                        val groups = app.groups.mapNotNull { group ->
+                            when {
+                                group !== target -> group
+                                delete -> null
+                                else -> group.copy(name = arguments.newName)
+                            }
+                        }
+                        if (groups.isEmpty()) null else app.copy(groups = groups)
                     })
                 }
-                AgentToolOutcome.success { put("kept", arguments.keep.size) }
-            }
-
-            "rule.rename" -> {
-                val repository = subscriptionRepository
-                val entry = repository.getSubsEntries().firstOrNull {
-                    it.subscription?.name == arguments.subscription
-                } ?: return AgentToolOutcome.failure("NOT_FOUND", "未找到订阅")
-                repository.mutateSubscription(entry.subsItem.id) { current ->
-                    if (arguments.group.isBlank()) {
-                        current.copy(name = arguments.newName)
-                    } else {
-                        current.copy(apps = current.apps.map { app ->
-                            app.copy(groups = app.groups.map { group ->
-                                if (group.name == arguments.group) group.copy(name = arguments.newName) else group
-                            })
-                        })
-                    }
+                val result = subscriptionRepository.replaceVerified(original, updated)
+                if (result !is SubscriptionImportResult.Success || result.subscription != updated) {
+                    return AgentToolOutcome.failure("SAVE_FAILED", "订阅已变化或保存失败")
                 }
-                AgentToolOutcome.success { put("renamed", arguments.newName) }
-            }
-
-            "rule.delete" -> {
-                val repository = subscriptionRepository
-                val entry = repository.getSubsEntries().firstOrNull {
-                    it.subscription?.name == arguments.subscription
-                } ?: return AgentToolOutcome.failure("NOT_FOUND", "未找到订阅")
-                if (arguments.group.isBlank()) {
-                    repository.delete(entry.subsItem.id)
-                    AgentToolOutcome.success { put("deleted", "subscription") }
-                } else {
-                    repository.mutateSubscription(entry.subsItem.id) { current ->
-                        current.copy(apps = current.apps.mapNotNull { app ->
-                            val groups = app.groups.filterNot { group -> group.name == arguments.group }
-                            if (groups.isEmpty()) null else app.copy(groups = groups)
-                        })
-                    }
-                    AgentToolOutcome.success { put("deleted", "group") }
+                AgentToolOutcome.success {
+                    if (delete) put("deleted", "group") else put("renamed", arguments.newName)
                 }
             }
 

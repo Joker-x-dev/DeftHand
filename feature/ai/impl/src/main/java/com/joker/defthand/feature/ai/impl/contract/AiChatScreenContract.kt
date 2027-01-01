@@ -4,6 +4,7 @@ import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
 import com.joker.defthand.feature.ai.impl.model.AiSessionStats
@@ -117,11 +118,12 @@ internal interface AiChatScreenContract {
     fun onReject(toolCallId: String)
 
     /**
-     * 发送固定建议文案。
+     * 转存指定消息的操作。
      *
-     * @param text 建议文案
+     * @param key 消息标识
+     * @param action 转存类型
      */
-    fun onSendSuggestion(text: String)
+    fun onConvertTrace(key: String, action: AiReplySuggestionAction)
 
     /**
      * 回退到指定用户消息。
