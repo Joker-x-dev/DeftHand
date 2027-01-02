@@ -79,15 +79,31 @@ object RecordMacroState {
      * @param original 编辑前的宏，新增时为空
      * @return 存储成功且版本未冲突
      */
-    suspend fun saveDraft(draft: RecordMacro, original: RecordMacro? = null): Boolean = macroWriteLock.withLock {
+    suspend fun saveDraft(draft: RecordMacro, original: RecordMacro? = null): Boolean = saveChange(draft, original)
+
+    /**
+     * @param original 待删除的原始录制
+     * @return 是否完成删除并回读确认
+     */
+    suspend fun deleteVerified(original: RecordMacro): Boolean = saveChange(null, original)
+
+    /**
+     * @param draft 新版本，空值表示删除
+     * @param original 预期原版本，空值表示新增
+     * @return 持久化与内存是否一致
+     */
+    private suspend fun saveChange(draft: RecordMacro?, original: RecordMacro?): Boolean = macroWriteLock.withLock {
         val current = macros
         // 初始读取尚未完成或其他入口仍有待写入的版本时拒绝覆盖。
         if (recordMacroRepository.getMacros() != current) return@withLock false
-        if (draft.steps.isEmpty() || (original != null && (original !in current || original.id != draft.id))) {
-            return@withLock false
+        if (draft?.steps?.isEmpty() == true || (original != null && original !in current)) return@withLock false
+        if (draft != null && original != null && original.id != draft.id) return@withLock false
+        val next = when {
+            draft == null && original != null -> current - original
+            draft == null -> return@withLock false
+            original == null -> current + draft.copy(id = UUID.randomUUID().toString(), enabled = false)
+            else -> current.map { if (it == original) draft else it }
         }
-        val saved = if (original == null) draft.copy(id = UUID.randomUUID().toString(), enabled = false) else draft
-        val next = if (original == null) current + saved else current.map { if (it == original) saved else it }
         withContext(NonCancellable) {
             val verified = try {
                 recordMacroRepository.saveMacros(next)
@@ -100,7 +116,8 @@ object RecordMacroState {
                 recordMacroRepository.saveMacros(macros)
                 return@withContext false
             }
-            if (original == null) selectMacro(saved.id)
+            if (original == null) selectMacro(next.last().id)
+            if (draft == null && _selectedMacroIdFlow.value == original?.id) selectMacro(next.firstOrNull()?.id)
             true
         }
     }

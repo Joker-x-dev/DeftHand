@@ -70,12 +70,8 @@ object SafetyNet {
         val target = elements.firstOrNull { it.index == index }
             ?: return SafetyVerdict.Reject("目标编号 $index 不在本轮元素表中")
         val live = NodeExtractor.collect(A11yRuntime.getRoot())
-        val matched = findTarget(target, live)
-        val identifiable = !target.resourceId.isNullOrBlank() || target.label.isNotBlank()
-        if (matched == null) {
-            // 有明确标识才判为"已消失"；无标识的图标类目标无法可靠校验，放行。
-            return if (identifiable) SafetyVerdict.Reject("目标已消失：${target.label.ifBlank { target.resourceId }.orEmpty()}") else SafetyVerdict.Proceed
-        }
+        val matched = findTarget(target, elements, live)
+        if (matched == null) return SafetyVerdict.Reject("目标已变化或无法唯一识别，请重新观察屏幕")
         val dx = abs(matched.centerX - target.centerX)
         val dy = abs(matched.centerY - target.centerY)
         return if (dx > MOVE_THRESHOLD || dy > MOVE_THRESHOLD) {
@@ -97,8 +93,8 @@ object SafetyNet {
         val target = elements.firstOrNull { it.index == index }
             ?: return SafetyVerdict.Reject("目标输入框编号 $index 不在本轮元素表中")
         val live = NodeExtractor.collect(A11yRuntime.getRoot())
-        val matched = findTarget(target, live)
-        return if (matched == null) {
+        val matched = findTarget(target, elements, live)
+        return if (matched?.editable != true) {
             SafetyVerdict.Reject("输入框已消失：${target.label.ifBlank { target.resourceId }.orEmpty()}")
         } else {
             SafetyVerdict.Proceed
@@ -108,21 +104,32 @@ object SafetyNet {
     /**
      * 在实时元素中匹配目标。
      *
-     * 依次按资源标识、文本、范围包含匹配。
+     * 重名节点仅允许原位置，匿名行还需核对内部文字。
      *
      * @param target 目标元素
+     * @param snapshot 原观察元素
      * @param live 实时元素
      * @return 匹配到的元素，未匹配时为 null
      * @author Joker.X
      */
-    private fun findTarget(target: ScreenElement, live: List<ScreenElement>): ScreenElement? {
-        if (!target.resourceId.isNullOrBlank()) {
-            live.firstOrNull { it.resourceId == target.resourceId }?.let { return it }
+    internal fun findTarget(
+        target: ScreenElement,
+        snapshot: List<ScreenElement>,
+        live: List<ScreenElement>,
+    ): ScreenElement? {
+        val candidates = live.filter {
+            it.className == target.className && it.editable == target.editable &&
+                it.clickable == target.clickable && it.secret == target.secret &&
+                (target.resourceId.isNullOrBlank() || it.resourceId == target.resourceId) &&
+                it.label == target.label
         }
-        val label = target.label
-        if (label.isNotBlank()) {
-            live.firstOrNull { it.label == label }?.let { return it }
+        if (target.label.isBlank()) {
+            val labels = snapshot.filter { target.bounds.contains(it.bounds) }.map { it.label }.filter(String::isNotBlank)
+            val current = live.filter { target.bounds.contains(it.bounds) }.map { it.label }.filter(String::isNotBlank)
+            if (labels != current) return null
+        } else if (candidates.size == 1 && snapshot.count { it.label == target.label } == 1) {
+            return candidates.single()
         }
-        return live.firstOrNull { it.bounds.contains(target.centerX.toInt(), target.centerY.toInt()) }
+        return candidates.singleOrNull { it.bounds == target.bounds }
     }
 }

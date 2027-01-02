@@ -20,6 +20,7 @@ internal object TraceNodeLocator {
             val rect = bounds(node) ?: return@singleOrNull false
             node["clickable"] == JsonPrimitive(true) && x in rect[0] until rect[2] && y in rect[1] until rect[3]
         } ?: return null
+        if ("index" in output && button["index"] != output["index"]) return null
         if (button["secret"] == JsonPrimitive(true)) return null
         if (listOf("text", "desc").any { !(button[it] as? JsonPrimitive)?.contentOrNull.isNullOrBlank() }) return button
         val outer = bounds(button) ?: return null

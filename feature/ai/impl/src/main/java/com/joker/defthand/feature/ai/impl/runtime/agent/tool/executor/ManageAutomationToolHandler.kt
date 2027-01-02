@@ -104,19 +104,28 @@ internal class ManageAutomationToolHandler(
 
             "macro.rename" -> {
                 if (macro == null) return AgentToolOutcome.failure("NOT_FOUND", "未找到录制")
-                RecordMacroState.renameMacro(macro.id, arguments.newName)
+                if (RecordMacroState.macros.any { it.id != macro.id && it.name == arguments.newName }) {
+                    return AgentToolOutcome.failure("INVALID_ARGUMENTS", "录制名称重复")
+                }
+                if (!RecordMacroState.saveDraft(macro.copy(name = arguments.newName), macro)) {
+                    return AgentToolOutcome.failure("SAVE_FAILED", "录制已变化或保存失败，请重新读取")
+                }
                 AgentToolOutcome.success { put("name", arguments.newName) }
             }
 
             "macro.setEnabled" -> {
                 if (macro == null) return AgentToolOutcome.failure("NOT_FOUND", "未找到录制")
-                RecordMacroState.setMacroEnabled(macro.id, arguments.enabled ?: false)
+                if (!RecordMacroState.saveDraft(macro.copy(enabled = arguments.enabled ?: false), macro)) {
+                    return AgentToolOutcome.failure("SAVE_FAILED", "录制已变化或保存失败，请重新读取")
+                }
                 AgentToolOutcome.success { put("enabled", arguments.enabled ?: false) }
             }
 
             "macro.delete" -> {
                 if (macro == null) return AgentToolOutcome.failure("NOT_FOUND", "未找到录制")
-                RecordMacroState.deleteMacro(macro.id)
+                if (!RecordMacroState.deleteVerified(macro)) {
+                    return AgentToolOutcome.failure("SAVE_FAILED", "录制已变化或保存失败，请重新读取")
+                }
                 AgentToolOutcome.success { put("deleted", true) }
             }
 

@@ -60,12 +60,16 @@ internal data class TraceSelection(
                 for (original in actions) {
                     val result = decode(original.rawResult)
                     val coordinate = original.toolName in setOf("tap", "tap_area", "long_press")
-                    val located = if (coordinate && snapshot != null && result != null) {
+                    // 无标题的可点击列表行仅从同一次观察提取内部标题。
+                    val indexed = original.toolName in setOf("tap_element", "long_press_element") &&
+                        result?.get("index") is JsonPrimitive && result["index"] != JsonNull &&
+                        snapshot?.get("observation_id") == decode(original.argsPreview)?.get("observation_id")
+                    val located = if ((coordinate || indexed) && snapshot != null && result != null) {
                         TraceNodeLocator.locate(snapshot, result)
                     } else null
                     val action = if (!macro && located != null && snapshot != null && result != null) {
                         original.copy(
-                            toolName = if (original.toolName == "long_press") "long_press_element" else "tap_element",
+                            toolName = if (original.toolName.startsWith("long_press")) "long_press_element" else "tap_element",
                             argsPreview = buildJsonObject { put("observation_id", snapshot["observation_id"] ?: JsonNull) }.toString(),
                             rawResult = JsonObject(result + ("index" to (located["index"] ?: JsonNull))).toString(),
                         )

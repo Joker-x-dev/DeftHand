@@ -30,6 +30,7 @@ android {
     namespace = "com.joker.defthand"
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 最终安装包 ID
         applicationId = "com.joker.defthand"
         // 递增的内部版本号（YYMMDDNN）

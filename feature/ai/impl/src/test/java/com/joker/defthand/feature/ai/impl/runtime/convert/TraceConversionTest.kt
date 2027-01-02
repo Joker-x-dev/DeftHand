@@ -118,6 +118,11 @@ class TraceConversionTest {
         val row = TraceSelection.prepare(listOf(observation, tap), false).single()
         val rule = requireNotNull(AiToolTraceConverter.toRule("设置", row.materialize()).value)
         assertEquals(listOf("""[text="显示和触控"]"""), rule.apps.single().groups.single().rules.single().matches)
+        val indexed = tap.copy(toolName = "tap_element", rawResult = """{"index":1,"x":80,"y":50}""")
+        val target = TraceSelection.prepare(listOf(observation, indexed), false).single()
+        assertTrue(target.available && "显示和触控" in target.title)
+        val stale = indexed.copy(argsPreview = """{"observation_id":"b"}""")
+        assertFalse(TraceSelection.prepare(listOf(observation, stale), false).single().available)
         assertFalse(TraceSelection.prepare(listOf(tap), false).single().available)
     }
 

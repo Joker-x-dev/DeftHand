@@ -92,6 +92,9 @@ internal class AutomationSnapshotEditor(
             if (!group.valid) return@withContext failure("快照规则校验失败")
             val draft = RawSubscription(id = -1L, name = args.subscription.ifBlank { name }, version = 1,
                 apps = listOf(RawSubscription.RawApp(row.appId, null, groups = listOf(group))))
+            if (subscriptions.getSubsEntries().any { it.subscription?.name == draft.name }) {
+                return@withContext failure("订阅名称重复")
+            }
             return@withContext when (val saved = subscriptions.addLocalSubscription(draft)) {
                 is SubscriptionImportResult.Success -> AgentToolOutcome.success {
                     put("subscription", saved.subscription.name)
