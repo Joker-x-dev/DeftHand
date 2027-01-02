@@ -66,6 +66,7 @@ class SubscriptionRepository @Inject constructor(
      */
     suspend fun addLocalSubscription(draft: RawSubscription): SubscriptionImportResult = withContext(Dispatchers.IO) {
         writeMutex.withLock {
+            if (nameTaken(draft.name)) return@withLock duplicateName()
             var id = nextLocalSubscriptionId()
             while (fileDataSource.exists(id)) id--
             saveVerified(draft.copy(id = id), null)
@@ -84,9 +85,29 @@ class SubscriptionRepository @Inject constructor(
                 if (updated.id != original.id || fileDataSource.read(original.id) != original) {
                     return@withLock SubscriptionImportResult.Failure(SubscriptionImportResult.FailureReason.Save, "订阅已变化")
                 }
+                if (original.name != updated.name && nameTaken(updated.name, updated.id)) {
+                    return@withLock duplicateName()
+                }
                 saveVerified(updated, original)
             }
         }
+
+    /**
+     * 写锁内按工具使用的订阅名称检查冲突。
+     * @param name 候选名称
+     * @param exceptId 编辑时排除自身
+     * @return 是否与其他订阅重名
+     */
+    private suspend fun nameTaken(name: String, exceptId: Long? = null): Boolean =
+        indexDataSource.queryItems().any { item ->
+            // 单个损坏的订阅不应阻止其他可读订阅的保存。
+            item.id != exceptId && runCatching { fileDataSource.read(item.id)?.name?.trim() }.getOrNull() == name.trim()
+        }
+
+    /** @return 订阅重名的写入失败结果 */
+    private fun duplicateName() = SubscriptionImportResult.Failure(
+        SubscriptionImportResult.FailureReason.Save, "订阅名称重复",
+    )
 
     /**
      * 使用应用原生编解码器预检，索引写入失败时恢复此前的正文。
@@ -185,7 +206,7 @@ class SubscriptionRepository @Inject constructor(
      * @author Joker.X
      */
     suspend fun updateEnable(id: Long, enable: Boolean) = withContext(Dispatchers.IO) {
-        indexDataSource.updateItemEnable(id, enable)
+        writeMutex.withLock { indexDataSource.updateItemEnable(id, enable) }
     }
 
     /**
@@ -273,10 +294,37 @@ class SubscriptionRepository @Inject constructor(
      * @param id 订阅 ID
      * @author Joker.X
      */
-    suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
+    suspend fun delete(id: Long) {
+        deleteChecked(id, null)
+    }
+
+    /**
+     * @param original 工具确认的订阅原文
+     * @return 订阅未被替换且删除成功
+     */
+    suspend fun deleteVerified(original: RawSubscription): Boolean = deleteChecked(original.id, original)
+
+    /**
+     * @param id 目标编号
+     * @param expected 工具读取的版本，手动清理损坏订阅时为空
+     * @return 版本是否一致且删除成功
+     */
+    private suspend fun deleteChecked(id: Long, expected: RawSubscription?): Boolean = withContext(Dispatchers.IO) {
         writeMutex.withLock {
-            fileDataSource.delete(id)
-            indexDataSource.deleteItem(id)
+            val item = indexDataSource.queryItems().singleOrNull { it.id == id }
+            if (expected != null && (item == null || fileDataSource.read(id) != expected)) return@withLock false
+            // 索引删除失败时保留原文件，文件删除失败时恢复原索引。
+            withContext(NonCancellable) {
+                indexDataSource.deleteItem(id)
+                try {
+                    fileDataSource.delete(id)
+                    check(!fileDataSource.exists(id)) { "订阅文件删除失败" }
+                } catch (error: Exception) {
+                    if (item != null) indexDataSource.upsertItem(item)
+                    throw error
+                }
+                true
+            }
         }
     }
 

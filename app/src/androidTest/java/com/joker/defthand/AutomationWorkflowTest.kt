@@ -46,6 +46,10 @@ class AutomationWorkflowTest {
             var active = name
             call("$kind.create", group)
             try {
+                if (kind == "rule") {
+                    call("rule.delete", ok = false)
+                    call("rule.delete", group, "delete_subscription" to true, ok = false)
+                }
                 check(call("$kind.list").getString("names").contains(name))
                 call("$kind.create", group, ok = false)
                 call("$kind.insert", group, "step" to 2, "target" to "Gmail")
@@ -74,12 +78,22 @@ class AutomationWorkflowTest {
                     call("$kind.setEnabled", "enabled" to enabled)
                     assertEquals(enabled, call("$kind.steps", group).getBoolean("enabled"))
                 }
+                // 独立同类对象验证重名保护，避免覆盖原记录。
+                val conflict = name + "重复"
+                call("$kind.create", group, key to conflict)
+                try {
+                    call("$kind.rename", "new_name" to conflict, ok = false)
+                    call("$kind.steps", group)
+                    call("$kind.steps", group, key to conflict)
+                } finally {
+                    call("$kind.delete", key to conflict, "delete_subscription" to (kind == "rule"))
+                }
                 call("$kind.rename", "new_name" to name + "新")
                 active = name + "新"
                 call("$kind.steps", key to active, group)
             } finally {
                 try {
-                    call("$kind.delete", key to active)
+                    call("$kind.delete", key to active, "delete_subscription" to (kind == "rule"))
                 } finally {
                     if (kind == "macro") RecordMacroState.selectMacro(original)
                 }

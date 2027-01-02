@@ -98,6 +98,9 @@ object RecordMacroState {
         if (recordMacroRepository.getMacros() != current) return@withLock false
         if (draft?.steps?.isEmpty() == true || (original != null && original !in current)) return@withLock false
         if (draft != null && original != null && original.id != draft.id) return@withLock false
+        if (draft != null && draft.name != original?.name &&
+            current.any { it.id != original?.id && it.name.trim() == draft.name.trim() }
+        ) return@withLock false
         val next = when {
             draft == null && original != null -> current - original
             draft == null -> return@withLock false

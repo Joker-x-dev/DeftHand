@@ -16,6 +16,11 @@ internal class AgentAutomationToolCatalog : AgentToolCatalogSection {
     /** 分区类别。 */
     override val category: AgentToolCategory = AgentToolCategory.AUTOMATION
 
+    /**
+     * @param options 工具目录选项
+     * @param capabilities 当前运行环境能力
+     * @return 自动化管理工具定义
+     */
     override fun descriptors(
         options: AgentToolCatalogOptions,
         capabilities: AgentToolCapabilities,
@@ -62,15 +67,16 @@ internal class AgentAutomationToolCatalog : AgentToolCatalogSection {
                     "target" to AgentToolSchema.text("snapshot.search 的关键词或编辑时的目标完整文本、描述、资源 ID。"),
                     "text" to AgentToolSchema.text("macro.input 的替换内容。"),
                     "name" to AgentToolSchema.text("仅用于 macro 操作的录制名称。", maxLength = 200),
-                    "new_name" to AgentToolSchema.text("新名称，macro.rename 时必填。", maxLength = 200),
-                    "enabled" to AgentToolSchema.boolean("macro.setEnabled 时的目标状态。"),
+                    "new_name" to AgentToolSchema.text("macro.rename 和 rule.rename 必填的新名称。", maxLength = 200),
+                    "enabled" to AgentToolSchema.boolean("macro.setEnabled 和 rule.setEnabled 必填的目标状态。"),
                     "keep" to AgentToolSchema.integerArray(
                         "macro.keepSteps / rule.keepRules 要保留的序号，从 1 开始。",
                         minimum = 1,
                         maxItems = 500,
                     ),
                     "subscription" to AgentToolSchema.text("rule.steps 和规则编辑必填的订阅名称。", maxLength = 200),
-                    "group" to AgentToolSchema.text("规则组名称；rule.delete 为空时删除整个订阅。", maxLength = 200),
+                    "delete_subscription" to AgentToolSchema.boolean("仅明确要求删除整份订阅时传 true，禁止同时传组名。"),
+                    "group" to AgentToolSchema.text("删除规则组时必填，整份订阅删除时省略。", maxLength = 200),
                 ),
                 required = listOf("op"),
             ),

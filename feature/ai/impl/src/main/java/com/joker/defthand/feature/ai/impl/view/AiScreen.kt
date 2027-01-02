@@ -67,6 +67,12 @@ fun AiRoute(
     imeEnabled: Boolean = true,
 ) {
     val viewModel: AiViewModel = hiltViewModel()
+    // 仅在路由挂载期间接收转存表单请求。
+    LaunchedEffect(viewModel) {
+        viewModel.traceDrafts.collect { draft ->
+            showTraceSelectionSheet(draft) { selected -> viewModel.saveSelection(draft, selected) }
+        }
+    }
     // 页面契约：把 ViewModel 收窄为页面实际读取的状态与动作。
     val contract = remember(viewModel) { AiChatScreenContractAdapter(viewModel) }
     // 输入胶囊契约：模型、输入草稿与运行统计。

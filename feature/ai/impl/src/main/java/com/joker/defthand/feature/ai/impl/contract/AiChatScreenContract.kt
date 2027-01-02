@@ -4,6 +4,7 @@ import com.joker.defthand.feature.ai.api.model.AiSettingsUiState
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
@@ -124,6 +125,12 @@ internal interface AiChatScreenContract {
      * @param action 转存类型
      */
     fun onConvertTrace(key: String, action: AiReplySuggestionAction)
+
+    /**
+     * @param entry 助手消息
+     * @return 当前消息可显示的转存操作
+     */
+    suspend fun traceOffer(entry: AiChatEntry.Assistant): TraceOffer?
 
     /**
      * 回退到指定用户消息。

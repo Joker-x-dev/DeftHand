@@ -1,4 +1,3 @@
-
 package com.joker.defthand.feature.ai.impl.runtime.agent.tool.executor
 
 import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
@@ -10,7 +9,24 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.put
 
 /**
- * manage_automation 工具参数。
+ * 自动化管理参数。步骤序号从 1 开始。
+ * @param op 操作标识
+ * @param name 录制名称
+ * @param newName 重命名目标
+ * @param enabled 目标开关状态
+ * @param keep 保留序号
+ * @param subscription 订阅名称
+ * @param group 规则组名称
+ * @param packageName 快照所属应用
+ * @param snapshotId 快照编号
+ * @param target 节点关键词或唯一标识
+ * @param step 操作序号
+ * @param order 完整重排序列
+ * @param gesture 手势类型
+ * @param delayMs 操作前等待毫秒数
+ * @param durationMs 手势持续毫秒数
+ * @param text 输入步骤的新内容
+ * @param deleteSubscription 明确删除整个订阅的标识
  *
  * @author Joker.X
  */
@@ -32,10 +48,11 @@ internal data class ManageAutomationArguments(
     @SerialName("delay_ms") val delayMs: Long? = null,
     @SerialName("duration_ms") val durationMs: Long? = null,
     val text: String? = null,
+    @SerialName("delete_subscription") val deleteSubscription: Boolean = false,
 )
 
 /**
- * 录制管理工具。
+ * 录制与规则管理工具。
  *
  * @author Joker.X
  */
@@ -47,6 +64,10 @@ internal class ManageAutomationToolHandler(
     argumentsSerializer = ManageAutomationArguments.serializer(),
 ) {
 
+    /**
+     * @param arguments 经过反序列化的管理参数
+     * @return 查询或写入的实际结果
+     */
     override suspend fun invoke(arguments: ManageAutomationArguments): AgentToolOutcome {
         if (arguments.op.endsWith(".setEnabled") && arguments.enabled == null) {
             return AgentToolOutcome.failure(AgentToolErrorCodes.INVALID_ARGUMENTS, "请指定启用状态")
@@ -185,44 +206,63 @@ internal class ManageAutomationToolHandler(
                 }
             }
 
-            "rule.rename", "rule.delete" -> {
-                val entry = subscriptionRepository.getSubsEntries().singleOrNull {
-                    it.subscription?.name == arguments.subscription
-                } ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不存在或名称重复")
-                val original = entry.subscription ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不可读")
-                val delete = arguments.op == "rule.delete"
-                if (delete && arguments.group.isBlank()) {
-                    subscriptionRepository.delete(entry.subsItem.id)
-                    return AgentToolOutcome.success { put("deleted", "subscription") }
-                }
-                val updated = if (arguments.group.isBlank()) {
-                    original.copy(name = arguments.newName)
-                } else {
-                    val target = original.apps.filter { arguments.packageName.isBlank() || it.id == arguments.packageName }
-                        .flatMap { it.groups }.singleOrNull { it.name == arguments.group }
-                        ?: return AgentToolOutcome.failure("NOT_FOUND", "规则组不存在或名称重复，请核对应用")
-                    original.copy(apps = original.apps.mapNotNull { app ->
-                        if (app.groups.none { it === target }) return@mapNotNull app
-                        val groups = app.groups.mapNotNull { group ->
-                            when {
-                                group !== target -> group
-                                delete -> null
-                                else -> group.copy(name = arguments.newName)
-                            }
-                        }
-                        if (groups.isEmpty()) null else app.copy(groups = groups)
-                    })
-                }
-                val result = subscriptionRepository.replaceVerified(original, updated)
-                if (result !is SubscriptionImportResult.Success || result.subscription != updated) {
-                    return AgentToolOutcome.failure("SAVE_FAILED", "订阅已变化或保存失败")
-                }
-                AgentToolOutcome.success {
-                    if (delete) put("deleted", "group") else put("renamed", arguments.newName)
-                }
-            }
-
+            "rule.rename", "rule.delete" -> changeRule(arguments)
             else -> AgentToolOutcome.failure("UNSUPPORTED", "暂不支持该操作")
+        }
+    }
+
+    /**
+     * @param arguments 指定订阅、规则组和删除范围的管理参数
+     * @return 版本校验与持久化结果
+     */
+    private suspend fun changeRule(arguments: ManageAutomationArguments): AgentToolOutcome {
+        val entries = subscriptionRepository.getSubsEntries()
+        val entry = entries.singleOrNull {
+            it.subscription?.name == arguments.subscription
+        } ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不存在或名称重复")
+        val original = entry.subscription ?: return AgentToolOutcome.failure("NOT_FOUND", "订阅不可读")
+        val delete = arguments.op == "rule.delete"
+        if (delete && arguments.deleteSubscription != arguments.group.isBlank()) {
+            return AgentToolOutcome.failure("INVALID_ARGUMENTS", "请指定规则组，删除整个订阅需要明确确认")
+        }
+        if (delete && arguments.deleteSubscription) {
+            if (!subscriptionRepository.deleteVerified(original)) {
+                return AgentToolOutcome.failure("SAVE_FAILED", "订阅已变化，请重新读取")
+            }
+            return AgentToolOutcome.success { put("deleted", "subscription") }
+        }
+        val name = arguments.newName.trim()
+        val updated = if (arguments.group.isBlank()) {
+            if (entries.any { it.subsItem.id != original.id && it.subscription?.name?.trim() == name }) {
+                return AgentToolOutcome.failure("INVALID_ARGUMENTS", "订阅名称重复")
+            }
+            original.copy(name = name)
+        } else {
+            val target = original.apps.filter { arguments.packageName.isBlank() || it.id == arguments.packageName }
+                .flatMap { it.groups }.singleOrNull { it.name == arguments.group }
+                ?: return AgentToolOutcome.failure("NOT_FOUND", "规则组不存在或名称重复，请核对应用")
+            val owner = original.apps.single { app -> app.groups.any { it === target } }
+            if (!delete && owner.groups.any { it !== target && it.name.trim() == name }) {
+                return AgentToolOutcome.failure("INVALID_ARGUMENTS", "规则组名称重复")
+            }
+            original.copy(apps = original.apps.mapNotNull { app ->
+                if (app !== owner) return@mapNotNull app
+                val groups = app.groups.mapNotNull { group ->
+                    when {
+                        group !== target -> group
+                        delete -> null
+                        else -> group.copy(name = name)
+                    }
+                }
+                if (groups.isEmpty()) null else app.copy(groups = groups)
+            })
+        }
+        val result = subscriptionRepository.replaceVerified(original, updated)
+        if (result !is SubscriptionImportResult.Success || result.subscription != updated) {
+            return AgentToolOutcome.failure("SAVE_FAILED", "订阅已变化或保存失败")
+        }
+        return AgentToolOutcome.success {
+            if (delete) put("deleted", "group") else put("renamed", name)
         }
     }
 

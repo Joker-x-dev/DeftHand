@@ -5,6 +5,7 @@ import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
 import com.joker.defthand.feature.ai.impl.component.stepImagePreview
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.model.AiComposerAttachment
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestions
@@ -115,6 +116,12 @@ internal class AiChatScreenContractAdapter(
 
     /** 转存指定消息的操作。 */
     override fun onConvertTrace(key: String, action: AiReplySuggestionAction) = viewModel.onConvertTrace(key, action)
+
+    /**
+     * @param entry 助手消息
+     * @return 当前消息可显示的转存操作
+     */
+    override suspend fun traceOffer(entry: AiChatEntry.Assistant): TraceOffer? = viewModel.traceOffer(entry)
 
     /** 回退到指定用户消息。 */
     override fun onRewindTo(entry: AiChatEntry.User) = viewModel.onRewindTo(entry)

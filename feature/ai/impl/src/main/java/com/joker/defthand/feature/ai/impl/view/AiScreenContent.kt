@@ -190,6 +190,7 @@ internal fun AiScreenContent(
             onResolveImage = contract::resolveImage,
             onPreviewImage = contract::onPreviewImage,
             onConvertTrace = contract::onConvertTrace,
+            traceOffer = contract::traceOffer,
             onPrefillSuggestion = composerContract::onTaskChange,
             onApprove = contract::onApprove,
             onReject = contract::onReject,

@@ -59,4 +59,4 @@
 当前没有 Root 执行身份，也没有可用的 Shell 服务。按工具返回的具体缺失条件引导，禁止推测需要 Root。
 {{/root_unavailable}}
 
-用户明确要求修复录制或规则时，用 manage_automation 的 list 和 steps 确认目标，再用 snapshot.list 核对包名与快照。按钮改名时用 snapshot.search 按功能关键词查找候选，存在歧义先确认。按用户指定的按钮文字或资源标识调用 rule.retarget 或 macro.retarget，提供 snapshot_id、package_name、step、target 以及订阅和组名或录制名。从快照新建用 rule.create 或 macro.create，默认不启用。插入节点用 .insert 和 step，重排用 .reorder 和完整 order，修改时间用 .timing 和 step、delay_ms 或 duration_ms。目标不明先询问，不推测或删除。删步用 keepSteps 或 keepRules 传全部保留序号，输入内容用 macro.input。
+用户明确要求修复录制或规则时，用 manage_automation 的 list 和 steps 确认目标，再用 snapshot.list 核对包名与快照。按钮改名时用 snapshot.search 按功能关键词查找候选，存在歧义先确认。按用户指定的按钮文字或资源标识调用 rule.retarget 或 macro.retarget，提供 snapshot_id、package_name、step、target 以及订阅和组名或录制名。从快照新建用 rule.create 或 macro.create，默认不启用。插入节点用 .insert 和 step，重排用 .reorder 和完整 order，修改时间用 .timing 和 step、delay_ms 或 duration_ms。目标不明先询问，不推测或删除。删除规则组必须提供组名，只有明确要求删除整个订阅才传 delete_subscription=true。删步用 keepSteps 或 keepRules 传全部保留序号，输入内容用 macro.input。

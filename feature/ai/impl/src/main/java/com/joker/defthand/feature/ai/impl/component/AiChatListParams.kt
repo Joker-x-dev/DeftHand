@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 import com.joker.defthand.feature.ai.impl.model.AiChatEntry
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
 import com.joker.defthand.feature.ai.impl.model.AiReplySuggestionAction
 import com.joker.defthand.feature.ai.impl.tts.AiTtsPlayer
 
@@ -68,6 +69,7 @@ internal data class AiChatListInsets(
  * @param onBranch 以本轮为终点创建分支回调
  * @param onResolveImage 步骤截图相对路径的解析器
  * @param onPreviewImage 查看步骤截图大图回调
+ * @param traceOffer 获取转存提示
  * @param onConvertTrace 转存指定消息的操作回调
  * @param onPrefillSuggestion 把对话建议预填到输入框回调
  * @param onApprove 允许工具审批回调
@@ -88,6 +90,7 @@ internal data class AiChatListActions(
     val onResolveImage: (String?) -> java.io.File?,
     val onPreviewImage: (java.io.File) -> Unit,
     val onConvertTrace: (String, AiReplySuggestionAction) -> Unit,
+    val traceOffer: suspend (AiChatEntry.Assistant) -> TraceOffer?,
     val onPrefillSuggestion: (String) -> Unit,
     val onApprove: (String) -> Unit,
     val onReject: (String) -> Unit,

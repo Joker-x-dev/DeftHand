@@ -1,19 +1,19 @@
 package com.joker.defthand.feature.ai.impl.viewmodel
 
 import android.content.Context
+import com.joker.defthand.feature.ai.impl.coordinator.AiTraceCoordinator
+import com.joker.defthand.feature.ai.impl.coordinator.TraceDraft
+import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import com.joker.defthand.feature.ai.impl.runtime.convert.TraceSelection
-import com.joker.defthand.feature.ai.impl.view.showTraceSelectionSheet
-import com.joker.defthand.feature.ai.impl.model.AiAssistantPhase
 import androidx.lifecycle.viewModelScope
 import com.joker.defthand.core.automation.privilege.PrivilegeState
 import com.joker.defthand.core.automation.privilege.PrivilegeUiState
 import com.joker.defthand.core.base.viewmodel.BaseViewModel
 import com.joker.defthand.core.state.AppSnackbar
 import com.joker.defthand.feature.ai.impl.R as ImplRes
-import com.joker.defthand.feature.ai.impl.runtime.convert.AiToolTraceConverter
-import com.joker.defthand.feature.record.api.state.RecordMacroState
-import com.joker.defthand.feature.rule.api.repository.SubscriptionImportResult
-import com.joker.defthand.feature.rule.api.repository.SubscriptionRepository
 import com.joker.defthand.feature.ai.api.model.AiConversation
 import com.joker.defthand.feature.ai.api.model.LocalModel
 import com.joker.defthand.feature.ai.api.model.agent.AiProviderConfig
@@ -86,6 +86,7 @@ import com.joker.defthand.feature.ai.impl.markdown.text
  * @param ttsController 消息朗读控制器
  * @param replySuggestionGenerator 推荐回复生成器，运行结束后生成对话建议
  * @param replySuggestionSettingsState 推荐回复开关状态
+ * @param traces 操作轨迹转存协调器
  * @param turnStarter 对话轮次启动器
  * @author Joker.X
  */
@@ -105,7 +106,7 @@ internal class AiViewModel @Inject constructor(
     private val replySuggestionGenerator: AiReplySuggestionGenerator,
     private val replySuggestionSettingsState: AiReplySuggestionSettingsState,
     private val aiToolCatalogState: AiToolCatalogState,
-    private val subscriptionRepository: SubscriptionRepository,
+    private val traces: AiTraceCoordinator,
     private val turnStarter: AiChatTurnStarter,
     private val generatedImageRepository: GeneratedImageRepository,
     @param:ApplicationContext private val appContext: Context,
@@ -359,55 +360,41 @@ internal class AiViewModel @Inject constructor(
      */
     fun onSend(attachments: List<AiComposerAttachment> = emptyList()): Boolean = turns.send(attachments)
 
+    /** 单次转存请求，不随页面重组重复展示。 */
+    private val draftEvents = Channel<TraceDraft>(Channel.CONFLATED)
+
+    /** 页面消费的转存草稿。 */
+    val traceDrafts = draftEvents.receiveAsFlow()
+
     /**
-     * 按消息标识打开转存表单，避免误用其他轮次的操作。
+     * @param entry 当前回复
+     * @return 对应的转存提示
+     */
+    suspend fun traceOffer(entry: AiChatEntry.Assistant): TraceOffer? = traces.offer(entry)
+
+    /**
      * @param key 助手消息标识
      * @param action 转存类型
      */
     fun onConvertTrace(key: String, action: AiReplySuggestionAction) {
-        val entries = messages.value
-        val index = entries.indexOfFirst { it.key == key }
-        val assistant = entries.getOrNull(index) as? AiChatEntry.Assistant
-        if (assistant == null || assistant.status.phase != AiAssistantPhase.COMPLETED || assistant.body.failed) {
-            AppSnackbar.show("请选择已完成的操作")
-            return
-        }
-        val macro = action == AiReplySuggestionAction.CONVERT_TO_MACRO
-        val task = entries.take(index).filterIsInstance<AiChatEntry.User>().lastOrNull()?.text.orEmpty()
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.Default) { TraceSelection.prepare(assistant.tools, macro) }
-            if (rows.isEmpty()) {
-                AppSnackbar.show("本轮没有可转存的步骤")
-                return@launch
-            }
-            showTraceSelectionSheet(rows, macro) { selected -> saveSelection(task, macro, selected) }
+            val entries = messages.value
+            val draft = traces.prepare(entries, key, action)
+            // 会话切换后不展示旧任务的表单。
+            if (messages.value.none { it.key == key }) return@launch
+            if (draft == null) AppSnackbar.show("本轮没有可转存的步骤") else draftEvents.send(draft)
         }
     }
 
     /**
-     * @param task 原始任务名称
-     * @param macro 是否保存为录制
+     * @param draft 来源草稿
      * @param selected 用户确认的步骤
      */
-    private fun saveSelection(task: String, macro: Boolean, selected: List<TraceSelection>) {
+    fun saveSelection(draft: TraceDraft, selected: List<TraceSelection>) {
         viewModelScope.launch {
             val message = try {
-                withContext(Dispatchers.IO) {
-                    val tools = selected.flatMap { it.materialize() }
-                    if (macro) {
-                        val result = AiToolTraceConverter.toMacro(task, tools)
-                        val draft = result.value ?: return@withContext result.skipped.first()
-                        if (RecordMacroState.saveDraft(draft)) "已保存录制，请从操作起始页回放" else "录制保存失败"
-                    } else {
-                        val result = AiToolTraceConverter.toRule(task, tools)
-                        val draft = result.value ?: return@withContext result.skipped.first()
-                        when (subscriptionRepository.addLocalSubscription(draft)) {
-                            is SubscriptionImportResult.Success -> "已保存本地规则，请核对后启用"
-                            is SubscriptionImportResult.Failure -> "规则保存失败"
-                        }
-                    }
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                traces.save(draft, selected)
+            } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 "转存失败，请检查快照和存储空间"

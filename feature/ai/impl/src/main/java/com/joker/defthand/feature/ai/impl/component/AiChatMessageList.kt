@@ -32,8 +32,6 @@ import com.joker.defthand.core.ui.component.text.AppText
 import com.joker.defthand.core.ui.component.text.AppTextLevel
 import com.joker.defthand.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.defthand.feature.ai.impl.runtime.convert.TraceOffer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.joker.defthand.feature.ai.impl.R as ImplRes
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdownRegion
 import com.joker.defthand.feature.ai.impl.markdown.StreamingMarkdownStateCache
@@ -199,7 +197,7 @@ internal fun AiChatMessageList(
                 ) {
                     // 选择器验证可能遍历节点树，避免占用主线程。
                     val offer by produceState<TraceOffer?>(null, entry.tools) {
-                        value = withContext(Dispatchers.Default) { TraceOffer.from(entry.tools) }
+                        value = actions.traceOffer(entry)
                     }
                     offer?.let { prompt ->
                         AppText(
@@ -372,6 +370,7 @@ private fun AiChatMessageListPreviewContent(
             onResolveImage = { null },
             onPreviewImage = {},
             onConvertTrace = { _, _ -> },
+            traceOffer = { null },
             onPrefillSuggestion = {},
             onApprove = {},
             onReject = {},
