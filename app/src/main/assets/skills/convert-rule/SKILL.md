@@ -12,3 +12,5 @@ handler: convert_rule
 规则绑定一个应用。仅当快照能唯一定位目标时才可保存。坐标点击需要同屏快照支持，输入、返回或滑动可选择转存录制。规则默认关闭，提醒核对后启用。
 
 已有界面快照可以用 manage_automation 的 rule.create 新建单个点击规则。更新失效规则用 rule.retarget，先核对订阅、组、包名、步骤和快照。
+
+仅在需要时用 skills_read_resource 读取一章，skillId 为 convert-rule，relativePath 为 references/章节名.md。节点定位选 nodes，重名选 repeated，倒计时选 dynamic，旧规则修复选 repair，结果核对选 verify。

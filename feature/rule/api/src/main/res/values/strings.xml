@@ -246,7 +246,7 @@ Tip: this usually means the global rule cannot adapt, skips adaptation, or adapt
 <string name="rule_editor_snapshot_capture_failed">Capture failed: check the accessibility service</string>
 <string name="rule_editor_ai_no_snapshot">No snapshot to verify against, capture one first</string>
 <string name="rule_editor_ai_no_suggestion">AI produced no usable selector: %1$s</string>
-<string name="rule_editor_ai_no_target">No node found for %1$s in this snapshot, try another word or capture the screen first</string>
+<string name="rule_editor_ai_no_target">Cannot uniquely locate %1$s. Try the full label, resource ID or a new snapshot.</string>
 <string name="rule_editor_match_needs_selector">Enter a selector first</string>
 <string name="rule_editor_match_no_snapshot">No snapshots yet; capture one in rule settings first</string>
 <string name="rule_editor_default_rule_name">Rule %1$d</string>

@@ -246,7 +246,7 @@
 <string name="rule_editor_snapshot_capture_failed">采集失败，请确认无障碍服务已开启</string>
 <string name="rule_editor_ai_no_snapshot">还没有可用于验证的快照，请先采集当前页面</string>
 <string name="rule_editor_ai_no_suggestion">AI 没有给出可用选择器：%1$s</string>
-<string name="rule_editor_ai_no_target">快照里没有找到包含「%1$s」的节点，换个说法，或先采集当前页面</string>
+<string name="rule_editor_ai_no_target">无法唯一定位「%1$s」，请使用完整按钮文字、资源标识或重新采集快照</string>
 <string name="rule_editor_match_needs_selector">请先填写选择器</string>
 <string name="rule_editor_match_no_snapshot">还没有快照，点此行采集当前页面</string>
 <string name="rule_editor_default_rule_name">规则 %1$d</string>
